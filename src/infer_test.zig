@@ -116,6 +116,56 @@ test "--infer names a unit too large to send and keeps every other answer, but s
     try expectOutput(locked.stderr, &.{ "could not judge", "Unauthorized (HTTP 401", "Check the API key in TYPESAFE_API_KEY" }, &.{"Check TYPESAFE_BASE_URL"});
 }
 
+test "--infer stops asking once a request fails before the server has answered any" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const io = std.testing.io;
+    var project = try InferRun.initInferRun(arena, io);
+    defer project.tmp.cleanup();
+    defer project.mock.child.kill(io);
+    for ([_][]const u8{ "service.py", "test_support.py", "tsconfig.json", "all_test.zig", "pyproject.toml" }) |answered| try project.tmp.dir.deleteFile(io, answered);
+    try project.tmp.dir.writeFile(io, .{ .sub_path = "zanity.toml", .data = "[infer]\nconcurrency = 1\n" });
+    var locked: std.ArrayList(u8) = .empty;
+    for (0..5) |i| try locked.print(arena, "def locked_{d}():\n    # mock: unauthorized\n    return {d}\n\n\n", .{ i, i });
+    try project.tmp.dir.writeFile(io, .{ .sub_path = "locked.py", .data = locked.items });
+    const run = try project.checkInferring(arena, io);
+    try std.testing.expectEqual(std.process.Child.Term{ .exited = 74 }, run.term);
+    const requests = try project.tmp.dir.readFileAlloc(io, "requests.log", arena, .unlimited);
+    const refused = std.mem.count(u8, requests, "def locked_");
+    if (refused != 1) assert.panic("expected 1 request before --infer stopped, got {d}; a failure before any answer must stop the requests queued behind it", .{refused});
+}
+
+test "--infer says nothing answered when no server listens at its address" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const io = std.testing.io;
+    var project = try InferRun.initInferRun(arena, io);
+    defer project.tmp.cleanup();
+    defer project.mock.child.kill(io);
+    try project.mock.env.put("TYPESAFE_BASE_URL", "http://127.0.0.1:1");
+    const run = try project.checkInferring(arena, io);
+    try std.testing.expectEqual(std.process.Child.Term{ .exited = 74 }, run.term);
+    try expectOutput(run.stderr, &.{ "ConnectionFailed", "Nothing answered at that address, so zanity stopped asking" }, &.{});
+}
+
+test "--infer asks every function after one fails, once the server has answered" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const io = std.testing.io;
+    var project = try InferRun.initInferRun(arena, io);
+    defer project.tmp.cleanup();
+    defer project.mock.child.kill(io);
+    try project.tmp.dir.writeFile(io, .{ .sub_path = "zanity.toml", .data = "[infer]\nconcurrency = 1\n" });
+    try project.tmp.dir.writeFile(io, .{ .sub_path = "mixed.py", .data = "def before_refusal():\n    return 1\n\n\ndef refused():\n    # mock: unauthorized\n    return 2\n\n\ndef after_refusal():\n    return 3\n" });
+    const run = try project.checkInferring(arena, io);
+    try std.testing.expectEqual(std.process.Child.Term{ .exited = 74 }, run.term);
+    const requests = try project.tmp.dir.readFileAlloc(io, "requests.log", arena, .unlimited);
+    try expectOutput(requests, &.{ "def before_refusal", "def refused", "def after_refusal" }, &.{});
+}
+
 test "--infer keeps the answers it got before a request failed, so the next run asks only what is left" {
     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena_state.deinit();

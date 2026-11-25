@@ -15,8 +15,8 @@ const Unit = facts_module.Unit;
 const Finding = facts_module.Finding;
 const store = @import("store.zig");
 const sqlite = @import("sqlite.zig");
-const strings = @import("strings.zig");
 const language = @import("language.zig");
+const scope = @import("infer_questions.zig");
 /// How often --infer progress is redrawn.
 const progress_ms = 100;
 /// A day of progress redraws, the longest one run is watched.
@@ -92,6 +92,12 @@ pub const Inference = struct {
     /// How sure the model must be for a judgement to become a finding; [infer] threshold sets it.
     threshold: f64 = default_threshold,
     answered: std.atomic.Value(usize) = .init(0),
+    /// Set by the first reply from the server, a refusal for size included, so a failure after it
+    /// is taken for one bad request and the run goes on.
+    acked: std.atomic.Value(bool) = .init(false),
+    /// Set when a request fails before the server has replied to any, or cannot connect after
+    /// its retries, so the requests queued behind it are not sent to a server that is not there.
+    stopped: std.atomic.Value(bool) = .init(false),
     stats: Stats = .{},
     /// Held while one request's answers are written, since requests share the store's statements.
     keeping: Io.Mutex = .init,
@@ -166,7 +172,7 @@ pub const Inference = struct {
     fn queue(self: *Inference, target: Target, rule: *const rules.Rule) !void {
         const unit = target.unit;
         if (rule.name.len == 0) assert.panic("{s}: queueing a question with no name about '{s}'; give every rule with a question a name in rules.zig", .{ unit.path, unit.name });
-        if (rule.question.len == 0 or !target.enabled.enabled(rule.name) or !asked(rule.asks, unit) or decided(target.settled, unit, rule)) return;
+        if (rule.question.len == 0 or !target.enabled.enabled(rule.name) or !scope.asked(rule.asks, unit) or scope.decided(target.settled, unit, rule)) return;
         if (target.adapter) |a| if (rules.ruleIndex(rule.name) != null and !language.applies(a, rule.name)) return;
         const answer = try self.store.cached(self.model, store.digest(&.{rule.question}), target.unit_hash);
         try self.slots.add(.{ .rule = rule, .answer = answer, .known = answer != null });
@@ -238,7 +244,10 @@ pub const Inference = struct {
         if (job.failed != null) assert.panic("{s}: asking about '{s}' again after it failed; askAll() must ask about each function once", .{ job.unit.path, job.unit.name });
         defer _ = self.answered.fetchAdd(1, .monotonic);
         self.ask(job, semaphore) catch |err| {
+            if (err == error.Stopped) return;
             job.failed = err;
+            if (tooLarge(job, err)) self.acked.store(true, .monotonic);
+            if (!self.acked.load(.monotonic) or err == error.ConnectionFailed) self.stopped.store(true, .monotonic);
         };
     }
 
@@ -272,8 +281,10 @@ pub const Inference = struct {
         const sent = slots[start..next];
         semaphore.waitUncancelable(self.io);
         defer semaphore.post(self.io);
+        if (self.stopped.load(.monotonic)) return error.Stopped;
         var response = try self.client.systemOne(.{ .state = .{ .raw = job.state }, .questions = questions[0..count] }, .{ .diagnostics = &job.diagnostics });
         defer response.deinit();
+        self.acked.store(true, .monotonic);
         const usage = response.value.usage;
         job.input_tokens += usage.input_tokens;
         job.output_tokens += usage.output_tokens;
@@ -436,7 +447,8 @@ fn tooLarge(job: *const Job, err: anyerror) bool {
 fn adviceFor(err: anyerror) []const u8 {
     const text: []const u8 = switch (err) {
         error.Unauthorized, error.PermissionDenied => "Check the API key in TYPESAFE_API_KEY, or the variable [infer] api_key_env names, then run again; answers already received are cached.",
-        error.ConnectionFailed, error.InvalidBaseUrl, error.NotFound => "Check TYPESAFE_BASE_URL, or [infer] url, and the network, then run again; answers already received are cached.",
+        error.ConnectionFailed => "Nothing answered at that address, so zanity stopped asking; start the server, or fix TYPESAFE_BASE_URL or [infer] url, then run again; answers already received are cached.",
+        error.InvalidBaseUrl, error.NotFound => "Check TYPESAFE_BASE_URL, or [infer] url, and the network, then run again; answers already received are cached.",
         error.RateLimited, error.Overloaded => "The server is busy; wait, or lower [infer] concurrency in zanity.toml, then run again; answers already received are cached.",
         error.ServerError, error.RequestTimeout => "The server failed; run again later; answers already received are cached.",
         else => "The server refused the request; run again, and report it with the detail above if it happens twice. Answers already received are cached.",
@@ -454,37 +466,4 @@ pub fn present(environ: *const std.process.Environ.Map, name: []const u8) ?[]con
     if (value.len == 0 or std.mem.indexOfAny(u8, value, "\r\n") != null) return null;
     if (std.mem.indexOfScalar(u8, name, '=') != null) assert.panic("reading the variable '{s}', whose name holds an equals sign; pass only the name", .{name});
     return value;
-}
-
-/// Whether a question about `asks` applies to the unit: the error-message questions to functions
-/// that report errors, the function questions to production functions and test support, the
-/// fixture questions to non-test functions in test files, and the test questions to tests.
-fn asked(asks: rules.Asks, unit: *const Unit) bool {
-    if (unit.name.len == 0) assert.panic("{s}: a unit has no name; facts.unit() records the function's or test's name", .{unit.path});
-    const fixture = unit.kind == .fixture;
-    const function = unit.kind == .function or fixture;
-    const applies = switch (asks) {
-        .errors => function and unit.reports_error,
-        .function => function,
-        .fixture => fixture,
-        .@"test" => unit.kind == .@"test",
-        .setting => unit.kind == .setting,
-        .project => unit.kind == .project,
-        .cluster => unit.kind == .cluster,
-        .file => unit.kind == .file,
-    };
-    if (applies and asks == .errors and !unit.reports_error) assert.panic("{s}: asking the error questions about '{s}', which reports no error; queue those questions only for units with reports_error set", .{ unit.path, unit.name });
-    return applies;
-}
-
-/// Whether a deterministic check already reported `rule`, or a rule that settles its question,
-/// inside the unit, so asking is wasted.
-fn decided(settled: []const Finding, unit: *const Unit, rule: *const rules.Rule) bool {
-    if (unit.end_line < unit.line) assert.panic("{s}: '{s}' ends on line {d}, before it starts on {d}; facts.unit() must record the function's first line before its last", .{ unit.path, unit.name, unit.end_line + 1, unit.line + 1 });
-    const found = for (settled) |f| {
-        if (!std.mem.eql(u8, f.path, unit.path) or f.line < unit.line or f.line > unit.end_line) continue;
-        if (std.mem.eql(u8, f.rule, rule.name) or strings.contains(rule.settled_by, f.rule)) break true;
-    } else false;
-    if (found and settled.len == 0) assert.panic("found a {s} finding among no findings; decided() must search only the findings added for this unit", .{rule.name});
-    return found;
 }
