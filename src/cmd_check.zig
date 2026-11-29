@@ -8,6 +8,7 @@ const checkPaths = check_paths.checkPaths;
 const storeProblem = check_paths.storeProblem;
 const assert = @import("assert.zig");
 const zclig = @import("zclig");
+const tai = @import("tai");
 const rules = @import("rules.zig");
 const report = @import("report.zig");
 const report_agent = @import("report_agent.zig");
@@ -170,7 +171,7 @@ fn connectInference(ctx: *zclig.Context, ws: *Workspace, selected: *rules.Set, a
     const settings = ws.settings orelse assert.panic("connecting --infer before zanity.toml was read; runCheck() reads it first", .{});
     const server: infer.Server = .{ .environ = environ, .url = settings.url, .model = settings.model, .api_key_env = settings.api_key_env };
     ws.inference = infer.Inference.initInference(std.heap.page_allocator, ws.io, ws.limits, server) catch |e| switch (e) {
-        error.MissingApiKey => return ctx.fail(.usage, try ws.text.format("--infer asks TypeSafe's API, which needs an API key in {s}.", .{server.keyVariable()}), try ws.text.format("Set {s}; or point [infer] url in zanity.toml at another System One server, such as a local Kev; or run without --infer.", .{server.keyVariable()})),
+        error.MissingApiKey => return ctx.fail(.usage, try ws.text.format("--infer asks {s}, which needs an API key in {s}.", .{ tai.Client.default_base_url, server.keyVariable() }), try ws.text.format("Set {s}; or point [infer] url in zanity.toml at another System One server, such as one on your own machine; or run without --infer.", .{server.keyVariable()})),
         error.StoreUnavailable => return ctx.fail(.io, try storeProblem(ws, check_paths.infer_store), "Check that the cache directory is writable, or set ZANITY_STORE to a file zanity can create."),
         else => return e,
     };
