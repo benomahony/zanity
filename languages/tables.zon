@@ -568,6 +568,7 @@
         .process_state_calls = .{ "os.setlocale", "math.randomseed", "lfs.chdir", "vim.fn.chdir", "vim.uv.chdir", "vim.loop.chdir", "vim.fn.setenv", "vim.uv.os_setenv", "vim.loop.os_setenv" },
         .filesystem_calls = .{ "io.open", "io.lines", "io.input", "io.output", "os.remove", "os.rename", "lfs.mkdir", "lfs.rmdir", "lfs.dir", "lfs.attributes", "lfs.touch", "vim.fn.readfile", "vim.fn.writefile", "vim.fn.delete", "vim.fn.mkdir", "vim.fn.rename", "vim.uv.fs_open", "vim.loop.fs_open", "vim.uv.fs_unlink", "vim.loop.fs_unlink", "vim.uv.fs_mkdir", "vim.loop.fs_mkdir" },
         .temp_roots = .{"vim.fn.tempname"},
+        .filesystem_path_second_calls = .{"vim.fn.writefile"},
         .unmanaged_temp_calls = .{ "os.tmpname", "io.tmpfile" },
         .network_calls = .{ "socket.connect", "socket.tcp", "socket.udp", "http.request", "https.request", "ngx.socket.tcp", "ngx.socket.udp", "ngx.location.capture", "curl.get", "curl.post", "curl.request" },
         .database_calls = .{ "sqlite3.open", "pgmoon.new", "mysql.new", "redis.new", "redis.connect", "luasql.sqlite3", "luasql.postgres", "luasql.mysql" },

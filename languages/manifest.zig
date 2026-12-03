@@ -74,6 +74,9 @@ pub const Tables = struct {
     /// Names a test's own temporary directory goes by, such as pytest's `tmp_path`; file system
     /// calls on a path that starts with one are isolated.
     temp_roots: []const []const u8 = &.{},
+    /// File system calls whose path is their second argument, such as Neovim's
+    /// `vim.fn.writefile(lines, path)`; the others take it first.
+    filesystem_path_second_calls: []const []const u8 = &.{},
     /// Calls that make a temporary file or directory the test framework doesn't clean up.
     unmanaged_temp_calls: []const []const u8 = &.{},
     /// Calls that read what someone types, so a test that makes them waits for a person.
