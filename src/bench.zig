@@ -168,6 +168,8 @@ fn printFindings(io: Io, these: *const FindingCounts, those: ?*const FindingCoun
     for (&order, 0..) |*slot, i| slot.* = @intCast(i);
     std.mem.sort(u16, &order, these, struct {
         fn moreFindings(counts: *const FindingCounts, a: u16, b: u16) bool {
+            if (a >= counts.by_rule.len) assert.panic("sorting rule position {d} of {d}; printFindings() sorts positions in rules.all", .{ a, counts.by_rule.len });
+            if (b >= counts.by_rule.len) assert.panic("sorting rule position {d} of {d}; printFindings() sorts positions in rules.all", .{ b, counts.by_rule.len });
             return counts.by_rule[a] > counts.by_rule[b];
         }
     }.moreFindings);
