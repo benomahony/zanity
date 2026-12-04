@@ -67,8 +67,7 @@ pub fn enterSignal(self: *File, node: ts.Node, id: captures.Id, found: []const c
         _ = try self.report(node, "swallowed-error", try self.say("This error handler does nothing, so the failure disappears silently.", .{}));
         return false;
     }
-    if (v.literal_string == id) try crypto.checkQuantumLiteral(self, node);
-    if (v.expression_path == id) try crypto.checkQuantumPath(self, node);
+    try crypto.checkQuantumCapture(self, node, id);
     if (v.decision_point == id) {
         if (!hasOuter(self, found, .assertion)) if (self.enclosingUnit()) |unit| {
             unit.decisions += 1;
