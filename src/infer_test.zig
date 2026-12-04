@@ -158,8 +158,8 @@ test "--infer asks every function after one fails, once the server has answered"
     var project = try InferRun.initInferRun(arena, io);
     defer project.tmp.cleanup();
     defer project.mock.child.kill(io);
-    try project.tmp.dir.writeFile(io, .{ .sub_path = "zanity.toml", .data = "[infer]\nconcurrency = 1\n" });
-    try project.tmp.dir.writeFile(io, .{ .sub_path = "mixed.py", .data = "def before_refusal():\n    return 1\n\n\ndef refused():\n    # mock: unauthorized\n    return 2\n\n\ndef after_refusal():\n    return 3\n" });
+    try project.tmp.dir.writeFile(io, .{ .sub_path = "zanity.toml", .data = "[infer]\nconcurrency = 2\n" });
+    try project.tmp.dir.writeFile(io, .{ .sub_path = "mixed.py", .data = "def before_refusal():\n    return 1\n\n\ndef refused():\n    # mock: unauthorized once 3 requests have arrived\n    return 2\n\n\ndef after_refusal():\n    return 3\n" });
     const run = try project.checkInferring(arena, io);
     try std.testing.expectEqual(std.process.Child.Term{ .exited = 74 }, run.term);
     const requests = try project.tmp.dir.readFileAlloc(io, "requests.log", arena, .unlimited);
