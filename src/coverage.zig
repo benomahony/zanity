@@ -119,7 +119,7 @@ pub fn main(init: std.process.Init) !void {
     }
     var buffer: [4096]u8 = undefined;
     var out: std.Io.File.Writer = .initStreaming(.stdout(), init.io, &buffer);
-    if (!std.mem.startsWith(u8, coverage.text, header)) assert.panic("the coverage file came out without its header; buildCoverage() writes the header first", .{});
+    if (!std.mem.startsWith(u8, coverage.text, header)) assert.panic("the coverage file starts {s}, not the header {s}; buildCoverage() writes the header first", .{ coverage.text[0..@min(coverage.text.len, header.len)], header });
     try out.interface.writeAll(coverage.text);
     try out.interface.flush();
     if (out.interface.end != 0) assert.panic("flushing the coverage file left {d} bytes unwritten; check that stdout is writable", .{out.interface.end});
