@@ -41,13 +41,21 @@ NEVER = threading.Event()
 REQUESTS = [0]
 
 
-def hangs() -> bool:
-    """Counts this request and says whether it is the one the test's MOCK_TYPESAFE_HANG file names.
-    The file is absent unless a test writes it, so every other test is answered as before."""
+def count_request() -> int:
+    """Numbers this request from 1, in the order the mock received it, so a test can name a request
+    to hold back."""
     assert REQUESTS[0] >= 0, f"{REQUESTS[0]} requests counted; the counter starts at 0 and only goes up"
     with LOG_LOCK:
         REQUESTS[0] += 1
         number = REQUESTS[0]
+    assert number > 0, f"numbered a request {number}; requests are numbered from 1"
+    return number
+
+
+def hangs(number: int) -> bool:
+    """Whether request `number` is the one the test's MOCK_TYPESAFE_HANG file names. The file is
+    absent unless a test writes it, so every other test is answered as before."""
+    assert number > 0, f"asked whether request {number} hangs; count_request() numbers them from 1"
     path = os.environ.get("MOCK_TYPESAFE_HANG")
     if not path or not os.path.exists(path):
         return False
@@ -198,7 +206,7 @@ class Handler(BaseHTTPRequestHandler):
                 judged = set(re.findall(r"judge: ([a-z-]+)", source))
                 answers = {name: {"type": "noul", "noul": YES_PROBABILITY if name in judged else NO_PROBABILITY} for name in questions}
                 record_request(source, questions, model, self.headers.get("Authorization", ""))
-                if hangs():
+                if hangs(count_request()):
                     NEVER.wait()
                 status, payload = 200, {"model": model, "answers": answers, "usage": {"input_tokens": MOCK_TOKENS_PER_REQUEST, "output_tokens": MOCK_TOKENS_PER_REQUEST}}
                 if "mock: too-large" in source:

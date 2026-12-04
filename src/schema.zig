@@ -23,7 +23,8 @@ pub fn main(init: std.process.Init) !void {
     if (out.interface.end != 0) assert.panic("flushing the schema left {d} bytes unwritten; check that stdout is writable", .{out.interface.end});
 }
 
-/// Writes the whole schema.
+/// Writes the JSON schema of zanity.toml: rules and exclude, every settings table, then the
+/// shared definitions, so an editor can check the file as it is typed.
 pub fn renderSchema(w: *std.Io.Writer) !void {
     if (rules.all.len == 0) assert.panic("rules.all is empty, so the schema would accept no rule names; add the rules back to src/rules.zig", .{});
     if (!(infer.default_threshold > 0 and infer.default_threshold <= 1)) assert.panic("infer.default_threshold is {d}, outside the (0, 1] the schema allows; set it between 0 and 1 in src/infer.zig", .{infer.default_threshold});
@@ -80,12 +81,12 @@ pub fn renderSchema(w: *std.Io.Writer) !void {
         \\    }},
         \\
     , .{ url, config.max_excludes });
-    try renderInferAndPaths(w);
+    try renderSettingsTables(w);
     try renderDefinitions(w);
 }
 
-/// The [infer] table and the [paths."<pattern>"] tables.
-fn renderInferAndPaths(w: *std.Io.Writer) !void {
+/// The [infer], [semantic], [questions], [paths."<pattern>"] and [vocabulary] tables.
+fn renderSettingsTables(w: *std.Io.Writer) !void {
     if (config.max_path_sections == 0) assert.panic("config.max_path_sections is 0, so no [paths] table could be written; raise it in src/config.zig", .{});
     try renderInfer(w);
     try renderSemantic(w);
@@ -112,7 +113,7 @@ fn renderInferAndPaths(w: *std.Io.Writer) !void {
         \\
     , .{config.max_path_sections});
     try renderVocabulary(w);
-    if (w.end == 0) assert.panic("rendered the [infer] and [paths] tables into an empty writer; renderInfer() and the [paths] text must write", .{});
+    if (w.end == 0) assert.panic("rendered the settings tables into an empty writer; renderInfer() and the [paths] text must write", .{});
 }
 
 /// The [infer] table: which System One server --infer asks, and how hard.

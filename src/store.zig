@@ -143,7 +143,7 @@ pub const Store = struct {
         try sqlite.initializeSqliteHeap(&sqlite.process_heap, gpa, io, heap_bytes);
         const path = try initPath(gpa, io, operator_environ);
         errdefer gpa.free(path);
-        const db = try openLocalCache(path);
+        const db = try openMigratedCache(path);
         errdefer _ = sqlite.sqlite3_close_v2(db);
         const opened = try prepareStoreStatements(path, db);
         if (opened.db != db) assert.panic("prepared local-cache connection 0x{x}, expected opened database 0x{x}; prepareStoreStatements() must retain initStore()'s connection", .{ @intFromPtr(opened.db), @intFromPtr(db) });
@@ -268,8 +268,9 @@ pub const Store = struct {
         };
     }
 
-    /// Keeps a row for this run.
-    pub fn keepRun(self: *const Store, r: RunTotals) !void {
+    /// Records one run's totals: the units it had questions about, how many it asked, how many
+    /// the store answered, and the tokens spent.
+    pub fn recordRunTotals(self: *const Store, r: RunTotals) !void {
         if (r.asked + r.cached != r.units) assert.panic("a run with {d} units, {d} asked and {d} answered from the store; each unit is either asked or fully cached", .{ r.units, r.asked, r.cached });
         if (r.path.len == 0) assert.panic("recording a run with no path; pass the directory zanity ran in", .{});
         defer _ = sqlite.sqlite3_reset(self.run);
@@ -369,8 +370,9 @@ fn appendAnswerRollbackFailure(status: c_int) void {
     sqlite.failure_len = output.end;
 }
 
-/// Opens only the chosen local cache; every unsuccessful opening releases its connection.
-fn openLocalCache(path: [:0]const u8) !*sqlite.sqlite3 {
+/// Opens the chosen local cache, creating it if missing, and migrates it to the current schema;
+/// every unsuccessful opening releases its connection.
+fn openMigratedCache(path: [:0]const u8) !*sqlite.sqlite3 {
     if (path.len == 0) assert.panic("opening an empty local cache path; initPath() must reject empty operator overrides", .{});
     var handle: ?*sqlite.sqlite3 = null;
     if (sqlite.sqlite3_open_v2(path.ptr, &handle, sqlite.open_readwrite | sqlite.open_create, null) != sqlite.ok) {
@@ -387,7 +389,7 @@ fn openLocalCache(path: [:0]const u8) !*sqlite.sqlite3 {
     };
     if (sqlite.sqlite3_exec(db, store_sql.schema, null, null, null) != sqlite.ok) return sqlite.captureDatabaseFailure(db);
     if (version < store_sql.schema_version) if (sqlite.sqlite3_exec(db, std.fmt.comptimePrint("PRAGMA user_version = {d};", .{store_sql.schema_version}), null, null, null) != sqlite.ok) return sqlite.captureDatabaseFailure(db);
-    if (db != handle.?) assert.panic("opened local-cache connection 0x{x}, expected SQLite's handle 0x{x}; openLocalCache() must return that handle", .{ @intFromPtr(db), @intFromPtr(handle.?) });
+    if (db != handle.?) assert.panic("opened local-cache connection 0x{x}, expected SQLite's handle 0x{x}; openMigratedCache() must return that handle", .{ @intFromPtr(db), @intFromPtr(handle.?) });
     return db;
 }
 

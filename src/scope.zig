@@ -156,7 +156,8 @@ fn blockTop(self: *File, block: ts.Node) ?BlockTop {
 /// A line of the source: its first byte, and the newline that ends it.
 pub const Line = struct { start: u32, end: u32 };
 
-/// The line `node` is on, when it is on one line with nothing else on it but whitespace.
+/// The bounds of the line `node` is on, or null when `node` spans lines or shares its line with
+/// anything but whitespace, so the caller can move or delete that line whole.
 pub fn lineAlone(self: *File, node: ts.Node) ?Line {
     const start = ts.ts_node_start_byte(node);
     const end = ts.ts_node_end_byte(node);
@@ -288,7 +289,8 @@ fn shadowed(self: *File, scope_id: captures.Id, after: u32, reference: ts.Node) 
     return false;
 }
 
-/// The innermost block strictly inside `home` that holds every use.
+/// The innermost block strictly inside `home` that holds every use, or null when only `home`
+/// holds them all, so the declaration already sits in the narrowest block it can.
 fn innermostBlock(self: *File, ids: Ids, uses: Uses, home: ts.Node) !?ts.Node {
     const first = uses.first orelse return null;
     const start = ts.ts_node_start_byte(first);

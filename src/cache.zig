@@ -164,7 +164,7 @@ pub const Replay = struct {
 
 /// Fills a worker's facts and diagnostics from a cached file exactly as checking it would, so
 /// Batch.commit adds it to the run as it adds a freshly checked one.
-pub fn replay(run: Replay) (ReplayError || error{ OutOfMemory, LimitExceeded })!void {
+pub fn fillFromCache(run: Replay) (ReplayError || error{ OutOfMemory, LimitExceeded })!void {
     if (run.payload.len == 0 or run.scratch.len == 0) assert.panic("replaying a cache row without its JSON or parsing memory; split memory.Limits.analysis_bytes between both", .{});
     if (run.path.len == 0 or run.language.len == 0) assert.panic("replaying a cache row without a path or language; Batch passes both from the collected file", .{});
     var fixed = std.heap.FixedBufferAllocator.init(run.scratch);

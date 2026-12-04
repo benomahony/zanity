@@ -172,7 +172,7 @@ pub fn checkUnusedParameters(self: *File, ctx: Context, name: []const u8) !void 
     const signature = self.s.signature.items();
     if (ctx.parameter_start + ctx.parameter_count > signature.len) assert.panic("{s}: '{s}' owns parameters {d}..{d}, but only {d} are recorded; parameter() must add each parameter to the signature as it counts it", .{ self.work.facts.path, name, ctx.parameter_start, ctx.parameter_start + ctx.parameter_count, signature.len });
     for (signature[ctx.parameter_start..][0..ctx.parameter_count]) |parameter| {
-        if (!checkable(self, ctx, parameter.name, .{ .header_start = header_start, .field = field })) continue;
+        if (!callerMustPass(self, ctx, parameter.name, .{ .header_start = header_start, .field = field })) continue;
         if (referenced(self, ctx, parameter.name, reference)) continue;
         try reportUnused(self, ctx, parameter.name, name);
     }
@@ -183,7 +183,7 @@ const Header = struct { header_start: u32, field: ?captures.Id };
 
 /// Whether `parameter` is one of the function's own parameters that a caller must pass a value
 /// for: declared in its header, not a field, `self`, `this` or a name starting `_`.
-fn checkable(self: *File, ctx: Context, parameter: ts.Node, header: Header) bool {
+fn callerMustPass(self: *File, ctx: Context, parameter: ts.Node, header: Header) bool {
     const at = ts.ts_node_start_byte(parameter);
     if (at < header.header_start or at >= ctx.body_start or self.index.marks(parameter, header.field)) return false;
     if (!declaredBy(self, ctx.node, parameter)) return false;

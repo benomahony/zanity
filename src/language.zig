@@ -63,7 +63,8 @@ pub fn indexOf(adapter: *const Adapter) usize {
     return index;
 }
 
-/// The language named `name`, as facts record it.
+/// The adapter whose name is `name`, or null when no compiled-in language has it. Facts record a
+/// file's language by name, so this finds the adapter that checked it.
 pub fn named(name: []const u8) ?*const Adapter {
     if (name.len == 0) assert.panic("looked up a language by an empty name; facts record each file's language before its definitions", .{});
     for (adapters.all) |*adapter| if (std.mem.eql(u8, adapter.name, name)) return adapter;

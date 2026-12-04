@@ -181,10 +181,10 @@ class Session:
                 self.send({"id": message["id"], "result": None})
         raise TimeoutError(f"no answer within {DEADLINE} s; inspect the server trace or increase DEADLINE")
 
-    def drain(self, quiet: float) -> int:
+    def read_until_quiet(self, quiet: float) -> int:
         """Read whatever the server sends until it has been quiet for `quiet` seconds, so a
         message it queued earlier isn't taken for the answer to what comes next."""
-        assert quiet > 0, f"drain needs a positive quiet spell, not {quiet}"
+        assert quiet > 0, f"read_until_quiet needs a positive quiet spell, not {quiet}"
         assert self.proc.stdout, "the server's stdout is a pipe"
         drained = 0
         deadline = time.perf_counter() + DEADLINE
@@ -229,7 +229,7 @@ def lsp_once(command: list[str], workspace: Path, env: dict[str, str] | None) ->
             session.notify("textDocument/didOpen", {"textDocument": {"uri": uri, "languageId": "python", "version": 1, "text": text}})
             first = session.wait(diagnostics_for(uri))["params"]["diagnostics"]
             opened = time.perf_counter() - session.started
-            session.drain(1.0)
+            session.read_until_quiet(1.0)
             memory = resident(proc.pid)
             saved = time.perf_counter()
             path.write_text(text + "\n")

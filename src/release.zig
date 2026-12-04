@@ -255,7 +255,7 @@ fn setting(workflow: *Workflow, job: *Job, at: SourceLine) !void {
         if (job.condition_block) return openBlock(workflow, indent, true);
         job.condition = value;
     } else if (std.mem.startsWith(u8, content, "uses:")) {
-        calling(workflow, job, at, std.mem.trim(u8, value, "\"'"));
+        recordCalledWorkflow(workflow, job, at, std.mem.trim(u8, value, "\"'"));
     } else if (std.mem.startsWith(u8, content, "environment:")) {
         if (value.len == 0) workflow.environment_indent = indent else environment(job, at, value);
     }
@@ -273,7 +273,7 @@ fn environment(job: *Job, at: SourceLine, value: []const u8) void {
 /// Records what job `job` gets from the reusable workflow its `uses:` names: whether it runs the
 /// checks, by what its jobs do when it is one of the project's own and by its name when it is not,
 /// and the release or deploy it makes ungated when it only runs when called.
-fn calling(workflow: *Workflow, job: *Job, at: SourceLine, uses: []const u8) void {
+fn recordCalledWorkflow(workflow: *Workflow, job: *Job, at: SourceLine, uses: []const u8) void {
     if (workflow.current() != job) assert.panic("reading the uses: of job '{s}', which is not the job being parsed", .{job.id});
     if (at.indent == 0) assert.panic("job '{s}' calls '{s}' from indent 0", .{ job.id, uses });
     const callee = workflow.calls.find(uses) orelse {

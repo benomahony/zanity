@@ -367,7 +367,7 @@ pub const Inference = struct {
         const s = self.stats;
         if (s.asked > s.functions) assert.panic("--infer asked about {d} of {d} functions; askAll() must count only queued functions as asked", .{ s.asked, s.functions });
         if (s.asked == 0 and input + output > 0) assert.panic("{d} tokens used with no function asked about; ask() must record usage only for a request it made", .{input + output});
-        try self.store.keepRun(.{ .path = buffer[0..length], .units = s.functions, .asked = s.asked, .cached = s.functions - s.asked, .input_tokens = input, .output_tokens = output });
+        try self.store.recordRunTotals(.{ .path = buffer[0..length], .units = s.functions, .asked = s.asked, .cached = s.functions - s.asked, .input_tokens = input, .output_tokens = output });
     }
 
     /// The language and source identify a function; the model is kept alongside.
