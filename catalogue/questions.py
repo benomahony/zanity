@@ -62,9 +62,9 @@ def check_languages(questions: list[dict]) -> None:
         for language, block in blocks.items():
             if not q.get("languages") or language in q["languages"]:
                 continue
-            listed = re.search(r"\.not_applicable = \.\{([^}]*)\}", block)
-            names = re.findall(r'"([^"]+)"', listed.group(1)) if listed else []
-            assert q["id"].lower() in names, f"{q['id']} is only for {q['languages']}; add \"{q['id'].lower()}\" to {language}'s not_applicable in languages/manifest.zon"
+            listed = re.search(r"\.not_applicable = \.\{\n(.*?)\n        \},", block, re.S)
+            names = re.findall(r'\.rule = "([^"]+)"', listed.group(1)) if listed else []
+            assert q["id"].lower() in names, f"{q['id']} is only for {q['languages']}; add \"{q['id'].lower()}\" with a reason to {language}'s not_applicable in languages/manifest.zon"
 
 
 def render(questions: list[dict]) -> str:
