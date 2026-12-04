@@ -76,6 +76,10 @@ disable = ["filesystem-in-test"]
 [paths."src/test_parity.zig"]
 disable = ["filesystem-in-test"]
 
+# The language parity tests read the golden fixtures and the untested list they verify.
+[paths."src/language_parity_test.zig"]
+disable = ["filesystem-in-test"]
+
 # The algorithm names quantum-vulnerable-crypto looks for are written here as strings, which is
 # how the rule knows them, not a use of the algorithms.
 [paths."src/crypto.zig"]
