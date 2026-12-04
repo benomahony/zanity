@@ -48,6 +48,10 @@ pub fn checkConstantAeadNonce(self: *File, ctx: Context, name: []const u8) !void
         for (ctx.arguments) |argument| if (argument) |node| {
             if (fixedNonceOption(node.text(self.source))) nonce = node;
         };
+    } else if (self.calleeIn(ctx, name, self.tables.aead_nonce_first_calls) != null) {
+        if (ctx.arguments[0]) |argument| {
+            if (fixedByteValue(self, argument)) nonce = argument;
+        }
     }
     const fixed = nonce orelse return;
     _ = try self.report(fixed, "constant-aead-nonce", try self.say("This authenticated-encryption nonce is fixed in source, so reuse under the same key breaks confidentiality or authenticity: '{s}'.", .{header(fixed.text(self.source))}));
@@ -292,13 +296,17 @@ fn quotedByteConversion(value: []const u8) bool {
     return (quote == '"' or quote == '\'') and inner[inner.len - 1] == quote;
 }
 
+/// A byte array written out in the source: Go's `[]byte{0, 1}`, a bracketed list such as
+/// `[0x00, 0x01]`, or Rust's `[0u8; 12]` and `&[0u8; 12]`, whose reference, `u8` suffix and
+/// `; length` repetition still describe a constant.
 fn fixedNumericByteArray(value: []const u8) bool {
-    const braces = std.mem.startsWith(u8, value, "[]byte{") and std.mem.endsWith(u8, value, "}");
-    const brackets = std.mem.startsWith(u8, value, "[") and std.mem.endsWith(u8, value, "]");
+    const array = std.mem.trimStart(u8, value, "&");
+    const braces = std.mem.startsWith(u8, array, "[]byte{") and std.mem.endsWith(u8, array, "}");
+    const brackets = std.mem.startsWith(u8, array, "[") and std.mem.endsWith(u8, array, "]");
     if (!braces and !brackets) return false;
     const start: usize = if (braces) "[]byte{".len else 1;
-    if (start >= value.len) assert.panic("fixed byte elements start at {d} in a {d}-byte value", .{ start, value.len });
-    if (value[value.len - 1] != '}' and value[value.len - 1] != ']') assert.panic("fixed byte array ends with '{c}' after a closing delimiter was matched in its {d} bytes", .{ value[value.len - 1], value.len });
-    for (value[start .. value.len - 1]) |c| if (!std.ascii.isHex(c) and std.mem.indexOfScalar(u8, " \t\r\n,xX", c) == null) return false;
-    return value.len > start + 1;
+    if (start >= array.len) assert.panic("fixed byte elements start at {d} in a {d}-byte value", .{ start, array.len });
+    if (array[array.len - 1] != '}' and array[array.len - 1] != ']') assert.panic("fixed byte array ends with '{c}' after a closing delimiter was matched in its {d} bytes", .{ array[array.len - 1], array.len });
+    for (array[start .. array.len - 1]) |c| if (!std.ascii.isHex(c) and std.mem.indexOfScalar(u8, " \t\r\n,xXu;_", c) == null) return false;
+    return array.len > start + 1;
 }
