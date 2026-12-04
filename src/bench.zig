@@ -105,13 +105,13 @@ pub fn main(init: std.process.Init) !void {
     const these = try countFindings(arena, io, here) orelse return error.ZanityFailed;
     const c = compared orelse {
         try printMemory(io, this, null);
-        return printFindings(io, &these, null);
+        return printFindings(io, &these, null, false);
     };
     const there: Target = .{ .zanity = c.zanity, .dir = corpus.dir, .environ = init.environ_map, .rules = selection, .store = try std.fmt.allocPrint(arena, "{s}.bench.db", .{c.zanity}) };
     try init.environ_map.put("ZANITY_STORE", there.store);
     try printMemory(io, this, .{ .label = c.label, .runs = try measureZanity(io, there) });
     const those = try countFindings(arena, io, there);
-    try printFindings(io, &these, if (those) |*t| t else null);
+    try printFindings(io, &these, if (those) |*t| t else null, true);
 }
 
 /// How many findings each rule made in one full check, by the rule's position in rules.all. A
@@ -158,7 +158,7 @@ fn fieldText(line: []const u8, key: []const u8, end: u8) ?[]const u8 {
 
 /// Every rule that fired, most findings first, beside the compared commit's count when there is
 /// one. A rule whose count changed is what a change did to what zanity says, not just how fast.
-fn printFindings(io: Io, these: *const FindingCounts, those: ?*const FindingCounts) !void {
+fn printFindings(io: Io, these: *const FindingCounts, those: ?*const FindingCounts, compared: bool) !void {
     var sum: usize = these.unknown;
     for (these.by_rule) |n| sum += n;
     if (sum > these.total) assert.panic("{d} findings counted by rule out of {d} read; each finding line adds to one count", .{ sum, these.total });
@@ -175,7 +175,8 @@ fn printFindings(io: Io, these: *const FindingCounts, those: ?*const FindingCoun
     var buffer: [4096]u8 = undefined;
     var writer: Io.File.Writer = .initStreaming(.stdout(), io, &buffer);
     const out = &writer.interface;
-    try out.print("\nfindings   {d} from one untimed run of zanity check --plain\n", .{these.total});
+    try out.print("\nfindings   {d} from one untimed run of zanity check --statistics\n", .{these.total});
+    if (compared and those == null) try out.writeAll("the compared commit has no --statistics, so its counts are unknown\n");
     if (those != null) try out.print("{s:<32} {s:>9} {s:>9} {s:>9}\n", .{ "", "current", "compared", "change" });
     for (order) |i| {
         const now = these.by_rule[i];
