@@ -689,7 +689,7 @@ No Zig code changes. Add:
 3. an entry in `languages/manifest.zon` and, for a new ecosystem, in `languages/tables.zon`;
 4. golden cases under `tests/golden/`.
 
-`zig build test` then lists every capture the language still needs for each rule. Supply it, or list the rule with a reason: under `not_applicable` when the language lacks the construct or its compiler already rejects the mistake, as Go has no `finally`, and under `unsupported` when the rule applies but zanity can't check it yet. `unsupported` is each language's backlog.
+`zig build test` then lists every capture the language still needs for each rule. Supply it, or list the rule with a reason: under `not_applicable` when the language lacks the construct or its compiler already rejects the mistake, as Go has no `finally`, and under `unsupported` when the rule applies but zanity can't check it yet. `unsupported` is each language's backlog. Every rule a language runs needs a golden case in that language too. `zig build coverage` writes the ones that have none to `tests/golden/untested.txt`, and refuses to add one to a language the file already has: only a new language arrives with gaps.
 
 ### The config schema
 
