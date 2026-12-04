@@ -4,7 +4,9 @@
 //! on one core, so a slowdown shows whether the checks or the scheduling lost the time. zanity
 //! runs end to end twice: cold, with its store deleted before every run, and warm, reusing it,
 //! and each run reports its peak memory. `--compare=REF` builds zanity at that commit and runs it
-//! the same way, so the report shows what a change did to its time and memory.
+//! the same way, so the report shows what a change did to its time and memory. One more run,
+//! untimed, asks `zanity check --statistics` how many findings each rule made, so the report also
+//! shows how much each rule says about real code, and, with `--compare`, what a change did to that.
 
 const std = @import("std");
 const analysis = @import("analysis.zig");
@@ -100,10 +102,101 @@ pub fn main(init: std.process.Init) !void {
     const this = try measureZanity(io, here);
     if (corpus.paths.len == 0) assert.panic("timed a corpus of no files; Corpus.read() rejects an empty corpus", .{});
     try printTimings(io, &corpus, .{ .read = read, .parse = parse, .check = checked, .oversized = oversized, .cold = this.cold.ns, .warm = this.warm.ns, .cores = try std.Thread.getCpuCount(), .rules = selection });
-    const c = compared orelse return printMemory(io, this, null);
+    const these = try countFindings(arena, io, here) orelse return error.ZanityFailed;
+    const c = compared orelse {
+        try printMemory(io, this, null);
+        return printFindings(io, &these, null, false);
+    };
     const there: Target = .{ .zanity = c.zanity, .dir = corpus.dir, .environ = init.environ_map, .rules = selection, .store = try std.fmt.allocPrint(arena, "{s}.bench.db", .{c.zanity}) };
     try init.environ_map.put("ZANITY_STORE", there.store);
     try printMemory(io, this, .{ .label = c.label, .runs = try measureZanity(io, there) });
+    const those = try countFindings(arena, io, there);
+    try printFindings(io, &these, if (those) |*t| t else null, true);
+}
+
+/// How many findings each rule made in one full check, by the rule's position in rules.all. A
+/// compared commit may have rules this build doesn't know, and those are counted together.
+const FindingCounts = struct {
+    by_rule: [rules.all.len]usize = @splat(0),
+    unknown: usize = 0,
+    total: usize = 0,
+};
+
+/// Runs one more full check, untimed, with --statistics --plain, and reads its line per rule. A
+/// zanity from before --statistics refuses it as a usage error, so its counts are unknown.
+fn countFindings(arena: Allocator, io: Io, target: Target) !?FindingCounts {
+    if (!std.fs.path.isAbsolute(target.zanity)) assert.panic("counting findings with zanity at '{s}', a relative path; resolve it before changing directory", .{target.zanity});
+    if (target.dir.len == 0) assert.panic("counting findings in an empty corpus path; Corpus.initCorpus() rejects one", .{});
+    const result = try std.process.run(arena, io, .{
+        .argv = &.{ target.zanity, "check", "--quiet", "--no-color", "--statistics", "--plain", "--rules", target.rules, "." },
+        .cwd = .{ .path = target.dir },
+        .environ_map = target.environ,
+    });
+    switch (result.term) {
+        .exited => |code| if (code == 2) return null else if (code > 1) return error.ZanityFailed,
+        else => return error.ZanityFailed,
+    }
+    var counts: FindingCounts = .{};
+    var lines = std.mem.splitScalar(u8, result.stdout, '\n');
+    while (lines.next()) |line| {
+        const name = fieldText(line, "rule=\"", '"') orelse continue;
+        const findings = std.fmt.parseInt(usize, fieldText(line, "\tfindings=", '\t') orelse continue, 10) catch continue;
+        counts.total += findings;
+        if (name.len == 0) continue;
+        if (rules.ruleIndex(name)) |i| counts.by_rule[i] = findings else counts.unknown += findings;
+    }
+    return counts;
+}
+
+/// The text after `key` in a --statistics --plain line, up to `end` or the end of the line.
+fn fieldText(line: []const u8, key: []const u8, end: u8) ?[]const u8 {
+    if (key.len == 0) assert.panic("looking for a field with no key in '{s}'; name the key and its = sign", .{line});
+    if (key[key.len - 1] != '=' and key[key.len - 1] != '"') assert.panic("the key '{s}' doesn't end in = or an opening quote, so its value would start inside the key", .{key});
+    if (end == '=') assert.panic("a field ending at '=' would stop at the next key's sign; end it at a tab or a closing quote", .{});
+    const start = (std.mem.indexOf(u8, line, key) orelse return null) + key.len;
+    return line[start .. std.mem.indexOfScalarPos(u8, line, start, end) orelse line.len];
+}
+
+/// Every rule that fired, most findings first, beside the compared commit's count when there is
+/// one. A rule whose count changed is what a change did to what zanity says, not just how fast.
+fn printFindings(io: Io, these: *const FindingCounts, those: ?*const FindingCounts, compared: bool) !void {
+    var sum: usize = these.unknown;
+    for (these.by_rule) |n| sum += n;
+    if (sum > these.total) assert.panic("{d} findings counted by rule out of {d} read; each finding line adds to one count", .{ sum, these.total });
+    if (those) |t| if (t.unknown > t.total) assert.panic("{d} findings from unknown rules out of {d}; each is one finding line", .{ t.unknown, t.total });
+    var order: [rules.all.len]u16 = undefined;
+    for (&order, 0..) |*slot, i| slot.* = @intCast(i);
+    std.mem.sort(u16, &order, these, struct {
+        fn moreFindings(counts: *const FindingCounts, a: u16, b: u16) bool {
+            if (a >= counts.by_rule.len) assert.panic("sorting rule position {d} of {d}; printFindings() sorts positions in rules.all", .{ a, counts.by_rule.len });
+            if (b >= counts.by_rule.len) assert.panic("sorting rule position {d} of {d}; printFindings() sorts positions in rules.all", .{ b, counts.by_rule.len });
+            return counts.by_rule[a] > counts.by_rule[b];
+        }
+    }.moreFindings);
+    var buffer: [4096]u8 = undefined;
+    var writer: Io.File.Writer = .initStreaming(.stdout(), io, &buffer);
+    const out = &writer.interface;
+    try out.print("\nfindings   {d} from one untimed run of zanity check --statistics\n", .{these.total});
+    if (compared and those == null) try out.writeAll("the compared commit has no --statistics, so its counts are unknown\n");
+    if (those != null) try out.print("{s:<32} {s:>9} {s:>9} {s:>9}\n", .{ "", "current", "compared", "change" });
+    for (order) |i| {
+        const now = these.by_rule[i];
+        const before = if (those) |t| t.by_rule[i] else 0;
+        if (now == 0 and before == 0) continue;
+        const name = rules.all[i].name;
+        if (those == null) {
+            try out.print("{s:<32} {d:>9}\n", .{ name, now });
+            continue;
+        }
+        const change = @as(i64, @intCast(now)) - @as(i64, @intCast(before));
+        if (change == 0) {
+            try out.print("{s:<32} {d:>9} {d:>9}\n", .{ name, now, before });
+            continue;
+        }
+        try out.print("{s:<32} {d:>9} {d:>9} {d:>9}\n", .{ name, now, before, change });
+    }
+    if (those) |t| if (t.unknown > 0) try out.print("{s:<32} {s:>9} {d:>9}\n", .{ "(rules only the compared has)", "", t.unknown });
+    try out.flush();
 }
 
 const Timings = struct { read: u64, parse: u64, check: u64, oversized: usize, cold: u64, warm: u64, cores: usize, rules: []const u8 };
