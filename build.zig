@@ -29,14 +29,7 @@ pub fn build(b: *std.Build) void {
     const write_schema = b.addUpdateSourceFiles();
     write_schema.addCopyFileToSource(b.addRunArtifact(schema).captureStdOut(.{}), "zanity.schema.json");
     b.step("schema", "Write zanity.schema.json, the schema editors check zanity.toml against").dependOn(&write_schema.step);
-    // `zig build coverage` writes tests/golden/untested.txt from the rules, the manifest and the golden cases.
-    const coverage = b.addExecutable(.{ .name = "coverage", .root_module = module(b, "src/coverage.zig", b.graph.host, .Debug) });
-    const run_coverage = b.addRunArtifact(coverage);
-    run_coverage.setCwd(b.path("."));
-    run_coverage.has_side_effects = true;
-    const write_coverage = b.addUpdateSourceFiles();
-    write_coverage.addCopyFileToSource(run_coverage.captureStdOut(.{}), "tests/golden/untested.txt");
-    b.step("coverage", "Write tests/golden/untested.txt, the rules each language runs with no golden case yet").dependOn(&write_coverage.step);
+    addCoverage(b);
 
     const run = b.addRunArtifact(exe);
     run.step.dependOn(b.getInstallStep());
@@ -104,6 +97,19 @@ const release_targets = [_]struct { name: []const u8, query: std.Target.Query }{
 /// zig-out/release as zanity-<os>-<arch>. The names carry no version, so the latest release always
 /// has the same download URLs. ReleaseSafe keeps bounds and overflow checks, so a bug stops with a
 /// message instead of silently checking the wrong thing.
+/// `zig build coverage` regenerates tests/golden/untested.txt. It runs from the repo root because
+/// it reads the manifest and the golden cases from there, and it always reruns because those
+/// inputs are files the build graph does not track.
+fn addCoverage(b: *std.Build) void {
+    const coverage = b.addExecutable(.{ .name = "coverage", .root_module = module(b, "src/coverage.zig", b.graph.host, .Debug) });
+    const run_coverage = b.addRunArtifact(coverage);
+    run_coverage.setCwd(b.path("."));
+    run_coverage.has_side_effects = true;
+    const write_coverage = b.addUpdateSourceFiles();
+    write_coverage.addCopyFileToSource(run_coverage.captureStdOut(.{}), "tests/golden/untested.txt");
+    b.step("coverage", "Write tests/golden/untested.txt, the rules each language runs with no golden case yet").dependOn(&write_coverage.step);
+}
+
 fn addRelease(b: *std.Build, build_info: *std.Build.Step.Options) void {
     const only = b.option([]const u8, "platform", "Build only this release platform, such as linux-x86_64; the release workflow builds each on its own runner");
     const release = b.step("release", "Build every released platform into zig-out/release");
