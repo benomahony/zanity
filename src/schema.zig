@@ -119,6 +119,7 @@ fn renderSettingsTables(w: *std.Io.Writer) !void {
 /// The JSON schema of the [infer] table, which System One server --infer asks and how hard, for
 /// editors that check zanity.toml. init.zig writes the same settings as commented TOML.
 fn renderInferSchema(w: *std.Io.Writer) !void {
+    const n = infer.infer_setting_notes;
     if (config.max_concurrency < infer.default_concurrency) assert.panic("the default concurrency {d} is above the most config allows, {d}; lower infer.default_concurrency or raise config.max_concurrency", .{ infer.default_concurrency, config.max_concurrency });
     if (!(infer.default_threshold > 0 and infer.default_threshold <= 1)) assert.panic("infer.default_threshold is {d}, outside the (0, 1] the schema allows; set it between 0 and 1 in src/infer.zig", .{infer.default_threshold});
     try w.print(
@@ -128,36 +129,36 @@ fn renderInferSchema(w: *std.Io.Writer) !void {
         \\      "additionalProperties": false,
         \\      "properties": {{
         \\        "enabled": {{
-        \\          "description": "Whether every check asks the model, as if run with --infer.",
+        \\          "description": "{s}",
         \\          "type": "boolean",
         \\          "default": false
         \\        }},
         \\        "url": {{
-        \\          "description": "The System One server to ask, such as a local Kev. Defaults to TYPESAFE_BASE_URL, then TypeSafe's API.",
+        \\          "description": "{s}",
         \\          "type": "string",
         \\          "pattern": "^https?://",
         \\          "examples": ["http://127.0.0.1:8009"]
         \\        }},
         \\        "model": {{
-        \\          "description": "The model to ask. Defaults to TYPESAFE_DEFAULT_MODEL, then jev-latest.",
+        \\          "description": "{s}",
         \\          "type": "string",
         \\          "minLength": 1,
         \\          "examples": ["kev-latest"]
         \\        }},
         \\        "api_key_env": {{
-        \\          "description": "The environment variable holding the API key, which only TypeSafe's API requires. Defaults to TYPESAFE_API_KEY.",
+        \\          "description": "{s}",
         \\          "type": "string",
         \\          "minLength": 1
         \\        }},
         \\        "concurrency": {{
-        \\          "description": "Requests sent to the model at once.",
+        \\          "description": "{s}",
         \\          "type": "integer",
         \\          "minimum": 1,
         \\          "maximum": {d},
         \\          "default": {d}
         \\        }},
         \\        "threshold": {{
-        \\          "description": "How sure the model must be for a judgement to become a finding: 0.9 reports only what it is at least 90% sure of, and a lower value reports more.",
+        \\          "description": "{s}",
         \\          "type": "number",
         \\          "exclusiveMinimum": 0,
         \\          "maximum": 1,
@@ -165,7 +166,7 @@ fn renderInferSchema(w: *std.Io.Writer) !void {
         \\        }}
         \\      }}
         \\    }},
-    , .{ config.max_concurrency, infer.default_concurrency, infer.default_threshold });
+    , .{ n.enabled, n.url, n.model, n.api_key_env, n.concurrency, config.max_concurrency, infer.default_concurrency, n.threshold, infer.default_threshold });
 }
 
 fn renderSemantic(w: *std.Io.Writer) !void {

@@ -128,6 +128,7 @@ fn renderExcludeList(w: *std.Io.Writer, present: []const []const u8) !void {
 /// The [infer] table zanity init writes, then commented examples of [paths] and [vocabulary], as
 /// TOML a person edits. schema.zig describes the same settings for editors as JSON.
 fn renderInferTemplate(w: *std.Io.Writer) !void {
+    const n = infer.infer_setting_notes;
     if (!(infer.default_threshold > 0 and infer.default_threshold <= 1)) assert.panic("infer.default_threshold is {d}, outside (0, 1]; set it between 0 and 1 in src/infer.zig", .{infer.default_threshold});
     if (infer.default_concurrency > config.max_concurrency) assert.panic("the default concurrency {d} is above the most config allows, {d}; lower infer.default_concurrency or raise config.max_concurrency", .{ infer.default_concurrency, config.max_concurrency });
     try w.print(
@@ -137,14 +138,17 @@ fn renderInferTemplate(w: *std.Io.Writer) !void {
         \\# about, and caches every answer. By default it asks TypeSafe's Jev, which needs
         \\# TYPESAFE_API_KEY; any other System One server works, such as Kev on your own machine.
         \\[infer]
-        \\# enabled = true                 # every check asks the model, as if run with --infer
-        \\# url = "http://127.0.0.1:8009"    # default: TYPESAFE_BASE_URL, then TypeSafe's API
-        \\# model = "kev-latest"             # default: TYPESAFE_DEFAULT_MODEL, then jev-latest
-        \\# api_key_env = "KEV_API_KEY"      # default: TYPESAFE_API_KEY; optional except for TypeSafe
-        \\# Requests sent to the model at once, 1 to {d}.
+        \\# {s}
+        \\# enabled = true
+        \\# {s}
+        \\# url = "http://127.0.0.1:8009"
+        \\# {s}
+        \\# model = "kev-latest"
+        \\# {s}
+        \\# api_key_env = "KEV_API_KEY"
+        \\# {s} From 1 to {d}.
         \\concurrency = {d}
-        \\# How sure the model must be for a judgement to become a finding, above 0 and at most 1: 0.9
-        \\# reports only what it is at least 90% sure of, and a lower value reports more.
+        \\# {s} Above 0 and at most 1.
         \\threshold = {d}
         \\
         \\# Rules that don't report in some files, one table per pattern (.gitignore syntax, relative
@@ -168,5 +172,5 @@ fn renderInferTemplate(w: *std.Io.Writer) !void {
         \\# [contexts.billing.synonyms]
         \\# invoice = ["bill", "statement"]
         \\
-    , .{ config.max_concurrency, infer.default_concurrency, infer.default_threshold });
+    , .{ n.enabled, n.url, n.model, n.api_key_env, n.concurrency, config.max_concurrency, infer.default_concurrency, n.threshold, infer.default_threshold });
 }

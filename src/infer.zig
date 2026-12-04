@@ -26,6 +26,17 @@ const max_progress_ticks = 24 * 60 * 60 * 1000 / progress_ms;
 pub const default_threshold = 0.8;
 /// Requests to the model at once when zanity.toml doesn't say.
 pub const default_concurrency = 8;
+
+/// What each [infer] setting does, written once for the two places a person reads it: the
+/// commented zanity.toml that zanity init writes, and the schema an editor checks it against.
+pub const infer_setting_notes = struct {
+    pub const enabled = "Whether every check asks the model, as if run with --infer.";
+    pub const url = "The System One server to ask, such as a local Kev. Defaults to TYPESAFE_BASE_URL, then TypeSafe's API.";
+    pub const model = "The model to ask. Defaults to TYPESAFE_DEFAULT_MODEL, then jev-latest.";
+    pub const api_key_env = "The environment variable holding the API key, which only TypeSafe's API requires. Defaults to TYPESAFE_API_KEY.";
+    pub const concurrency = "Requests sent to the model at once.";
+    pub const threshold = "How sure the model must be for a judgement to become a finding: 0.9 reports only what it is at least 90% sure of, and a lower value reports more.";
+};
 /// Questions sent in one request; a unit with more is asked in several, each with the same state.
 const max_request_questions = 64;
 
