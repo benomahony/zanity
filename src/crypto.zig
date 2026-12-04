@@ -112,8 +112,8 @@ const identified_dual_use = [_][]const u8{ "secp256r1", "secp384r1", "secp521r1"
 const generic_key_exchanges = [_][]const u8{"dh"};
 const generic_signatures = [_][]const u8{"dsa"};
 const generic_dual_use = [_][]const u8{ "rsa", "ec" };
-/// The longest argument searched for an algorithm name; an options object longer than this is
-/// not where a call names its algorithm.
+/// The longest first argument read for an algorithm name; one longer than this is not a quoted
+/// name or a keyword holding one.
 const max_algorithm_argument_bytes = 4096;
 /// The longest string literal or dotted name compared against the identifiers; every identifier
 /// is far shorter, so longer text is skipped without searching it.
@@ -131,12 +131,10 @@ pub fn checkQuantumVulnerable(self: *File, ctx: Context, name: []const u8) !void
     if (self.calleeIn(ctx, name, t.quantum_signatures)) |m| return reportQuantumVulnerable(self, at, m, .signature);
     if (self.calleeIn(ctx, name, t.quantum_dual_use)) |m| return reportQuantumVulnerable(self, at, m, .dual_use);
     if (self.calleeIn(ctx, name, t.quantum_algorithm_calls) == null) return;
-    for (ctx.arguments) |part| {
-        const argument = part orelse continue;
-        const text = argument.text(self.source);
-        if (text.len > max_algorithm_argument_bytes) continue;
-        if (namedAlgorithm(text)) |found| return reportQuantumVulnerable(self, argument, found.name, found.use);
-    }
+    const argument = ctx.arguments[0] orelse return;
+    const text = argument.text(self.source);
+    if (text.len > max_algorithm_argument_bytes) return;
+    if (selectedAlgorithm(text)) |found| try reportQuantumVulnerable(self, argument, found.name, found.use);
 }
 
 fn reportQuantumVulnerable(self: *File, at: ts.Node, shown: []const u8, use: KeyUse) !void {
@@ -157,23 +155,22 @@ fn reportQuantumVulnerable(self: *File, at: ts.Node, shown: []const u8, use: Key
 
 const NamedAlgorithm = struct { name: []const u8, use: KeyUse };
 
-/// The first quoted string in `text` that is a generic algorithm name, such as `"EC"` in
-/// `KeyPairGenerator.getInstance("EC")` or `'rsa'` in `generateKeyPairSync('rsa', ...)`. Only
-/// whole quoted strings count, so `"ML-DSA-65"` passes.
-fn namedAlgorithm(text: []const u8) ?NamedAlgorithm {
-    if (text.len > max_algorithm_argument_bytes) assert.panic("searching a {d}-byte argument for an algorithm name; checkQuantumVulnerable() skips arguments over {d} bytes", .{ text.len, max_algorithm_argument_bytes });
-    var i: usize = 0;
-    while (i < text.len) : (i += 1) {
-        const quote = text[i];
-        if (quote != '"' and quote != '\'' and quote != '`') continue;
-        const end = std.mem.indexOfScalarPos(u8, text, i + 1, quote) orelse return null;
-        const literal = text[i + 1 .. end];
-        i = end;
-        if (literal.len == 0) continue;
-        if (algorithmUse(literal, .generic)) |use| return .{ .name = literal, .use = use };
-    }
-    if (i < text.len) assert.panic("stopped searching a {d}-byte argument at byte {d}; the loop in namedAlgorithm() ends only past the text or by returning", .{ text.len, i });
-    return null;
+/// The algorithm a call's first argument selects: a quoted generic name on its own, as `"EC"` in
+/// `KeyPairGenerator.getInstance("EC")`, or a keyword whose whole value is one, as `kty="RSA"` in
+/// jwcrypto's `JWK.generate(kty="RSA")`. Other strings in the call, such as a key ID or a
+/// passphrase, choose nothing, so reading them would report `kid="rsa"` on a symmetric key.
+fn selectedAlgorithm(text: []const u8) ?NamedAlgorithm {
+    if (text.len > max_algorithm_argument_bytes) assert.panic("reading the algorithm from a {d}-byte argument; checkQuantumVulnerable() skips arguments over {d} bytes", .{ text.len, max_algorithm_argument_bytes });
+    const keyword = std.mem.indexOfScalar(u8, text, '=');
+    const value = std.mem.trim(u8, if (keyword) |at| text[at + 1 ..] else text, " \t");
+    if (value.len < 3) return null;
+    const quote = value[0];
+    if ((quote != '"' and quote != '\'' and quote != '`') or value[value.len - 1] != quote) return null;
+    const name = value[1 .. value.len - 1];
+    if (name.len + 2 != value.len) assert.panic("the name inside '{s}' is {d} bytes; it is the value without its two quotes", .{ value, name.len });
+    if (std.mem.indexOfScalar(u8, name, quote) != null) return null;
+    const use = algorithmUse(name, .generic) orelse return null;
+    return .{ .name = name, .use = use };
 }
 
 /// Which list of names to look `name` up in: the distinctive identifiers that report anywhere, or

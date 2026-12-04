@@ -7,4 +7,5 @@ function legacy(payload: object, key: string) {
 function migrated(payload: object, key: string) {
   crypto.generateKeyPairSync("ml-kem-768");
   jwt.sign(payload, key, { algorithm: "HS256", expiresIn: "1h" });
+  crypto.generateKeyPairSync("ml-dsa-65", { privateKeyEncoding: { type: "pkcs8", format: "pem", cipher: "aes-256-cbc", passphrase: "rsa" } });
 }

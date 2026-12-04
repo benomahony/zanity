@@ -5,6 +5,7 @@ def legacy_keys(payload, key):
     Ed25519PrivateKey.generate()
     RSA.generate(3072)
     jwt.encode(payload, key, algorithm="RS256")
+    jwk.JWK.generate(kty="RSA", size=3072)
 
 
 def migrated_keys(payload, key):
@@ -12,3 +13,4 @@ def migrated_keys(payload, key):
     mldsa.MLDSA65PrivateKey.generate()
     hashlib.sha256(b"payload")
     jwt.encode(payload, key, algorithm="HS256")
+    jwk.JWK.generate(kty="oct", size=256, kid="rsa")
