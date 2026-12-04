@@ -44,4 +44,3 @@ test "every language has behavioral fixtures for every common deterministic test
     }
     try std.testing.expectEqual(@as(usize, 0), missing);
 }
-
