@@ -11,6 +11,7 @@ const zclig = @import("zclig");
 const rules = @import("rules.zig");
 const report = @import("report.zig");
 const report_agent = @import("report_agent.zig");
+const report_statistics = @import("report_statistics.zig");
 const infer = @import("infer.zig");
 const embed = @import("embed.zig");
 const Live = @import("live.zig").Live;
@@ -44,7 +45,7 @@ pub fn runCheck(ctx: *zclig.Context, requested: CheckOptions) ![]const Row {
     if (requested.paths.len == 0) assert.panic("check ran with no paths; zclig supplies '.' when none are given", .{});
     const ws = workspaceOf(ctx);
     try baseline.validateOptions(ctx, ws, requested);
-    if (requested.statistics and (requested.agent or requested.all or requested.watch or triage.special(requested))) return ctx.fail(.usage, "--statistics cannot be combined with --agent, --all, --watch, --triage, --baseline or a report filter.", "--statistics counts every finding of the run; choose its format with --plain or --json.");
+    try refuseStatisticsWith(ctx, requested);
     const agent = if (requested.statistics) false else try speaksToAgent(ctx, ws, requested.agent or requested.all);
     const settings = try loadSettings(ctx, ws, std.heap.page_allocator);
     const options = withSettings(requested, &settings);
@@ -87,13 +88,23 @@ fn speaksToAgent(ctx: *zclig.Context, ws: *const Workspace, asked: bool) !bool {
     return agent;
 }
 
+/// Stops a check that asks for --statistics with an option that chooses which findings to show,
+/// since --statistics counts every finding of the run.
+fn refuseStatisticsWith(ctx: *zclig.Context, requested: CheckOptions) !void {
+    if (requested.paths.len == 0) assert.panic("check ran with no paths; zclig supplies '.' when none are given", .{});
+    if (requested.paths[0].len == 0) assert.panic("check's first path is empty; zclig supplies '.' when none are given", .{});
+    if (!requested.statistics) return;
+    if (requested.agent or requested.all or requested.watch or triage.special(requested)) return ctx.fail(.usage, "--statistics cannot be combined with --agent, --all, --watch, --triage, --baseline or a report filter.", "--statistics counts every finding of the run; choose its format with --plain or --json.");
+}
+
 /// Writes how many findings each rule made in place of zclig's rows, in the format the command line
 /// chose; zanity check's exit status is already set by then, so it is the same as for the findings.
 fn reportStatistics(ctx: *zclig.Context, ws: *Workspace, counts: report.Counts) ![]const Row {
     if (ws.findings.len != counts.errors + counts.warnings) assert.panic("{d} findings for {d} errors and {d} warnings; count the findings being reported", .{ ws.findings.len, counts.errors, counts.warnings });
     if (ws.rows.len != ws.findings.len) assert.panic("{d} output rows for {d} findings; runCheck() adds one row per finding before reporting them", .{ ws.rows.len, ws.findings.len });
-    const format: report.StatisticsFormat = if (ctx.format == .json) .json else if (ctx.format == .plain) .plain else .table;
-    try report.renderStatistics(ctx.runtime.out.writer, ws.findings.items(), format);
+    const format: report_statistics.StatisticsFormat = if (ctx.format == .json) .json else if (ctx.format == .plain) .plain else .table;
+    const out = ctx.runtime.out;
+    try report_statistics.renderStatistics(out.writer, ws.findings.items(), format);
     ctx.format = .plain;
     return &.{};
 }

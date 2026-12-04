@@ -182,16 +182,17 @@ fn printFindings(io: Io, these: *const FindingCounts, those: ?*const FindingCoun
         const now = these.by_rule[i];
         const before = if (those) |t| t.by_rule[i] else 0;
         if (now == 0 and before == 0) continue;
+        const name = rules.all[i].name;
         if (those == null) {
-            try out.print("{s:<32} {d:>9}\n", .{ rules.all[i].name, now });
+            try out.print("{s:<32} {d:>9}\n", .{ name, now });
             continue;
         }
         const change = @as(i64, @intCast(now)) - @as(i64, @intCast(before));
         if (change == 0) {
-            try out.print("{s:<32} {d:>9} {d:>9}\n", .{ rules.all[i].name, now, before });
+            try out.print("{s:<32} {d:>9} {d:>9}\n", .{ name, now, before });
             continue;
         }
-        try out.print("{s:<32} {d:>9} {d:>9} {d:>9}\n", .{ rules.all[i].name, now, before, change });
+        try out.print("{s:<32} {d:>9} {d:>9} {d:>9}\n", .{ name, now, before, change });
     }
     if (those) |t| if (t.unknown > 0) try out.print("{s:<32} {s:>9} {d:>9}\n", .{ "(rules only the compared has)", "", t.unknown });
     try out.flush();
