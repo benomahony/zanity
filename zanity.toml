@@ -33,10 +33,10 @@ api_key_env = "GLIDE_API_KEY"   # glide.server needs no key unless GLIDE_API_KEY
 threshold = 0.8
 
 [semantic]
-near-synonym = 0.9        # mean cosine of a name cluster
+near-synonym = 0.95       # mean cosine of a name cluster
 context-outlier = 0.10    # how much nearer the other context's centroid
-semantic-coupling = 0.90  # cosine between two bodies
-intent-mismatch = 0.10    # margin for the odd one out of name, doc and body
+semantic-coupling = 0.92  # cosine between two bodies
+intent-mismatch = 0.2     # margin for the odd one out of name, doc and body
 
 # Rules that don't report in some files, one table per pattern (.gitignore syntax, relative
 # to this file). For example, end-to-end tests are meant to start processes and read files:

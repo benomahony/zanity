@@ -174,7 +174,8 @@ test "--infer keeps the answers it got before a request failed, so the next run 
     var project = try InferRun.initInferRun(arena, io);
     defer project.tmp.cleanup();
     defer project.mock.child.kill(io);
-    try project.tmp.dir.writeFile(io, .{ .sub_path = "locked.py", .data = "def locked():\n    # mock: unauthorized\n    return 1\n" });
+    try project.tmp.dir.writeFile(io, .{ .sub_path = "zanity.toml", .data = "[infer]\nconcurrency = 1\n" });
+    try project.tmp.dir.writeFile(io, .{ .sub_path = "locked.py", .data = "def before_lock():\n    return 0\n\n\ndef locked():\n    # mock: unauthorized\n    return 1\n" });
     const locked = try project.checkInferring(arena, io);
     try std.testing.expectEqual(std.process.Child.Term{ .exited = 74 }, locked.term);
     try project.tmp.dir.deleteFile(io, "locked.py");
