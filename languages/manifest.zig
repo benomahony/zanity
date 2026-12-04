@@ -1,10 +1,23 @@
+/// A rule left out for one language, with the reason, in the manifest's not_applicable or
+/// unsupported list.
+pub const RuleOmission = struct {
+    rule: []const u8,
+    reason: []const u8,
+};
+
 pub const Entry = struct {
     name: []const u8,
     extensions: []const []const u8,
     ecosystem: []const u8,
     scanner: bool,
     queries: []const []const u8,
-    not_applicable: []const []const u8 = &.{},
+    /// Rules this language can't have, because it lacks the construct or its compiler already
+    /// rejects the mistake, as Go has no finally. Each says why, so a reviewer can check the claim.
+    not_applicable: []const RuleOmission = &.{},
+    /// Rules that apply to this language but that zanity can't check in it yet, as weak-hash in
+    /// Java, whose MessageDigest.getInstance("MD5") picks the hash by a string. This is zanity's
+    /// backlog for the language; each says what is missing.
+    unsupported: []const RuleOmission = &.{},
     /// The grammar's C symbol after `tree_sitter_`, when it differs from the name, as
     /// tree-sitter-c-sharp's `c_sharp` differs from `csharp`.
     symbol: []const u8 = "",

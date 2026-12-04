@@ -50,8 +50,9 @@ var compiled_once: [count]?Loaded = @splat(null);
 pub fn applies(adapter: *const Adapter, name: []const u8) bool {
     const rule = rules.find(name) orelse unreachable;
     if (adapter.name.len == 0) assert.panic("an adapter has no name; check languages/manifest.zon", .{});
-    if (adapter.not_applicable.len >= rules.all.len) assert.panic("{s} lists {d} rules as not applicable out of {d}; drop the language instead", .{ adapter.name, adapter.not_applicable.len, rules.all.len });
-    for (adapter.not_applicable) |na| if (rule.answers(na)) return false;
+    if (adapter.not_applicable.len + adapter.unsupported.len >= rules.all.len) assert.panic("{s} leaves out {d} rules of {d}; drop the language instead", .{ adapter.name, adapter.not_applicable.len + adapter.unsupported.len, rules.all.len });
+    for (adapter.not_applicable) |omitted| if (rule.answers(omitted.rule)) return false;
+    for (adapter.unsupported) |omitted| if (rule.answers(omitted.rule)) return false;
     return true;
 }
 
@@ -142,7 +143,7 @@ test "every @finding capture names a rule with a pattern message" {
                 continue;
             };
             if (rule.pattern.len > 0 and applies(adapter, rule.name)) continue;
-            std.debug.print("\n{s} captures @finding.{s}; give the rule a pattern message and do not list it under not_applicable", .{ adapter.name, n.part });
+            std.debug.print("\n{s} captures @finding.{s}; give the rule a pattern message and do not list it under not_applicable or unsupported", .{ adapter.name, n.part });
             wrong += 1;
         }
     }
@@ -187,7 +188,7 @@ test "every adapter supplies the captures of every rule that applies to its lang
             const missing = rules.missing(rule, compiled, &buffer);
             if (missing.len == 0) continue;
             incomplete += 1;
-            std.debug.print("\n{s} cannot run {s}; add these captures to its queries or list the rule under not_applicable:", .{ adapter.name, rule.name });
+            std.debug.print("\n{s} cannot run {s}; add these captures to its queries, or list the rule with a reason under not_applicable or unsupported:", .{ adapter.name, rule.name });
             for (missing) |m| std.debug.print(" @{s}", .{m});
         }
     }
