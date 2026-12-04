@@ -29,6 +29,14 @@ pub fn build(b: *std.Build) void {
     const write_schema = b.addUpdateSourceFiles();
     write_schema.addCopyFileToSource(b.addRunArtifact(schema).captureStdOut(.{}), "zanity.schema.json");
     b.step("schema", "Write zanity.schema.json, the schema editors check zanity.toml against").dependOn(&write_schema.step);
+    // `zig build coverage` writes tests/golden/untested.txt from the rules, the manifest and the golden cases.
+    const coverage = b.addExecutable(.{ .name = "coverage", .root_module = module(b, "src/coverage.zig", b.graph.host, .Debug) });
+    const run_coverage = b.addRunArtifact(coverage);
+    run_coverage.setCwd(b.path("."));
+    run_coverage.has_side_effects = true;
+    const write_coverage = b.addUpdateSourceFiles();
+    write_coverage.addCopyFileToSource(run_coverage.captureStdOut(.{}), "tests/golden/untested.txt");
+    b.step("coverage", "Write tests/golden/untested.txt, the rules each language runs with no golden case yet").dependOn(&write_coverage.step);
 
     const run = b.addRunArtifact(exe);
     run.step.dependOn(b.getInstallStep());

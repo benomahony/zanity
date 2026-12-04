@@ -1,315 +1,336 @@
-# Rules that run in a language but that no golden case there exercises yet, one "language rule"
-# per line. src/language_parity_test.zig fails when a gap is not listed here, and when a listed gap has
-# gained a golden finding or no longer applies, so this list only shrinks.
-python unbounded-loop
-python assertion-message
-python storage-read-in-test
-python restated-type
-python constant-assertion
-python redundant-null-check
-python conversion-assertion
-python guaranteed-length
-python parameter-format-string
-python parameter-header-value
-python parameter-expression-language
-python missing-integer-radix
-python parameter-window-opener
-python process-exit
-python explicit-finalizer
-zig forbidden-call
-zig unbounded-loop
-zig undocumented-test
-zig assertion-density
-zig structural-twins
-zig context-leak
-zig extractable-block
-zig shared-state-in-test
-zig database-in-test
-zig unmanaged-temp-in-test
-zig test-double
-zig call-verification
-zig storage-read-in-test
-zig forbidden-term
-zig non-canonical-term
-zig misplaced-test
-zig name-drift
-zig constant-assertion
-zig suspicious-comment
-zig relaxed-check
-zig quantum-vulnerable-crypto
-zig parameter-file-path
-zig parameter-raw-html
-zig missing-integer-radix
-zig parameter-window-opener
-zig parameter-allocation-size
-zig sensitive-query-string
-zig cleartext-http
-zig cleartext-credential-url
-zig insecure-temp-file
-zig process-exit
-zig obsolete-call
-zig explicit-finalizer
-zig secret-in-log
-zig parameter-log-message
-zig complex-function
-go forbidden-call
-go long-function
-go assertion-message
-go assertion-side-effect
-go structural-twins
-go test-double
-go storage-read-in-test
-go forbidden-term
-go non-canonical-term
-go misplaced-test
-go duplicate-name
-go suspicious-comment
-go parameter-ldap-filter
-go parameter-header-value
-go parameter-expression-language
-go missing-integer-radix
-go parameter-window-opener
-go sensitive-query-string
-go cleartext-http
-go cleartext-credential-url
-go insecure-temp-file
-go process-exit
-go explicit-finalizer
-go deep-nesting
-go complex-function
-typescript forbidden-call
-typescript long-function
-typescript structural-twins
-typescript extractable-block
-typescript forbidden-term
-typescript non-canonical-term
-typescript misplaced-test
-typescript duplicate-name
-typescript rsa-without-oaep
-typescript parameter-ldap-filter
-typescript parameter-expression-language
-typescript unsafe-deserialization
-typescript insecure-temp-file
-typescript process-exit
-typescript explicit-finalizer
-typescript shell-command
-typescript complex-function
-javascript forbidden-call
-javascript long-function
-javascript dead-parameter
-javascript message-chain
-javascript duplicated-expression
-javascript structural-twins
-javascript dead-symbol
-javascript context-leak
-javascript extractable-block
-javascript call-verification
-javascript branching-double
-javascript storage-read-in-test
-javascript broad-expected-error
-javascript forbidden-term
-javascript non-canonical-term
-javascript misplaced-test
-javascript name-drift
-javascript duplicate-name
-javascript empty-block
-javascript constant-condition
-javascript discarded-comparison
-javascript suspicious-comment
-javascript unreachable-code
-javascript debug-leftover
-javascript hardcoded-secret
-javascript relaxed-check
-javascript return-in-finally
-javascript precedence-trap
-javascript switch-fallthrough
-javascript missing-default
-javascript no-effect-statement
-javascript tls-verification-disabled
-javascript quantum-vulnerable-crypto
-javascript weak-random
-javascript nested-regex-quantifier
-javascript constant-cbc-iv
-javascript constant-aead-nonce
-javascript constant-password-salt
-javascript rsa-without-oaep
-javascript parameter-format-string
-javascript parameter-network-target
-javascript parameter-redirect-target
-javascript parameter-file-path
-javascript parameter-xpath-expression
-javascript parameter-ldap-filter
-javascript parameter-header-value
-javascript parameter-template-source
-javascript parameter-expression-language
-javascript parameter-raw-html
-javascript parameter-allocation-size
-javascript xml-entity-expansion
-javascript sensitive-query-string
-javascript cleartext-http
-javascript cleartext-credential-url
-javascript unsafe-deserialization
-javascript insecure-temp-file
-javascript process-exit
-javascript obsolete-call
-javascript explicit-finalizer
-javascript shell-command
-javascript sql-built-from-strings
-javascript secret-in-log
-javascript parameter-log-message
-javascript wall-clock-duration
-javascript unawaited-call
-javascript complex-function
-javascript wide-scope
-rust forbidden-call
-rust long-function
-rust structural-twins
-rust context-leak
-rust extractable-block
-rust test-double
-rust storage-read-in-test
-rust forbidden-term
-rust non-canonical-term
-rust misplaced-test
-rust name-drift
-rust duplicate-name
-rust suspicious-comment
-rust rsa-without-oaep
-rust parameter-redirect-target
-rust parameter-file-path
-rust parameter-xpath-expression
-rust parameter-header-value
-rust parameter-expression-language
-rust missing-integer-radix
-rust parameter-window-opener
-rust sensitive-query-string
-rust cleartext-http
-rust cleartext-credential-url
-rust insecure-temp-file
-rust process-exit
-rust explicit-finalizer
-rust parameter-log-message
-rust deep-nesting
-rust complex-function
-java forbidden-call
-java long-function
-java structural-twins
-java dead-symbol
-java context-leak
-java extractable-block
-java storage-read-in-test
-java forbidden-term
-java non-canonical-term
-java misplaced-test
-java name-drift
-java duplicate-name
-java suspicious-comment
-java constant-password-salt
-java parameter-file-path
-java parameter-template-source
-java parameter-raw-html
-java missing-integer-radix
-java parameter-window-opener
-java sensitive-query-string
-java cleartext-http
-java cleartext-credential-url
-java insecure-temp-file
-java sql-built-from-strings
-java secret-in-log
-java dynamic-span-name
-java deep-nesting
-java complex-function
-csharp forbidden-call
-csharp long-function
-csharp message-chain
-csharp duplicated-expression
-csharp structural-twins
-csharp dead-symbol
-csharp single-impl-abstraction
-csharp extractable-block
-csharp shared-state-in-test
-csharp database-in-test
-csharp unmanaged-temp-in-test
-csharp storage-read-in-test
-csharp broad-expected-error
-csharp opaque-check
-csharp forbidden-term
-csharp non-canonical-term
-csharp misplaced-test
-csharp name-drift
-csharp duplicate-name
-csharp suspicious-comment
-csharp hardcoded-secret
-csharp nested-regex-quantifier
-csharp constant-password-salt
-csharp rsa-without-oaep
-csharp parameter-format-string
-csharp parameter-network-target
-csharp parameter-redirect-target
-csharp parameter-file-path
-csharp parameter-xpath-expression
-csharp parameter-ldap-filter
-csharp parameter-header-value
-csharp parameter-template-source
-csharp parameter-expression-language
-csharp parameter-raw-html
-csharp missing-integer-radix
-csharp parameter-window-opener
-csharp parameter-allocation-size
-csharp xml-entity-expansion
-csharp sensitive-query-string
-csharp cleartext-http
-csharp cleartext-credential-url
-csharp insecure-temp-file
-csharp obsolete-call
-csharp explicit-finalizer
-csharp parameter-log-message
-csharp dynamic-span-name
-csharp deep-nesting
-csharp complex-function
-csharp wide-scope
-swift forbidden-call
-swift undocumented-test
-swift long-function
-swift dead-parameter
-swift message-chain
-swift duplicated-expression
-swift structural-twins
-swift dead-symbol
-swift single-impl-abstraction
-swift extractable-block
-swift shared-state-in-test
-swift database-in-test
-swift call-verification
-swift storage-read-in-test
-swift forbidden-term
-swift non-canonical-term
-swift misplaced-test
-swift name-drift
-swift duplicate-name
-swift suspicious-comment
-swift parameter-network-target
-swift parameter-redirect-target
-swift parameter-file-path
-swift parameter-allocation-size
-swift sensitive-query-string
-swift cleartext-http
-swift cleartext-credential-url
-swift parameter-log-message
-swift deep-nesting
-swift complex-function
-swift wide-scope
-lua forbidden-call
-lua undocumented-test
-lua long-function
-lua context-leak
-lua storage-read-in-test
-lua forbidden-term
-lua non-canonical-term
-lua misplaced-test
-lua name-drift
-lua conversion-assertion
-lua guaranteed-length
-lua quantum-vulnerable-crypto
-lua process-exit
-lua explicit-finalizer
+# Written by zig build coverage from the rules, languages/manifest.zon and the golden cases;
+# never edit it by hand. Under each language, the rules it runs that no golden case there
+# exercises yet. A language's list only shrinks: a new gap fails the build, so a new rule needs
+# a golden case in each language that runs it, or a reason under unsupported or not_applicable.
+
+[python]
+unbounded-loop
+assertion-message
+storage-read-in-test
+restated-type
+constant-assertion
+redundant-null-check
+conversion-assertion
+guaranteed-length
+parameter-format-string
+parameter-header-value
+parameter-expression-language
+missing-integer-radix
+parameter-window-opener
+process-exit
+explicit-finalizer
+
+[zig]
+forbidden-call
+unbounded-loop
+undocumented-test
+assertion-density
+structural-twins
+context-leak
+extractable-block
+shared-state-in-test
+database-in-test
+unmanaged-temp-in-test
+test-double
+call-verification
+storage-read-in-test
+forbidden-term
+non-canonical-term
+misplaced-test
+name-drift
+constant-assertion
+suspicious-comment
+relaxed-check
+quantum-vulnerable-crypto
+parameter-file-path
+parameter-raw-html
+missing-integer-radix
+parameter-window-opener
+parameter-allocation-size
+sensitive-query-string
+cleartext-http
+cleartext-credential-url
+insecure-temp-file
+process-exit
+obsolete-call
+explicit-finalizer
+secret-in-log
+parameter-log-message
+complex-function
+
+[go]
+forbidden-call
+long-function
+assertion-message
+assertion-side-effect
+structural-twins
+test-double
+storage-read-in-test
+forbidden-term
+non-canonical-term
+misplaced-test
+duplicate-name
+suspicious-comment
+parameter-ldap-filter
+parameter-header-value
+parameter-expression-language
+missing-integer-radix
+parameter-window-opener
+sensitive-query-string
+cleartext-http
+cleartext-credential-url
+insecure-temp-file
+process-exit
+explicit-finalizer
+deep-nesting
+complex-function
+
+[typescript]
+forbidden-call
+long-function
+structural-twins
+extractable-block
+forbidden-term
+non-canonical-term
+misplaced-test
+duplicate-name
+rsa-without-oaep
+parameter-ldap-filter
+parameter-expression-language
+unsafe-deserialization
+insecure-temp-file
+process-exit
+explicit-finalizer
+shell-command
+complex-function
+
+[javascript]
+forbidden-call
+long-function
+dead-parameter
+message-chain
+duplicated-expression
+structural-twins
+dead-symbol
+context-leak
+extractable-block
+call-verification
+branching-double
+storage-read-in-test
+broad-expected-error
+forbidden-term
+non-canonical-term
+misplaced-test
+name-drift
+duplicate-name
+empty-block
+constant-condition
+discarded-comparison
+suspicious-comment
+unreachable-code
+debug-leftover
+hardcoded-secret
+relaxed-check
+return-in-finally
+precedence-trap
+switch-fallthrough
+missing-default
+no-effect-statement
+tls-verification-disabled
+quantum-vulnerable-crypto
+weak-random
+nested-regex-quantifier
+constant-cbc-iv
+constant-aead-nonce
+constant-password-salt
+rsa-without-oaep
+parameter-format-string
+parameter-network-target
+parameter-redirect-target
+parameter-file-path
+parameter-xpath-expression
+parameter-ldap-filter
+parameter-header-value
+parameter-template-source
+parameter-expression-language
+parameter-raw-html
+parameter-allocation-size
+xml-entity-expansion
+sensitive-query-string
+cleartext-http
+cleartext-credential-url
+unsafe-deserialization
+insecure-temp-file
+process-exit
+obsolete-call
+explicit-finalizer
+shell-command
+sql-built-from-strings
+secret-in-log
+parameter-log-message
+wall-clock-duration
+unawaited-call
+complex-function
+wide-scope
+
+[rust]
+forbidden-call
+long-function
+structural-twins
+context-leak
+extractable-block
+test-double
+storage-read-in-test
+forbidden-term
+non-canonical-term
+misplaced-test
+name-drift
+duplicate-name
+suspicious-comment
+rsa-without-oaep
+parameter-redirect-target
+parameter-file-path
+parameter-xpath-expression
+parameter-header-value
+parameter-expression-language
+missing-integer-radix
+parameter-window-opener
+sensitive-query-string
+cleartext-http
+cleartext-credential-url
+insecure-temp-file
+process-exit
+explicit-finalizer
+parameter-log-message
+deep-nesting
+complex-function
+
+[java]
+forbidden-call
+long-function
+structural-twins
+dead-symbol
+context-leak
+extractable-block
+storage-read-in-test
+forbidden-term
+non-canonical-term
+misplaced-test
+name-drift
+duplicate-name
+suspicious-comment
+constant-password-salt
+parameter-file-path
+parameter-template-source
+parameter-raw-html
+missing-integer-radix
+parameter-window-opener
+sensitive-query-string
+cleartext-http
+cleartext-credential-url
+insecure-temp-file
+sql-built-from-strings
+secret-in-log
+dynamic-span-name
+deep-nesting
+complex-function
+
+[csharp]
+forbidden-call
+long-function
+message-chain
+duplicated-expression
+structural-twins
+dead-symbol
+single-impl-abstraction
+extractable-block
+shared-state-in-test
+database-in-test
+unmanaged-temp-in-test
+storage-read-in-test
+broad-expected-error
+opaque-check
+forbidden-term
+non-canonical-term
+misplaced-test
+name-drift
+duplicate-name
+suspicious-comment
+hardcoded-secret
+nested-regex-quantifier
+constant-password-salt
+rsa-without-oaep
+parameter-format-string
+parameter-network-target
+parameter-redirect-target
+parameter-file-path
+parameter-xpath-expression
+parameter-ldap-filter
+parameter-header-value
+parameter-template-source
+parameter-expression-language
+parameter-raw-html
+missing-integer-radix
+parameter-window-opener
+parameter-allocation-size
+xml-entity-expansion
+sensitive-query-string
+cleartext-http
+cleartext-credential-url
+insecure-temp-file
+obsolete-call
+explicit-finalizer
+parameter-log-message
+dynamic-span-name
+deep-nesting
+complex-function
+wide-scope
+
+[swift]
+forbidden-call
+undocumented-test
+long-function
+dead-parameter
+message-chain
+duplicated-expression
+structural-twins
+dead-symbol
+single-impl-abstraction
+extractable-block
+shared-state-in-test
+database-in-test
+call-verification
+storage-read-in-test
+forbidden-term
+non-canonical-term
+misplaced-test
+name-drift
+duplicate-name
+suspicious-comment
+parameter-network-target
+parameter-redirect-target
+parameter-file-path
+parameter-allocation-size
+sensitive-query-string
+cleartext-http
+cleartext-credential-url
+parameter-log-message
+deep-nesting
+complex-function
+wide-scope
+
+[lua]
+forbidden-call
+undocumented-test
+long-function
+context-leak
+storage-read-in-test
+forbidden-term
+non-canonical-term
+misplaced-test
+name-drift
+conversion-assertion
+guaranteed-length
+quantum-vulnerable-crypto
+process-exit
+explicit-finalizer
