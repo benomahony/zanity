@@ -1,5 +1,5 @@
 # Rules that run in a language but that no golden case there exercises yet, one "language rule"
-# per line. src/test_parity.zig fails when a gap is not listed here, and when a listed gap has
+# per line. src/language_parity_test.zig fails when a gap is not listed here, and when a listed gap has
 # gained a golden finding or no longer applies, so this list only shrinks.
 python unbounded-loop
 python assertion-message
