@@ -128,28 +128,21 @@ fn renderExcludeList(w: *std.Io.Writer, present: []const []const u8) !void {
 /// The [infer] table zanity init writes, then commented examples of [paths] and [vocabulary], as
 /// TOML a person edits. schema.zig describes the same settings for editors as JSON.
 fn renderInferTemplate(w: *std.Io.Writer) !void {
-    const n = infer.infer_setting_notes;
     if (!(infer.default_threshold > 0 and infer.default_threshold <= 1)) assert.panic("infer.default_threshold is {d}, outside (0, 1]; set it between 0 and 1 in src/infer.zig", .{infer.default_threshold});
     if (infer.default_concurrency > config.max_concurrency) assert.panic("the default concurrency {d} is above the most config allows, {d}; lower infer.default_concurrency or raise config.max_concurrency", .{ infer.default_concurrency, config.max_concurrency });
-    try w.print(
+    try w.writeAll(
         \\
         \\# `zanity check --infer` also asks a decision model what code structure can't settle, such
         \\# as whether an error message misleads. It sends only the source of the functions it asks
         \\# about, and caches every answer. By default it asks TypeSafe's Jev, which needs
         \\# TYPESAFE_API_KEY; any other System One server works, such as Kev on your own machine.
         \\[infer]
-        \\# {s}
-        \\# enabled = true
-        \\# {s}
-        \\# url = "http://127.0.0.1:8009"
-        \\# {s}
-        \\# model = "kev-latest"
-        \\# {s}
-        \\# api_key_env = "KEV_API_KEY"
-        \\# {s} From 1 to {d}.
-        \\concurrency = {d}
-        \\# {s} Above 0 and at most 1.
-        \\threshold = {d}
+        \\
+    );
+    for (infer.infer_settings) |setting| {
+        try w.print("# {s}{s}{s}\n{s}{s} = {s}\n", .{ setting.note, if (setting.range.len > 0) " " else "", setting.range, if (setting.written) "" else "# ", setting.key, setting.example });
+    }
+    try w.writeAll(
         \\
         \\# Rules that don't report in some files, one table per pattern (.gitignore syntax, relative
         \\# to this file). For example, end-to-end tests are meant to start processes and read files:
@@ -172,5 +165,5 @@ fn renderInferTemplate(w: *std.Io.Writer) !void {
         \\# [contexts.billing.synonyms]
         \\# invoice = ["bill", "statement"]
         \\
-    , .{ n.enabled, n.url, n.model, n.api_key_env, n.concurrency, config.max_concurrency, infer.default_concurrency, n.threshold, infer.default_threshold });
+    );
 }

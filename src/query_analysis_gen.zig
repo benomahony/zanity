@@ -45,7 +45,7 @@ fn bound(source: []const u8) usize {
 /// into `out`, for language.compileQueries() to load at run time without redoing it.
 fn analyseQueries(adapter: *const adapters.Adapter, out: []u8) !u32 {
     if (out.len < 16) assert.panic("{s}'s analysis has {d} bytes of room, too few for its header", .{ adapter.name, out.len });
-    const query = try query_compile.compileWithFullAnalysis(adapter);
+    const query = try query_compile.compileAdapterQueries(adapter, null);
     defer ts.ts_query_delete(query);
     const size = ts.zanity_query_analysis(query, out.ptr, @intCast(out.len));
     if (size > out.len) return error.AnalysisTooLarge;

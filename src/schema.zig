@@ -119,54 +119,22 @@ fn renderSettingsTables(w: *std.Io.Writer) !void {
 /// The JSON schema of the [infer] table, which System One server --infer asks and how hard, for
 /// editors that check zanity.toml. init.zig writes the same settings as commented TOML.
 fn renderInferSchema(w: *std.Io.Writer) !void {
-    const n = infer.infer_setting_notes;
     if (config.max_concurrency < infer.default_concurrency) assert.panic("the default concurrency {d} is above the most config allows, {d}; lower infer.default_concurrency or raise config.max_concurrency", .{ infer.default_concurrency, config.max_concurrency });
     if (!(infer.default_threshold > 0 and infer.default_threshold <= 1)) assert.panic("infer.default_threshold is {d}, outside the (0, 1] the schema allows; set it between 0 and 1 in src/infer.zig", .{infer.default_threshold});
-    try w.print(
-        \\    "infer": {{
+    try w.writeAll(
+        \\    "infer": {
         \\      "description": "Which System One server check --infer asks, and how hard.",
         \\      "type": "object",
         \\      "additionalProperties": false,
-        \\      "properties": {{
-        \\        "enabled": {{
-        \\          "description": "{s}",
-        \\          "type": "boolean",
-        \\          "default": false
-        \\        }},
-        \\        "url": {{
-        \\          "description": "{s}",
-        \\          "type": "string",
-        \\          "pattern": "^https?://",
-        \\          "examples": ["http://127.0.0.1:8009"]
-        \\        }},
-        \\        "model": {{
-        \\          "description": "{s}",
-        \\          "type": "string",
-        \\          "minLength": 1,
-        \\          "examples": ["kev-latest"]
-        \\        }},
-        \\        "api_key_env": {{
-        \\          "description": "{s}",
-        \\          "type": "string",
-        \\          "minLength": 1
-        \\        }},
-        \\        "concurrency": {{
-        \\          "description": "{s}",
-        \\          "type": "integer",
-        \\          "minimum": 1,
-        \\          "maximum": {d},
-        \\          "default": {d}
-        \\        }},
-        \\        "threshold": {{
-        \\          "description": "{s}",
-        \\          "type": "number",
-        \\          "exclusiveMinimum": 0,
-        \\          "maximum": 1,
-        \\          "default": {d}
-        \\        }}
-        \\      }}
-        \\    }},
-    , .{ n.enabled, n.url, n.model, n.api_key_env, n.concurrency, config.max_concurrency, infer.default_concurrency, n.threshold, infer.default_threshold });
+        \\      "properties": {
+        \\
+    );
+    for (infer.infer_settings, 0..) |setting, i| {
+        try w.print("        \"{s}\": {{\n          \"description\": \"{s}\",\n", .{ setting.key, setting.note });
+        for (setting.schema, 0..) |facet, j| try w.print("          {s}{s}\n", .{ facet, if (j + 1 < setting.schema.len) "," else "" });
+        try w.print("        }}{s}\n", .{if (i + 1 < infer.infer_settings.len) "," else ""});
+    }
+    try w.writeAll("      }\n    },");
 }
 
 fn renderSemantic(w: *std.Io.Writer) !void {

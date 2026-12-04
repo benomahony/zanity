@@ -22,18 +22,11 @@ pub const LoadError = error{ OutOfMemory, InvalidQuery };
 /// Compiles `adapter`'s queries from the pattern analysis recorded when zanity was built, which
 /// spares tree-sitter re-analysing them on every run.
 pub fn compileQueries(adapter: *const Adapter) LoadError!Loaded {
-    const source = adapter.query;
-    if (source.len == 0 or source.len >= std.math.maxInt(u32)) assert.panic("{s} has {d} bytes of queries; it needs some, and fewer than 4 GiB", .{ adapter.name, source.len });
-    var offset: u32 = 0;
-    var err: ts.QueryError = .none;
-    const language: *const ts.Language = @ptrCast(adapter.grammar());
-    const analysis = query_analysis.all[indexOf(adapter)];
-    const query = ts.zanity_query_new_analysed(language, source.ptr, @intCast(source.len), analysis.ptr, @intCast(analysis.len), &offset, &err) orelse {
-        if (err == .structure and offset == 0) assert.panic("{s}'s queries do not match the pattern analysis recorded when zanity was built; zig build writes it from languages/, so rebuild", .{adapter.name});
-        std.log.err("{s} queries do not compile: {t} at byte {d}", .{ adapter.name, err, offset });
-        return error.InvalidQuery;
-    };
-    if (ts.ts_query_pattern_count(query) == 0) assert.panic("{s} queries compiled to no patterns; check the query files listed in languages/manifest.zon", .{adapter.name});
+    const at = indexOf(adapter);
+    if (at >= query_analysis.all.len) assert.panic("{s} is language {d}, but zanity was built with analysis for {d}; zig build writes one per language, so rebuild", .{ adapter.name, at, query_analysis.all.len });
+    const analysis = query_analysis.all[at];
+    if (analysis.len == 0) assert.panic("{s} has no recorded pattern analysis; zig build writes one per language, so rebuild", .{adapter.name});
+    const query = try query_compile.compileAdapterQueries(adapter, analysis);
     return .{ .adapter = adapter, .query = query };
 }
 
@@ -95,7 +88,8 @@ test "every adapter's queries compile against its grammar" {
 /// Whether the query compileQueries() builds from the recorded analysis holds exactly the state
 /// tree-sitter's own analysis gives, so the recording can't drift from the queries it skips.
 fn matchesFullAnalysis(adapter: *const Adapter, same: *bool) void {
-    const full = query_compile.compileWithFullAnalysis(adapter) catch |e| assert.panic("{s} queries do not compile with tree-sitter's own analysis: {t}", .{ adapter.name, e });
+    if (adapter.query.len == 0) assert.panic("{s} has no queries to compare", .{adapter.name});
+    const full = query_compile.compileAdapterQueries(adapter, null) catch |e| assert.panic("{s} queries do not compile with tree-sitter's own analysis: {t}", .{ adapter.name, e });
     defer ts.ts_query_delete(full);
     const recorded = compileQueries(adapter) catch |e| assert.panic("{s} queries do not compile from the recorded analysis: {t}", .{ adapter.name, e });
     defer ts.ts_query_delete(recorded.query);

@@ -21,6 +21,7 @@ fn startMock(arena: std.mem.Allocator, io: Io, dir: []const u8) !MockTypeSafe {
     try env.put("PYTHONPATH", "tests");
     try env.put("MOCK_TYPESAFE_LOG", try std.fs.path.join(arena, &.{ dir, "requests.log" }));
     try env.put("MOCK_TYPESAFE_HANG", try std.fs.path.join(arena, &.{ dir, "hang" }));
+    try env.put("MOCK_TYPESAFE_REFUSE", try std.fs.path.join(arena, &.{ dir, "refuse" }));
     var child = try std.process.spawn(io, .{ .argv = &.{ "python3", "tests/infer/mock_typesafe.py" }, .stdin = .pipe, .stdout = .pipe, .environ_map = &env });
     var buffer: [64]u8 = undefined;
     var reader = child.stdout.?.reader(io, &buffer);
@@ -150,6 +151,11 @@ test "--infer says nothing answered when no server listens at its address" {
     try expectOutput(run.stderr, &.{ "ConnectionFailed", "Nothing answered at that address, so zanity stopped asking" }, &.{});
 }
 
+/// The request the mock refuses in the tests of a failure after the server has answered. With one
+/// request at a time, request 2 is sent only once request 1 has been answered, whichever function
+/// each one asks about.
+const refused_request = "2";
+
 test "--infer asks every function after one fails, once the server has answered" {
     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena_state.deinit();
@@ -158,8 +164,9 @@ test "--infer asks every function after one fails, once the server has answered"
     var project = try InferRun.initInferRun(arena, io);
     defer project.tmp.cleanup();
     defer project.mock.child.kill(io);
-    try project.tmp.dir.writeFile(io, .{ .sub_path = "zanity.toml", .data = "[infer]\nconcurrency = 2\n" });
-    try project.tmp.dir.writeFile(io, .{ .sub_path = "mixed.py", .data = "def before_refusal():\n    return 1\n\n\ndef refused():\n    # mock: unauthorized once 3 requests have arrived\n    return 2\n\n\ndef after_refusal():\n    return 3\n" });
+    try project.tmp.dir.writeFile(io, .{ .sub_path = "zanity.toml", .data = "[infer]\nconcurrency = 1\n" });
+    try project.tmp.dir.writeFile(io, .{ .sub_path = "mixed.py", .data = "def before_refusal():\n    return 1\n\n\ndef refused():\n    return 2\n\n\ndef after_refusal():\n    return 3\n" });
+    try project.tmp.dir.writeFile(io, .{ .sub_path = "refuse", .data = refused_request });
     const run = try project.checkInferring(arena, io);
     try std.testing.expectEqual(std.process.Child.Term{ .exited = 74 }, run.term);
     const requests = try project.tmp.dir.readFileAlloc(io, "requests.log", arena, .unlimited);
@@ -174,13 +181,13 @@ test "--infer keeps the answers it got before a request failed, so the next run 
     var project = try InferRun.initInferRun(arena, io);
     defer project.tmp.cleanup();
     defer project.mock.child.kill(io);
-    try project.tmp.dir.writeFile(io, .{ .sub_path = "zanity.toml", .data = "[infer]\nconcurrency = 2\n" });
-    try project.tmp.dir.writeFile(io, .{ .sub_path = "locked.py", .data = "def locked():\n    # mock: unauthorized once 3 requests have arrived\n    return 1\n" });
-    const locked = try project.checkInferring(arena, io);
-    try std.testing.expectEqual(std.process.Child.Term{ .exited = 74 }, locked.term);
-    try project.tmp.dir.deleteFile(io, "locked.py");
+    try project.tmp.dir.writeFile(io, .{ .sub_path = "zanity.toml", .data = "[infer]\nconcurrency = 1\n" });
+    try project.tmp.dir.writeFile(io, .{ .sub_path = "refuse", .data = refused_request });
+    const refused = try project.checkInferring(arena, io);
+    try std.testing.expectEqual(std.process.Child.Term{ .exited = 74 }, refused.term);
+    try project.tmp.dir.deleteFile(io, "refuse");
     const resumed = try project.checkInferring(arena, io);
-    try expectOutput(resumed.stderr, &.{", 0 asked of jev-latest"}, &.{});
+    try expectOutput(resumed.stderr, &.{", 1 asked of jev-latest"}, &.{});
 }
 
 test "--infer keeps each answer as it arrives, so a run stopped mid-way never asks for them again" {

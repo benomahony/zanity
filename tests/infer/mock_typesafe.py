@@ -4,8 +4,8 @@ Answers each noul question from markers in the source of the function, file, set
 files it is about: a comment
 `judge: <rule>` makes that rule's question answer 0.95, anything else 0.05.
 `mock: too-large` refuses the request as Jev refuses one over its input limit, and
-`mock: unauthorized` refuses it as a wrong key is refused, and
-`mock: unauthorized once N requests have arrived` waits for the Nth request before refusing.
+`mock: unauthorized` refuses it as a wrong key is refused.
+While the file named by MOCK_TYPESAFE_REFUSE holds a number N, the Nth request is refused that way.
 While the file named by MOCK_TYPESAFE_HANG holds a number N, the Nth request is never answered,
 so a test can stop zanity while it waits.
 Each request is appended to the file named by MOCK_TYPESAFE_LOG, with the model and the
@@ -52,34 +52,18 @@ def count_request() -> int:
     return number
 
 
-def hangs(number: int) -> bool:
-    """Whether request `number` is the one the test's MOCK_TYPESAFE_HANG file names. The file is
-    absent unless a test writes it, so every other test is answered as before."""
-    assert number > 0, f"asked whether request {number} hangs; count_request() numbers them from 1"
-    path = os.environ.get("MOCK_TYPESAFE_HANG")
+def named_by(variable: str, number: int) -> bool:
+    """Whether request `number` is the one the file named by the environment variable `variable`
+    holds. The file is absent unless a test writes it, so every other test is answered as before."""
+    assert number > 0, f"asked about request {number}; count_request() numbers them from 1"
+    assert variable.startswith("MOCK_TYPESAFE_"), f"{variable} is not one of the mock's request files"
+    path = os.environ.get(variable)
     if not path or not os.path.exists(path):
         return False
-    with open(path, encoding="utf-8") as hang:
-        named = hang.read().strip()
-    assert named.isdigit() and int(named) > 0, f"the hang file holds {named!r}; write the number of the request to leave unanswered, from 1"
+    with open(path, encoding="utf-8") as named_file:
+        named = named_file.read().strip()
+    assert named.isdigit() and int(named) > 0, f"{variable}'s file holds {named!r}; write a request number, from 1"
     return int(named) == number
-
-
-def hold_refusal_until_request(source: str) -> None:
-    """Holds a refusal marked `mock: unauthorized once N requests have arrived` until the Nth request.
-    With N one past the test's [infer] concurrency, that request was admitted only after an earlier
-    one was answered, so zanity has heard from the server before the refusal, whatever order its
-    requests went out in."""
-    found = re.search(r"mock: unauthorized once (\d+) requests have arrived", source)
-    if found is None:
-        return
-    wanted = int(found.group(1))
-    assert wanted > 1, f"the marker waits for {wanted} requests; name one past the test's [infer] concurrency"
-    deadline = time.monotonic() + BODY_TIMEOUT_SECONDS
-    while REQUESTS[0] < wanted:
-        if time.monotonic() > deadline:
-            raise TimeoutError(f"only {REQUESTS[0]} of {wanted} requests arrived; the project needs more requests than its concurrency")
-        time.sleep(0.01)
 
 
 def validated_questions(questions: dict) -> dict:
@@ -206,13 +190,13 @@ class Handler(BaseHTTPRequestHandler):
                 judged = set(re.findall(r"judge: ([a-z-]+)", source))
                 answers = {name: {"type": "noul", "noul": YES_PROBABILITY if name in judged else NO_PROBABILITY} for name in questions}
                 record_request(source, questions, model, self.headers.get("Authorization", ""))
-                if hangs(count_request()):
+                number = count_request()
+                if named_by("MOCK_TYPESAFE_HANG", number):
                     NEVER.wait()
                 status, payload = 200, {"model": model, "answers": answers, "usage": {"input_tokens": MOCK_TOKENS_PER_REQUEST, "output_tokens": MOCK_TOKENS_PER_REQUEST}}
                 if "mock: too-large" in source:
                     status, payload = 400, {"detail": {"error_type": "max_tokens_exceeded"}}
-                if "mock: unauthorized" in source:
-                    hold_refusal_until_request(source)
+                if "mock: unauthorized" in source or named_by("MOCK_TYPESAFE_REFUSE", number):
                     status, payload = 401, {"detail": "Invalid API key"}
             except (ValueError, UnicodeError, RecursionError) as error:
                 status, payload = 400, {"detail": str(error)}
