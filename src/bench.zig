@@ -4,7 +4,9 @@
 //! on one core, so a slowdown shows whether the checks or the scheduling lost the time. zanity
 //! runs end to end twice: cold, with its store deleted before every run, and warm, reusing it,
 //! and each run reports its peak memory. `--compare=REF` builds zanity at that commit and runs it
-//! the same way, so the report shows what a change did to its time and memory.
+//! the same way, so the report shows what a change did to its time and memory. One more run,
+//! untimed, lists every finding and counts them by rule, so the report also shows how much each
+//! rule says about real code, and, with `--compare`, what a change did to that.
 
 const std = @import("std");
 const analysis = @import("analysis.zig");
@@ -100,10 +102,93 @@ pub fn main(init: std.process.Init) !void {
     const this = try measureZanity(io, here);
     if (corpus.paths.len == 0) assert.panic("timed a corpus of no files; Corpus.read() rejects an empty corpus", .{});
     try printTimings(io, &corpus, .{ .read = read, .parse = parse, .check = checked, .oversized = oversized, .cold = this.cold.ns, .warm = this.warm.ns, .cores = try std.Thread.getCpuCount(), .rules = selection });
-    const c = compared orelse return printMemory(io, this, null);
+    const these = try countFindings(io, here);
+    const c = compared orelse {
+        try printMemory(io, this, null);
+        return printFindings(io, &these, null);
+    };
     const there: Target = .{ .zanity = c.zanity, .dir = corpus.dir, .environ = init.environ_map, .rules = selection, .store = try std.fmt.allocPrint(arena, "{s}.bench.db", .{c.zanity}) };
     try init.environ_map.put("ZANITY_STORE", there.store);
     try printMemory(io, this, .{ .label = c.label, .runs = try measureZanity(io, there) });
+    const those = try countFindings(io, there);
+    try printFindings(io, &these, &those);
+}
+
+/// How many findings each rule made in one full check, by the rule's position in rules.all. A
+/// compared commit may have rules this build doesn't know, and those are counted together.
+const FindingCounts = struct {
+    by_rule: [rules.all.len]usize = @splat(0),
+    unknown: usize = 0,
+    total: usize = 0,
+};
+
+/// The longest line of `zanity check --plain` output bench reads; a finding is a few hundred bytes.
+const max_finding_line = 1 << 16;
+
+/// Runs one more full check, untimed and listing every finding, and counts them by rule. The output
+/// is read a line at a time, because a large corpus can produce hundreds of megabytes of findings.
+fn countFindings(io: Io, target: Target) !FindingCounts {
+    if (!std.fs.path.isAbsolute(target.zanity)) assert.panic("counting findings with zanity at '{s}', a relative path; resolve it before changing directory", .{target.zanity});
+    if (target.dir.len == 0) assert.panic("counting findings in an empty corpus path; Corpus.initCorpus() rejects one", .{});
+    var child = try std.process.spawn(io, .{
+        .argv = &.{ target.zanity, "check", "--plain", "--no-color", "--rules", target.rules, "." },
+        .cwd = .{ .path = target.dir },
+        .environ_map = target.environ,
+        .stdout = .pipe,
+        .stderr = .ignore,
+    });
+    var buffer: [max_finding_line]u8 = undefined;
+    var reader = child.stdout.?.reader(io, &buffer);
+    var counts: FindingCounts = .{};
+    while (try reader.interface.takeDelimiter('\n')) |line| {
+        const field = "\trule=\"";
+        const start = (std.mem.indexOf(u8, line, field) orelse continue) + field.len;
+        const end = std.mem.indexOfScalarPos(u8, line, start, '"') orelse continue;
+        counts.total += 1;
+        if (end == start) continue;
+        if (rules.ruleIndex(line[start..end])) |i| counts.by_rule[i] += 1 else counts.unknown += 1;
+    }
+    const term = try child.wait(io);
+    switch (term) {
+        .exited => |code| if (code <= 1) return counts,
+        else => {},
+    }
+    std.debug.print("bench: zanity check --plain in {s} ended with {any}\n", .{ target.dir, term });
+    return error.ZanityFailed;
+}
+
+/// Every rule that fired, most findings first, beside the compared commit's count when there is
+/// one. A rule whose count changed is what a change did to what zanity says, not just how fast.
+fn printFindings(io: Io, these: *const FindingCounts, those: ?*const FindingCounts) !void {
+    var sum: usize = these.unknown;
+    for (these.by_rule) |n| sum += n;
+    if (sum > these.total) assert.panic("{d} findings counted by rule out of {d} read; each finding line adds to one count", .{ sum, these.total });
+    if (those) |t| if (t.unknown > t.total) assert.panic("{d} findings from unknown rules out of {d}; each is one finding line", .{ t.unknown, t.total });
+    var order: [rules.all.len]u16 = undefined;
+    for (&order, 0..) |*slot, i| slot.* = @intCast(i);
+    std.mem.sort(u16, &order, these, struct {
+        fn moreFindings(counts: *const FindingCounts, a: u16, b: u16) bool {
+            return counts.by_rule[a] > counts.by_rule[b];
+        }
+    }.moreFindings);
+    var buffer: [4096]u8 = undefined;
+    var writer: Io.File.Writer = .initStreaming(.stdout(), io, &buffer);
+    const out = &writer.interface;
+    try out.print("\nfindings   {d} from one untimed run of zanity check --plain\n", .{these.total});
+    if (those != null) try out.print("{s:<32} {s:>9} {s:>9} {s:>9}\n", .{ "", "current", "compared", "change" });
+    for (order) |i| {
+        const now = these.by_rule[i];
+        const before = if (those) |t| t.by_rule[i] else 0;
+        if (now == 0 and before == 0) continue;
+        if (those == null) {
+            try out.print("{s:<32} {d:>9}\n", .{ rules.all[i].name, now });
+            continue;
+        }
+        const change = @as(i64, @intCast(now)) - @as(i64, @intCast(before));
+        try out.print("{s:<32} {d:>9} {d:>9} {s}{d:>8}\n", .{ rules.all[i].name, now, before, if (change > 0) "+" else " ", change });
+    }
+    if (those) |t| if (t.unknown > 0) try out.print("{s:<32} {s:>9} {d:>9}\n", .{ "(rules only the compared has)", "", t.unknown });
+    try out.flush();
 }
 
 const Timings = struct { read: u64, parse: u64, check: u64, oversized: usize, cold: u64, warm: u64, cores: usize, rules: []const u8 };
