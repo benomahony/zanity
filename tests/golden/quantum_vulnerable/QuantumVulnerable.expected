@@ -1,0 +1,5 @@
+rules: quantum-vulnerable-crypto
+exit: 0
+QuantumVulnerable.java:3:38: information [quantum-vulnerable-crypto]
+QuantumVulnerable.java:4:31: information [quantum-vulnerable-crypto]
+QuantumVulnerable.java:5:34: information [quantum-vulnerable-crypto]

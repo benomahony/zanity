@@ -97,6 +97,21 @@ pub const Tables = struct {
     format_markers: []const []const u8 = &.{},
     /// Hash functions too weak to protect anything, such as MD5 and SHA-1.
     weak_hashes: []const []const u8 = &.{},
+    /// Calls that make keys Shor's algorithm breaks, split by what the key does because each use
+    /// migrates to a different algorithm. Only calls whose name alone fixes the algorithm belong
+    /// here: Node's `generateKeyPairSync` or Java's `KeyPairGenerator.getInstance` also make ML-KEM
+    /// and ML-DSA keys, so listing them would flag code that has already migrated.
+    /// Elliptic-curve or finite-field Diffie-Hellman, which moves to ML-KEM.
+    quantum_key_exchanges: []const []const u8 = &.{},
+    /// DSA, ECDSA and EdDSA, which move to ML-DSA.
+    quantum_signatures: []const []const u8 = &.{},
+    /// RSA and generic elliptic-curve keys, whose call doesn't say whether they encrypt or sign,
+    /// so the fix has to name both replacements.
+    quantum_dual_use: []const []const u8 = &.{},
+    /// Calls that take the algorithm as a string, such as Java's `KeyPairGenerator.getInstance` or
+    /// Node's `generateKeyPairSync`, so that names too common to report anywhere, such as `"EC"`,
+    /// count when passed to them. Distinctive names such as `"RS256"` report wherever they appear.
+    quantum_algorithm_calls: []const []const u8 = &.{},
     /// General-purpose pseudo-random APIs that are documented as unsuitable for security decisions.
     weak_randoms: []const []const u8 = &.{},
     /// Pseudo-random initialisers whose first argument supplies their seed.

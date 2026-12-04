@@ -77,6 +77,11 @@ disable = ["filesystem-in-test"]
 [paths."src/test_parity.zig"]
 disable = ["filesystem-in-test"]
 
+# The algorithm names quantum-vulnerable-crypto looks for are written here as strings, which is
+# how the rule knows them, not a use of the algorithms.
+[paths."src/crypto.zig"]
+disable = ["quantum-vulnerable-crypto"]
+
 # The project's words for things. Names that use a banned word, or an alias of a word the
 # project settled on, are reported. Domains and contexts carry their own words; a context
 # applies after a domain, and a definition can share its name with one in another context.

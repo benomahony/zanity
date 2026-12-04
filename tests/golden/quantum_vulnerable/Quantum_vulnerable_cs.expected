@@ -1,0 +1,5 @@
+rules: quantum-vulnerable-crypto
+exit: 0
+Quantum_vulnerable_cs.cs:5:23: information [quantum-vulnerable-crypto]
+Quantum_vulnerable_cs.cs:6:27: information [quantum-vulnerable-crypto]
+Quantum_vulnerable_cs.cs:7:23: information [quantum-vulnerable-crypto]

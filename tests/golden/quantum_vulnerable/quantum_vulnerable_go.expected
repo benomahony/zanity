@@ -1,0 +1,7 @@
+rules: quantum-vulnerable-crypto
+exit: 0
+quantum_vulnerable_go.go:4:2: information [quantum-vulnerable-crypto]
+quantum_vulnerable_go.go:5:2: information [quantum-vulnerable-crypto]
+quantum_vulnerable_go.go:6:2: information [quantum-vulnerable-crypto]
+quantum_vulnerable_go.go:7:20: information [quantum-vulnerable-crypto]
+quantum_vulnerable_go.go:11:53: information [quantum-vulnerable-crypto]

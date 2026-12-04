@@ -393,6 +393,7 @@
         { "const": "no-effect-statement", "description": "warning, on by default. Delete it, or finish the statement it was meant to be, such as a call or an assignment." },
         { "const": "tls-verification-disabled", "description": "error, on by default. Remove the override; to trust a private certificate, add it to the trusted certificates instead." },
         { "const": "weak-hash", "description": "warning, on by default. Use SHA-256 or better; for passwords, a password hash such as argon2, scrypt or bcrypt." },
+        { "const": "quantum-vulnerable-crypto", "description": "information, on by default. Require quantum-resilient cryptography in new code and bring forward the migration of existing code: ML-KEM (FIPS 203) for key exchange, the most urgent since recorded traffic is already at risk, and ML-DSA (FIPS 204) or SLH-DSA (FIPS 205) for signatures." },
         { "const": "weak-random", "description": "error, on by default. Use the platform's cryptographically secure random generator for secrets, tokens, nonces and security decisions." },
         { "const": "constant-random-seed", "description": "error, on by default. Use an unpredictable operating-system seed for production randomness; keep fixed seeds inside tests or reproducible offline simulations." },
         { "const": "nested-regex-quantifier", "description": "error, on by default. Rewrite the repeated group so one input character has only one possible match, or use a linear-time regex engine." },
