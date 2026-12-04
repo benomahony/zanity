@@ -4,7 +4,8 @@ Answers each noul question from markers in the source of the function, file, set
 files it is about: a comment
 `judge: <rule>` makes that rule's question answer 0.95, anything else 0.05.
 `mock: too-large` refuses the request as Jev refuses one over its input limit, and
-`mock: unauthorized` refuses it as a wrong key is refused.
+`mock: unauthorized` refuses it as a wrong key is refused, and
+`mock: unauthorized once N requests have arrived` waits for the Nth request before refusing.
 While the file named by MOCK_TYPESAFE_HANG holds a number N, the Nth request is never answered,
 so a test can stop zanity while it waits.
 Each request is appended to the file named by MOCK_TYPESAFE_LOG, with the model and the
@@ -54,6 +55,23 @@ def hangs() -> bool:
         named = hang.read().strip()
     assert named.isdigit() and int(named) > 0, f"the hang file holds {named!r}; write the number of the request to leave unanswered, from 1"
     return int(named) == number
+
+
+def await_requests(source: str) -> None:
+    """Holds a refusal marked `mock: unauthorized once N requests have arrived` until the Nth request.
+    With N one past the test's [infer] concurrency, that request was admitted only after an earlier
+    one was answered, so zanity has heard from the server before the refusal, whatever order its
+    requests went out in."""
+    found = re.search(r"mock: unauthorized once (\d+) requests have arrived", source)
+    if found is None:
+        return
+    wanted = int(found.group(1))
+    assert wanted > 1, f"the marker waits for {wanted} requests; name one past the test's [infer] concurrency"
+    deadline = time.monotonic() + BODY_TIMEOUT_SECONDS
+    while REQUESTS[0] < wanted:
+        if time.monotonic() > deadline:
+            raise TimeoutError(f"only {REQUESTS[0]} of {wanted} requests arrived; the project needs more requests than its concurrency")
+        time.sleep(0.01)
 
 
 def validated_questions(questions: dict) -> dict:
@@ -186,6 +204,7 @@ class Handler(BaseHTTPRequestHandler):
                 if "mock: too-large" in source:
                     status, payload = 400, {"detail": {"error_type": "max_tokens_exceeded"}}
                 if "mock: unauthorized" in source:
+                    await_requests(source)
                     status, payload = 401, {"detail": "Invalid API key"}
             except (ValueError, UnicodeError, RecursionError) as error:
                 status, payload = 400, {"detail": str(error)}
