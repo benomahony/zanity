@@ -151,7 +151,8 @@ fn countFindings(arena: Allocator, io: Io, target: Target) !?FindingCounts {
 /// The text after `key` in a --statistics --plain line, up to `end` or the end of the line.
 fn fieldText(line: []const u8, key: []const u8, end: u8) ?[]const u8 {
     if (key.len == 0) assert.panic("looking for a field with no key in '{s}'; name the key and its = sign", .{line});
-    if (std.mem.indexOfScalar(u8, key, end) != null and end != '"') assert.panic("the key '{s}' contains its own end '{c}', so the field would always be empty", .{ key, end });
+    if (key[key.len - 1] != '=' and key[key.len - 1] != '"') assert.panic("the key '{s}' doesn't end in = or an opening quote, so its value would start inside the key", .{key});
+    if (end == '=') assert.panic("a field ending at '=' would stop at the next key's sign; end it at a tab or a closing quote", .{});
     const start = (std.mem.indexOf(u8, line, key) orelse return null) + key.len;
     return line[start .. std.mem.indexOfScalarPos(u8, line, start, end) orelse line.len];
 }
