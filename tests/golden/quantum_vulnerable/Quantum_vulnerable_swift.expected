@@ -1,0 +1,4 @@
+rules: quantum-vulnerable-crypto
+exit: 0
+Quantum_vulnerable_swift.swift:2:9: information [quantum-vulnerable-crypto]
+Quantum_vulnerable_swift.swift:3:9: information [quantum-vulnerable-crypto]

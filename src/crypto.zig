@@ -1,9 +1,10 @@
 //! Cryptography given fixed inputs or weak choices: a constant random seed, CBC IV, AEAD nonce or
-//! password salt, and RSA encryption without OAEP padding.
+//! password salt, RSA encryption without OAEP padding, and keys a quantum computer breaks.
 const std = @import("std");
 const assert = @import("assert.zig");
 const ts = @import("ts.zig");
 const check = @import("check.zig");
+const captures = @import("captures.zig");
 const File = check.File;
 const Context = check.Context;
 const header = check.header;
@@ -81,6 +82,169 @@ pub fn checkRsaWithoutOaep(self: *File, ctx: Context, name: []const u8) !void {
         break :transformation argument;
     } else return;
     _ = try self.report(unsafe, "rsa-without-oaep", try self.say("This RSA operation selects PKCS#1 v1.5 padding, which is vulnerable to padding-oracle attacks when decryption failures are observable.", .{}));
+}
+
+/// Fixes name the standard algorithm and how the code changes shape, but not a library's API or
+/// version: those change faster than zanity releases, and the agent can read the project's own
+/// dependencies. Each ends by saying what to do when no implementation exists, so an agent stops
+/// and reports instead of inventing a fallback to the broken algorithm.
+const key_exchange_fix = "Replace '{s}' with ML-KEM-768 (FIPS 203) from the platform's standard crypto library or the crypto package the project already uses. ML-KEM encapsulates a secret instead of agreeing one: the receiver publishes its public key, the sender encapsulates to it and sends the ciphertext, and the receiver decapsulates it to the same secret. Make room for 1,184-byte public keys and 1,088-byte ciphertexts. If this key only sets up TLS or SSH, enable a hybrid ML-KEM group in that library's configuration instead of changing the code. If no ML-KEM implementation runs on every target, leave the code as it is and report that as the blocker; never add a fallback to the old algorithm.";
+const signature_fix = "Replace '{s}' with ML-DSA-65 (FIPS 204) from the platform's standard crypto library or the crypto package the project already uses, or SLH-DSA (FIPS 205) where lattice assumptions aren't acceptable. Make room for 3,309-byte signatures and 1,952-byte public keys, and keep issuing the old signatures until every verifier accepts the new ones. If no ML-DSA implementation runs on every target, leave the code as it is and report that as the blocker.";
+const dual_use_fix = "Work out what '{s}' is used for before changing it. If the key encrypts data or wraps other keys, move it to ML-KEM-768 (FIPS 203) first, since recorded traffic is already at risk. If it signs, move it to ML-DSA-65 (FIPS 204). If it does both, split it into two keys. If no implementation runs on every target, leave the code as it is and report that as the blocker; never add a fallback to the old algorithm.";
+
+/// What a quantum-vulnerable key is for, which decides the algorithm it migrates to.
+const KeyUse = enum { key_exchange, signature, dual_use };
+
+/// Algorithm identifiers distinctive enough to report wherever a string or a constant names them,
+/// in any library: JOSE (`RS256`), JCA (`SHA256withECDSA`), WebCrypto (`RSA-OAEP`), SSH
+/// (`ssh-rsa`), named curves (`secp256r1`) and cloud KMS key specs (`ECC_NIST_P256`). Matching the
+/// standard name rather than each framework's API covers frameworks zanity has never seen, and
+/// these names change only when the standards do. Compared ignoring case.
+const identified_key_exchanges = [_][]const u8{ "ecdh", "x25519", "x448", "diffiehellman", "ecdh-es", "ecdh-es+a128kw", "ecdh-es+a192kw", "ecdh-es+a256kw", "rsa-oaep", "rsa-oaep-256", "rsa-oaep-384", "rsa-oaep-512", "rsa1_5", "curve25519-sha256", "curve25519-sha256@libssh.org", "ecdh-sha2-nistp256", "ecdh-sha2-nistp384", "ecdh-sha2-nistp521", "diffie-hellman-group1-sha1", "diffie-hellman-group14-sha1", "diffie-hellman-group14-sha256", "diffie-hellman-group16-sha512", "diffie-hellman-group18-sha512", "diffie-hellman-group-exchange-sha256", "curvep256", "curvep384", "curvep521" };
+const identified_signatures = [_][]const u8{ "ecdsa", "ed25519", "ed448", "eddsa", "rs256", "rs384", "rs512", "ps256", "ps384", "ps512", "es256", "es256k", "es384", "es512", "rsassa-pss", "rsassa-pkcs1-v1_5", "rsa-pss", "sha1withrsa", "sha224withrsa", "sha256withrsa", "sha384withrsa", "sha512withrsa", "sha256withecdsa", "sha384withecdsa", "sha512withecdsa", "sha256withdsa", "ssh-rsa", "ssh-dss", "ssh-ed25519", "ecdsa-sha2-nistp256", "ecdsa-sha2-nistp384", "ecdsa-sha2-nistp521", "rsa-sha2-256", "rsa-sha2-512", "rsasha256", "rsasha384", "rsasha512", "ecdsasha256", "ecdsasha384", "ecdsasha512", "ecdsa_p256", "ecdsa_p384", "ecdsa_p521", "keyalgorsa", "keyalgodsa" };
+const identified_dual_use = [_][]const u8{ "secp256r1", "secp384r1", "secp521r1", "secp256k1", "prime256v1", "p-256", "p-384", "p-521", "brainpoolp256r1", "brainpoolp384r1", "brainpoolp512r1", "rsa_2048", "rsa_3072", "rsa_4096", "ecc_nist_p256", "ecc_nist_p384", "ecc_nist_p521", "ecc_secg_p256k1" };
+/// Names too common to report on their own, as in a log message saying "rsa"; they count only as
+/// an argument to a call in quantum_algorithm_calls, which takes its algorithm as a string.
+const generic_key_exchanges = [_][]const u8{"dh"};
+const generic_signatures = [_][]const u8{"dsa"};
+const generic_dual_use = [_][]const u8{ "rsa", "ec" };
+/// The longest first argument read for an algorithm name; one longer than this is not a quoted
+/// name or a keyword holding one.
+const max_algorithm_argument_bytes = 4096;
+/// The longest string literal or dotted name compared against the identifiers; every identifier
+/// is far shorter, so longer text is skipped without searching it.
+const max_identifier_bytes = 64;
+
+/// A call that makes or uses a key Shor's algorithm breaks. Each use migrates to a different
+/// algorithm, so the tables say which use the call is for and the fix names the standard it
+/// moves to. A call that takes its algorithm as a string reports at the argument naming it.
+pub fn checkQuantumVulnerable(self: *File, ctx: Context, name: []const u8) !void {
+    if (ctx.family != .call) assert.panic("{s}: checking for a quantum-vulnerable key in {f}, which is a {t}; call only from checkRiskyCall", .{ self.work.facts.path, ctx.node.where(), ctx.family });
+    if (name.len == 0) assert.panic("{s}: checking for a quantum-vulnerable key in an unnamed call; capture @call.name in the language query", .{self.work.facts.path});
+    const t = self.tables;
+    const at = ctx.callee orelse ctx.name.?;
+    if (self.calleeIn(ctx, name, t.quantum_key_exchanges)) |m| return reportQuantumVulnerable(self, at, m, .key_exchange);
+    if (self.calleeIn(ctx, name, t.quantum_signatures)) |m| return reportQuantumVulnerable(self, at, m, .signature);
+    if (self.calleeIn(ctx, name, t.quantum_dual_use)) |m| return reportQuantumVulnerable(self, at, m, .dual_use);
+    if (self.calleeIn(ctx, name, t.quantum_algorithm_calls) == null) return;
+    const argument = ctx.arguments[0] orelse return;
+    const text = argument.text(self.source);
+    if (text.len > max_algorithm_argument_bytes) return;
+    if (selectedAlgorithm(text)) |found| try reportQuantumVulnerable(self, argument, found.name, found.use);
+}
+
+fn reportQuantumVulnerable(self: *File, at: ts.Node, shown: []const u8, use: KeyUse) !void {
+    if (shown.len == 0) assert.panic("{s}: reporting a quantum-vulnerable key at {f} with no name to show; pass the matched call or algorithm name", .{ self.work.facts.path, at.where() });
+    if (ts.ts_node_end_byte(at) > self.source.len) assert.panic("{s}: reporting a quantum-vulnerable key at {f}, which ends past the {d}-byte file; pass a node from the tree parsed from this file", .{ self.work.facts.path, at.where(), self.source.len });
+    const message = switch (use) {
+        .key_exchange => try self.say("'{s}' agrees or wraps keys with Diffie-Hellman or RSA encryption, which a large enough quantum computer breaks. Key exchange is the most urgent to migrate, because traffic recorded today can be decrypted later.", .{shown}),
+        .signature => try self.say("'{s}' signs with an algorithm whose signatures a large enough quantum computer can forge, so anything that trusts them, such as tokens, releases or certificates, can be impersonated.", .{shown}),
+        .dual_use => try self.say("'{s}' uses a key a large enough quantum computer breaks: data encrypted to it can be recorded now and decrypted later, and its signatures forged.", .{shown}),
+    };
+    if (!try self.report(at, "quantum-vulnerable-crypto", message)) return;
+    self.s.diagnostics.last().?.fix = switch (use) {
+        .key_exchange => try self.say(key_exchange_fix, .{shown}),
+        .signature => try self.say(signature_fix, .{shown}),
+        .dual_use => try self.say(dual_use_fix, .{shown}),
+    };
+}
+
+const NamedAlgorithm = struct { name: []const u8, use: KeyUse };
+
+/// The algorithm a call's first argument selects: a quoted generic name on its own, as `"EC"` in
+/// `KeyPairGenerator.getInstance("EC")`, or a keyword whose whole value is one, as `kty="RSA"` in
+/// jwcrypto's `JWK.generate(kty="RSA")`. Other strings in the call, such as a key ID or a
+/// passphrase, choose nothing, so reading them would report `kid="rsa"` on a symmetric key.
+fn selectedAlgorithm(text: []const u8) ?NamedAlgorithm {
+    if (text.len > max_algorithm_argument_bytes) assert.panic("reading the algorithm from a {d}-byte argument; checkQuantumVulnerable() skips arguments over {d} bytes", .{ text.len, max_algorithm_argument_bytes });
+    const keyword = std.mem.indexOfScalar(u8, text, '=');
+    const value = std.mem.trim(u8, if (keyword) |at| text[at + 1 ..] else text, " \t");
+    if (value.len < 3) return null;
+    const quote = value[0];
+    if ((quote != '"' and quote != '\'' and quote != '`') or value[value.len - 1] != quote) return null;
+    const name = value[1 .. value.len - 1];
+    if (name.len + 2 != value.len) assert.panic("the name inside '{s}' is {d} bytes; it is the value without its two quotes", .{ value, name.len });
+    if (std.mem.indexOfScalar(u8, name, quote) != null) return null;
+    const use = algorithmUse(name, .generic) orelse return null;
+    return .{ .name = name, .use = use };
+}
+
+/// Which list of names to look `name` up in: the distinctive identifiers that report anywhere, or
+/// the generic names that report only as an argument to a call taking an algorithm string.
+const Vocabulary = enum { identified, generic };
+
+fn algorithmUse(name: []const u8, vocabulary: Vocabulary) ?KeyUse {
+    if (name.len == 0) assert.panic("looking up the use of an empty algorithm name; skip empty strings before asking", .{});
+    if (name.len > max_algorithm_argument_bytes) assert.panic("looking up a {d}-byte algorithm name; every algorithm name is far shorter, so the caller passed the wrong text", .{name.len});
+    const groups: []const AlgorithmGroup = switch (vocabulary) {
+        .identified => &identified_groups,
+        .generic => &generic_groups,
+    };
+    for (groups) |group| for (group.names) |known| if (std.ascii.eqlIgnoreCase(known, name)) return group.use;
+    return null;
+}
+
+const AlgorithmGroup = struct { names: []const []const u8, use: KeyUse };
+const identified_groups = [_]AlgorithmGroup{ .{ .names = &identified_key_exchanges, .use = .key_exchange }, .{ .names = &identified_signatures, .use = .signature }, .{ .names = &identified_dual_use, .use = .dual_use } };
+const generic_groups = [_]AlgorithmGroup{ .{ .names = &generic_key_exchanges, .use = .key_exchange }, .{ .names = &generic_signatures, .use = .signature }, .{ .names = &generic_dual_use, .use = .dual_use } };
+
+/// Runs the checks that look at a single captured node rather than a construct: string literals
+/// and dotted names that may name a quantum-vulnerable algorithm.
+pub fn checkQuantumCapture(self: *File, node: ts.Node, id: captures.Id) !void {
+    if (ts.ts_node_start_byte(node) > ts.ts_node_end_byte(node)) assert.panic("{s}: the captured node {f} runs backwards; pass a node from the live tree", .{ self.work.facts.path, node.where() });
+    if (ts.ts_node_end_byte(node) > self.source.len) assert.panic("{s}: the captured node {f} ends past the {d}-byte file; pass a node from the tree parsed from this file", .{ self.work.facts.path, node.where(), self.source.len });
+    if (self.v.literal_string == id) return checkQuantumLiteral(self, node);
+    if (self.v.expression_path == id) return checkQuantumPath(self, node);
+}
+
+/// A string literal that is exactly a known algorithm's identifier, such as `"RS256"` passed to a
+/// JWT library or `"ssh-rsa"` in an SSH client's settings, whichever call it is passed to.
+fn checkQuantumLiteral(self: *File, node: ts.Node) !void {
+    if (!self.index.marks(node, self.v.literal_string)) assert.panic("{s}: checking {f} as a string literal, but the query doesn't capture it as one; call only for @literal.string", .{ self.work.facts.path, node.where() });
+    if (self.index.marks(node, self.v.string_format)) return;
+    const text = node.text(self.source);
+    if (text.len > max_identifier_bytes) return;
+    const open = std.mem.indexOfAny(u8, text, "\"'`") orelse return;
+    const close = std.mem.lastIndexOfScalar(u8, text, text[open]) orelse return;
+    if (close <= open + 1) return;
+    const inner = text[open + 1 .. close];
+    if (inner.len > text.len) assert.panic("{s}: the text inside {f} is longer than the literal; take it from between the quotes", .{ self.work.facts.path, node.where() });
+    const use = algorithmUse(inner, .identified) orelse return;
+    try reportQuantumVulnerable(self, node, inner, use);
+}
+
+/// A constant whose last name is a known algorithm's identifier, such as Nimbus's
+/// `JWSAlgorithm.RS256`, .NET's `SecurityAlgorithms.RsaSha256`, or Go's `tls.X25519` in a TLS
+/// configuration. It may also end in one after a word boundary, as golang-jwt's
+/// `jwt.SigningMethodES256` does. The last name must start with a capital, which keeps out module
+/// paths such as Python's `asymmetric.ed25519`. A callee is skipped: the call tables judge calls,
+/// so `ecdh.X25519()` reports once.
+fn checkQuantumPath(self: *File, node: ts.Node) !void {
+    if (!self.index.marks(node, self.v.expression_path)) assert.panic("{s}: checking {f} as a dotted name, but the query doesn't capture it as one; call only for @expression.path", .{ self.work.facts.path, node.where() });
+    const text = node.text(self.source);
+    if (text.len > max_identifier_bytes) return;
+    const dot = std.mem.lastIndexOfAny(u8, text, ".:") orelse return;
+    const last = text[dot + 1 ..];
+    if (last.len < 3 or !std.ascii.isUpper(last[0])) return;
+    if (last.len >= text.len) assert.panic("{s}: the last name of {f} is as long as the whole path; take it from after the last separator", .{ self.work.facts.path, node.where() });
+    const after = std.mem.trimStart(u8, self.source[ts.ts_node_end_byte(node)..], " \t");
+    if (after.len > 0 and after[0] == '(') return;
+    const use = algorithmUse(last, .identified) orelse suffixUse(last) orelse return;
+    try reportQuantumVulnerable(self, node, text, use);
+}
+
+/// The use of the identifier `name` ends with after a word boundary, as `ES256` ends
+/// `SigningMethodES256`: a capital after a lower-case letter, or after an underscore.
+fn suffixUse(name: []const u8) ?KeyUse {
+    if (name.len < 3) assert.panic("looking for an algorithm at the end of '{s}', shorter than any; checkQuantumPath() skips names under 3 bytes", .{name});
+    if (!std.ascii.isUpper(name[0])) assert.panic("looking for an algorithm at the end of '{s}', which starts in lower case; checkQuantumPath() passes only names that start with a capital", .{name});
+    for (identified_groups) |group| for (group.names) |known| {
+        if (known.len >= name.len) continue;
+        const at = name.len - known.len;
+        if (!std.ascii.eqlIgnoreCase(name[at..], known)) continue;
+        if (name[at - 1] == '_' or (std.ascii.isLower(name[at - 1]) and std.ascii.isUpper(name[at]))) return group.use;
+    };
+    return null;
 }
 
 fn callAlgorithmContains(self: *File, ctx: Context, needle: []const u8) bool {

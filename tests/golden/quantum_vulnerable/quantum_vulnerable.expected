@@ -1,0 +1,9 @@
+rules: quantum-vulnerable-crypto
+exit: 0
+quantum_vulnerable.py:2:5: information [quantum-vulnerable-crypto]
+quantum_vulnerable.py:3:5: information [quantum-vulnerable-crypto]
+quantum_vulnerable.py:4:5: information [quantum-vulnerable-crypto]
+quantum_vulnerable.py:5:5: information [quantum-vulnerable-crypto]
+quantum_vulnerable.py:6:5: information [quantum-vulnerable-crypto]
+quantum_vulnerable.py:7:40: information [quantum-vulnerable-crypto]
+quantum_vulnerable.py:8:22: information [quantum-vulnerable-crypto]

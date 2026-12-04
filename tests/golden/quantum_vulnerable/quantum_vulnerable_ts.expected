@@ -1,0 +1,6 @@
+rules: quantum-vulnerable-crypto
+exit: 0
+quantum_vulnerable_ts.ts:2:30: information [quantum-vulnerable-crypto]
+quantum_vulnerable_ts.ts:3:39: information [quantum-vulnerable-crypto]
+quantum_vulnerable_ts.ts:4:3: information [quantum-vulnerable-crypto]
+quantum_vulnerable_ts.ts:4:21: information [quantum-vulnerable-crypto]

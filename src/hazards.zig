@@ -16,6 +16,7 @@ const checkConstantCbcIv = crypto.checkConstantCbcIv;
 const checkConstantAeadNonce = crypto.checkConstantAeadNonce;
 const checkConstantPasswordSalt = crypto.checkConstantPasswordSalt;
 const checkRsaWithoutOaep = crypto.checkRsaWithoutOaep;
+const checkQuantumVulnerable = crypto.checkQuantumVulnerable;
 const parameter_sinks = @import("parameter_sinks.zig");
 const checkDirectParameterSinks = parameter_sinks.checkDirectParameterSinks;
 const directFunctionParameter = parameter_sinks.directFunctionParameter;
@@ -161,6 +162,7 @@ pub fn checkRiskyCall(self: *File, ctx: Context, name: []const u8) !void {
     try checkConstantAeadNonce(self, ctx, name);
     try checkConstantPasswordSalt(self, ctx, name);
     try checkRsaWithoutOaep(self, ctx, name);
+    try checkQuantumVulnerable(self, ctx, name);
     try checkXmlEntityExpansion(self, ctx, name);
     try checkMissingIntegerRadix(self, ctx, name);
     try checkWindowOpener(self, ctx, name);
