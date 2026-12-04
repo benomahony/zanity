@@ -5,6 +5,7 @@ const std = @import("std");
 const adapters = @import("adapters");
 const ts = @import("ts.zig");
 const assert = @import("assert.zig");
+const query_compile = @import("query_compile.zig");
 
 /// The most grammar symbols a recorded analysis lists, as tree-sitter numbers them in 16 bits.
 const max_symbols = std.math.maxInt(u16) + 1;
@@ -43,18 +44,12 @@ fn bound(source: []const u8) usize {
 /// Compiles `adapter`'s queries from source and writes tree-sitter's analysis of their patterns
 /// into `out`, for language.compileQueries() to load at run time without redoing it.
 fn analyseQueries(adapter: *const adapters.Adapter, out: []u8) !u32 {
-    const source = adapter.query;
     if (out.len < 16) assert.panic("{s}'s analysis has {d} bytes of room, too few for its header", .{ adapter.name, out.len });
-    if (source.len == 0 or source.len >= std.math.maxInt(u32)) assert.panic("{s} has {d} bytes of queries; it needs some, and fewer than 4 GiB", .{ adapter.name, source.len });
-    var offset: u32 = 0;
-    var err: ts.QueryError = .none;
-    const query = ts.ts_query_new(@ptrCast(adapter.grammar()), source.ptr, @intCast(source.len), &offset, &err) orelse {
-        std.log.err("{s} queries do not compile: {t} at byte {d}", .{ adapter.name, err, offset });
-        return error.InvalidQuery;
-    };
+    const query = try query_compile.compileWithFullAnalysis(adapter);
     defer ts.ts_query_delete(query);
     const size = ts.zanity_query_analysis(query, out.ptr, @intCast(out.len));
     if (size > out.len) return error.AnalysisTooLarge;
+    if (size == 0) assert.panic("{s}'s queries recorded an empty analysis; zanity_query_analysis() writes at least its header", .{adapter.name});
     return size;
 }
 

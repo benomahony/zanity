@@ -79,4 +79,3 @@ pub fn blockScalar(value: []const u8) bool {
     if (indicator.len > 3) return false;
     return indicator.len > 0 and (indicator[0] == '|' or indicator[0] == '>');
 }
-

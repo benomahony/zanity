@@ -2,6 +2,7 @@ const std = @import("std");
 const assert = @import("assert.zig");
 const adapters = @import("adapters");
 const ts = @import("ts.zig");
+const query_compile = @import("query_compile.zig");
 const captures = @import("captures.zig");
 const rules = @import("rules.zig");
 const query_analysis = @import("query_analysis");
@@ -91,14 +92,10 @@ test "every adapter's queries compile against its grammar" {
     }
 }
 
-/// Compiles `adapter`'s queries with tree-sitter's own analysis and checks the query load()
-/// compiles from the recorded analysis holds exactly the same state.
+/// Whether the query compileQueries() builds from the recorded analysis holds exactly the state
+/// tree-sitter's own analysis gives, so the recording can't drift from the queries it skips.
 fn matchesFullAnalysis(adapter: *const Adapter, same: *bool) void {
-    const source = adapter.query;
-    if (source.len == 0) assert.panic("{s} has no queries to compare", .{adapter.name});
-    var offset: u32 = 0;
-    var err: ts.QueryError = .none;
-    const full = ts.ts_query_new(@ptrCast(adapter.grammar()), source.ptr, @intCast(source.len), &offset, &err) orelse assert.panic("{s} queries do not compile with tree-sitter's own analysis: {t} at byte {d}", .{ adapter.name, err, offset });
+    const full = query_compile.compileWithFullAnalysis(adapter) catch |e| assert.panic("{s} queries do not compile with tree-sitter's own analysis: {t}", .{ adapter.name, e });
     defer ts.ts_query_delete(full);
     const recorded = compileQueries(adapter) catch |e| assert.panic("{s} queries do not compile from the recorded analysis: {t}", .{ adapter.name, e });
     defer ts.ts_query_delete(recorded.query);

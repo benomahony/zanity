@@ -261,7 +261,7 @@ pub const LanguageServer = struct {
             self.services.telemetry = null;
             try self.show(2, try self.scratch.text.format("zanity could not record the span {s}: {t}. Telemetry is off for this session.", .{ name, e }));
         };
-        if (self.services.telemetry) |on| if (!on.pending()) assert.panic("recorded the span {s} but none is pending; fix Telemetry.record() to queue it", .{name});
+        if (self.services.telemetry) |on| if (!on.hasUnflushedSpans()) assert.panic("recorded the span {s} but none is pending; fix Telemetry.record() to queue it", .{name});
     }
 
     /// Sends the pending spans, and says once if the collector cannot be reached.
@@ -272,7 +272,7 @@ pub const LanguageServer = struct {
         t.flush() catch |e| if (!was_failed) {
             try self.show(2, try self.scratch.text.format("zanity could not send traces to {s}: {t}. Telemetry is off for this session.", .{ t.url, e }));
         };
-        if (t.pending()) assert.panic("spans are still pending after a flush; flush() must clear them", .{});
+        if (t.hasUnflushedSpans()) assert.panic("spans are still pending after a flush; flush() must clear them", .{});
     }
 
     pub fn respond(self: *LanguageServer, id: json.Value, result: anytype) !void {

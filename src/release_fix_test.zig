@@ -2,9 +2,7 @@
 //! checks, and requiring that need's success in a condition that lets the job past its failure.
 const std = @import("std");
 const assert = @import("assert.zig");
-const memory = @import("memory.zig");
-const Finding = @import("facts.zig").Finding;
-const release = @import("release.zig");
+const release_test = @import("release_test.zig");
 
 /// Checks `source` and expects its one finding's edit to turn it into `fixed`, or to have no edit
 /// when `fixed` is null.
@@ -14,11 +12,9 @@ fn expectFixedWorkflow(source: []const u8, fixed: ?[]const u8) !void {
     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
-    var findings = try memory.Bounded(Finding).initBounded(arena, 4, "test findings");
-    var text = try memory.Text.initText(arena, 1 << 16);
-    _ = try release.checkWorkflow(.{ .findings = &findings, .text = &text }, ".github/workflows/release.yml", source, &.{});
+    const findings = try release_test.releaseFindingsOf(arena, source);
     try std.testing.expectEqual(@as(usize, 1), findings.len);
-    const edit = findings.items()[0].edit;
+    const edit = findings[0].edit;
     const after = fixed orelse return std.testing.expectEqual(null, edit);
     const made = edit orelse return error.TestExpectedEdit;
     const result = try std.mem.concat(arena, u8, &.{ source[0..made.start], made.replacement, source[made.end..] });

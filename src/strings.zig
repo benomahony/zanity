@@ -88,9 +88,10 @@ pub fn header(text: []const u8) []const u8 {
 pub fn withoutComment(value: []const u8) []const u8 {
     if (std.mem.indexOfScalar(u8, value, '\n') != null) assert.panic("'{s}' spans lines, but comments are stripped one line at a time", .{value});
     const lead = value.len - std.mem.trimStart(u8, value, " \t").len;
+    const opening = if (lead < value.len) value[lead] else 0;
     var from = lead;
-    if (lead < value.len and (value[lead] == '"' or value[lead] == '\'')) {
-        from = if (std.mem.indexOfScalarPos(u8, value, lead + 1, value[lead])) |close| close + 1 else value.len;
+    if (opening == '"' or opening == '\'') {
+        from = if (std.mem.indexOfScalarPos(u8, value, lead + 1, opening)) |close| close + 1 else value.len;
     }
     if (from > value.len) assert.panic("looking for a comment past the end of '{s}', at byte {d}", .{ value, from });
     while (std.mem.indexOfScalarPos(u8, value, from, '#')) |hash| {

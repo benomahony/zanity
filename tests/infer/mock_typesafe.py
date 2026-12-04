@@ -65,7 +65,7 @@ def hangs(number: int) -> bool:
     return int(named) == number
 
 
-def await_requests(source: str) -> None:
+def hold_refusal_until_request(source: str) -> None:
     """Holds a refusal marked `mock: unauthorized once N requests have arrived` until the Nth request.
     With N one past the test's [infer] concurrency, that request was admitted only after an earlier
     one was answered, so zanity has heard from the server before the refusal, whatever order its
@@ -212,7 +212,7 @@ class Handler(BaseHTTPRequestHandler):
                 if "mock: too-large" in source:
                     status, payload = 400, {"detail": {"error_type": "max_tokens_exceeded"}}
                 if "mock: unauthorized" in source:
-                    await_requests(source)
+                    hold_refusal_until_request(source)
                     status, payload = 401, {"detail": "Invalid API key"}
             except (ValueError, UnicodeError, RecursionError) as error:
                 status, payload = 400, {"detail": str(error)}
