@@ -66,7 +66,7 @@ pub fn runKey(ws: *Workspace, paths: []const []const u8, selected: rules.Set) !?
         part(&state, path);
         part(&state, Io.Dir.cwd().readFile(ws.io, path, ws.source) catch return null);
     }
-    return .{ .scope = finish(&scope), .state = finish(&state) };
+    return .{ .scope = store.finishDigest(&scope), .state = store.finishDigest(&state) };
 }
 
 /// Adds the findings kept for `run` to the workspace, as checking its files would have; false
@@ -215,11 +215,4 @@ fn part(hash: *Sha256, bytes: []const u8) void {
     if (length != bytes.len) assert.panic("a length prefix of {d} for {d} bytes; it must count every byte", .{ length, bytes.len });
     hash.update(std.mem.asBytes(&length));
     hash.update(bytes);
-}
-
-fn finish(hash: *Sha256) store.Digest {
-    const hex = std.fmt.bytesToHex(hash.finalResult(), .lower);
-    if (hex.len != 64) assert.panic("a SHA-256 printed as {d} hex characters, not 64", .{hex.len});
-    if (std.mem.indexOfNone(u8, &hex, "0123456789abcdef") != null) assert.panic("a SHA-256 printed as '{s}', which is not lowercase hex", .{&hex});
-    return hex[0..32].*;
 }

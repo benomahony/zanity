@@ -77,9 +77,3 @@ pub fn blockScalar(value: []const u8) bool {
     return indicator.len > 0 and (indicator[0] == '|' or indicator[0] == '>');
 }
 
-pub fn withoutComment(value: []const u8) []const u8 {
-    if (std.mem.indexOfScalar(u8, value, '\n') != null) assert.panic("'{s}' spans lines, but comments are stripped one line at a time", .{value});
-    const comment = std.mem.indexOf(u8, value, " #") orelse value.len;
-    if (comment > value.len) assert.panic("found a comment past the end of '{s}'", .{value});
-    return std.mem.trimEnd(u8, value[0..comment], " ");
-}

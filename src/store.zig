@@ -12,15 +12,25 @@ const Allocator = std.mem.Allocator;
 /// A digest: the first 32 hex characters of the SHA-256 of the parts joined with NUL.
 pub const Digest = [32]u8;
 
+/// The digest of `parts` joined with NUL: the key the store files a unit, a question or an
+/// embedding under. With more than one part, the first says what the rest is, such as a language.
 pub fn digest(parts: []const []const u8) Digest {
     if (parts.len == 0) assert.panic("digesting nothing; a digest names at least one part, so pass the language and source to digest()", .{});
+    if (parts[0].len == 0) assert.panic("digesting {d} parts that start with an empty one; pass the question or text itself, or what the rest is, such as a language", .{parts.len});
     var h = std.crypto.hash.sha2.Sha256.init(.{});
     for (parts, 0..) |part, i| {
         if (i > 0) h.update("\x00");
         h.update(part);
     }
-    const hex = std.fmt.bytesToHex(h.finalResult(), .lower);
+    return finishDigest(&h);
+}
+
+/// Ends `hash` as a Digest, its first 32 lowercase hex characters. Every key zanity stores, for an
+/// answer or a cached run, is cut this one way, so they can be compared.
+pub fn finishDigest(hash: *std.crypto.hash.sha2.Sha256) Digest {
+    const hex = std.fmt.bytesToHex(hash.finalResult(), .lower);
     if (hex.len != 64) assert.panic("a SHA-256 printed as {d} hex characters, not 64; print each of the digest's 32 bytes as two hex digits", .{hex.len});
+    if (std.mem.indexOfNone(u8, &hex, "0123456789abcdef") != null) assert.panic("a SHA-256 printed as '{s}', which is not lowercase hex", .{&hex});
     return hex[0..32].*;
 }
 
