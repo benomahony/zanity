@@ -88,7 +88,7 @@ pub fn renderSchema(w: *std.Io.Writer) !void {
 /// The [infer], [semantic], [questions], [paths."<pattern>"] and [vocabulary] tables.
 fn renderSettingsTables(w: *std.Io.Writer) !void {
     if (config.max_path_sections == 0) assert.panic("config.max_path_sections is 0, so no [paths] table could be written; raise it in src/config.zig", .{});
-    try renderInfer(w);
+    try renderInferSchema(w);
     try renderSemantic(w);
     try renderQuestions(w);
     try w.print(
@@ -113,11 +113,12 @@ fn renderSettingsTables(w: *std.Io.Writer) !void {
         \\
     , .{config.max_path_sections});
     try renderVocabulary(w);
-    if (w.end == 0) assert.panic("rendered the settings tables into an empty writer; renderInfer() and the [paths] text must write", .{});
+    if (w.end == 0) assert.panic("rendered the settings tables into an empty writer; renderInferSchema() and the [paths] text must write", .{});
 }
 
-/// The [infer] table: which System One server --infer asks, and how hard.
-fn renderInfer(w: *std.Io.Writer) !void {
+/// The JSON schema of the [infer] table, which System One server --infer asks and how hard, for
+/// editors that check zanity.toml. init.zig writes the same settings as commented TOML.
+fn renderInferSchema(w: *std.Io.Writer) !void {
     if (config.max_concurrency < infer.default_concurrency) assert.panic("the default concurrency {d} is above the most config allows, {d}; lower infer.default_concurrency or raise config.max_concurrency", .{ infer.default_concurrency, config.max_concurrency });
     if (!(infer.default_threshold > 0 and infer.default_threshold <= 1)) assert.panic("infer.default_threshold is {d}, outside the (0, 1] the schema allows; set it between 0 and 1 in src/infer.zig", .{infer.default_threshold});
     try w.print(

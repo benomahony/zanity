@@ -17,7 +17,7 @@ const Job = struct {
 
     fn analyse(job: *Job) void {
         if (job.buffer.len < bound(job.adapter.query)) assert.panic("{s} has {d} bytes reserved for its analysis, fewer than the {d} it may need", .{ job.adapter.name, job.buffer.len, bound(job.adapter.query) });
-        job.size = analysis(job.adapter, job.buffer) catch |e| {
+        job.size = analyseQueries(job.adapter, job.buffer) catch |e| {
             job.failure = e;
             return;
         };
@@ -40,7 +40,9 @@ fn bound(source: []const u8) usize {
     return room;
 }
 
-fn analysis(adapter: *const adapters.Adapter, out: []u8) !u32 {
+/// Compiles `adapter`'s queries from source and writes tree-sitter's analysis of their patterns
+/// into `out`, for language.compileQueries() to load at run time without redoing it.
+fn analyseQueries(adapter: *const adapters.Adapter, out: []u8) !u32 {
     const source = adapter.query;
     if (out.len < 16) assert.panic("{s}'s analysis has {d} bytes of room, too few for its header", .{ adapter.name, out.len });
     if (source.len == 0 or source.len >= std.math.maxInt(u32)) assert.panic("{s} has {d} bytes of queries; it needs some, and fewer than 4 GiB", .{ adapter.name, source.len });

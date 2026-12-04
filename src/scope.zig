@@ -182,7 +182,7 @@ fn pureInitializer(self: *File, ids: Ids, group: *const Group, target: ts.Node) 
     for (self.index.triples[first..]) |t| {
         if (t.key.start >= end) break;
         if (t.id == ids.effect) return false;
-        if (t.id != ids.reference or isDefinition(self, t.node)) continue;
+        if (t.id != ids.reference or capturedAsLocalDefinition(self, t.node)) continue;
         if (containsWord(between, t.node.text(self.source))) return false;
     }
     if (first > self.index.triples.len) assert.panic("{s}: the captures of {f} start at {d}, past the {d} recorded; take the start from lowerBound over the recorded captures", .{ self.work.facts.path, statement.where(), first, self.index.triples.len });
@@ -232,7 +232,7 @@ fn findUses(self: *File, ids: Ids, group: *const Group, home: ts.Node) !Uses {
 fn referencesGroup(self: *File, ids: Ids, group: *const Group, reference: ts.Node) !bool {
     const text = reference.text(self.source);
     if (text.len == 0) assert.panic("{s}: @local.reference matched the empty {f}; capture a named node as @local.reference in the language's locals.scm", .{ self.work.facts.path, reference.where() });
-    if (isDefinition(self, reference)) return false;
+    if (capturedAsLocalDefinition(self, reference)) return false;
     for (group.declared()) |name| {
         if (!std.mem.eql(u8, name.text(self.source), text)) continue;
         return !try shadowed(self, ids.scope, group.after(), reference);
@@ -251,10 +251,12 @@ fn mentionsGroup(self: *File, group: *const Group, string: ts.Node) bool {
     return false;
 }
 
-fn isDefinition(self: *File, node: ts.Node) bool {
+/// Whether `node` is captured as @local.definition, the place a local is declared, so moving a
+/// declaration doesn't count the declaration itself as a use of the name.
+fn capturedAsLocalDefinition(self: *File, node: ts.Node) bool {
     const names = self.checker.compiled.names;
     const found = self.index.of(node);
-    if (found.len == 0) assert.panic("{s}: {f} was captured but carries no captures; call isDefinition() only with a node from a recorded capture", .{ self.work.facts.path, node.where() });
+    if (found.len == 0) assert.panic("{s}: {f} was captured but carries no captures; call capturedAsLocalDefinition() only with a node from a recorded capture", .{ self.work.facts.path, node.where() });
     for (found) |t| {
         if (std.mem.eql(u8, names[t.id].family, "local.definition")) return true;
     }

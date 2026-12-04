@@ -383,7 +383,7 @@ fn holds(predicate: Predicate, match: ts.QueryMatch, buffers: Buffers, text: []c
             if (oneOfText(node.text(text), q.values, q.affix) != q.positive) break false;
         } else true,
         .any_word => |q| for (nodes) |node| {
-            if (hasWord(node.text(text), q.values) != q.positive) break false;
+            if (nameHasWord(node.text(text), q.values) != q.positive) break false;
         } else true,
         .ancestor => |q| for (nodes) |node| {
             if (hasAnyAncestorKind(node, q.kinds) != q.positive) break false;
@@ -403,8 +403,9 @@ fn holds(predicate: Predicate, match: ts.QueryMatch, buffers: Buffers, text: []c
 
 const Sense = struct { positive: bool, any: bool };
 
-/// Whether one of the words of `name` is one of `words`, ignoring case.
-fn hasWord(name: []const u8, words: []const []const u8) bool {
+/// Whether one of the words of the identifier `name`, split as Words splits camelCase and
+/// snake_case, is one of `words`, ignoring case. This is what a query's #any-word? tests.
+fn nameHasWord(name: []const u8, words: []const []const u8) bool {
     if (words.len == 0) assert.panic("#any-word? lists no words to look for in '{s}'; give it at least one in the language's .scm files", .{name});
     var split: Words = .{ .text = name };
     while (split.next()) |word| {

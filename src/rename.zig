@@ -23,13 +23,13 @@ pub const Rename = struct {
 pub const Place = struct { path: []const u8, line: ?u32 };
 
 /// The renames a run asks for, numbered from 1 in `Finding.rename`.
-pub const Pending = struct {
+pub const RequestedRenames = struct {
     renames: [max_renames]Rename = undefined,
     len: usize = 0,
 
     /// The number of the rename from `old` to `new`, added unless an earlier finding asked for it;
     /// 0 when it can't be made: `old` is one word, which prose uses too, or the run has no room.
-    pub fn ask(self: *Pending, old: []const u8, new: []const u8) u32 {
+    pub fn ask(self: *RequestedRenames, old: []const u8, new: []const u8) u32 {
         if (std.mem.eql(u8, old, new)) assert.panic("renaming '{s}' to itself; respelled() must change the alias", .{old});
         for (self.renames[0..self.len], 1..) |r, id| if (std.mem.eql(u8, r.old, old) and std.mem.eql(u8, r.new, new)) return @intCast(id);
         if (wordCount(old) < 2 or self.len == max_renames) return 0;
@@ -54,7 +54,7 @@ pub const Reading = struct { io: std.Io, buffer: []u8 };
 
 /// Adds to `edits` one edit for each use of each rename's old name in `files`, numbered as the
 /// rename, then takes out the edits of every rename whose new name is already used somewhere.
-pub fn findUses(sources: Reading, pending: *Pending, files: []const []const u8, edits: *memory.Bounded(Finding)) error{LimitExceeded}!void {
+pub fn findUses(sources: Reading, pending: *RequestedRenames, files: []const []const u8, edits: *memory.Bounded(Finding)) error{LimitExceeded}!void {
     const renames = pending.renames[0..pending.len];
     if (renames.len == 0) assert.panic("finding the uses of no renames; call findUses() only when a finding asked for one", .{});
     const before = edits.len;
@@ -158,7 +158,7 @@ test "a rename finds whole-word uses only, and none when the new name is taken" 
     try std.testing.expectEqual(@as(u32, 2), edits.items()[1].column);
     try std.testing.expectEqual(@as(?u32, 1), firstUse(source, "resend_bill"));
     try std.testing.expectEqual(@as(?u32, null), firstUse(source, "send_bill_"));
-    var pending: Pending = .{};
+    var pending: RequestedRenames = .{};
     try std.testing.expectEqual(@as(u32, 0), pending.ask("bill", "invoice"));
     try std.testing.expectEqual(@as(u32, 1), pending.ask("send_bill", "send_invoice"));
     try std.testing.expectEqual(@as(u32, 1), pending.ask("send_bill", "send_invoice"));

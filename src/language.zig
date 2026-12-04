@@ -18,7 +18,9 @@ pub const Loaded = struct {
 
 pub const LoadError = error{ OutOfMemory, InvalidQuery };
 
-pub fn load(adapter: *const Adapter) LoadError!Loaded {
+/// Compiles `adapter`'s queries from the pattern analysis recorded when zanity was built, which
+/// spares tree-sitter re-analysing them on every run.
+pub fn compileQueries(adapter: *const Adapter) LoadError!Loaded {
     const source = adapter.query;
     if (source.len == 0 or source.len >= std.math.maxInt(u32)) assert.panic("{s} has {d} bytes of queries; it needs some, and fewer than 4 GiB", .{ adapter.name, source.len });
     var offset: u32 = 0;
@@ -38,7 +40,7 @@ pub fn load(adapter: *const Adapter) LoadError!Loaded {
 /// patterns off in its query, so a test that builds one compiles its own.
 pub fn loadedOnce(adapter: *const Adapter) LoadError!Loaded {
     const slot = &compiled_once[indexOf(adapter)];
-    if (slot.* == null) slot.* = try load(adapter);
+    if (slot.* == null) slot.* = try compileQueries(adapter);
     const loaded = slot.*.?;
     if (loaded.adapter != adapter) assert.panic("the queries compiled for {s} belong to {s}; loadedOnce() keeps one slot per adapter, indexed by indexOf()", .{ adapter.name, loaded.adapter.name });
     if (ts.ts_query_pattern_count(loaded.query) == 0) assert.panic("{s}'s cached queries have no patterns; load() rejects a query without any", .{adapter.name});
@@ -65,7 +67,7 @@ pub fn indexOf(adapter: *const Adapter) usize {
 
 /// The adapter whose name is `name`, or null when no compiled-in language has it. Facts record a
 /// file's language by name, so this finds the adapter that checked it.
-pub fn named(name: []const u8) ?*const Adapter {
+pub fn adapterNamed(name: []const u8) ?*const Adapter {
     if (name.len == 0) assert.panic("looked up a language by an empty name; facts record each file's language before its definitions", .{});
     for (adapters.all) |*adapter| if (std.mem.eql(u8, adapter.name, name)) return adapter;
     if (adapters.all.len == 0) assert.panic("no languages are compiled in, so '{s}' can't be found; check languages/manifest.zon", .{name});
@@ -98,7 +100,7 @@ fn matchesFullAnalysis(adapter: *const Adapter, same: *bool) void {
     var err: ts.QueryError = .none;
     const full = ts.ts_query_new(@ptrCast(adapter.grammar()), source.ptr, @intCast(source.len), &offset, &err) orelse assert.panic("{s} queries do not compile with tree-sitter's own analysis: {t} at byte {d}", .{ adapter.name, err, offset });
     defer ts.ts_query_delete(full);
-    const recorded = load(adapter) catch |e| assert.panic("{s} queries do not compile from the recorded analysis: {t}", .{ adapter.name, e });
+    const recorded = compileQueries(adapter) catch |e| assert.panic("{s} queries do not compile from the recorded analysis: {t}", .{ adapter.name, e });
     defer ts.ts_query_delete(recorded.query);
     same.* = ts.zanity_query_equal(full, recorded.query);
     if (same.* and ts.ts_query_pattern_count(full) != ts.ts_query_pattern_count(recorded.query)) assert.panic("{s}: queries with {d} and {d} patterns compared equal; zanity_query_equal() must compare the patterns", .{ adapter.name, ts.ts_query_pattern_count(full), ts.ts_query_pattern_count(recorded.query) });

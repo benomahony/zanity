@@ -62,7 +62,7 @@ const Window = struct { start: usize, end: usize, inputs: [rules.max_parameters]
 pub fn checkExtractable(self: *File, ctx: Context, name: []const u8) !void {
     if (ctx.family != .function) assert.panic("{s}: looking for a block to extract from {f}, which is a {t}, not a function; call checkExtractable() only from closeFunction()", .{ self.work.facts.path, ctx.node.where(), ctx.family });
     if (name.len == 0) assert.panic("{s}: the function {f} has an empty name; capture its identifier as @function.name", .{ self.work.facts.path, ctx.node.where() });
-    if (ctx.is_test or ctx.inner == null or self.codeLinesIn(ctx.span) < rules.min_extract_lines) return;
+    if (ctx.is_test or ctx.inner == null or self.countCodeLines(ctx.span) < rules.min_extract_lines) return;
     const long = if (self.s.diagnostics.last()) |d| std.mem.eql(u8, d.rule, "long-function") and d.line == ts.ts_node_start_point(ctx.name.?).row else false;
     if (!long and !self.checker.enabled.enabled("extractable-block")) return;
     var body: Body = .{};

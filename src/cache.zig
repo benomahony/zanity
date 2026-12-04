@@ -365,7 +365,7 @@ test "a cached analysis replays local findings and cross-file facts" {
     var target_facts = try Facts.initFacts(arena, .{ .definitions = 8, .functions = 8, .calls = 8, .references = 8, .text_bytes = 4096 }, &target_text);
     var findings = try memory.Bounded(Diagnostic).initBounded(arena, 8, "test findings");
     var scratch: [64 * 1024]u8 = undefined;
-    try replay(.{ .payload = payload, .scratch = &scratch, .path = "src/a.py", .language = loaded.adapter.name, .text = &target_text, .facts = &target_facts, .diagnostics = &findings });
+    try fillFromCache(.{ .payload = payload, .scratch = &scratch, .path = "src/a.py", .language = loaded.adapter.name, .text = &target_text, .facts = &target_facts, .diagnostics = &findings });
     try std.testing.expectEqual(@as(usize, 1), target_facts.definitions.len);
     try std.testing.expectEqual(@as(usize, 1), target_facts.functions.len);
     try std.testing.expectEqual(@as(usize, 1), target_facts.calls.len);

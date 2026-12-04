@@ -75,7 +75,7 @@ fn checkRuns(self: *File, ctx: Context) Runs {
 pub fn checkTestDocumented(self: *File, ctx: Context, at: ts.Node, shown: []const u8) !void {
     if (shown.len == 0) assert.panic("{s}: looking for the docstring of an unnamed test {f}; pass its name or first line", .{ self.work.facts.path, ctx.node.where() });
     if (ctx.family != .@"test" and !ctx.is_test) assert.panic("{s}: looking for a test's docstring on {f}, which is neither a test construct nor test-named", .{ self.work.facts.path, ctx.node.where() });
-    const lines = self.codeLinesIn(ctx.span);
+    const lines = self.countCodeLines(ctx.span);
     if (lines >= rules.max_undocumented_test_lines and ctx.checks > 0 and !documented(self, ctx)) try reportUndocumented(self, at, shown, lines);
 }
 
@@ -83,7 +83,7 @@ pub fn checkTestDocumented(self: *File, ctx: Context, at: ts.Node, shown: []cons
 pub fn checkTestLength(self: *File, ctx: Context, at: ts.Node, shown: []const u8) !void {
     if (shown.len == 0) assert.panic("{s}: measuring an unnamed test {f}; pass its name or first line", .{ self.work.facts.path, ctx.node.where() });
     if (ctx.family != .@"test" and !ctx.is_test) assert.panic("{s}: measuring {f} as a test, but it is neither a test construct nor test-named", .{ self.work.facts.path, ctx.node.where() });
-    const lines = self.codeLinesIn(ctx.span);
+    const lines = self.countCodeLines(ctx.span);
     if (lines < rules.max_test_lines) return;
     if (!try self.report(at, "long-test", try self.say("'{s}' has {d} lines of code; tests must have fewer than {d}.", .{ shown, lines, rules.max_test_lines }))) return;
     const fix = try longTestFix(self, ctx);

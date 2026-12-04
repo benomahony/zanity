@@ -80,7 +80,9 @@ def scoreboard(data: dict) -> list[str]:
     return raw(['<div class="scoreboard">', *cards, "</div>"])
 
 
-def rule_by_rule(data: dict, name: str) -> list[str]:
+def rule_mapping_rows(data: dict, name: str) -> list[str]:
+    """The page's table for one tool: each of its rules beside the zanity rule it maps to, and
+    whether each fired on the fixture. score.py worked these out; this only lays them out."""
     rows = [
         [f"`{r['rule']}`", codes(r["zanity"]), mark(r["old_fires"]), mark(r["zanity_fires"]), mark(r["same_line"]), r["note"]]
         for r in data["fixtures"] if r["tool"] == name
@@ -262,7 +264,7 @@ def render_tool(data: dict, name: str) -> str:
             "",
             "Same line means zanity reports it on the tool's line, give or take one. A note identifies deliberate differences.",
             "",
-            *rule_by_rule(data, name),
+            *rule_mapping_rows(data, name),
             "# Real code",
             "",
             *corpus(data, name),

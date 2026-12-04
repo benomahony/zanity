@@ -44,7 +44,7 @@ pub fn renderConfig(w: *std.Io.Writer, project: Project) !void {
         \\
     );
     try renderExcludes(w, project.present);
-    try renderInferNotes(w);
+    try renderInferTemplate(w);
     try w.writeAll(
         \\
         \\[rules]
@@ -125,7 +125,9 @@ fn renderExcludeList(w: *std.Io.Writer, present: []const []const u8) !void {
     if (present[0].len == 0) assert.panic("an empty directory name reached the excludes; init must pass only entries of usual_excludes", .{});
 }
 
-fn renderInferNotes(w: *std.Io.Writer) !void {
+/// The [infer] table zanity init writes, then commented examples of [paths] and [vocabulary], as
+/// TOML a person edits. schema.zig describes the same settings for editors as JSON.
+fn renderInferTemplate(w: *std.Io.Writer) !void {
     if (!(infer.default_threshold > 0 and infer.default_threshold <= 1)) assert.panic("infer.default_threshold is {d}, outside (0, 1]; set it between 0 and 1 in src/infer.zig", .{infer.default_threshold});
     if (infer.default_concurrency > config.max_concurrency) assert.panic("the default concurrency {d} is above the most config allows, {d}; lower infer.default_concurrency or raise config.max_concurrency", .{ infer.default_concurrency, config.max_concurrency });
     try w.print(

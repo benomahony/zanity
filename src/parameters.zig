@@ -164,7 +164,7 @@ fn list(text: *memory.Text, names: []const []const u8, shared: ?Shared) !void {
 pub fn checkUnusedParameters(self: *File, ctx: Context, name: []const u8) !void {
     if (ctx.family != .function) assert.panic("{s}: checking the parameters of {f}, which is a {t}, not a function; call checkUnusedParameters() only from closeFunction()", .{ self.work.facts.path, ctx.node.where(), ctx.family });
     if (!self.checker.enabled.enabled("dead-parameter")) return;
-    if (!ctx.body or ctx.is_test or self.codeLinesIn(ctx.span) <= 2) return;
+    if (!ctx.body or ctx.is_test or self.countCodeLines(ctx.span) <= 2) return;
     if (contains(self.tables.fixed_signatures, name) or signatureFixedElsewhere(self, ctx, name)) return;
     const reference = self.checker.compiled.id("local.reference") orelse return;
     const field = self.checker.compiled.id("parameter.field");

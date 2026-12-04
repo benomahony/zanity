@@ -45,7 +45,10 @@ pub fn unquote(buffer: *[command_window_bytes]u8, text: []const u8) []const u8 {
     return buffer[0..kept];
 }
 
-fn hasWord(text: []const u8, words: []const []const u8) bool {
+/// Whether one of the tokens of `text`, split at spaces and punctuation such as `-` and `.`, is
+/// exactly one of `words`. namesChecks() passes a called workflow's lowered file name, so
+/// `ci-test` is read as `ci` and `test`. nameHasWord() in captures.zig splits identifiers instead.
+fn commandHasToken(text: []const u8, words: []const []const u8) bool {
     if (words.len == 0) assert.panic("looking for none of no words in '{s}'; pass a word list", .{text});
     for (words) |word| if (word.len == 0) assert.panic("looking for an empty word in '{s}'; every listed word must have letters", .{text});
     var tokens = std.mem.tokenizeAny(u8, text, " \t-_./:;&|()=$,[]{}<>!");
@@ -59,7 +62,7 @@ pub fn namesChecks(workflow: []const u8) bool {
     var buffer: [command_window_bytes]u8 = undefined;
     const lowered = unquote(&buffer, std.fs.path.stem(workflow));
     if (lowered.len > workflow.len) assert.panic("lowercased '{s}' into more bytes", .{workflow});
-    return hasWord(lowered, &check_workflow_words);
+    return commandHasToken(lowered, &check_workflow_words);
 }
 
 pub fn afterKey(content: []const u8) ?[]const u8 {

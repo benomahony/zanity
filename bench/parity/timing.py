@@ -168,7 +168,7 @@ class Session:
             raise ValueError(f"expected a JSON-RPC object, got {type(message).__name__}; fix the server's response")
         return message
 
-    def wait(self, accept) -> dict:
+    def read_until_accepted(self, accept) -> dict:
         """Read until a message accept() takes, answering the server's own requests."""
         assert callable(accept), f"accept must be a function of a message, not {accept!r}; pass a predicate"
         assert self.proc.poll() is None, f"the server exited with {self.proc.returncode} before answering; inspect its stderr and fix the server command"
@@ -224,10 +224,10 @@ def lsp_once(command: list[str], workspace: Path, env: dict[str, str] | None) ->
         session = Session(proc, time.perf_counter())
         try:
             initialize = session.request("initialize", {"processId": os.getpid(), "rootUri": workspace.as_uri(), "capabilities": {}})
-            session.wait(lambda m: m.get("id") == initialize)
+            session.read_until_accepted(lambda m: m.get("id") == initialize)
             session.notify("initialized", {})
             session.notify("textDocument/didOpen", {"textDocument": {"uri": uri, "languageId": "python", "version": 1, "text": text}})
-            first = session.wait(diagnostics_for(uri))["params"]["diagnostics"]
+            first = session.read_until_accepted(diagnostics_for(uri))["params"]["diagnostics"]
             opened = time.perf_counter() - session.started
             session.read_until_quiet(1.0)
             memory = resident(proc.pid)
@@ -235,7 +235,7 @@ def lsp_once(command: list[str], workspace: Path, env: dict[str, str] | None) ->
             path.write_text(text + "\n")
             session.notify("textDocument/didChange", {"textDocument": {"uri": uri, "version": 2}, "contentChanges": [{"text": text + "\n"}]})
             session.notify("textDocument/didSave", {"textDocument": {"uri": uri}})
-            session.wait(diagnostics_for(uri))
+            session.read_until_accepted(diagnostics_for(uri))
             return opened, time.perf_counter() - saved, len(first), memory
         finally:
             proc.kill()

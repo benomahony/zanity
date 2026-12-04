@@ -424,7 +424,7 @@ fn candidate(d: Definition) bool {
     if (check.contains(&naming.removable_kinds, d.kind)) return true;
     if (std.mem.startsWith(u8, d.name, "__") and std.mem.endsWith(u8, d.name, "__")) return false;
     if (check.contains(&rules.entry_points, d.name)) return false;
-    const adapter = language.named(d.language) orelse assert.panic("{s}: a definition was recorded in language '{s}', which zanity doesn't know; facts.language comes from the adapter that checked the file", .{ d.path, d.language });
+    const adapter = language.adapterNamed(d.language) orelse assert.panic("{s}: a definition was recorded in language '{s}', which zanity doesn't know; facts.language comes from the adapter that checked the file", .{ d.path, d.language });
     const t = adapter.tables;
     if (t.test_prefixes.len > 16) assert.panic("{s} lists {d} test prefixes; more than 16 means the table is wrong", .{ t.ecosystem, t.test_prefixes.len });
     for (t.test_prefixes) |prefix| if (std.mem.startsWith(u8, d.name, prefix)) return false;

@@ -127,7 +127,7 @@ pub fn label(c: Calibration, options: LabelOptions) Error![]const LabelRow {
     const line = std.fmt.parseInt(u32, place[colon + 1 ..], 10) catch return error.Usage;
     var found: ?Observed = null;
     var copy: Copy = .{ .text = c.text, .found = &found };
-    c.store.eachObserved(.{ .rule = rule, .path = place[0..colon], .line = line }, &copy, Copy.first) catch |e| return mapped(e);
+    c.store.eachObserved(.{ .rule = rule, .path = place[0..colon], .line = line }, &copy, Copy.copyFirstObservation) catch |e| return mapped(e);
     const observed = found orelse return error.Usage;
     if (observed.line != line) assert.panic("asked for line {d} and found an answer on line {d}", .{ line, observed.line });
     c.store.label(observed.rule, observed.unit, options.confirm) catch |e| return mapped(e);
@@ -141,9 +141,11 @@ const Copy = struct {
     text: *memory.Text,
     found: *?Observed,
 
-    fn first(self: *Copy, observed: Observed) anyerror!bool {
+    /// Copies the whole of the first answer `eachObserved` reads, its rule, path and unit name
+    /// included, so calibration can show it after the store's row buffer is reused.
+    fn copyFirstObservation(self: *Copy, observed: Observed) anyerror!bool {
         if (observed.rule.len == 0) assert.panic("a kept answer at {s}:{d} has no rule; restore a good copy of the store or choose a new ZANITY_STORE", .{ observed.path, observed.line });
-        if (self.found.* != null) assert.panic("kept a second answer at {s}:{d}; first() stops after one", .{ observed.path, observed.line });
+        if (self.found.* != null) assert.panic("kept a second answer at {s}:{d}; copyFirstObservation() stops after one", .{ observed.path, observed.line });
         var kept = observed;
         kept.rule = try self.text.copy(observed.rule);
         kept.path = try self.text.copy(observed.path);

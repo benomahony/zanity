@@ -151,7 +151,7 @@ pub const Inference = struct {
     fn plan(self: *Inference, unit: *const Unit, settled: []const Finding, enabled: rules.Set) !void {
         if (unit.source.len == 0) assert.panic("{s}: function '{s}' has no source to ask about; facts.unit() must store the function's source when it records the unit", .{ unit.path, unit.name });
         var job: Job = .{ .unit = unit, .unit_hash = self.unitHash(unit), .first = self.slots.len };
-        const target: Target = .{ .unit = unit, .unit_hash = job.unit_hash, .settled = settled, .enabled = enabled, .adapter = language.named(unit.language) };
+        const target: Target = .{ .unit = unit, .unit_hash = job.unit_hash, .settled = settled, .enabled = enabled, .adapter = language.adapterNamed(unit.language) };
         for (&rules.all) |*builtin| {
             // zanity.toml may retune the question; its own questions follow zanity's.
             const rule = rules.customNamed(builtin.name) orelse builtin;

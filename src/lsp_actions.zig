@@ -25,9 +25,10 @@ const invalid_params = lsp.invalid_params;
 
 /// The most code action kinds one request may name.
 pub const max_action_kinds = 1 << 10;
-/// Keeps the unit of the first answer `eachObserved` reads.
-fn firstUnit(found: *?store.Digest, observed: store.Observed) anyerror!bool {
-    if (found.* != null) assert.panic("kept a second answer at {s}:{d}; firstUnit() stops after one", .{ observed.path, observed.line });
+/// Keeps only the unit digest of the first answer `eachObserved` reads, which is all markFinding()
+/// needs to label that function's answer real or not a problem.
+fn keepFirstObservedUnit(found: *?store.Digest, observed: store.Observed) anyerror!bool {
+    if (found.* != null) assert.panic("kept a second answer at {s}:{d}; keepFirstObservedUnit() stops after one", .{ observed.path, observed.line });
     if (observed.rule.len == 0) assert.panic("a kept answer at {s}:{d} has no rule; restore a good copy of the store or choose a new ZANITY_STORE", .{ observed.path, observed.line });
     found.* = observed.unit;
     return false;
@@ -171,7 +172,7 @@ pub fn markFinding(self: *LanguageServer, target: Target, real: bool) !void {
     if (target.rule.len == 0) assert.panic("marking a finding with no rule at {s}:{d}", .{ target.path, target.line });
     const kept = self.services.store orelse return self.show(1, "zanity: there is no store to keep the mark in; check ZANITY_STORE names a writable file.");
     var found: ?store.Digest = null;
-    try kept.eachObserved(.{ .rule = target.rule, .path = target.path, .line = target.line }, &found, firstUnit);
+    try kept.eachObserved(.{ .rule = target.rule, .path = target.path, .line = target.line }, &found, keepFirstObservedUnit);
     const unit = found orelse return self.show(2, try self.scratch.text.format("zanity: no answer is kept for {s} at {s}:{d}; check it again with --infer first.", .{ target.rule, target.path, target.line }));
     try kept.label(target.rule, unit, real);
     if (try kept.labelled(target.rule, unit) != real) assert.panic("marked {s} at {s}:{d}, but the store doesn't say so", .{ target.rule, target.path, target.line });
