@@ -300,6 +300,8 @@
         .nondeterministic = .{ "rand::random", "rand::thread_rng", "thread_rng", "SystemTime::now", "Instant::now", "Uuid::new_v4" },
         .process_state_calls = .{ "std::env::set_var", "env::set_var", "std::env::remove_var", "env::remove_var", "std::env::set_current_dir", "env::set_current_dir" },
         .seed_calls = .{ "StdRng::seed_from_u64", "SmallRng::seed_from_u64" },
+        .weak_randoms = .{ "SmallRng::from_entropy", "SmallRng::from_os_rng", "SmallRng::from_rng", "SmallRng::from_thread_rng", "fastrand::u32", "fastrand::u64", "fastrand::usize", "fastrand::i32", "fastrand::i64", "fastrand::alphanumeric", "fastrand::shuffle" },
+        .aead_nonce_first_calls = .{ "Nonce::from_slice", "Nonce::clone_from_slice", "aead::Nonce::from_slice", "Nonce::assume_unique_for_key" },
         .password_salt_second_calls = .{ "pbkdf2::pbkdf2_hmac", "scrypt::scrypt" },
         .regex_calls = .{ "Regex::new", "RegexBuilder::new" },
         .redirect_first_calls = .{"Redirect::to"},

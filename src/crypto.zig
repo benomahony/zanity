@@ -47,6 +47,10 @@ pub fn checkConstantAeadNonce(self: *File, ctx: Context, name: []const u8) !void
         for (ctx.arguments) |argument| if (argument) |node| {
             if (fixedNonceOption(node.text(self.source))) nonce = node;
         };
+    } else if (self.calleeIn(ctx, name, self.tables.aead_nonce_first_calls) != null) {
+        if (ctx.arguments[0]) |argument| {
+            if (fixedByteValue(self, argument)) nonce = argument;
+        }
     }
     const fixed = nonce orelse return;
     _ = try self.report(fixed, "constant-aead-nonce", try self.say("This authenticated-encryption nonce is fixed in source, so reuse under the same key breaks confidentiality or authenticity: '{s}'.", .{header(fixed.text(self.source))}));

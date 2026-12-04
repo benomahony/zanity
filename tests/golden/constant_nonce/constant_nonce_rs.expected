@@ -1,0 +1,3 @@
+rules: constant-aead-nonce
+exit: 1
+constant_nonce_rs.rs:2:35: error [constant-aead-nonce]
