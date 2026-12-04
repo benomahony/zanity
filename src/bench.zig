@@ -5,8 +5,8 @@
 //! runs end to end twice: cold, with its store deleted before every run, and warm, reusing it,
 //! and each run reports its peak memory. `--compare=REF` builds zanity at that commit and runs it
 //! the same way, so the report shows what a change did to its time and memory. One more run,
-//! untimed, lists every finding and counts them by rule, so the report also shows how much each
-//! rule says about real code, and, with `--compare`, what a change did to that.
+//! untimed, asks `zanity check --statistics` how many findings each rule made, so the report also
+//! shows how much each rule says about real code, and, with `--compare`, what a change did to that.
 
 const std = @import("std");
 const analysis = @import("analysis.zig");
@@ -102,7 +102,7 @@ pub fn main(init: std.process.Init) !void {
     const this = try measureZanity(io, here);
     if (corpus.paths.len == 0) assert.panic("timed a corpus of no files; Corpus.read() rejects an empty corpus", .{});
     try printTimings(io, &corpus, .{ .read = read, .parse = parse, .check = checked, .oversized = oversized, .cold = this.cold.ns, .warm = this.warm.ns, .cores = try std.Thread.getCpuCount(), .rules = selection });
-    const these = try countFindings(io, here);
+    const these = try countFindings(arena, io, here) orelse return error.ZanityFailed;
     const c = compared orelse {
         try printMemory(io, this, null);
         return printFindings(io, &these, null);
@@ -110,8 +110,8 @@ pub fn main(init: std.process.Init) !void {
     const there: Target = .{ .zanity = c.zanity, .dir = corpus.dir, .environ = init.environ_map, .rules = selection, .store = try std.fmt.allocPrint(arena, "{s}.bench.db", .{c.zanity}) };
     try init.environ_map.put("ZANITY_STORE", there.store);
     try printMemory(io, this, .{ .label = c.label, .runs = try measureZanity(io, there) });
-    const those = try countFindings(io, there);
-    try printFindings(io, &these, &those);
+    const those = try countFindings(arena, io, there);
+    try printFindings(io, &these, if (those) |*t| t else null);
 }
 
 /// How many findings each rule made in one full check, by the rule's position in rules.all. A
@@ -122,39 +122,38 @@ const FindingCounts = struct {
     total: usize = 0,
 };
 
-/// The longest line of `zanity check --plain` output bench reads; a finding is a few hundred bytes.
-const max_finding_line = 1 << 16;
-
-/// Runs one more full check, untimed and listing every finding, and counts them by rule. The output
-/// is read a line at a time, because a large corpus can produce hundreds of megabytes of findings.
-fn countFindings(io: Io, target: Target) !FindingCounts {
+/// Runs one more full check, untimed, with --statistics --plain, and reads its line per rule. A
+/// zanity from before --statistics refuses it as a usage error, so its counts are unknown.
+fn countFindings(arena: Allocator, io: Io, target: Target) !?FindingCounts {
     if (!std.fs.path.isAbsolute(target.zanity)) assert.panic("counting findings with zanity at '{s}', a relative path; resolve it before changing directory", .{target.zanity});
     if (target.dir.len == 0) assert.panic("counting findings in an empty corpus path; Corpus.initCorpus() rejects one", .{});
-    var child = try std.process.spawn(io, .{
-        .argv = &.{ target.zanity, "check", "--plain", "--no-color", "--rules", target.rules, "." },
+    const result = try std.process.run(arena, io, .{
+        .argv = &.{ target.zanity, "check", "--quiet", "--no-color", "--statistics", "--plain", "--rules", target.rules, "." },
         .cwd = .{ .path = target.dir },
         .environ_map = target.environ,
-        .stdout = .pipe,
-        .stderr = .ignore,
     });
-    var buffer: [max_finding_line]u8 = undefined;
-    var reader = child.stdout.?.reader(io, &buffer);
+    switch (result.term) {
+        .exited => |code| if (code == 2) return null else if (code > 1) return error.ZanityFailed,
+        else => return error.ZanityFailed,
+    }
     var counts: FindingCounts = .{};
-    while (try reader.interface.takeDelimiter('\n')) |line| {
-        const field = "\trule=\"";
-        const start = (std.mem.indexOf(u8, line, field) orelse continue) + field.len;
-        const end = std.mem.indexOfScalarPos(u8, line, start, '"') orelse continue;
-        counts.total += 1;
-        if (end == start) continue;
-        if (rules.ruleIndex(line[start..end])) |i| counts.by_rule[i] += 1 else counts.unknown += 1;
+    var lines = std.mem.splitScalar(u8, result.stdout, '\n');
+    while (lines.next()) |line| {
+        const name = fieldText(line, "rule=\"", '"') orelse continue;
+        const findings = std.fmt.parseInt(usize, fieldText(line, "\tfindings=", '\t') orelse continue, 10) catch continue;
+        counts.total += findings;
+        if (name.len == 0) continue;
+        if (rules.ruleIndex(name)) |i| counts.by_rule[i] = findings else counts.unknown += findings;
     }
-    const term = try child.wait(io);
-    switch (term) {
-        .exited => |code| if (code <= 1) return counts,
-        else => {},
-    }
-    std.debug.print("bench: zanity check --plain in {s} ended with {any}\n", .{ target.dir, term });
-    return error.ZanityFailed;
+    return counts;
+}
+
+/// The text after `key` in a --statistics --plain line, up to `end` or the end of the line.
+fn fieldText(line: []const u8, key: []const u8, end: u8) ?[]const u8 {
+    if (key.len == 0) assert.panic("looking for a field with no key in '{s}'; name the key and its = sign", .{line});
+    if (std.mem.indexOfScalar(u8, key, end) != null and end != '"') assert.panic("the key '{s}' contains its own end '{c}', so the field would always be empty", .{ key, end });
+    const start = (std.mem.indexOf(u8, line, key) orelse return null) + key.len;
+    return line[start .. std.mem.indexOfScalarPos(u8, line, start, end) orelse line.len];
 }
 
 /// Every rule that fired, most findings first, beside the compared commit's count when there is

@@ -269,6 +269,29 @@ test "--fail-on warning fails a run with only warnings, which a plain run passes
     try std.testing.expectEqual(std.process.Child.Term{ .exited = 1 }, failing.term);
 }
 
+test "--statistics counts each rule's findings and files in every format, and exits as the findings would" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const io = std.testing.io;
+    const zanity = try Io.Dir.cwd().realPathFileAlloc(io, paths.zanity, arena);
+    const quantum = "tests/golden/quantum_vulnerable/quantum_vulnerable.py";
+    const plain = try std.process.run(arena, io, .{ .argv = &.{ zanity, "check", "-q", "--statistics", "--plain", "--rules", "quantum-vulnerable-crypto", quantum } });
+    try std.testing.expectEqual(std.process.Child.Term{ .exited = 0 }, plain.term);
+    try std.testing.expectEqualStrings("rule=\"quantum-vulnerable-crypto\"\tseverity=\"information\"\tfindings=7\tfiles=1\n", plain.stdout);
+    const json = try std.process.run(arena, io, .{ .argv = &.{ zanity, "check", "-q", "--statistics", "--json", "--rules", "quantum-vulnerable-crypto", quantum } });
+    try std.testing.expectEqualStrings("[{\"rule\":\"quantum-vulnerable-crypto\",\"severity\":\"information\",\"findings\":7,\"files\":1}]\n", json.stdout);
+    const table = try std.process.run(arena, io, .{ .argv = &.{ zanity, "check", "-q", "--statistics", "--rules", "quantum-vulnerable-crypto", quantum } });
+    try std.testing.expect(std.mem.startsWith(u8, table.stdout, "Rule "));
+    try std.testing.expect(std.mem.indexOf(u8, table.stdout, "quantum-vulnerable-crypto") != null);
+    try std.testing.expect(std.mem.indexOf(u8, table.stdout, "\nTotal ") != null);
+    const failing = try std.process.run(arena, io, .{ .argv = &.{ zanity, "check", "-q", "--statistics", "--plain", "--fail-on", "warning", "--rules", "unbounded-loop", "tests/golden/nasa/nasa02_detects_while_true.py" } });
+    try std.testing.expectEqual(std.process.Child.Term{ .exited = 1 }, failing.term);
+    try std.testing.expectEqualStrings("rule=\"unbounded-loop\"\tseverity=\"warning\"\tfindings=1\tfiles=1\n", failing.stdout);
+    const refused = try std.process.run(arena, io, .{ .argv = &.{ zanity, "check", "-q", "--statistics", "--agent", quantum } });
+    try std.testing.expectEqual(std.process.Child.Term{ .exited = 2 }, refused.term);
+}
+
 test "a file too large to parse is an oversized-file error, and the rest of the run is still checked" {
     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena_state.deinit();

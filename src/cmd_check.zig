@@ -44,7 +44,8 @@ pub fn runCheck(ctx: *zclig.Context, requested: CheckOptions) ![]const Row {
     if (requested.paths.len == 0) assert.panic("check ran with no paths; zclig supplies '.' when none are given", .{});
     const ws = workspaceOf(ctx);
     try baseline.validateOptions(ctx, ws, requested);
-    const agent = try speaksToAgent(ctx, ws, requested.agent or requested.all);
+    if (requested.statistics and (requested.agent or requested.all or requested.watch or triage.special(requested))) return ctx.fail(.usage, "--statistics cannot be combined with --agent, --all, --watch, --triage, --baseline or a report filter.", "--statistics counts every finding of the run; choose its format with --plain or --json.");
+    const agent = if (requested.statistics) false else try speaksToAgent(ctx, ws, requested.agent or requested.all);
     const settings = try loadSettings(ctx, ws, std.heap.page_allocator);
     const options = withSettings(requested, &settings);
     if (options.watch) return watchCheck(ctx, ws, options, agent);
@@ -70,6 +71,7 @@ pub fn runCheck(ctx: *zclig.Context, requested: CheckOptions) ![]const Row {
         ctx.format = .plain;
         return &.{};
     }
+    if (options.statistics) return reportStatistics(ctx, ws, counts);
     if (agent) return reportToAgent(ctx, ws, options, counts);
     if (ctx.format != .human) try report.summarise(console(ctx, ctx.runtime.err), counts);
     return ws.rows.items();
@@ -83,6 +85,17 @@ fn speaksToAgent(ctx: *zclig.Context, ws: *const Workspace, asked: bool) !bool {
     if (agent and ws.chose_format) assert.panic("writing for an agent although the command line chose --json or --plain; speaksToAgent() must refuse that", .{});
     if (asked and !agent) assert.panic("--agent was given but agent output is off; speaksToAgent() must honour --agent", .{});
     return agent;
+}
+
+/// Writes how many findings each rule made in place of zclig's rows, in the format the command line
+/// chose; zanity check's exit status is already set by then, so it is the same as for the findings.
+fn reportStatistics(ctx: *zclig.Context, ws: *Workspace, counts: report.Counts) ![]const Row {
+    if (ws.findings.len != counts.errors + counts.warnings) assert.panic("{d} findings for {d} errors and {d} warnings; count the findings being reported", .{ ws.findings.len, counts.errors, counts.warnings });
+    if (ws.rows.len != ws.findings.len) assert.panic("{d} output rows for {d} findings; runCheck() adds one row per finding before reporting them", .{ ws.rows.len, ws.findings.len });
+    const format: report.StatisticsFormat = if (ctx.format == .json) .json else if (ctx.format == .plain) .plain else .table;
+    try report.renderStatistics(ctx.runtime.out.writer, ws.findings.items(), format);
+    ctx.format = .plain;
+    return &.{};
 }
 
 /// Writes the findings for the agent in place of zclig's rows, which it then has none of to print.

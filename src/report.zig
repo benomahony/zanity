@@ -355,6 +355,43 @@ pub const Fired = struct {
     }
 };
 
+/// How --statistics writes its counts: a table for a person, or one record per rule, as the
+/// finding rows are, when --plain or --json chose a format for a program.
+pub const StatisticsFormat = enum { table, plain, json };
+
+/// The --statistics table's row, its first column as wide as the longest rule name.
+const statistics_row = blk: {
+    var widest: usize = "Rule".len;
+    for (rules.all) |r| widest = @max(widest, r.name.len);
+    break :blk std.fmt.comptimePrint("{{s:<{d}}}  {{s:<8}}  {{s:>8}}  {{s:>5}}\n", .{widest});
+};
+
+/// How many findings each rule made and in how many files, one rule per line, errors first and
+/// then the most frequent, as Fired orders them. It answers which rules dominate a codebase before
+/// any finding is read, as ruff's and flake8's --statistics do.
+pub fn renderStatistics(out: *std.Io.Writer, findings: []const Finding, format: StatisticsFormat) !void {
+    const fired = Fired.initFired(findings);
+    var buffers: [2][20]u8 = undefined;
+    if (fired.count > findings.len) assert.panic("{d} rules fired among {d} findings; each fired rule has at least one", .{ fired.count, findings.len });
+    if (format == .json) try out.writeAll("[");
+    if (format == .table) try out.print(statistics_row, .{ "Rule", "Severity", "Findings", "Files" });
+    var listed: usize = 0;
+    for (fired.order[0..fired.count], 0..) |index, i| {
+        const rule = rules.all[index];
+        const total = fired.per_rule[index];
+        const files = fired.files[index];
+        listed += total;
+        switch (format) {
+            .table => try out.print(statistics_row, .{ rule.name, severityLabel(rule.severity), try std.fmt.bufPrint(&buffers[0], "{d}", .{total}), try std.fmt.bufPrint(&buffers[1], "{d}", .{files}) }),
+            .plain => try out.print("rule=\"{s}\"\tseverity=\"{s}\"\tfindings={d}\tfiles={d}\n", .{ rule.name, @tagName(rule.severity), total, files }),
+            .json => try out.print("{s}{{\"rule\":\"{s}\",\"severity\":\"{s}\",\"findings\":{d},\"files\":{d}}}", .{ if (i == 0) "" else ",", rule.name, @tagName(rule.severity), total, files }),
+        }
+    }
+    if (listed != findings.len) assert.panic("listed {d} findings under their rules but was given {d}; every finding is counted under one rule", .{ listed, findings.len });
+    if (format == .json) try out.writeAll("]\n");
+    if (format == .table) try out.print(statistics_row, .{ "Total", "", try std.fmt.bufPrint(&buffers[0], "{d}", .{findings.len}), "" });
+}
+
 fn worstFirst(_: void, a: FileTally, b: FileTally) bool {
     if (a.path.len == 0) assert.panic("a file tally with {d} errors has no path; summarise() must set each tally's path from its findings", .{a.errors});
     if (b.path.len == 0) assert.panic("a file tally with {d} errors has no path; summarise() must set each tally's path from its findings", .{b.errors});
