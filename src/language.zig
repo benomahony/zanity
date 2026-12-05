@@ -47,8 +47,8 @@ pub fn applies(adapter: *const Adapter, name: []const u8) bool {
     const rule = rules.find(name) orelse unreachable;
     if (adapter.name.len == 0) assert.panic("an adapter has no name; check languages/manifest.zon", .{});
     if (adapter.not_applicable.len + adapter.unsupported.len >= rules.all.len) assert.panic("{s} leaves out {d} rules of {d}; drop the language instead", .{ adapter.name, adapter.not_applicable.len + adapter.unsupported.len, rules.all.len });
-    for (adapter.not_applicable) |omitted| if (rule.answers(omitted.rule)) return false;
-    for (adapter.unsupported) |omitted| if (rule.answers(omitted.rule)) return false;
+    for (adapter.not_applicable) |omitted| if (rule.isCalled(omitted.rule)) return false;
+    for (adapter.unsupported) |omitted| if (rule.isCalled(omitted.rule)) return false;
     return true;
 }
 

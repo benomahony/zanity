@@ -183,7 +183,7 @@ pub const Store = struct {
         if (a.probability < 0 or a.probability > 1) assert.panic("keeping a probability of {d}; answers are between 0 and 1, so check how infer.zig reads TypeSafe's answer", .{a.probability});
         if (a.language.len == 0 or a.source.len == 0) assert.panic("keeping an answer about a function with no language or source; plan() must pass the unit's language and source", .{});
         if (sqlite.sqlite3_exec(self.db, "SAVEPOINT zanity_answer", null, null, null) != sqlite.ok) return sqlite.captureDatabaseFailure(self.db);
-        errdefer self.rollbackUncommittedAnswer();
+        errdefer self.rollbackSavepoint();
         defer _ = sqlite.sqlite3_reset(self.insert_unit_if_missing);
         defer _ = sqlite.sqlite3_reset(self.upsert_answer_by_identity);
         // INSERT OR IGNORE uses the source-content hash as the units primary key.
@@ -201,7 +201,7 @@ pub const Store = struct {
     }
 
     /// Rolls back the source/answer pair after its original SQLite cause was copied to this thread.
-    fn rollbackUncommittedAnswer(self: *const Store) void {
+    fn rollbackSavepoint(self: *const Store) void {
         if (store_failure.failure_len == 0) assert.panic("rolling back an answer with a {d}-byte failure reason; retain the original failure before cleanup", .{store_failure.failure_len});
         const statement_db = sqlite.sqlite3_db_handle(self.upsert_answer_by_identity);
         if (self.db != statement_db) assert.panic("rolling back cache 0x{x} with an answer statement owned by 0x{x}; retain one connection for both answer writes", .{ @intFromPtr(self.db), @intFromPtr(statement_db) });

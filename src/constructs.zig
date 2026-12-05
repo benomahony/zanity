@@ -5,6 +5,7 @@ const assert = @import("assert.zig");
 const ts = @import("ts.zig");
 const captures = @import("captures.zig");
 const facts_module = @import("facts.zig");
+const Rule = @import("rule.zig").Rule;
 
 /// A finding located within one document: position, rule and message, before it is tied to a
 /// file. It means what the language server protocol means by a diagnostic, which also leaves the
@@ -101,7 +102,23 @@ pub const Context = struct {
 pub const Owned = struct { owner: u32, text: []const u8, arguments: u32 = 0, types: []const u8 = "" };
 pub const Weak = struct { owner: u32, line: u32 };
 pub const Trail = struct { parent: ts.Node.Key, summary: Summary };
-pub const Suppression = struct { line: u32, start: usize, len: usize };
+/// A `zanity: ignore` comment on one line, whose rule names are `codes[start..][0..len]` of the
+/// list it was parsed into; none for a bare `zanity: ignore`.
+pub const Suppression = struct {
+    line: u32,
+    start: usize,
+    len: usize,
+
+    /// Whether it silences `rule`: a bare `zanity: ignore` silences every rule, and a list only
+    /// the rules it names.
+    pub fn silences(self: Suppression, codes: []const []const u8, rule: Rule) bool {
+        if (self.start + self.len > codes.len) assert.panic("a suppression on line {d} names codes {d} to {d} of {d}; parseIgnore() adds each code it counts", .{ self.line + 1, self.start, self.start + self.len, codes.len });
+        if (rule.name.len == 0) assert.panic("asking whether line {d}'s suppression silences a rule with no name; pass a rule from rules.all", .{self.line + 1});
+        if (self.len == 0) return true;
+        for (codes[self.start..][0..self.len]) |code| if (rule.isCalled(code)) return true;
+        return false;
+    }
+};
 pub const Assertion = struct { function: *Context, node: ts.Node, condition: ts.Node };
 pub const Note = struct { node: ts.Node, rule: []const u8, message: []const u8 };
 

@@ -35,6 +35,7 @@ const baseline = @import("baseline.zig");
 const run_cache = @import("run_cache.zig");
 const workspace = @import("workspace.zig");
 const Workspace = workspace.Workspace;
+const Finding = @import("facts.zig").Finding;
 const console = workspace.console;
 
 /// Reads zanity.toml, opens the cache, and applies the file's excludes to the walk.
@@ -271,7 +272,7 @@ pub fn storeProblem(ws: *Workspace, user: []const u8) ![]const u8 {
 /// Applies each file's edits, then drops the findings they fixed and moves the rest to their new lines.
 fn applyEdits(ctx: *zclig.Context, ws: *Workspace) !void {
     try fix_file.mergeRenames(ws);
-    const findings = ws.findings.items();
+    const findings: []Finding = ws.findings.items();
     var edited: usize = 0;
     var files: usize = 0;
     var start: usize = 0;

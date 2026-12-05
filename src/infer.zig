@@ -31,7 +31,7 @@ pub const default_concurrency = 8;
 const max_request_questions = 64;
 
 /// One question about one unit: the rule asking it, and its answer once known.
-const Slot = struct { rule: *const rules.Rule, answer: ?f64 = null, known: bool = false };
+const AnswerSlot = struct { rule: *const rules.Rule, answer: ?f64 = null, known: bool = false };
 
 /// A unit's questions, `count` slots from `first` in Inference.slots.
 const Job = struct {
@@ -88,7 +88,7 @@ pub const Inference = struct {
     io: Io,
     store: store.Store,
     jobs: memory.Bounded(Job),
-    slots: memory.Bounded(Slot),
+    slots: memory.Bounded(AnswerSlot),
     json: memory.Text,
     reporter: ?Reporter = null,
     concurrency: usize = default_concurrency,
@@ -183,7 +183,7 @@ pub const Inference = struct {
     }
 
     /// The slots holding a job's questions.
-    fn slotsOf(self: *Inference, job: *const Job) []Slot {
+    fn slotsOf(self: *Inference, job: *const Job) []AnswerSlot {
         if (job.first + job.count > self.slots.len) assert.panic("{s}: '{s}' claims slots {d}..{d} of {d}; set the unit's slots from the pool in queue()", .{ job.unit.path, job.unit.name, job.first, job.first + job.count, self.slots.len });
         if (job.count == 0) assert.panic("{s}: '{s}' was queued with no questions; queue a unit only when a question applies to it", .{ job.unit.path, job.unit.name });
         return self.slots.items()[job.first..][0..job.count];
@@ -310,7 +310,7 @@ pub const Inference = struct {
 
     /// Stores the fresh answers from one response before its request ends, so a run that is
     /// interrupted or fails later keeps every answer it was sent.
-    fn keep(self: *Inference, job: *const Job, sent: []const Slot) !void {
+    fn keep(self: *Inference, job: *const Job, sent: []const AnswerSlot) !void {
         const unit = job.unit;
         if (sent.len == 0 or sent.len > job.count) assert.panic("{s}: keeping {d} answers about '{s}', which has {d} questions; pass the slots one request asked", .{ unit.path, sent.len, unit.name, job.count });
         if (self.model.len == 0) assert.panic("keeping answers under no model; initInference() names it", .{});

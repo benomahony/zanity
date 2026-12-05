@@ -87,7 +87,7 @@ pub const AgentReport = struct {
 fn renderAgentRule(out: *std.Io.Writer, report: AgentReport, tally: RuleTally) !u32 {
     const findings = report.findings;
     const limit = report.limit;
-    const rule = rules.all[tally.index];
+    const rule: rules.Rule = rules.all[tally.index];
     if (tally.total == 0 or tally.files > tally.total) assert.panic("{s} fired {d} times in {d} files; a rule renders only when it fired, in at most one file per finding", .{ rule.name, tally.total, tally.files });
     try out.print("\n{s} [{s}] {d} in {d} {s}", .{ rule.name, severityLabel(rule.severity), tally.total, tally.files, if (tally.files == 1) "file" else "files" });
     if (anyWithoutFix(findings, rule.name, limit)) try out.print(": {s}", .{rule.advice});

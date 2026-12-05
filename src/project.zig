@@ -8,6 +8,7 @@ const memory = @import("memory.zig");
 const rules = @import("rules.zig");
 const ignore = @import("ignore.zig");
 const suppress = @import("suppress.zig");
+const Suppression = @import("check.zig").Suppression;
 const strings = @import("strings.zig");
 const facts_module = @import("facts.zig");
 const release_calls = @import("release_calls.zig");
@@ -155,7 +156,7 @@ fn checkProjectFile(run: ProjectRun, path: []const u8, source: []const u8) !void
         if (onlyContradicted(line)) continue;
         const column: u32 = @intCast(std.mem.indexOfNone(u8, raw, " \t") orelse 0);
         var line_run = run;
-        line_run.enabled = try rulesLeftOnBySuppression(run.enabled, line);
+        line_run.enabled = try rulesLeftOnBySuppression(run.enabled, line, row);
         var lower: [artifacts.line_window_bytes]u8 = undefined;
         const kept = @min(line.len, lower.len);
         const lowered = std.ascii.lowerString(lower[0..kept], line[0..kept]);
@@ -175,21 +176,19 @@ fn checkProjectFile(run: ProjectRun, path: []const u8, source: []const u8) !void
     if (row == 0 and source.len > 0) assert.panic("{s}: read {d} bytes as no lines; splitting on newlines always gives at least one", .{ path, source.len });
 }
 
-/// The rules in `enabled`, each a named check, that still report on one line of a project file,
-/// such as a workflow or a settings file, after its `zanity: ignore` comment turns off the ones it
-/// names. Source files are not parsed this way; their comments go through ignoreCommentSilences().
-fn rulesLeftOnBySuppression(enabled: rules.Set, line: []const u8) !rules.Set {
+/// Which of the rules in `enabled`, each a named check zanity runs, still report on line `row` of
+/// a project file, such as a workflow or a settings file, once its suppression turns off the rules
+/// it names. In source files, ignoreCommentSilences() decides with the same Suppression.silences().
+fn rulesLeftOnBySuppression(enabled: rules.Set, line: []const u8, row: u32) !rules.Set {
     if (line.len == 0) assert.panic("reading suppressions from an empty setting; checkProjectFile() skips blank lines", .{});
     var slots: [16][]const u8 = undefined;
     var codes: memory.Bounded([]const u8) = .{ .buffer = &slots, .what = "suppressed rule names on one project file line" };
     if (!try suppress.parseIgnore(&codes, line)) return enabled;
+    const suppression: Suppression = .{ .line = row, .start = 0, .len = codes.len };
     var kept: rules.Set = .{};
-    if (codes.len == 0) return kept;
     for (enabled.names()) |name| {
         const rule = rules.find(name) orelse unreachable;
-        for (codes.items()) |code| {
-            if (rule.answers(code)) break;
-        } else kept.include(name);
+        if (!suppression.silences(codes.items(), rule)) kept.include(name);
     }
     if (kept.len > enabled.len) assert.panic("suppressions on '{s}' left {d} of {d} rules on; they can only turn rules off", .{ line, kept.len, enabled.len });
     return kept;
@@ -199,10 +198,10 @@ test "a zanity: ignore comment on a project file line turns off only the rules i
     var enabled: rules.Set = .{};
     enabled.include("plaintext-config-secret");
     enabled.include("relaxed-check");
-    const kept = try rulesLeftOnBySuppression(enabled, "api-token: hunter2 # zanity: ignore[plaintext-config-secret]");
+    const kept = try rulesLeftOnBySuppression(enabled, "api-token: hunter2 # zanity: ignore[plaintext-config-secret]", 0);
     try std.testing.expect(!kept.enabled("plaintext-config-secret"));
     try std.testing.expect(kept.enabled("relaxed-check"));
-    try std.testing.expectEqual(0, (try rulesLeftOnBySuppression(enabled, "api-token: hunter2 # zanity: ignore")).len);
+    try std.testing.expectEqual(0, (try rulesLeftOnBySuppression(enabled, "api-token: hunter2 # zanity: ignore", 0)).len);
 }
 
 /// Whether every rule code the setting names, before any comment, is one that bans what zanity

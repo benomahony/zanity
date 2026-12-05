@@ -235,7 +235,7 @@ pub fn find(code: []const u8) ?Rule {
     if (code.len == 0) assert.panic("looked up a rule by an empty name; pass a rule name or alias such as 'unbounded-loop'", .{});
     if (customNamed(code)) |rule| return rule.*;
     const i = ruleIndex(code) orelse return null;
-    if (!all[i].answers(code)) assert.panic("'{s}' indexed rule {s}, which doesn't answer to it", .{ code, all[i].name });
+    if (!all[i].isCalled(code)) assert.panic("'{s}' indexed rule {s}, which isn't called that", .{ code, all[i].name });
     return all[i];
 }
 
@@ -285,8 +285,8 @@ pub const Set = struct {
     /// Which rules, by position in `all`, the set holds, so `enabled` is one lookup.
     held: std.StaticBitSet(all.len) = .empty,
 
-    /// Adds the rule `name` or `alias` answers to, or every rule for `all`, as --production runs.
-    /// Returns false when no rule answers to it, so the caller can say which names do.
+    /// Adds the rule called `name` by its name or alias, or every rule for `all`, as --production
+    /// runs. Returns false when no rule is called that, so the caller can say which names are.
     pub fn includeNamed(self: *Set, name: []const u8) bool {
         if (name.len == 0) assert.panic("including a rule by an empty name; trim and skip empty items before calling includeNamed()", .{});
         if (std.mem.eql(u8, name, "all")) {

@@ -331,17 +331,15 @@ fn inTestDirectory(path: []const u8) bool {
 
 /// Whether a `zanity: ignore` comment on the source line `node` starts on silences `rule` there.
 /// The comments were parsed when the file was read; a project file's lines go through
-/// rulesLeftOnBySuppression() instead.
+/// rulesLeftOnBySuppression() instead, which decides with the same Suppression.silences().
 fn ignoreCommentSilences(self: *File, node: ts.Node, rule: []const u8) bool {
     const found = rules.find(rule) orelse unreachable;
-    if (!found.answers(rule)) assert.panic("rules.find('{s}') returned rule {s}, which does not answer to that name; rules.find() must return only a rule whose name or alias matches", .{ rule, found.name });
+    if (!found.isCalled(rule)) assert.panic("rules.find('{s}') returned rule {s}, which isn't called that; rules.find() must return only a rule whose name or alias matches", .{ rule, found.name });
     const line = ts.ts_node_start_point(node).row;
     const last = ts.ts_node_end_point(ts.ts_tree_root_node(node.tree orelse assert.panic("{s}: checking suppressions for a node whose tree was deleted; report while the tree is alive", .{self.work.facts.path}))).row;
     if (line > last) assert.panic("{s}: checking suppressions on line {d} of a {d}-line file; pass a node from the tree parsed from this file", .{ self.work.facts.path, line + 1, last + 1 });
     for (self.s.suppressions.items()) |s| {
-        if (s.line != line) continue;
-        if (s.len == 0) return true;
-        for (self.s.codes.items()[s.start..][0..s.len]) |code| if (found.answers(code)) return true;
+        if (s.line == line and s.silences(self.s.codes.items(), found)) return true;
     }
     return false;
 }

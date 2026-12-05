@@ -27,8 +27,8 @@ const invalid_params = lsp.invalid_params;
 pub const max_action_kinds = 1 << 10;
 /// Takes only the unit digest of the first answer `eachObserved` reads, which is all markFinding()
 /// needs to label that function's answer real or not a problem.
-fn takeFirstObservedUnit(found: *?store.Digest, observed: store.Observed) anyerror!bool {
-    if (found.* != null) assert.panic("took a second answer at {s}:{d}; takeFirstObservedUnit() stops after one", .{ observed.path, observed.line });
+fn takeFirstObservedDigest(found: *?store.Digest, observed: store.Observed) anyerror!bool {
+    if (found.* != null) assert.panic("took a second answer at {s}:{d}; takeFirstObservedDigest() stops after one", .{ observed.path, observed.line });
     if (observed.rule.len == 0) assert.panic("a kept answer at {s}:{d} has no rule; restore a good copy of the store or choose a new ZANITY_STORE", .{ observed.path, observed.line });
     found.* = observed.unit;
     return false;
@@ -172,7 +172,7 @@ pub fn markFinding(self: *LanguageServer, target: Target, real: bool) !void {
     if (target.rule.len == 0) assert.panic("marking a finding with no rule at {s}:{d}", .{ target.path, target.line });
     const kept = self.services.store orelse return self.show(1, "zanity: there is no store to keep the mark in; check ZANITY_STORE names a writable file.");
     var found: ?store.Digest = null;
-    try kept.eachObserved(.{ .rule = target.rule, .path = target.path, .line = target.line }, &found, takeFirstObservedUnit);
+    try kept.eachObserved(.{ .rule = target.rule, .path = target.path, .line = target.line }, &found, takeFirstObservedDigest);
     const unit = found orelse return self.show(2, try self.scratch.text.format("zanity: no answer is kept for {s} at {s}:{d}; check it again with --infer first.", .{ target.rule, target.path, target.line }));
     try kept.label(target.rule, unit, real);
     if (try kept.labelled(target.rule, unit) != real) assert.panic("marked {s} at {s}:{d}, but the store doesn't say so", .{ target.rule, target.path, target.line });
@@ -185,7 +185,7 @@ pub fn markFinding(self: *LanguageServer, target: Target, real: bool) !void {
 /// publishes the same list.
 pub fn refreshDiagnosticsAfterDismissal(self: *LanguageServer, target: Target) !void {
     if (self.outbox.len == 0) assert.panic("publishing a dismissal for {s} without reply storage; call initLanguageServer() first", .{target.path});
-    const view = self.current.dismissDiagnostic(target) orelse return;
+    const view: results_module.DiagnosticView = self.current.dismissDiagnostic(target) orelse return;
     if (view.uri.len == 0) assert.panic("dismissal of {s} produced no document URI; retain each checked file's URI when adding results", .{target.path});
     try self.publish(view.uri, view.entries);
 }

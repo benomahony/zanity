@@ -95,9 +95,11 @@ forbidden = ["util", "utils", "helper", "helpers", "misc", "stuff", "thing", "th
 [vocabulary.terms.finding]
 description = "Something a rule reports about the code: where it is, which rule found it, what is wrong and how to fix it."
 synonyms = ["issue", "violation"]
+types = ["Finding", "Row"]
 
 [vocabulary.terms.diagnostic]
 description = "A finding located within one document, by position, rule and message, before it is tied to a file. It is what the language server protocol means by a diagnostic."
+types = ["Diagnostic", "LspDiagnostic", "DiagnosticEntry", "DiagnosticView"]
 
 [vocabulary.terms.keep]
 description = "Save into zanity's own store, so a later run can read it back. Writing a file a person keeps, such as a baseline, is write."
@@ -109,21 +111,27 @@ synonyms = ["remember"]
 
 [vocabulary.terms.rule]
 description = "A named check zanity runs: what it reports, the advice it gives, how severe its findings are, and the tier it runs in."
+types = ["Rule", "Set"]
 
 [vocabulary.terms.unit]
 description = "A function, fixture, test, setting, file, project or cluster of functions, kept whole so check --infer can ask questions about it."
+types = ["Unit"]
 
 [vocabulary.terms.question]
 description = "A yes or no question check --infer asks a model about a unit, with the finding it makes and the fix it gives when the model says yes."
+types = ["Rule"]
 
 [vocabulary.terms.answer]
 description = "How sure the model was that the answer to one question about one unit is yes, kept in the store so the same unit is never asked twice."
+types = ["Answer", "AnswerSlot"]
 
 [vocabulary.terms.observation]
 description = "One score a judged rule gave one unit in one run, kept whether or not it reported, so the rule's precision can be measured against labels."
+types = ["Observation", "Observed"]
 
 [vocabulary.terms.edit]
 description = "A change that fixes a finding: a span of bytes in its file and the text that replaces them, which check --fix applies and an editor offers as a code action."
+types = ["Edit", "TextEdit"]
 
 [vocabulary.terms.fix]
 description = "What to do about a finding, in words, or the rule's general advice when it has none; the change that does it, when zanity can make it, is the finding's edit."
@@ -133,45 +141,58 @@ description = "A node a language's queries name, such as @call.argument, which r
 
 [vocabulary.terms.facts]
 description = "What the walk notes about each file for the rules that look across files: its definitions, functions, calls and units."
+types = ["Facts"]
 
 [vocabulary.terms.store]
 description = "zanity's SQLite database of answers, observations, embeddings and cached file analyses, kept between runs."
+types = ["Store"]
 
 [vocabulary.terms.baseline]
 description = "The findings a project has accepted, in a file it keeps, matched by message and line text so they survive lines moving; each finding is then new, existing or resolved."
+types = ["Row"]
 
 [vocabulary.terms.severity]
 description = "How serious a finding is: error, warning or information."
+types = ["Severity"]
 
 [vocabulary.terms.tier]
 description = "When a rule runs: by default, or only with --production, which adds what safety-critical code needs and most code doesn't."
+types = ["Tier"]
 
 [vocabulary.terms.threshold]
 description = "The score at which a judged rule reports: how sure the model must be for a question, or how far apart embeddings must be for an embedding rule."
 
 [vocabulary.terms.embedding]
 description = "The vector an embeddings server returns for a name, docstring or body, which --semantic compares by cosine."
+types = ["Embedding"]
 
 [vocabulary.terms.insight]
 description = "One embedding rule's score for one name or function, with the message and fix it reports when the score reaches the threshold."
+types = ["Insight"]
 
 [vocabulary.terms.vocabulary]
 description = "The project's own words in zanity.toml: words no name may use, words other words replace, and what each described word means."
+types = ["Term", "TermType", "Description"]
 
 [vocabulary.terms.term]
 description = "A word of the vocabulary with its own table in zanity.toml: what it means, and the aliases that it replaces."
+types = ["Term", "DescribedTerm", "TermType", "Description"]
 
 [vocabulary.terms.adapter]
 description = "One language zanity reads: its grammar, the queries that capture what the rules need, and its tables of names, from languages/manifest.zon."
+types = ["Adapter"]
 
 [vocabulary.terms.workspace]
 description = "Everything one run needs, allocated once at startup and reused for every file."
+types = ["Workspace"]
 
 [vocabulary.terms.worker]
 description = "One thread's buffers, cleared for each file it checks."
+types = ["Worker"]
 
 [vocabulary.terms.suppression]
 description = "A zanity: ignore comment, such as # zanity: ignore[long-function], which silences the rules it names on its line."
+types = ["Suppression"]
 
 # Words with two meanings in zanity today, left undescribed until one meaning wins: scope (a
 # domain or context table, and the reach of a variable), context (a bounded context, and the

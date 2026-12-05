@@ -46,9 +46,10 @@ pub const Rule = struct {
     /// How sure the model must be for `question` to report; [infer] threshold when null.
     threshold: ?f64 = null,
 
-    pub fn answers(rule: Rule, code: []const u8) bool {
+    /// Whether `code` is the rule's name or its alias.
+    pub fn isCalled(rule: Rule, code: []const u8) bool {
         if (rule.name.len == 0) assert.panic("a rule in rules.all has no name (advice: '{s}'); give every entry in rules.all a .name", .{rule.advice});
-        if (code.len == 0) assert.panic("asked whether rule {s} answers to an empty code; pass a rule name or alias", .{rule.name});
+        if (code.len == 0) assert.panic("asked whether rule {s} is called an empty code; pass a rule name or alias", .{rule.name});
         return std.mem.eql(u8, rule.name, code) or (rule.alias.len > 0 and std.mem.eql(u8, rule.alias, code));
     }
 };

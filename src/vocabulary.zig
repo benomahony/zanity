@@ -57,7 +57,7 @@ pub fn checkVocabulary(asked: Run, facts: *Facts, files: []const []const u8) err
     var pending: rename.RequestedRenames = .{};
     var run = asked;
     run.pending = &pending;
-    const settings = run.anchor.config;
+    const settings: *const Config = run.anchor.config;
     const enabled = run.enabled;
     const findings = run.findings;
     if (settings.dir.len == 0) return;
