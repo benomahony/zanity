@@ -13,7 +13,6 @@ redundant-null-check
 conversion-assertion
 guaranteed-length
 parameter-format-string
-parameter-header-value
 parameter-expression-language
 missing-integer-radix
 parameter-window-opener
@@ -142,7 +141,6 @@ parameter-redirect-target
 parameter-file-path
 parameter-xpath-expression
 parameter-ldap-filter
-parameter-header-value
 parameter-template-source
 parameter-expression-language
 parameter-raw-html

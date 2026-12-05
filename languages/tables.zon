@@ -40,6 +40,7 @@
         .unsafe_deserializers = .{ "pickle.load", "pickle.loads", "cPickle.load", "cPickle.loads", "marshal.load", "marshal.loads", "yaml.unsafe_load", "yaml.full_load", "shelve.open", "dill.load", "dill.loads", "jsonpickle.decode" },
         .insecure_temp_calls = .{"tempfile.mktemp"},
         .explicit_finalizer_methods = .{"__del__"},
+        .header_second_methods = .{ "send_header", "add_header" },
         .process_exit_calls = .{ "sys.exit", "os._exit", "os.abort" },
         .shell_calls = .{ "os.system", "os.popen", "subprocess.getoutput", "subprocess.getstatusoutput", "commands.getoutput" },
         .sql_methods = .{ "execute", "executemany", "executescript", "raw" },
