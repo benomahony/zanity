@@ -780,3 +780,23 @@
 (object_creation_expression
   arguments: (argument_list
     (_) @call.argument))
+
+; A call whose result something else ends, such as a span: the caller it is returned to, or the
+; object it is stored on.
+[
+  (return_statement
+    (method_invocation) @call.handed_off)
+  (assignment_expression
+    left: (field_access)
+    right: (method_invocation) @call.handed_off)
+]
+
+; The name a call's result is bound to, such as the span a start returns.
+(variable_declarator
+  name: (identifier) @binding.name
+  value: (method_invocation) @binding.value)
+
+; A name stored on an object, which then owns what it holds.
+(assignment_expression
+  left: (field_access)
+  right: (identifier) @binding.handed_off)

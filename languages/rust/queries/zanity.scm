@@ -486,3 +486,8 @@
 
 (field_declaration
   type: (_) @layout.field) @layout.member
+
+; Text format! builds at runtime.
+((macro_invocation
+  macro: (identifier) @_format) @string.built
+  (#eq? @_format "format"))

@@ -195,7 +195,6 @@ cleartext-credential-url
 insecure-temp-file
 sql-built-from-strings
 secret-in-log
-dynamic-span-name
 deep-nesting
 complex-function
 
@@ -228,7 +227,6 @@ cleartext-credential-url
 insecure-temp-file
 obsolete-call
 explicit-finalizer
-dynamic-span-name
 deep-nesting
 complex-function
 wide-scope

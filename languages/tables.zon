@@ -285,6 +285,7 @@
     },
     .{
         .ecosystem = "rust",
+        .span_name_first_methods = .{ "start", "in_span" },
         .storage_read_methods = .{ "fetch_one", "fetch_all", "fetch_optional" },
         .rsa_padding_methods = .{ "encrypt", "decrypt" },
         .process_exit_calls = .{ "std::process::exit", "process::exit", "std::process::abort", "process::abort" },
@@ -338,6 +339,9 @@
     },
     .{
         .ecosystem = "jvm",
+        .span_start_methods = .{"startSpan"},
+        .span_end_methods = .{"end"},
+        .span_name_first_methods = .{"spanBuilder"},
         .template_first_methods = .{"compileInline"},
         .forbidden_methods = .{"eval"},
         .storage_read_methods = .{ "executeQuery", "queryForObject", "queryForList", "queryForMap" },
@@ -397,6 +401,9 @@
     },
     .{
         .ecosystem = "dotnet",
+        .span_start_methods = .{"StartActivity"},
+        .span_end_methods = .{ "Stop", "Dispose" },
+        .span_name_first_methods = .{"StartActivity"},
         .redirect_first_calls = .{ "Redirect", "RedirectPermanent" },
         .template_first_methods = .{"RunCompile"},
         .template_first_calls = .{"Handlebars.Compile"},
