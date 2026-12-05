@@ -50,7 +50,7 @@ pub fn termMeaning(scratch: semantic.Room, items: []const intent.Described, mean
     for (terms) |t| if (t.vector.len == 0 or t.text.len == 0) assert.panic("the term '{s}' has {d} vector values and a {d}-byte description; collectDescriptions() embeds every description", .{ t.word, t.vector.len, t.text.len });
     for (items) |item| {
         var words: Words = .{ .text = item.name };
-        var used = std.StaticBitSet(max_terms).initEmpty();
+        var used: std.StaticBitSet(max_terms) = .empty;
         for (0..max_name_words) |_| {
             const word = words.next() orelse break;
             for (terms, 0..) |t, i| {
