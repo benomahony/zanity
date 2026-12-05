@@ -26,7 +26,7 @@ const Notice = @import("notice.zig").Notice;
 const Facts = @import("facts.zig").Facts;
 const Finding = @import("facts.zig").Finding;
 const baseline = @import("baseline.zig");
-const Row = baseline.Row;
+const PublishedFinding = baseline.PublishedFinding;
 const InitRow = @import("rows.zig").InitRow;
 const UpgradeRow = @import("rows.zig").UpgradeRow;
 
@@ -63,7 +63,7 @@ pub const Workspace = struct {
     order: []batch.Sized,
     /// Room for report.sortFindings() to sort the findings' indices.
     finding_order: []u32,
-    rows: memory.Bounded(Row),
+    rows: memory.Bounded(PublishedFinding),
     table: report.TableScratch,
     source: []u8,
     fixed: []u8,
@@ -84,7 +84,7 @@ pub const Workspace = struct {
     /// changed, in --watch or the language server, is never followed by one that could reuse it.
     keep_runs: bool = true,
     checkers: [language.count]?check.Checker = @splat(null),
-    checker_rules: rules.Set = .{},
+    checker_rules: rules.RuleSet = .{},
     workers: [batch.max_workers]batch.Worker = undefined,
     /// How many of `workers` have been made; each is kept and reused by later checks.
     worker_count: usize = 0,
@@ -97,7 +97,7 @@ pub const Workspace = struct {
     history: @import("history.zig").History,
 
     /// Compiles the queries of each language the run will check, and only those.
-    pub fn initCheckers(ws: *Workspace, gpa: Allocator, selected: rules.Set) !void {
+    pub fn initCheckers(ws: *Workspace, gpa: Allocator, selected: rules.RuleSet) !void {
         if (selected.len == 0) assert.panic("compiling checkers with no rules selected; runCheck always selects at least one", .{});
         if (!ws.checker_rules.same(selected)) {
             for (&ws.checkers) |*slot| {

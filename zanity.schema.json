@@ -194,7 +194,7 @@
       "additionalProperties": { "$ref": "#/definitions/words" }
     },
     "terms": {
-      "description": "One table per word the project describes, such as [vocabulary.terms.customer]: what the word means, the aliases it replaces and the types that carry it.",
+      "description": "One table per word the project describes, such as [vocabulary.terms.customer]: what the word means, the aliases it replaces and the type that carries it.",
       "type": "object",
       "additionalProperties": {
         "type": "object",
@@ -202,7 +202,7 @@
         "properties": {
           "description": { "description": "What the project means by the word; term-meaning reports documented functions that use it in another sense.", "type": "string", "minLength": 1 },
           "synonyms": { "$ref": "#/definitions/words", "description": "The aliases the word replaces." },
-          "types": { "$ref": "#/definitions/words", "description": "The types that carry the word's meaning, as the code declares them, such as [\"Order\", \"OrderLine\"]." }
+          "type": { "description": "The type that carries the word's meaning, as the code declares it, such as \"Order\"; types whose names use the word, such as OrderLine, count as its own too.", "type": "string", "minLength": 1 }
         }
       }
     },

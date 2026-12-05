@@ -71,7 +71,7 @@ pub const AnalysisContext = struct {
     language: []const u8,
     query: []const u8,
     revision: []const u8,
-    enabled: rules.Set,
+    enabled: rules.RuleSet,
     collect_units: bool,
 };
 
@@ -80,7 +80,7 @@ pub const Snapshot = struct {
     path: []const u8,
     language: []const u8,
     collect_units: bool,
-    findings: []const Diagnostic,
+    diagnostics: []const Diagnostic,
     definitions: []const Definition,
     functions: []const Function,
     calls: []const Edge,
@@ -134,7 +134,7 @@ pub fn encode(buffer: []u8, context: AnalysisContext, facts: *const Facts, findi
         .path = facts.path,
         .language = facts.language,
         .collect_units = facts.collect_units,
-        .findings = findings,
+        .diagnostics = findings,
         .definitions = facts.definitions.items(),
         .functions = facts.functions.items(),
         .calls = facts.calls.items(),
@@ -183,9 +183,9 @@ pub fn fillFromCache(run: Replay) (ReplayError || error{ OutOfMemory, LimitExcee
     try validateDefinitions(snapshot, run);
     try validateGraph(snapshot);
     try validateUnits(snapshot, run);
-    try validateFindings(snapshot);
+    try validateDiagnostics(snapshot);
     try commitFacts(snapshot, run);
-    try commitFindings(snapshot, run);
+    try commitDiagnostics(snapshot, run);
 }
 
 fn validateHeader(snapshot: Snapshot, run: Replay) ReplayError!void {
@@ -230,10 +230,10 @@ fn validateUnits(snapshot: Snapshot, run: Replay) ReplayError!void {
     }
 }
 
-fn validateFindings(snapshot: Snapshot) ReplayError!void {
-    if (snapshot.format.len == 0) assert.panic("validating findings from a snapshot without a format; decode Snapshot before validating it", .{});
-    if (snapshot.path.len == 0) assert.panic("validating findings from a snapshot without a path; every cached analysis names its file", .{});
-    for (snapshot.findings) |diagnostic| {
+fn validateDiagnostics(snapshot: Snapshot) ReplayError!void {
+    if (snapshot.format.len == 0) assert.panic("validating diagnostics from a snapshot without a format; decode Snapshot before validating it", .{});
+    if (snapshot.path.len == 0) assert.panic("validating diagnostics from a snapshot without a path; every cached analysis names its file", .{});
+    for (snapshot.diagnostics) |diagnostic| {
         if (rules.find(diagnostic.rule) == null or diagnostic.message.len == 0) return error.InvalidCache;
         if (diagnostic.edit) |edit| if (edit.end < edit.start) return error.InvalidCache;
     }
@@ -289,15 +289,15 @@ fn commitFacts(snapshot: Snapshot, run: Replay) error{LimitExceeded}!void {
     if (facts.functions.len != first + snapshot.functions.len) assert.panic("replayed {d} functions from a cache row holding {d}; commitFacts must add each once", .{ facts.functions.len - first, snapshot.functions.len });
 }
 
-fn commitFindings(snapshot: Snapshot, run: Replay) (ReplayError || error{LimitExceeded})!void {
-    if (snapshot.path.len == 0) assert.panic("committing cached findings without a path; validateHeader must run first", .{});
+fn commitDiagnostics(snapshot: Snapshot, run: Replay) (ReplayError || error{LimitExceeded})!void {
+    if (snapshot.path.len == 0) assert.panic("committing cached diagnostics without a path; validateHeader must run first", .{});
     const before = run.diagnostics.len;
-    for (snapshot.findings) |diagnostic| {
+    for (snapshot.diagnostics) |diagnostic| {
         const rule = rules.find(diagnostic.rule) orelse return error.InvalidCache;
         const edit: ?facts_module.Edit = if (diagnostic.edit) |change| .{ .start = change.start, .end = change.end, .replacement = try run.text.copy(change.replacement) } else null;
         try run.diagnostics.add(.{ .line = diagnostic.line, .column = diagnostic.column, .rule = rule.name, .message = try run.text.copy(diagnostic.message), .fix = try run.text.copy(diagnostic.fix), .edit = edit, .subject = diagnostic.subject });
     }
-    if (run.diagnostics.len != before + snapshot.findings.len) assert.panic("replayed {d} findings from a cache row holding {d}; commitFindings must add each once", .{ run.diagnostics.len - before, snapshot.findings.len });
+    if (run.diagnostics.len != before + snapshot.diagnostics.len) assert.panic("replayed {d} diagnostics from a cache row holding {d}; commitDiagnostics must add each once", .{ run.diagnostics.len - before, snapshot.diagnostics.len });
 }
 
 test "the analyzer's revision covers every file its analysis imports, so a changed file misses old rows" {
@@ -364,7 +364,7 @@ test "a cached analysis replays local findings and cross-file facts" {
     try source_facts.call(.{ .caller = function, .callee = "helper", .reach = .functions });
     try source_facts.references.add(.{ .name = 7 });
     try source_facts.references.add(.{ .name = 7 });
-    const checker = try check.Checker.initChecker(arena, loaded, rules.Set.defaults());
+    const checker = try check.Checker.initChecker(arena, loaded, rules.RuleSet.defaults());
     const context: AnalysisContext = .{ .language = loaded.adapter.name, .query = loaded.adapter.query, .revision = loaded.adapter.revision, .enabled = checker.enabled, .collect_units = false };
     const diagnostic: Diagnostic = .{ .line = 2, .column = 4, .rule = "long-function", .message = "too long" };
     var encoded: [8192]u8 = undefined;

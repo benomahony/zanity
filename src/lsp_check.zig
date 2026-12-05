@@ -17,7 +17,7 @@ pub const check_stderr_bytes = lsp.check_stderr_bytes;
 const LanguageServer = lsp.LanguageServer;
 const cmd_watch = @import("cmd_watch.zig");
 const Resident = cmd_watch.Resident;
-const Row = @import("baseline.zig").Row;
+const PublishedFinding = @import("baseline.zig").PublishedFinding;
 const memory = @import("memory.zig");
 
 /// Runs `zanity check` over the project the editor opened and publishes what changed since the last check.
@@ -121,7 +121,7 @@ fn residentCheck(self: *LanguageServer, into: *Results, resident: *Resident) !?[
         error.InferenceEnabled, error.EmbeddingEnabled => return spawnedCheck(self, into),
         else => return e,
     };
-    const rows = resident.rows();
+    const rows = resident.publishedFindings();
     copyRecords(into, rows) catch {
         try self.show(1, try self.scratch.text.format("zanity found {d} findings in {s}, more than the language server holds. Open a smaller workspace.", .{ rows.len, self.root }));
         return null;
@@ -130,7 +130,7 @@ fn residentCheck(self: *LanguageServer, into: *Results, resident: *Resident) !?[
 }
 
 /// Copies each row into the results' own reserved memory, since the next check reuses the workspace's.
-fn copyRecords(into: *Results, rows: []const Row) error{LimitExceeded}!void {
+fn copyRecords(into: *Results, rows: []const PublishedFinding) error{LimitExceeded}!void {
     if (into.records.len != 0) assert.panic("copying {d} findings into results that hold {d}; checkProject() clears them first", .{ rows.len, into.records.len });
     var text: memory.Text = .{ .buffer = into.outputBuffer() };
     for (rows) |row| {

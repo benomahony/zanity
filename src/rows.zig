@@ -5,7 +5,7 @@ pub const id_hex_length = 64;
 
 /// One finding as `--json` and `--plain` publish it. Lines and columns count from 1. When zanity
 /// can fix it, the edit replaces bytes `edit_start` to `edit_end` of the file with `edit_text`.
-pub const Row = struct {
+pub const PublishedFinding = struct {
     path: []const u8,
     line: u32,
     column: u32,

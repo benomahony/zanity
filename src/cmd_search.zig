@@ -33,7 +33,7 @@ pub fn runSearch(ctx: *zclig.Context, options: SearchOptions) ![]const SearchRow
     const settings = try check_paths.loadSettings(ctx, ws, std.heap.page_allocator);
     ws.settings = &settings;
     defer ws.settings = null;
-    var selected: rules.Set = .{};
+    var selected: rules.RuleSet = .{};
     try cmd_check.connectEmbedding(ctx, ws, &selected, true);
     const e = &ws.embedding.?;
     e.judging = false;

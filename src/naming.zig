@@ -28,7 +28,7 @@ pub const ConceptScratch = name_words.ConceptScratch;
 pub const exempt = name_words.exempt;
 pub const separators = name_words.separators;
 
-pub fn crossCheck(s: *ConceptScratch, facts: *Facts, enabled: rules.Set, findings: *memory.Bounded(Finding)) error{LimitExceeded}!void {
+pub fn crossCheck(s: *ConceptScratch, facts: *Facts, enabled: rules.RuleSet, findings: *memory.Bounded(Finding)) error{LimitExceeded}!void {
     if (enabled.len == 0) assert.panic("cross-file naming checks ran with no rules enabled; runCheck always enables at least one", .{});
     const definitions = facts.definitions.items();
     std.mem.sort(Definition, definitions, {}, Definition.sourceOrder);

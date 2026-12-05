@@ -14,7 +14,7 @@ const watch = @import("watch.zig");
 const workspace_init = @import("workspace_init.zig");
 const CheckOptions = triage.CheckOptions;
 const triage = @import("triage.zig");
-const Row = baseline.Row;
+const PublishedFinding = baseline.PublishedFinding;
 const check_paths = @import("check_paths.zig");
 const workspace = @import("workspace.zig");
 const Workspace = workspace.Workspace;
@@ -55,7 +55,7 @@ fn initRerun(rerun: *Rerun, ctx: *zclig.Context, ws: *Workspace) !void {
 
 /// Runs `zanity check` without --watch, then again each time the operating system reports that a
 /// file it checks under `paths`, or zanity.toml, changed. Stops only when Ctrl-C ends the process.
-fn spawnedWatchCheck(ctx: *zclig.Context, ws: *Workspace, options: CheckOptions) ![]const Row {
+fn spawnedWatchCheck(ctx: *zclig.Context, ws: *Workspace, options: CheckOptions) ![]const PublishedFinding {
     const paths = options.paths;
     if (paths.len == 0) assert.panic("watching no paths; zclig supplies '.' when none are given", .{});
     if (paths.len > ws.args.len) assert.panic("watching {d} paths from a command line of {d} arguments; each path is an argument", .{ paths.len, ws.args.len });
@@ -90,7 +90,7 @@ fn spawnedWatchCheck(ctx: *zclig.Context, ws: *Workspace, options: CheckOptions)
 
 /// Keeps the expensive checker, workers and cache resident. Whole-workspace facts are rebuilt so
 /// cross-file rules remain correct; unchanged source analysis comes from the cache.
-pub fn watchCheck(ctx: *zclig.Context, ws: *Workspace, options: CheckOptions, asked_for_agent: bool) ![]const Row {
+pub fn watchCheck(ctx: *zclig.Context, ws: *Workspace, options: CheckOptions, asked_for_agent: bool) ![]const PublishedFinding {
     const paths = options.paths;
     if (options.infer or options.semantic or options.fix) return spawnedWatchCheck(ctx, ws, options);
     if (paths.len == 0) assert.panic("watching no paths; zclig supplies '.' when none are given", .{});
@@ -136,8 +136,9 @@ pub const Resident = struct {
     settings: config.Config = undefined,
     live: Live = undefined,
 
-    /// The findings of the last check, as rows, until the next check reuses their memory.
-    pub fn rows(self: *const Resident) []const Row {
+    /// The findings the last check reported, each with its path, rule, message and fix, as --json
+    /// and --plain publish them; valid until the next check.
+    pub fn publishedFindings(self: *const Resident) []const PublishedFinding {
         const kept = &self.checks.rows;
         if (self.checks.settings == null) assert.panic("reading {d} rows before any check; call checkAgain() first", .{kept.len});
         if (kept.len > kept.capacity()) assert.panic("the workspace holds {d} rows in room for {d}", .{ kept.len, kept.capacity() });
@@ -195,7 +196,7 @@ fn renderWatched(ctx: *zclig.Context, ws: *Workspace, output: WatchOutput) !void
         try report.summarise(console(ctx, err), counts);
         return;
     }
-    try watch.renderRows(Row, out.writer, ctx.format == .json, ws.rows.items());
+    try watch.renderRows(PublishedFinding, out.writer, ctx.format == .json, ws.rows.items());
     try out.writer.flush();
     try report.summarise(console(ctx, err), counts);
 }

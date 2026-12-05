@@ -440,8 +440,8 @@ fn parseAll(corpus: *const Corpus) !void {
 fn checkAll(arena: Allocator, corpus: *const Corpus, work: check.Work, oversized: *usize) !void {
     oversized.* = 0;
     if (corpus.paths.len != corpus.sources.len) assert.panic("{d} paths but {d} sources; Corpus.read() adds one source per path", .{ corpus.paths.len, corpus.sources.len });
-    var selected: rules.Set = .{};
-    if (!selected.includeNamed("all")) assert.panic("rules.Set has no 'all'; bench runs every rule, so includeNamed() must accept it", .{});
+    var selected: rules.RuleSet = .{};
+    if (!selected.includeNamed("all")) assert.panic("rules.RuleSet has no 'all'; bench runs every rule, so includeNamed() must accept it", .{});
     var checkers: [language.count]?check.Checker = @splat(null);
     for (corpus.paths.items(), corpus.sources.items()) |path, source| {
         const adapter = language.forPath(path) orelse unreachable;

@@ -9,9 +9,9 @@ const facts_module = @import("facts.zig");
 const rules = @import("rules.zig");
 
 /// Whether a rule that reads imports is on, so each file's imports must be noted.
-pub fn wanted(enabled: rules.Set) bool {
+pub fn wanted(enabled: rules.RuleSet) bool {
     if (rules.find("cyclic-import") == null or rules.find("context-leak") == null) assert.panic("the import rules are missing from rules.all; wanted() names both", .{});
-    if (enabled.len > rules.all.len) assert.panic("{d} rules enabled of {d}; Set.include() adds each rule once", .{ enabled.len, rules.all.len });
+    if (enabled.len > rules.all.len) assert.panic("{d} rules enabled of {d}; RuleSet.include() adds each rule once", .{ enabled.len, rules.all.len });
     return enabled.enabled("cyclic-import") or enabled.enabled("context-leak");
 }
 

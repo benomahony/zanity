@@ -68,10 +68,10 @@ pub const Term = struct { scope: u8, word: []const u8, canonical: []const u8 = "
 
 /// What the project means by one of its words, from a `[vocabulary.terms.<word>]` table, so
 /// term-meaning can tell a name that uses the word in another sense.
-pub const Description = struct { word: []const u8, text: []const u8, line: u32 };
+pub const TermDescription = struct { word: []const u8, text: []const u8, line: u32 };
 
-/// One type a `[vocabulary.terms.<word>]` table links its word to, so a name that uses the word
-/// can be held to using the type. A word links to as many types as carry its meaning.
+/// The type a `[vocabulary.terms.<word>]` table links its word to, so a name that uses the word
+/// can be held to using it. A word links to one type; types whose names use the word count too.
 pub const TermType = struct { word: []const u8, type_name: []const u8, line: u32 };
 
 /// A `[domains.<name>]` or `[contexts.<name>]` table: a part of the code with its own words.
@@ -104,7 +104,7 @@ pub const Scope = struct {
 /// A `[paths."<glob>"]` section: rules that don't report in the files the pattern matches.
 pub const PathRules = struct {
     glob: []const u8,
-    disable: rules.Set = .{},
+    disable: rules.RuleSet = .{},
 };
 
 pub const Semantic = struct {
@@ -124,8 +124,8 @@ pub const Semantic = struct {
 pub const Config = struct {
     /// The directory holding the file, which `exclude` patterns are relative to; empty when none was found.
     dir: []const u8 = "",
-    rules: ?rules.Set = null,
-    disable: rules.Set = .{},
+    rules: ?rules.RuleSet = null,
+    disable: rules.RuleSet = .{},
     /// The line naming 'strict', the old name for every rule, which still reads as "all" until it
     /// is removed; 0 when no line does.
     strict_line: u32 = 0,
@@ -149,9 +149,9 @@ pub const Config = struct {
     terms_len: usize = 0,
     /// At most one per word: a word with two descriptions would leave term-meaning two meanings
     /// to hold a name to.
-    descriptions: [max_terms]Description = undefined,
+    descriptions: [max_terms]TermDescription = undefined,
     descriptions_len: usize = 0,
-    /// Every term's types, one pair per type, in the order zanity.toml lists them.
+    /// Every term's type, in the order zanity.toml lists them.
     term_types: [max_terms]TermType = undefined,
     term_types_len: usize = 0,
     scopes: [max_scopes]Scope = undefined,
@@ -175,7 +175,7 @@ pub const Config = struct {
         return self.terms[0..self.terms_len];
     }
 
-    pub fn termDescriptions(self: *const Config) []const Description {
+    pub fn termDescriptions(self: *const Config) []const TermDescription {
         if (self.descriptions_len > max_terms) assert.panic("{d} term descriptions in room for {d}; TomlReader must refuse the description past max_terms", .{ self.descriptions_len, max_terms });
         if (self.descriptions_len > 0 and self.descriptions[0].text.len == 0) assert.panic("the description of '{s}' is empty; TomlReader refuses an empty description", .{self.descriptions[0].word});
         return self.descriptions[0..self.descriptions_len];
@@ -238,10 +238,10 @@ pub const Config = struct {
 
     /// The rules to run: `rules` if given, else the defaults, and every rule for `production`,
     /// without anything in `disable`.
-    pub fn selection(self: *const Config, production: bool) rules.Set {
-        var chosen = self.rules orelse rules.Set.defaults();
+    pub fn selection(self: *const Config, production: bool) rules.RuleSet {
+        var chosen = self.rules orelse rules.RuleSet.defaults();
         if (production) chosen.includeTier(.production);
-        var kept: rules.Set = .{};
+        var kept: rules.RuleSet = .{};
         for (chosen.names()) |name| if (!self.disable.enabled(name)) kept.include(name);
         if (kept.len > chosen.len) assert.panic("disabling rules kept {d} of {d}, more than were chosen; selection() must copy only chosen rules, so check its loop", .{ kept.len, chosen.len });
         if (kept.len + self.disable.len < chosen.len) assert.panic("kept {d} of {d} rules after disabling {d}; disabling dropped extra rules, so selection() must skip only the rules in disable", .{ kept.len, chosen.len, self.disable.len });

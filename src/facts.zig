@@ -188,6 +188,14 @@ fn compact(comptime T: type, list: *memory.Bounded(T)) void {
     list.len = kept;
 }
 
+/// Whether a definition of `kind` declares a type: a class, interface or type.
+pub fn declaresType(kind: []const u8) bool {
+    if (kind.len == 0) assert.panic("asking whether a definition with no kind declares a type; openFamilies() sets every definition's kind", .{});
+    if (std.mem.indexOfScalar(u8, kind, '.') != null) assert.panic("the kind '{s}' still holds its capture prefix; definitionCaptureKind() strips @definition.", .{kind});
+    for ([_][]const u8{ "class", "interface", "type" }) |k| if (std.mem.eql(u8, kind, k)) return true;
+    return false;
+}
+
 /// Orders `T` by its field `major`, then `minor`, for sorting hashed name facts. Every such fact
 /// has a `name`, and the 0 hash is never a name's, so seeing it means a fact was never filled in.
 fn orderBy(comptime T: type, comptime major: []const u8, comptime minor: []const u8) fn (void, T, T) bool {

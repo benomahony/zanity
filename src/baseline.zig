@@ -4,10 +4,10 @@ const triage = @import("triage.zig");
 const std = @import("std");
 const assert = @import("assert.zig");
 pub const id_hex_length = @import("rows.zig").id_hex_length;
-pub const Row = @import("rows.zig").Row;
+pub const PublishedFinding = @import("rows.zig").PublishedFinding;
 pub const Review = @import("rows.zig").Review;
 
-const Snapshot = struct { schema_version: u32, identity_version: u32, findings: []const Row };
+const Baseline = struct { schema_version: u32, identity_version: u32, findings: []const PublishedFinding };
 const max_baseline_bytes = 128 * 1024 * 1024;
 /// As many as a run can hold, so a run zanity checks can always be compared and saved.
 const max_baseline_findings = (@import("memory.zig").Limits{}).findings;
@@ -17,7 +17,7 @@ const snapshot_identity_version = 1;
 /// A finding's identity: the hex SHA-256 of identity v1's parts, which are the path, rule, trimmed
 /// source line and duplicate ordinal.
 /// Locations are deliberately excluded. Identical anchors are numbered in source order.
-pub fn identity(text: *@import("memory.zig").Text, row: Row, anchor: []const u8, ordinal: usize) ![]const u8 {
+pub fn identity(text: *@import("memory.zig").Text, row: PublishedFinding, anchor: []const u8, ordinal: usize) ![]const u8 {
     if (row.path.len == 0 or row.rule.len == 0) assert.panic("identity requires a file and rule", .{});
     if (ordinal == std.math.maxInt(usize)) assert.panic("identity ordinal overflow", .{});
     var hash = std.crypto.hash.sha2.Sha256.init(.{});
@@ -73,7 +73,7 @@ pub fn identify(gpa: std.mem.Allocator, ws: anytype) !void {
 
 /// Reads an operator-selected baseline into a caller-owned bounded region. The returned rows
 /// remain valid until that region is reset; missing, malformed and incompatible files return errors.
-pub fn initSnapshot(region: *std.heap.FixedBufferAllocator, io: std.Io, operator_baseline_path: []const u8) !Snapshot {
+pub fn initSnapshot(region: *std.heap.FixedBufferAllocator, io: std.Io, operator_baseline_path: []const u8) !Baseline {
     // The file's bytes and the parsed rows share the region's lifetime, so leaky parsing frees nothing early.
     const gpa = region.allocator();
     const path = operator_baseline_path;
@@ -81,14 +81,14 @@ pub fn initSnapshot(region: *std.heap.FixedBufferAllocator, io: std.Io, operator
     const data = try std.Io.Dir.cwd().readFileAlloc(io, path, gpa, .limited(max_baseline_bytes));
     const versions = std.json.parseFromSliceLeaky(struct { schema_version: u32, identity_version: u32 }, gpa, data, .{ .ignore_unknown_fields = true }) catch return error.CorruptBaseline;
     if (versions.schema_version != snapshot_schema_version or versions.identity_version != snapshot_identity_version) return error.IncompatibleBaselineVersion;
-    const snapshot = std.json.parseFromSliceLeaky(Snapshot, gpa, data, .{}) catch return error.CorruptBaseline;
+    const snapshot = std.json.parseFromSliceLeaky(Baseline, gpa, data, .{}) catch return error.CorruptBaseline;
     var ids: std.StringHashMapUnmanaged(void) = .empty;
     defer ids.deinit(gpa);
     if (snapshot.findings.len > max_baseline_findings) return error.BaselineTooLarge;
     try ids.ensureTotalCapacity(gpa, @intCast(snapshot.findings.len));
     if (ids.count() != 0) assert.panic("baseline validation map must start empty; build a fresh map for each snapshot", .{});
     for (snapshot.findings) |row| {
-        try validateBaselineRow(row);
+        try validatePublishedFinding(row);
         const entry = ids.getOrPutAssumeCapacity(row.id);
         if (entry.found_existing) return error.DuplicateBaselineIdentity;
     }
@@ -96,10 +96,10 @@ pub fn initSnapshot(region: *std.heap.FixedBufferAllocator, io: std.Io, operator
     return snapshot;
 }
 
-pub fn writeBaseline(gpa: std.mem.Allocator, io: std.Io, target: struct { path: []const u8, replace: bool }, rows: []const Row) !void {
+pub fn writeBaseline(gpa: std.mem.Allocator, io: std.Io, target: struct { path: []const u8, replace: bool }, rows: []const PublishedFinding) !void {
     if (target.path.len == 0) return error.EmptyBaselinePath;
     if (rows.len > max_baseline_findings) return error.BaselineTooLarge;
-    const data = try std.json.Stringify.valueAlloc(gpa, Snapshot{ .schema_version = 1, .identity_version = 1, .findings = rows }, .{ .whitespace = .indent_2 });
+    const data = try std.json.Stringify.valueAlloc(gpa, Baseline{ .schema_version = 1, .identity_version = 1, .findings = rows }, .{ .whitespace = .indent_2 });
     defer gpa.free(data);
     var atomic = try std.Io.Dir.cwd().createFileAtomic(io, target.path, .{ .replace = target.replace });
     defer atomic.deinit(io);
@@ -109,8 +109,8 @@ pub fn writeBaseline(gpa: std.mem.Allocator, io: std.Io, target: struct { path: 
     if (target.replace) try atomic.replace(io) else try atomic.link(io);
 }
 
-pub fn classifyFindings(gpa: std.mem.Allocator, rows: []Row, old: []const Row, resolved: *std.ArrayList(Row)) !Review {
-    var prior: std.StringHashMapUnmanaged(Row) = .empty;
+pub fn classifyFindings(gpa: std.mem.Allocator, rows: []PublishedFinding, old: []const PublishedFinding, resolved: *std.ArrayList(PublishedFinding)) !Review {
+    var prior: std.StringHashMapUnmanaged(PublishedFinding) = .empty;
     defer prior.deinit(gpa);
     if (resolved.items.len != 0) assert.panic("comparison received {d} old resolutions; pass an empty list for classifyFindings() to fill", .{resolved.items.len});
     prior = try initComparisonIndex(gpa, old, resolved);
@@ -145,7 +145,7 @@ pub fn prepare(ctx: anytype, ws: anytype, options: anytype) !void {
     var arena = std.heap.FixedBufferAllocator.init(ws.baseline_buffer);
     const gpa = arena.allocator();
     try identify(gpa, ws);
-    var resolved: std.ArrayList(Row) = .empty;
+    var resolved: std.ArrayList(PublishedFinding) = .empty;
     defer resolved.deinit(gpa);
     ws.review = .{};
     if (options.baseline) |path| {
@@ -167,7 +167,7 @@ pub fn prepare(ctx: anytype, ws: anytype, options: anytype) !void {
     try triage.selectRows(ws, options, resolved.items);
 }
 
-fn validateBaselineRow(row: Row) !void {
+fn validatePublishedFinding(row: PublishedFinding) !void {
     if (row.id.len != id_hex_length or row.path.len == 0 or row.rule.len == 0 or row.line == 0 or row.column == 0) return error.CorruptBaseline;
     for (row.id) |c| if (!std.ascii.isHex(c)) return error.CorruptBaseline;
     if (!std.mem.eql(u8, row.severity, "error") and !std.mem.eql(u8, row.severity, "warning") and !std.mem.eql(u8, row.severity, "information")) return error.CorruptBaseline;
@@ -184,9 +184,9 @@ fn initIdentityIndex(gpa: std.mem.Allocator, capacity: usize) !std.StringHashMap
     return index;
 }
 
-fn initComparisonIndex(gpa: std.mem.Allocator, old: []const Row, resolved: *std.ArrayList(Row)) !std.StringHashMapUnmanaged(Row) {
+fn initComparisonIndex(gpa: std.mem.Allocator, old: []const PublishedFinding, resolved: *std.ArrayList(PublishedFinding)) !std.StringHashMapUnmanaged(PublishedFinding) {
     if (old.len > max_baseline_findings) return error.TooManyBaselineFindings;
-    var index: std.StringHashMapUnmanaged(Row) = .empty;
+    var index: std.StringHashMapUnmanaged(PublishedFinding) = .empty;
     errdefer index.deinit(gpa);
     try index.ensureTotalCapacity(gpa, @intCast(old.len));
     try resolved.ensureTotalCapacity(gpa, old.len);
@@ -214,7 +214,7 @@ test "identifying duplicate findings releases its temporary index" {
     defer gpa.free(path);
     var source: [1024]u8 = undefined;
     var ws: struct {
-        rows: memory.Bounded(Row),
+        rows: memory.Bounded(PublishedFinding),
         text: memory.Text,
         source: []u8,
         limits: memory.Limits,
@@ -228,7 +228,7 @@ test "identifying duplicate findings releases its temporary index" {
     };
     defer gpa.free(ws.rows.buffer);
     defer gpa.free(ws.text.buffer);
-    const row: Row = .{ .path = path, .line = 1, .column = 1, .severity = "warning", .rule = "assertion-message", .message = "assertion needs context", .fix = "Add a message." };
+    const row: PublishedFinding = .{ .path = path, .line = 1, .column = 1, .severity = "warning", .rule = "assertion-message", .message = "assertion needs context", .fix = "Add a message." };
     try ws.rows.add(row);
     try ws.rows.add(row);
     try identify(gpa, &ws);

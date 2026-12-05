@@ -22,7 +22,7 @@ pub const collect = @import("collect.zig").collect;
 const CheckOptions = triage.CheckOptions;
 const triage = @import("triage.zig");
 const baseline = @import("baseline.zig");
-const Row = baseline.Row;
+const PublishedFinding = baseline.PublishedFinding;
 const cmd_watch = @import("cmd_watch.zig");
 const workspace = @import("workspace.zig");
 const Workspace = workspace.Workspace;
@@ -42,7 +42,7 @@ fn withSettings(requested: CheckOptions, settings: *const config.Config) CheckOp
     return options;
 }
 
-pub fn runCheck(ctx: *zclig.Context, requested: CheckOptions) ![]const Row {
+pub fn runCheck(ctx: *zclig.Context, requested: CheckOptions) ![]const PublishedFinding {
     if (requested.paths.len == 0) assert.panic("check ran with no paths; zclig supplies '.' when none are given", .{});
     const ws = workspaceOf(ctx);
     try baseline.validateOptions(ctx, ws, requested);
@@ -100,7 +100,7 @@ fn refuseStatisticsWith(ctx: *zclig.Context, requested: CheckOptions) !void {
 
 /// Writes how many findings each rule made in place of zclig's rows, in the format the command line
 /// chose; zanity check's exit status is already set by then, so it is the same as for the findings.
-fn reportStatistics(ctx: *zclig.Context, ws: *Workspace, counts: report.Counts) ![]const Row {
+fn reportStatistics(ctx: *zclig.Context, ws: *Workspace, counts: report.Counts) ![]const PublishedFinding {
     if (ws.findings.len != counts.errors + counts.warnings) assert.panic("{d} findings for {d} errors and {d} warnings; count the findings being reported", .{ ws.findings.len, counts.errors, counts.warnings });
     if (ws.rows.len != ws.findings.len) assert.panic("{d} output rows for {d} findings; runCheck() adds one row per finding before reporting them", .{ ws.rows.len, ws.findings.len });
     const format: report_statistics.StatisticsFormat = if (ctx.format == .json) .json else if (ctx.format == .plain) .plain else .table;
@@ -111,7 +111,7 @@ fn reportStatistics(ctx: *zclig.Context, ws: *Workspace, counts: report.Counts) 
 }
 
 /// Writes the findings for the agent in place of zclig's rows, which it then has none of to print.
-fn reportToAgent(ctx: *zclig.Context, ws: *Workspace, options: CheckOptions, counts: report.Counts) ![]const Row {
+fn reportToAgent(ctx: *zclig.Context, ws: *Workspace, options: CheckOptions, counts: report.Counts) ![]const PublishedFinding {
     const paths = options.paths;
     if (paths.len == 0) assert.panic("reporting to an agent with no checked paths to name; zclig supplies '.' when none are given", .{});
     if (ws.findings.len != counts.errors + counts.warnings) assert.panic("{d} findings for {d} errors and {d} warnings; count the findings being reported", .{ ws.findings.len, counts.errors, counts.warnings });
@@ -147,7 +147,7 @@ fn agentRunning(ws: *const Workspace) bool {
 }
 
 /// The file-oriented terminal layout; `--plain` and `--json` stay zclig's record formats.
-pub fn renderHuman(ctx: *zclig.Context, rows: []const Row) !void {
+pub fn renderHuman(ctx: *zclig.Context, rows: []const PublishedFinding) !void {
     const ws = workspaceOf(ctx);
     const findings = ws.findings.items();
     if (rows.len != findings.len) assert.panic("rendering {d} rows for {d} findings; rows are built one per finding", .{ rows.len, findings.len });
@@ -171,7 +171,7 @@ fn startNotice(ctx: *zclig.Context, ws: *Workspace, options: CheckOptions, agent
 
 pub const embedding_rules = [_][]const u8{ "near-synonym", "context-outlier", "semantic-coupling", "intent-mismatch", "term-meaning" };
 
-pub fn connectEmbedding(ctx: *zclig.Context, ws: *Workspace, selected: *rules.Set, add_embedded: bool) !void {
+pub fn connectEmbedding(ctx: *zclig.Context, ws: *Workspace, selected: *rules.RuleSet, add_embedded: bool) !void {
     if (ws.embedding != null) assert.panic("connecting to the embeddings server a second time; a run connects once", .{});
     const environ = ws.environ orelse assert.panic("--semantic needs the process environment; main() stores it in the workspace", .{});
     const settings = ws.settings orelse assert.panic("connecting --semantic before zanity.toml was read; read it first", .{});
@@ -189,7 +189,7 @@ pub fn connectEmbedding(ctx: *zclig.Context, ws: *Workspace, selected: *rules.Se
 
 /// Connects to the decision model for `--infer`, collecting the functions it will ask about and, unless
 /// `--rules` chose otherwise, turning on the rules only inference can decide.
-fn connectInference(ctx: *zclig.Context, ws: *Workspace, selected: *rules.Set, add_inferred: bool) !void {
+fn connectInference(ctx: *zclig.Context, ws: *Workspace, selected: *rules.RuleSet, add_inferred: bool) !void {
     if (ws.inference != null) assert.panic("connecting to the decision model a second time; runCheck connects once per run", .{});
     const environ = ws.environ orelse assert.panic("--infer needs the process environment, but main did not store it in the workspace; main() must store the environment in the workspace before running a command", .{});
     const settings = ws.settings orelse assert.panic("connecting --infer before zanity.toml was read; runCheck() reads it first", .{});

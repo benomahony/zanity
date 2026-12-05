@@ -253,7 +253,7 @@ fn renderTable(sink: Sink, findings: []const Finding) !void {
     if (tallies.len > findings.len) assert.panic("{d} files with findings among {d} findings; each tallied file has at least one", .{ tallies.len, findings.len });
     std.mem.sort(FileTally, tallies, {}, worstFirst);
     const listed = @min(tallies.len, table_files);
-    var rows: [table_files + 1]Row = undefined;
+    var rows: [table_files + 1]TableLine = undefined;
     for (tallies[0..listed], 0..) |t, i| rows[i] = .{ .name = t.path, .counts = .{ .errors = t.errors, .warnings = t.warnings }, .most = mostCommon(findings, tallies[i .. i + 1]) };
     var filled = listed;
     var total: Pair = .{};
@@ -270,7 +270,7 @@ fn renderTable(sink: Sink, findings: []const Finding) !void {
 }
 
 const Pair = struct { errors: u32 = 0, warnings: u32 = 0 };
-const Row = struct { name: []const u8, counts: Pair, most: []const u8 };
+const TableLine = struct { name: []const u8, counts: Pair, most: []const u8 };
 
 /// The rule that fired most in the files of `tallies`.
 fn mostCommon(findings: []const Finding, tallies: []const FileTally) []const u8 {
@@ -288,7 +288,7 @@ fn mostCommon(findings: []const Finding, tallies: []const FileTally) []const u8 
 }
 
 /// Writes the file rows and a separated total through zrich, which owns fitting and borders.
-fn writeTable(sink: Sink, rows: []const Row, total: Row) !void {
+fn writeTable(sink: Sink, rows: []const TableLine, total: TableLine) !void {
     if (rows.len == 0) assert.panic("writing a report table with no files; renderTable() returns when no file has findings", .{});
     const console = sink.console;
     var cells: [table_files + 1][4]zrich.Cell = undefined;

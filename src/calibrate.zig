@@ -8,7 +8,7 @@ const memory = @import("memory.zig");
 const store_module = @import("store.zig");
 const store_failure = @import("store_failure.zig");
 const Store = store_module.Store;
-const Observed = store_module.Observed;
+const StoredObservation = store_module.StoredObservation;
 const zclig = @import("zclig");
 const workspace = @import("workspace.zig");
 /// The longest finding identity `mark` accepts.
@@ -84,7 +84,7 @@ fn calibration(ctx: *zclig.Context) !Calibration {
 const Misuse = struct { problem: []const u8, fix: []const u8 };
 
 /// A calibration command's rows, or its misuse told as a usage error.
-fn calibrated(comptime Row: type, ctx: *zclig.Context, result: Error![]const Row, misuse: Misuse) ![]const Row {
+fn calibrated(comptime PublishedFinding: type, ctx: *zclig.Context, result: Error![]const PublishedFinding, misuse: Misuse) ![]const PublishedFinding {
     if (misuse.problem.len == 0 or misuse.fix.len == 0) assert.panic("a calibration command has no words for being misused; give the command its usage text in calibrated()", .{});
     const rows = result catch |e| switch (e) {
         error.Usage => return ctx.fail(.usage, misuse.problem, misuse.fix),
@@ -125,7 +125,7 @@ pub fn label(c: Calibration, options: LabelOptions) Error![]const LabelRow {
     const rule = options.finding[1];
     const colon = std.mem.lastIndexOfScalar(u8, place, ':') orelse return error.Usage;
     const line = std.fmt.parseInt(u32, place[colon + 1 ..], 10) catch return error.Usage;
-    var found: ?Observed = null;
+    var found: ?StoredObservation = null;
     var copy: Copy = .{ .text = c.text, .found = &found };
     c.store.eachObserved(.{ .rule = rule, .path = place[0..colon], .line = line }, &copy, Copy.copyFirstObservation) catch |e| return mapped(e);
     const observed = found orelse return error.Usage;
@@ -139,11 +139,11 @@ pub fn label(c: Calibration, options: LabelOptions) Error![]const LabelRow {
 /// Keeps the first answer `eachObserved` reads, copying its text out of the row.
 const Copy = struct {
     text: *memory.Text,
-    found: *?Observed,
+    found: *?StoredObservation,
 
     /// Copies the whole of the first answer `eachObserved` reads, its rule, path and unit name
     /// included, so calibration can show it after the store's row buffer is reused.
-    fn copyFirstObservation(self: *Copy, observed: Observed) anyerror!bool {
+    fn copyFirstObservation(self: *Copy, observed: StoredObservation) anyerror!bool {
         if (observed.rule.len == 0) assert.panic("a kept answer at {s}:{d} has no rule; restore a good copy of the store or choose a new ZANITY_STORE", .{ observed.path, observed.line });
         if (self.found.* != null) assert.panic("kept a second answer at {s}:{d}; copyFirstObservation() stops after one", .{ observed.path, observed.line });
         var kept = observed;
@@ -177,7 +177,7 @@ const Sample = struct {
     taken: [bands]u32 = @splat(0),
     count: u32 = 0,
 
-    fn take(self: *Sample, observed: Observed) anyerror!bool {
+    fn take(self: *Sample, observed: StoredObservation) anyerror!bool {
         if (!(observed.probability >= 0 and observed.probability <= 1)) assert.panic("a kept answer has probability {d}, outside 0 to 1; the store must keep only answers the model gave as probabilities", .{observed.probability});
         if (self.count >= self.limit) assert.panic("review took {d} answers past its limit of {d}", .{ self.count, self.limit });
         if (observed.real != null) return true;
@@ -232,7 +232,7 @@ const Tally = struct {
     rules: [max_rows]Counts = undefined,
     count: usize = 0,
 
-    fn add(self: *Tally, o: Observed) anyerror!bool {
+    fn add(self: *Tally, o: StoredObservation) anyerror!bool {
         if (o.rule.len == 0) assert.panic("a kept answer at {s}:{d} has no rule; restore a good copy of the store or choose a new ZANITY_STORE", .{ o.path, o.line });
         const r = try self.of(o.rule);
         if (r.labelled > max_labelled) assert.panic("'{s}' kept {d} labels in room for {d}; size the tally's labels for every rule", .{ o.rule, r.labelled, max_labelled });

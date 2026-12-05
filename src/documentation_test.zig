@@ -24,7 +24,7 @@ test "inference units retain attached documentation across languages" {
         const arena = arena_state.allocator();
         const limits: memory.Limits = .{ .captures = 1 << 14, .depth = 128, .per_file = 1024, .text_bytes = 1 << 16, .definitions = 128, .functions = 128, .calls = 128, .references = 1024 };
         const adapter = language.forPath(case.path).?;
-        var enabled: @import("rules.zig").Set = .{};
+        var enabled: @import("rules.zig").RuleSet = .{};
         enabled.include("long-function");
         const checker = try check.Checker.initChecker(arena, try language.compileQueries(adapter), enabled);
         var text = try memory.Text.initText(arena, limits.text_bytes);

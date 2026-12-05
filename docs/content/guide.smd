@@ -487,13 +487,14 @@ directional = ["to", "from"]
 [vocabulary.synonyms]
 customer = ["client", "user"]
 
-# A word the project describes: what it means, the aliases it replaces, and the types that carry
-# its meaning. term-without-type reports functions named for the word that use none of its types,
-# and with --semantic, term-meaning reports documented functions that use the word in another sense.
+# A word the project describes: what it means, the aliases it replaces, and the type that carries
+# it; types named for the word, such as OrderLine, count as its own too. term-without-type reports
+# functions named for the word that use none of its types, and with --semantic, term-meaning
+# reports documented functions that use the word in another sense.
 [vocabulary.terms.order]
 description = "A customer's request to buy, from checkout until it is delivered or cancelled."
 synonyms = ["purchase"]
-types = ["Order", "OrderLine"]
+type = "Order"
 
 # Parts of the code with words of their own: [domains.<name>] and [contexts.<name>] take
 # include (.gitignore patterns), forbidden and a synonyms table. A context applies after a

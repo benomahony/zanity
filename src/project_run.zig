@@ -13,6 +13,6 @@ pub const ProjectRun = struct {
     /// One extra byte beyond the largest accepted file, to detect truncated reads.
     buffer: []u8,
     facts: *Facts,
-    enabled: rules.Set,
+    enabled: rules.RuleSet,
     findings: *memory.Bounded(Finding),
 };

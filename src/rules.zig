@@ -279,7 +279,7 @@ pub fn missing(rule: Rule, has: anytype, out: *[max_needs][]const u8) []const []
     return out[0..count];
 }
 
-pub const Set = struct {
+pub const RuleSet = struct {
     buffer: [all.len][]const u8 = undefined,
     len: usize = 0,
     /// Which rules, by position in `all`, the set holds, so `enabled` is one lookup.
@@ -287,7 +287,7 @@ pub const Set = struct {
 
     /// Adds the rule called `name` by its name or alias, or every rule for `all`, as --production
     /// runs. Returns false when no rule is called that, so the caller can say which names are.
-    pub fn includeNamed(self: *Set, name: []const u8) bool {
+    pub fn includeNamed(self: *RuleSet, name: []const u8) bool {
         if (name.len == 0) assert.panic("including a rule by an empty name; trim and skip empty items before calling includeNamed()", .{});
         if (std.mem.eql(u8, name, "all")) {
             for (all) |r| self.include(r.name);
@@ -299,16 +299,16 @@ pub const Set = struct {
         return true;
     }
 
-    pub fn defaults() Set {
-        var set: Set = .{};
+    pub fn defaults() RuleSet {
+        var set: RuleSet = .{};
         for (all) |r| if (r.tier == .default) set.include(r.name);
         if (set.len == 0) assert.panic("no rule in rules.all is on by default; mark at least one with .tier = .default", .{});
-        if (set.len > all.len) assert.panic("the default set holds {d} rules but only {d} exist; Set.include() must refuse to add past rules.all.len, so check it", .{ set.len, all.len });
+        if (set.len > all.len) assert.panic("the default set holds {d} rules but only {d} exist; RuleSet.include() must refuse to add past rules.all.len, so check it", .{ set.len, all.len });
         return set;
     }
 
     /// Adds every rule in `tier`, as --production does for the production rules.
-    pub fn includeTier(self: *Set, tier: Tier) void {
+    pub fn includeTier(self: *RuleSet, tier: Tier) void {
         var added: usize = 0;
         for (all) |r| if (r.tier == tier) {
             self.include(r.name);
@@ -318,7 +318,7 @@ pub const Set = struct {
         if (self.len < added) assert.panic("added {d} {t} rules but the set holds {d}; include() must keep every rule it adds", .{ added, tier, self.len });
     }
 
-    pub fn include(self: *Set, name: []const u8) void {
+    pub fn include(self: *RuleSet, name: []const u8) void {
         if (name.len == 0) assert.panic("enabling a rule with an empty name; pass a name from rules.all", .{});
         const i = ruleIndex(name) orelse assert.panic("tried to enable '{s}', which is not a rule; check rules.all", .{name});
         if (self.held.isSet(i)) return;
@@ -328,23 +328,23 @@ pub const Set = struct {
         self.len += 1;
     }
 
-    pub fn names(self: *const Set) []const []const u8 {
-        if (self.len > all.len) assert.panic("the rule set holds {d} rules but only {d} exist; Set.include() must refuse to add past rules.all.len, so check it", .{ self.len, all.len });
+    pub fn names(self: *const RuleSet) []const []const u8 {
+        if (self.len > all.len) assert.panic("the rule set holds {d} rules but only {d} exist; RuleSet.include() must refuse to add past rules.all.len, so check it", .{ self.len, all.len });
         if (self.len > 0 and self.buffer[0].len == 0) assert.panic("the first of {d} rules in the set has an empty name; include() only stores names from rules.all", .{self.len});
         return self.buffer[0..self.len];
     }
 
-    pub fn same(self: *const Set, other: Set) bool {
-        if (self.len > all.len) assert.panic("the first rule set holds {d} rules but only {d} exist; fix Set.include() to enforce the bound", .{ self.len, all.len });
-        if (other.len > all.len) assert.panic("the second rule set holds {d} rules but only {d} exist; fix Set.include() to enforce the bound", .{ other.len, all.len });
+    pub fn same(self: *const RuleSet, other: RuleSet) bool {
+        if (self.len > all.len) assert.panic("the first rule set holds {d} rules but only {d} exist; fix RuleSet.include() to enforce the bound", .{ self.len, all.len });
+        if (other.len > all.len) assert.panic("the second rule set holds {d} rules but only {d} exist; fix RuleSet.include() to enforce the bound", .{ other.len, all.len });
         if (self.len != other.len) return false;
         for (self.names(), other.names()) |a, b| if (!std.mem.eql(u8, a, b)) return false;
         return true;
     }
 
-    pub fn enabled(self: *const Set, name: []const u8) bool {
+    pub fn enabled(self: *const RuleSet, name: []const u8) bool {
         if (name.len == 0) assert.panic("asked whether an empty rule name is enabled; pass a rule name", .{});
-        if (self.len > all.len) assert.panic("the rule set holds {d} rules but only {d} exist; Set.include() must refuse to add past rules.all.len, so check it", .{ self.len, all.len });
+        if (self.len > all.len) assert.panic("the rule set holds {d} rules but only {d} exist; RuleSet.include() must refuse to add past rules.all.len, so check it", .{ self.len, all.len });
         // A question of zanity.toml's own runs whenever --infer does; removing its table stops it.
         const i = ruleIndex(name) orelse return customNamed(name) != null;
         return self.held.isSet(i);

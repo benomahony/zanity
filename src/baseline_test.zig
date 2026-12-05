@@ -2,7 +2,7 @@ const std = @import("std");
 const Io = std.Io;
 const paths = @import("paths");
 const assert = @import("assert.zig");
-const Row = @import("baseline.zig").Row;
+const PublishedFinding = @import("baseline.zig").PublishedFinding;
 /// Flags one fixture command may pass.
 const max_fixture_flags = 64;
 /// Findings the legacy capture holds.
@@ -15,7 +15,7 @@ const max_cli_status = 2;
 const Envelope = struct {
     summary: struct { new: usize, existing: usize, resolved: usize },
     pagination: struct { matching_total: usize, returned: usize, next_offset: ?usize },
-    findings: []const Row,
+    findings: []const PublishedFinding,
 };
 
 const Fixture = struct {
@@ -90,7 +90,7 @@ test "explicit baseline records all 10000 findings and unchanged new-only succee
     var fixture = try initLegacy(arena);
     defer fixture.tmp.cleanup();
     const original = try fixture.tmp.dir.readFileAlloc(std.testing.io, "backlog.json", arena, .unlimited);
-    const saved = try std.json.parseFromSliceLeaky(struct { findings: []const Row }, arena, original, .{ .ignore_unknown_fields = true });
+    const saved = try std.json.parseFromSliceLeaky(struct { findings: []const PublishedFinding }, arena, original, .{ .ignore_unknown_fields = true });
     try std.testing.expectEqual(@as(usize, legacy_findings), saved.findings.len);
     const unchanged = try fixture.json(&.{ "--baseline", "backlog.json", "--new-only", "--fail-on", "warning" }, 0);
     try std.testing.expectEqual(@as(usize, legacy_findings), unchanged.summary.existing);

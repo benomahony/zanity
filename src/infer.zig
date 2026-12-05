@@ -133,7 +133,7 @@ pub const Inference = struct {
     }
 
     /// Asks about every unit, then adds a finding for each rule the model is sure of.
-    pub fn judge(self: *Inference, units: []const Unit, findings: *memory.Bounded(Finding), enabled: rules.Set) !void {
+    pub fn judge(self: *Inference, units: []const Unit, findings: *memory.Bounded(Finding), enabled: rules.RuleSet) !void {
         if (enabled.len == 0) assert.panic("--infer ran with no rules enabled; runCheck always enables at least one", .{});
         const before = findings.len;
         self.jobs.clear();
@@ -151,7 +151,7 @@ pub const Inference = struct {
     }
 
     /// Queues the questions a unit still needs, answering what it can from the cache.
-    fn plan(self: *Inference, unit: *const Unit, settled: []const Finding, enabled: rules.Set) !void {
+    fn plan(self: *Inference, unit: *const Unit, settled: []const Finding, enabled: rules.RuleSet) !void {
         if (unit.source.len == 0) assert.panic("{s}: function '{s}' has no source to ask about; facts.unit() must store the function's source when it records the unit", .{ unit.path, unit.name });
         var job: Job = .{ .unit = unit, .unit_hash = self.unitHash(unit), .first = self.slots.len };
         const target: Target = .{ .unit = unit, .unit_hash = job.unit_hash, .settled = settled, .enabled = enabled, .adapter = language.adapterNamed(unit.language) };
@@ -169,7 +169,7 @@ pub const Inference = struct {
     }
 
     /// The unit questions are queued about, and what decides whether each is asked.
-    const Target = struct { unit: *const Unit, unit_hash: store.Digest, settled: []const Finding, enabled: rules.Set, adapter: ?*const language.Adapter };
+    const Target = struct { unit: *const Unit, unit_hash: store.Digest, settled: []const Finding, enabled: rules.RuleSet, adapter: ?*const language.Adapter };
 
     /// Adds `rule`'s question about the target unit to the pool, with its answer when the store has one.
     fn queue(self: *Inference, target: Target, rule: *const rules.Rule) !void {

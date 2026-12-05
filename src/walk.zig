@@ -69,8 +69,8 @@ pub fn enterSignal(self: *File, node: ts.Node, id: captures.Id, found: []const c
     }
     try crypto.checkQuantumCapture(self, node, id);
     if (v.decision_point == id) {
-        if (!hasOuter(self, found, .assertion)) if (self.enclosingUnit()) |unit| {
-            unit.decisions += 1;
+        if (!hasOuter(self, found, .assertion)) if (self.enclosingFunctionOrTest()) |owner| {
+            owner.decisions += 1;
         };
     } else if (v.test_shared_state == id) {
         try isolation.checkSharedStatement(self, node);
@@ -94,7 +94,7 @@ pub fn enterSignal(self: *File, node: ts.Node, id: captures.Id, found: []const c
 /// Captures that fill in part of an open construct: its name, a parameter, a local, a condition.
 pub fn enterCapture(self: *File, node: ts.Node, name: captures.Name) !void {
     if (name.full.len == 0) assert.panic("{s}: {f} carries a capture with no name; name every capture in the language's .scm files, such as @call.name", .{ self.work.facts.path, node.where() });
-    if (std.mem.eql(u8, name.family, "finding")) return hazards.patternFinding(self, node, name.part);
+    if (std.mem.eql(u8, name.family, "finding")) return hazards.reportPatternCapture(self, node, name.part);
     if (std.mem.eql(u8, name.full, "name")) {
         if (self.innermost(.definition)) |definition| {
             if (definition.name == null) definition.name = node;

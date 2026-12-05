@@ -5,6 +5,7 @@ const ts = @import("ts.zig");
 const memory = @import("memory.zig");
 const check = @import("check.zig");
 const File = check.File;
+const Suppression = check.Suppression;
 
 pub fn collectSuppressions(self: *File) !void {
     if (self.s.suppressions.len != 0) assert.panic("{s}: {d} suppression comments left from the previous file; clearFile must run first", .{ self.work.facts.path, self.s.suppressions.len });
@@ -13,7 +14,8 @@ pub fn collectSuppressions(self: *File) !void {
         if (t.id != comment) continue;
         const start = self.s.codes.len;
         if (!try parseIgnore(&self.s.codes, t.node.text(self.source))) continue;
-        try self.s.suppressions.add(.{ .line = ts.ts_node_start_point(t.node).row, .start = start, .len = self.s.codes.len - start });
+        const suppression: Suppression = .{ .line = ts.ts_node_start_point(t.node).row, .start = start, .len = self.s.codes.len - start };
+        try self.s.suppressions.add(suppression);
     }
     if (self.s.suppressions.len > self.index.triples.len) assert.panic("{s}: {d} suppressions from {d} captured nodes; each needs its own comment", .{ self.work.facts.path, self.s.suppressions.len, self.index.triples.len });
 }

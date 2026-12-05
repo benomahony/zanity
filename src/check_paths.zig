@@ -56,8 +56,8 @@ pub fn loadSettings(ctx: *zclig.Context, ws: *Workspace, gpa: Allocator) !config
     return settings;
 }
 
-pub fn parseRules(ctx: *zclig.Context, ws: *Workspace, list: []const u8) !rules.Set {
-    var set: rules.Set = .{};
+pub fn parseRules(ctx: *zclig.Context, ws: *Workspace, list: []const u8) !rules.RuleSet {
+    var set: rules.RuleSet = .{};
     var it = std.mem.tokenizeScalar(u8, list, ',');
     while (it.next()) |raw| {
         const code = std.mem.trim(u8, raw, " ");
@@ -78,7 +78,7 @@ pub fn parseRules(ctx: *zclig.Context, ws: *Workspace, list: []const u8) !rules.
     return set;
 }
 
-fn checkTimings(ctx: *zclig.Context, ws: *Workspace, options: CheckOptions, selected: rules.Set) !void {
+fn checkTimings(ctx: *zclig.Context, ws: *Workspace, options: CheckOptions, selected: rules.RuleSet) !void {
     if (ws.source.len == 0) assert.panic("timing reports require the workspace source buffer", .{});
     if (selected.len == 0) assert.panic("timing checks require a rule selection", .{});
     const path = options.junit orelse return;
@@ -107,7 +107,7 @@ pub fn failCheck(ctx: *zclig.Context, ws: *Workspace, err: anyerror) error{UserF
     return failed;
 }
 
-pub fn checkPaths(ctx: *zclig.Context, ws: *Workspace, options: CheckOptions, selected: rules.Set) !report.Counts {
+pub fn checkPaths(ctx: *zclig.Context, ws: *Workspace, options: CheckOptions, selected: rules.RuleSet) !report.Counts {
     const paths = options.paths;
     if (paths.len == 0) assert.panic("check ran with no paths; zclig supplies '.' when none are given", .{});
     if (selected.len == 0) assert.panic("check ran with no rules selected; runCheck always selects at least one", .{});
@@ -158,7 +158,7 @@ pub fn checkPaths(ctx: *zclig.Context, ws: *Workspace, options: CheckOptions, se
 /// --fix needs every file's facts
 /// and the renames, so it always checks; --infer and --semantic get back the units and
 /// definitions they read.
-fn checkOrReplay(ctx: *zclig.Context, ws: *Workspace, options: CheckOptions, selected: rules.Set) !void {
+fn checkOrReplay(ctx: *zclig.Context, ws: *Workspace, options: CheckOptions, selected: rules.RuleSet) !void {
     if (selected.len == 0) assert.panic("checking files with no rules selected; runCheck always selects at least one", .{});
     if (ws.findings.len != 0) assert.panic("{d} findings are left from an earlier run; checkOrReplay expects a fresh workspace", .{ws.findings.len});
     const run = if (options.fix) null else try run_cache.runKey(ws, options.paths, selected);
@@ -182,7 +182,7 @@ fn failBatch(ctx: *zclig.Context, ws: *Workspace, cache: ?*const store.Store, fa
     return failure.err;
 }
 
-fn checkFiles(ctx: *zclig.Context, ws: *Workspace, selected: rules.Set) !void {
+fn checkFiles(ctx: *zclig.Context, ws: *Workspace, selected: rules.RuleSet) !void {
     if (selected.len == 0) assert.panic("checking files with no rules selected; runCheck always selects at least one", .{});
     if (ws.findings.len != 0) assert.panic("{d} findings are left from an earlier run; checkFiles expects a fresh workspace", .{ws.findings.len});
     if (ws.files.len > 0) {
@@ -225,7 +225,7 @@ fn checkFiles(ctx: *zclig.Context, ws: *Workspace, selected: rules.Set) !void {
     if (ws.checked > ws.files.len) assert.panic("checked {d} files out of {d} collected; count a file as checked only once per file collected", .{ ws.checked, ws.files.len });
 }
 
-fn judgeEmbeddings(ctx: *zclig.Context, ws: *Workspace, embedding: *embed.Embedding, selected: rules.Set) !void {
+fn judgeEmbeddings(ctx: *zclig.Context, ws: *Workspace, embedding: *embed.Embedding, selected: rules.RuleSet) !void {
     if (selected.len == 0) assert.panic("embedding with no rules selected; a check selects at least one", .{});
     if (!ws.facts.collect_units) assert.panic("--semantic ran without the functions kept; connectEmbedding() sets collect_units", .{});
     const definitions = ws.facts.definitions;

@@ -27,6 +27,7 @@ const captures = @import("captures.zig");
 const rules = @import("rules.zig");
 const check = @import("check.zig");
 const File = check.File;
+const UnitSort = @import("facts.zig").Facts.UnitSort;
 const Context = check.Context;
 const contains = check.contains;
 const header = check.header;
@@ -294,7 +295,8 @@ pub fn recordFileUnit(self: *File, root: ts.Node) !void {
     const last = ts.ts_node_end_point(root).row;
     if (ts.ts_node_end_byte(root) > self.source.len) assert.panic("{s}: the tree ends at byte {d} of {d}", .{ facts.path, ts.ts_node_end_byte(root), self.source.len });
     if (facts.path.len == 0) assert.panic("recording a file with no path; set facts.path before walking it", .{});
-    try facts.unit(std.fs.path.basename(facts.path), self.source, .{ .kind = .file, .reports_error = false, .at = .{ 0, 0, last } });
+    const sort: UnitSort = .{ .kind = .file, .reports_error = false, .at = .{ 0, 0, last } };
+    try facts.unit(std.fs.path.basename(facts.path), self.source, sort);
 }
 
 /// Whether `node` follows a call to a terminator, such as Lua's `error`, captured
@@ -316,8 +318,9 @@ fn followsLocalTerminator(self: *File, node: ts.Node) !bool {
     return false;
 }
 
-/// Reports a finding a query captured as `@finding.<rule>`, with the rule's message about the code.
-pub fn patternFinding(self: *File, node: ts.Node, rule_name: []const u8) !void {
+/// Reports a node the language's queries name `@finding.<rule>`: the capture's name, not the
+/// grammar's node kind, says which rule's message to write about the node's code.
+pub fn reportPatternCapture(self: *File, node: ts.Node, rule_name: []const u8) !void {
     const rule = rules.find(rule_name) orelse assert.panic("expected @finding.{s} to name a rule, got no such rule; add the rule to rules.all, or fix the capture's name in the language's zanity.scm", .{rule_name});
     if (rule.pattern.len == 0) assert.panic("expected rule {s} to have a pattern message for @finding captures, got none; give it a .pattern in rules.all, with $code where the code goes", .{rule.name});
     if (self.index.marks(node, self.v.comment)) return;
@@ -334,7 +337,7 @@ pub fn patternFinding(self: *File, node: ts.Node, rule_name: []const u8) !void {
         _ = try text.copy(part);
     }
     const message = text.buffer[start..text.used];
-    if (message.len < rule.pattern.len - "$code".len) assert.panic("expected the message to hold the pattern, got '{s}' for '{s}'; patternFinding() must copy every part of the pattern, so check its loop", .{ message, rule.pattern });
+    if (message.len < rule.pattern.len - "$code".len) assert.panic("expected the message to hold the pattern, got '{s}' for '{s}'; reportPatternCapture() must copy every part of the pattern, so check its loop", .{ message, rule.pattern });
     const reported = try self.report(node, rule.name, message);
     if (reported and std.mem.eql(u8, rule.name, "precedence-trap")) self.s.diagnostics.last().?.fix = try groupingFix(self, node);
     if (reported) if (specific) |fix| {

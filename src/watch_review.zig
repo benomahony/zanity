@@ -15,7 +15,7 @@ const max_argument_bytes = 1 << 20;
 const Envelope = struct {
     summary: struct { new: usize, existing: usize, resolved: usize },
     pagination: struct { matching_total: usize, next_offset: ?usize },
-    findings: []const baseline.Row,
+    findings: []const baseline.PublishedFinding,
 };
 
 /// Isolated --infer/--fix reruns still report transitions in the watching parent.

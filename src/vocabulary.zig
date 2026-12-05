@@ -42,7 +42,7 @@ pub fn assignScopes(anchor: Anchor, facts: *Facts) void {
 pub const Run = struct {
     anchor: Anchor,
     text: *memory.Text,
-    enabled: rules.Set,
+    enabled: rules.RuleSet,
     findings: *memory.Bounded(Finding),
     reading: rename.Reading,
     renames: *memory.Bounded(Finding),

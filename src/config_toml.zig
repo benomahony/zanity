@@ -235,7 +235,7 @@ pub const TomlReader = struct {
         if (!std.mem.eql(u8, key, "disable")) return self.cursor.fail("'{s}' isn't a [paths] setting; the only one is disable.", .{key});
         const section = &config.paths[config.paths_len - 1];
         for (try toml_values.readStrings(&self.cursor, key)) |name| section.disable.include((rules.find(name) orelse return self.cursor.fail("'{s}' isn't a rule; the rules are listed in the README, and 'zanity check --rules' takes the same names.", .{name})).name);
-        if (section.disable.len > rules.all.len) assert.panic("[paths.\"{s}\"] disables {d} rules of {d}; Set.include() must add each rule once", .{ section.glob, section.disable.len, rules.all.len });
+        if (section.disable.len > rules.all.len) assert.panic("[paths.\"{s}\"] disables {d} rules of {d}; RuleSet.include() must add each rule once", .{ section.glob, section.disable.len, rules.all.len });
     }
 
     fn readInferSetting(self: *TomlReader, config: *Config, key: []const u8) Error!void {
@@ -425,7 +425,7 @@ pub const TomlReader = struct {
                 config.exclude_len = items.len;
             },
             .rules, .select, .disable => {
-                var set: rules.Set = .{};
+                var set: rules.RuleSet = .{};
                 for (items) |name| {
                     if (std.mem.eql(u8, name, "strict")) config.strict_line = self.cursor.line();
                     if (!set.includeNamed(if (config.strict_line == self.cursor.line()) "all" else name)) return self.cursor.fail("'{s}' isn't a rule; the rules are listed in the README, 'all' names every rule, and 'zanity check --rules' takes the same names.", .{name});

@@ -10,8 +10,8 @@ const Facts = @import("facts.zig").Facts;
 
 const limits: memory.Limits = .{ .captures = 1 << 14, .depth = 1 << 10, .per_file = 1 << 12, .file_bytes = 4096, .text_bytes = 1 << 16, .definitions = 1 << 10, .functions = 1 << 10, .calls = 1 << 12 };
 
-fn everyRule() rules.Set {
-    var set: rules.Set = .{};
+fn everyRule() rules.RuleSet {
+    var set: rules.RuleSet = .{};
     for (rules.all) |r| set.include(r.name);
     if (set.len != rules.all.len) assert.panic("the fuzz rule set enabled {d} of {d} rules; a rule is missing from include()", .{ set.len, rules.all.len });
     if (!set.enabled(rules.all[set.len - 1].name)) assert.panic("the fuzz rule set does not enable '{s}', the last rule; build the fuzz rule set from every rule in rules.all", .{rules.all[set.len - 1].name});

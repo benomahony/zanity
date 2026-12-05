@@ -13,9 +13,9 @@ pub const Checker = struct {
     loaded: language.Loaded,
     compiled: captures.Compiled,
     vocabulary: Vocabulary,
-    enabled: rules.Set,
+    enabled: rules.RuleSet,
 
-    pub fn initChecker(gpa: Allocator, loaded: language.Loaded, requested: rules.Set) !Checker {
+    pub fn initChecker(gpa: Allocator, loaded: language.Loaded, requested: rules.RuleSet) !Checker {
         if (requested.len == 0) assert.panic("building a {s} checker with no rules requested; runCheck always requests at least one", .{loaded.adapter.name});
         const compiled = try captures.Compiled.initCompiled(gpa, loaded.query);
         _ = unread.disableUnread(loaded.query, compiled);
@@ -32,7 +32,7 @@ pub const Checker = struct {
 
     /// Turns on each requested rule, each a named check, that applies to this language and turns
     /// off the rest, so only those checks report findings in its files.
-    pub fn selectRules(self: *Checker, requested: rules.Set) void {
+    pub fn selectRules(self: *Checker, requested: rules.RuleSet) void {
         if (requested.len == 0) assert.panic("selecting no rules for {s}; settings must retain at least one requested rule", .{self.loaded.adapter.name});
         self.enabled = .{};
         for (requested.names()) |name| {

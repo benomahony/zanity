@@ -9,7 +9,7 @@ const strings = @import("strings.zig");
 const semantic = @import("semantic.zig");
 const intent = @import("intent.zig");
 const term_meaning = @import("term_meaning.zig");
-const Description = @import("config.zig").Description;
+const TermDescription = @import("config.zig").TermDescription;
 const facts_module = @import("facts.zig");
 const Unit = facts_module.Unit;
 const Definition = facts_module.Definition;
@@ -20,10 +20,10 @@ pub const Embedded = struct {
     units: []const Unit,
     definitions: []const Definition,
     findings: *memory.Bounded(Finding),
-    enabled: rules.Set,
+    enabled: rules.RuleSet,
     thresholds: semantic.Thresholds,
     /// What zanity.toml says the project's words mean, which term-meaning holds names to.
-    descriptions: []const Description = &.{},
+    descriptions: []const TermDescription = &.{},
 };
 
 const Judging = struct {
@@ -107,7 +107,7 @@ pub fn judge(e: *embed.Embedding, run: Embedded) !void {
 }
 
 /// Each described term with its description's embedding, which fetch() has filled.
-fn describedTerms(e: *const embed.Embedding, descriptions: []const Description, texts: []const u32) error{OutOfMemory}![]const term_meaning.DescribedTerm {
+fn describedTerms(e: *const embed.Embedding, descriptions: []const TermDescription, texts: []const u32) error{OutOfMemory}![]const term_meaning.DescribedTerm {
     if (descriptions.len == 0 or texts.len != descriptions.len) assert.panic("pairing {d} descriptions with {d} embedded texts; judge() embeds one per description", .{ descriptions.len, texts.len });
     const terms = try memory.reserveUninitialized(e.gpa, term_meaning.DescribedTerm, descriptions.len);
     for (descriptions, texts, terms) |d, text, *term| term.* = .{ .word = d.word, .text = d.text, .vector = e.vector(text) };

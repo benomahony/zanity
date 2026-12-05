@@ -105,7 +105,7 @@ pub const File = struct {
 
     /// The innermost named function or test, whose decisions a decision point adds to. A test is
     /// its own unit even where it is a call with an unnamed callback, like `it("works", () => {})`.
-    pub fn enclosingUnit(self: *File) ?*Context {
+    pub fn enclosingFunctionOrTest(self: *File) ?*Context {
         const items = self.s.contexts.items();
         var i = items.len;
         while (i > 0) {
@@ -118,7 +118,7 @@ pub const File = struct {
                 else => {},
             }
         }
-        if (i != 0) assert.panic("{s}: the search for an enclosing unit stopped at depth {d} without returning; the loop in enclosingUnit() must return from inside, so check its exits", .{ self.work.facts.path, i });
+        if (i != 0) assert.panic("{s}: the search for an enclosing function or test stopped at depth {d} without returning; the loop in enclosingFunctionOrTest() must return from inside, so check its exits", .{ self.work.facts.path, i });
         if (items.len > self.s.contexts.capacity()) assert.panic("{s}: {d} open constructs in room for {d}; raise memory.Limits.depth, or check that leave() pops what enter() opened", .{ self.work.facts.path, items.len, self.s.contexts.capacity() });
         return null;
     }

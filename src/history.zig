@@ -1,7 +1,7 @@
 const std = @import("std");
 const assert = @import("assert.zig");
 const memory = @import("memory.zig");
-const Row = @import("baseline.zig").Row;
+const PublishedFinding = @import("baseline.zig").PublishedFinding;
 
 /// One check's new IDs, retained only to describe what changed on the next watched check.
 /// This is reporting state, never an acceptance baseline or agent session policy.
@@ -21,7 +21,7 @@ pub const History = struct {
         return history;
     }
 
-    pub fn describeChanges(self: *History, text: *memory.Text, rows: []const Row) !void {
+    pub fn describeChanges(self: *History, text: *memory.Text, rows: []const PublishedFinding) !void {
         if (rows.len > 2 * self.previous.capacity()) assert.panic("history input {d} exceeds capacity; cap the findings at limits.findings before describeChanges()", .{rows.len});
         if (self.previous.len > self.previous.capacity()) assert.panic("history holds {d} IDs over capacity; clear the history before recording a new check", .{self.previous.len});
         self.resolved.clear();
@@ -51,7 +51,7 @@ test "watch resolutions describe previously new IDs without assigning inherited 
     const arena = arena_state.allocator();
     var history = try History.initHistory(arena, 4);
     var text = try memory.Text.initText(arena, 4096);
-    const inherited: Row = .{ .id = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", .classification = "existing", .path = "a.py", .line = 1, .column = 1, .rule = "assertion-message", .severity = "warning", .message = "inherited", .fix = "fix" };
+    const inherited: PublishedFinding = .{ .id = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", .classification = "existing", .path = "a.py", .line = 1, .column = 1, .rule = "assertion-message", .severity = "warning", .message = "inherited", .fix = "fix" };
     var new = inherited;
     new.id = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
     new.classification = "new";

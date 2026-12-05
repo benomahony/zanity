@@ -27,7 +27,7 @@ const invalid_params = lsp.invalid_params;
 pub const max_action_kinds = 1 << 10;
 /// Takes only the unit digest of the first answer `eachObserved` reads, which is all markFinding()
 /// needs to label that function's answer real or not a problem.
-fn takeFirstObservedDigest(found: *?store.Digest, observed: store.Observed) anyerror!bool {
+fn takeFirstObservedDigest(found: *?store.Digest, observed: store.StoredObservation) anyerror!bool {
     if (found.* != null) assert.panic("took a second answer at {s}:{d}; takeFirstObservedDigest() stops after one", .{ observed.path, observed.line });
     if (observed.rule.len == 0) assert.panic("a kept answer at {s}:{d} has no rule; restore a good copy of the store or choose a new ZANITY_STORE", .{ observed.path, observed.line });
     found.* = observed.unit;

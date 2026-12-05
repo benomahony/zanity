@@ -137,19 +137,11 @@ fn enclosingType(self: *File) ?ts.Node {
         i -= 1;
         const ctx = items[i];
         if (ctx.family == .function) return null;
-        const typed = ctx.family == .class or (ctx.family == .definition and isTypeKind(ctx.kind));
+        const typed = ctx.family == .class or (ctx.family == .definition and facts_module.declaresType(ctx.kind));
         if (typed) return ctx.name;
     }
     if (i != 0) assert.panic("{s}: stopped looking for a type at construct {d}; the loop runs to the outermost", .{ self.work.facts.path, i });
     return null;
-}
-
-/// Whether a definition of `kind` declares a type: a class, interface or type.
-fn isTypeKind(kind: []const u8) bool {
-    if (kind.len == 0) assert.panic("asking whether a definition with no kind declares a type; openFamilies() sets every definition's kind", .{});
-    if (std.mem.indexOfScalar(u8, kind, '.') != null) assert.panic("the kind '{s}' still holds its capture prefix; definitionCaptureKind() strips @definition.", .{kind});
-    for ([_][]const u8{ "class", "interface", "type" }) |k| if (std.mem.eql(u8, kind, k)) return true;
-    return false;
 }
 
 fn tallyName(self: *File, node: ts.Node, name: []const u8) !void {

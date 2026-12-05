@@ -12,7 +12,7 @@ const Definition = facts_module.Definition;
 const vectors = @import("vectors.zig");
 const Words = @import("words.zig").Words;
 const max_embed_batch = @import("config.zig").max_embed_batch;
-const Description = @import("config.zig").Description;
+const TermDescription = @import("config.zig").TermDescription;
 
 pub const default_url = "http://127.0.0.1:8080";
 pub const default_model = "google/embeddinggemma-2";
@@ -161,7 +161,7 @@ pub const Embedding = struct {
     /// Adds each term's description to the texts to embed, prompted as docstrings are, so
     /// term-meaning compares a description and a docstring in the same space. `into` receives
     /// each description's text, in order.
-    pub fn collectDescriptions(self: *Embedding, descriptions: []const Description, into: []u32) !void {
+    pub fn collectDescriptions(self: *Embedding, descriptions: []const TermDescription, into: []u32) !void {
         if (into.len != descriptions.len) assert.panic("collecting {d} descriptions into room for {d}; pass one slot per description", .{ descriptions.len, into.len });
         if (self.stats.texts != self.entries.len) assert.panic("collecting descriptions with {d} texts counted of {d}; collect() runs first", .{ self.stats.texts, self.entries.len });
         for (descriptions, into) |d, *slot| slot.* = try self.want(.doc, try promptedText(&self.text, similarity_prompt, d.text[0..@min(d.text.len, max_doc_bytes)]));

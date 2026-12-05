@@ -10,11 +10,11 @@ test "changing selected rules retains the compiled language query" {
     defer arena.deinit();
     const loaded = try language.compileQueries(language.forPath("a.py").?);
     defer ts.ts_query_delete(loaded.query);
-    var initial: rules.Set = .{};
+    var initial: rules.RuleSet = .{};
     initial.include("assertion-message");
     var checker = try Checker.initChecker(arena.allocator(), loaded, initial);
     const original_query = checker.loaded.query;
-    var replacement: rules.Set = .{};
+    var replacement: rules.RuleSet = .{};
     replacement.include("long-function");
     checker.selectRules(replacement);
     try std.testing.expect(checker.enabled.same(replacement));

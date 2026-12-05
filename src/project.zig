@@ -179,13 +179,13 @@ fn checkProjectFile(run: ProjectRun, path: []const u8, source: []const u8) !void
 /// Which of the rules in `enabled`, each a named check zanity runs, still report on line `row` of
 /// a project file, such as a workflow or a settings file, once its suppression turns off the rules
 /// it names. In source files, ignoreCommentSilences() decides with the same Suppression.silences().
-fn rulesLeftOnBySuppression(enabled: rules.Set, line: []const u8, row: u32) !rules.Set {
+fn rulesLeftOnBySuppression(enabled: rules.RuleSet, line: []const u8, row: u32) !rules.RuleSet {
     if (line.len == 0) assert.panic("reading suppressions from an empty setting; checkProjectFile() skips blank lines", .{});
     var slots: [16][]const u8 = undefined;
     var codes: memory.Bounded([]const u8) = .{ .buffer = &slots, .what = "suppressed rule names on one project file line" };
     if (!try suppress.parseIgnore(&codes, line)) return enabled;
     const suppression: Suppression = .{ .line = row, .start = 0, .len = codes.len };
-    var kept: rules.Set = .{};
+    var kept: rules.RuleSet = .{};
     for (enabled.names()) |name| {
         const rule = rules.find(name) orelse unreachable;
         if (!suppression.silences(codes.items(), rule)) kept.include(name);
@@ -195,7 +195,7 @@ fn rulesLeftOnBySuppression(enabled: rules.Set, line: []const u8, row: u32) !rul
 }
 
 test "a zanity: ignore comment on a project file line turns off only the rules it names" {
-    var enabled: rules.Set = .{};
+    var enabled: rules.RuleSet = .{};
     enabled.include("plaintext-config-secret");
     enabled.include("relaxed-check");
     const kept = try rulesLeftOnBySuppression(enabled, "api-token: hunter2 # zanity: ignore[plaintext-config-secret]", 0);

@@ -36,7 +36,7 @@ const Chunk = struct {
 };
 
 /// The run's key, or null when something it depends on can't be read, so the run is checked.
-pub fn runKey(ws: *Workspace, paths: []const []const u8, selected: rules.Set) !?Key {
+pub fn runKey(ws: *Workspace, paths: []const []const u8, selected: rules.RuleSet) !?Key {
     if (selected.len == 0) assert.panic("keying a run with no rules selected; runCheck always selects at least one", .{});
     if (paths.len == 0) assert.panic("keying a run with no paths; zclig supplies '.' when none are given", .{});
     if (ws.files.len == 0 or ws.source_cache == null) return null;

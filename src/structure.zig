@@ -47,7 +47,7 @@ pub const LiveScratch = struct {
     }
 };
 
-pub fn checkStructure(facts: *Facts, enabled: rules.Set, findings: *memory.Bounded(Finding), scratch: Scratch) error{LimitExceeded}!void {
+pub fn checkStructure(facts: *Facts, enabled: rules.RuleSet, findings: *memory.Bounded(Finding), scratch: Scratch) error{LimitExceeded}!void {
     if (enabled.len == 0) assert.panic("cross-file structure checks ran with no rules enabled; runCheck always enables at least one", .{});
     const before = findings.len;
     if (enabled.enabled("structural-twins")) try twins(facts, findings, scratch.sources);

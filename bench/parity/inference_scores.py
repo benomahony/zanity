@@ -105,7 +105,7 @@ def score_inference_live(zanity: Zanity, server: Server) -> list[dict]:
         reported = decoded_records(out.stdout, "zanity", {"path": (str,), "rule": (str,)})
         ours = inference_observations(store, rules)
     answers = Answers(theirs, ours, reported, settles)
-    rows = [live_row(question, rule, names[question], answers) for question, rule in named.items()]
+    rows = [live_comparison(question, rule, names[question], answers) for question, rule in named.items()]
     assert rows, f"no comparison rows were produced for {len(named)} questions in {root}; fix the adapter's fixture results"
     assert len(rows) == len(named), f"made {len(rows)} rows for {len(named)} questions; fix live_row to keep one result per fixture"
     return rows
@@ -122,9 +122,9 @@ class Answers:
     settles: dict[str, list[str]]
 
 
-def live_row(question: str, rule: str, name: str, a: Answers) -> dict:
+def live_comparison(question: str, rule: str, name: str, a: Answers) -> dict:
     """Both tools' answers to one question about its own fixture."""
-    assert question and rule, f"a live row needs both questions, not {question!r} and {rule!r}; map this rule in QUESTIONS in tools.py"
+    assert question and rule, f"a live comparison needs both questions, not {question!r} and {rule!r}; map this rule in QUESTIONS in tools.py"
     mine = [o for o in a.theirs if Path(o["path"]).name == name and o["rule"] == question]
     zans = [o for o in a.ours if Path(o["path"]).name == name and o["rule"] == rule]
     found = {f["rule"] for f in a.reported if Path(f["path"]).name == name}

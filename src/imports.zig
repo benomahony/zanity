@@ -23,7 +23,7 @@ const none = unsearched - 1;
 pub const Space = struct { space: *cycles.ImportScratch, files: []const []const u8, anchor: ?config.Anchor };
 
 /// cyclic-import and context-leak, over one graph of which checked file imports which.
-pub fn checkImports(facts: *Facts, enabled: rules.Set, findings: *memory.Bounded(Finding), work: Space) error{LimitExceeded}!void {
+pub fn checkImports(facts: *Facts, enabled: rules.RuleSet, findings: *memory.Bounded(Finding), work: Space) error{LimitExceeded}!void {
     if (!enabled.enabled("cyclic-import") and !enabled.enabled("context-leak")) assert.panic("checking imports with neither import rule enabled; checkStructure() checks first", .{});
     if (work.files.len == 0 and facts.imports.len > 0) assert.panic("{d} imports with no checked files to resolve them to; pass the workspace's files to checkStructure()", .{facts.imports.len});
     const before = findings.len;

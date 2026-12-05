@@ -74,7 +74,7 @@ pub const RunTotals = struct {
 };
 
 /// One kept answer, as `list_observed` reads it: valid until the next row is read.
-pub const Observed = struct {
+pub const StoredObservation = struct {
     rule: []const u8,
     path: []const u8,
     line: u32,
@@ -255,8 +255,8 @@ pub const Store = struct {
     }
 
     /// Runs the CLI's compile-time callback over the operator's filtered local-cache answers.
-    /// Row text is borrowed until the next row; callbacks copy anything they retain.
-    pub fn eachObserved(operator_cache: *const Store, operator_selection: Narrow, cli_context: anytype, comptime visit: fn (@TypeOf(cli_context), Observed) anyerror!bool) !void {
+    /// PublishedFinding text is borrowed until the next row; callbacks copy anything they retain.
+    pub fn eachObserved(operator_cache: *const Store, operator_selection: Narrow, cli_context: anytype, comptime visit: fn (@TypeOf(cli_context), StoredObservation) anyerror!bool) !void {
         // initStore() already opened this local file under the invoking OS user's permissions.
         // The operator chooses these CLI filters; no remote caller supplies the compile-time visitor.
         const stmt = operator_cache.list_observed;
@@ -463,10 +463,10 @@ pub fn cacheDir(buffer: []u8, io: Io, operator_environ: *const std.process.Envir
 
 /// Prepares only SQL built into this executable; external values are bound as parameters later.
 /// Validates persisted cache data before exposing a borrowed observation to a CLI callback.
-fn readObservedRow(stmt: *sqlite.sqlite3_stmt) !Observed {
+fn readObservedRow(stmt: *sqlite.sqlite3_stmt) !StoredObservation {
     const columns = sqlite.sqlite3_column_count(stmt);
-    const expected_columns = @typeInfo(Observed).@"struct".field_names.len;
-    if (columns != expected_columns) assert.panic("observation query has {d} columns, expected {d}; keep the built-in SELECT and Observed mapping aligned", .{ columns, expected_columns });
+    const expected_columns = @typeInfo(StoredObservation).@"struct".field_names.len;
+    if (columns != expected_columns) assert.panic("observation query has {d} columns, expected {d}; keep the built-in SELECT and StoredObservation mapping aligned", .{ columns, expected_columns });
     var unit: Digest = undefined;
     const hash = sqlite.columnText(stmt, 3);
     if (hash.len != unit.len or std.mem.indexOfNone(u8, hash, "0123456789abcdef") != null) {
@@ -480,7 +480,7 @@ fn readObservedRow(stmt: *sqlite.sqlite3_stmt) !Observed {
         return error.StoreUnavailable;
     }
     const real: ?bool = if (sqlite.sqlite3_column_type(stmt, 7) == sqlite.column_null) null else sqlite.sqlite3_column_int64(stmt, 7) != 0;
-    const observed: Observed = .{ .rule = sqlite.columnText(stmt, 0), .path = sqlite.columnText(stmt, 1), .line = @intCast(line), .unit = unit, .unit_name = sqlite.columnText(stmt, 4), .probability = sqlite.sqlite3_column_double(stmt, 5), .threshold = sqlite.sqlite3_column_double(stmt, 6), .real = real };
+    const observed: StoredObservation = .{ .rule = sqlite.columnText(stmt, 0), .path = sqlite.columnText(stmt, 1), .line = @intCast(line), .unit = unit, .unit_name = sqlite.columnText(stmt, 4), .probability = sqlite.sqlite3_column_double(stmt, 5), .threshold = sqlite.sqlite3_column_double(stmt, 6), .real = real };
     if (observed.line != line) assert.panic("decoded observation line {d}, expected cached line {d}; copy the validated line without changing it", .{ observed.line, line });
     return observed;
 }

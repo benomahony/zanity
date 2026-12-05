@@ -5,7 +5,7 @@ const zclig = @import("zclig");
 
 const assert = @import("assert.zig");
 const baseline = @import("baseline.zig");
-const Row = baseline.Row;
+const PublishedFinding = baseline.PublishedFinding;
 const calibrate = @import("calibrate.zig");
 const cmd_check = @import("cmd_check.zig");
 const runCheck = cmd_check.runCheck;
@@ -73,7 +73,7 @@ pub const app: zclig.App = .{
     .name = "zanity",
     .version = @import("build_info").version,
     .description = "Fast, deterministic sanity checks for code written by people and agents.",
-    .commands = &.{ zclig.command(CheckOptions, Row, .{
+    .commands = &.{ zclig.command(CheckOptions, PublishedFinding, .{
         .name = "check",
         .description = "Check files and directories. Exits 1 when an error-level rule fires, or with --fail-on warning when any rule does.",
         .examples = &.{ "zanity check .", "zanity check src tests --rules unbounded-loop,long-function", "zanity check . --json", "zanity check . --fix", "zanity check . --fail-on warning", "zanity check . --production", "zanity check . --watch" },

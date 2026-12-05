@@ -2,7 +2,7 @@
 //! the run fails, and writing the command that continues from this page.
 const std = @import("std");
 const assert = @import("assert.zig");
-const Row = @import("rows.zig").Row;
+const PublishedFinding = @import("rows.zig").PublishedFinding;
 const id_hex_length = @import("rows.zig").id_hex_length;
 /// The longest command line argument handled.
 const max_argument_bytes = 1 << 20;
@@ -41,7 +41,7 @@ pub const CheckOptions = struct {
 /// The least severe finding that makes `check` exit 1.
 pub const FailOn = enum { @"error", warning };
 
-pub fn order(_: void, a: Row, b: Row) bool {
+pub fn order(_: void, a: PublishedFinding, b: PublishedFinding) bool {
     if (a.id.len != id_hex_length) assert.panic("identity A has {d} bytes; sort rows only after identify() has given them IDs", .{a.id.len});
     if (b.id.len != id_hex_length) assert.panic("identity B has {d} bytes; sort rows only after identify() has given them IDs", .{b.id.len});
     for ([_][2][]const u8{ .{ a.rule, b.rule }, .{ a.path, b.path } }) |pair| {
@@ -72,7 +72,7 @@ pub fn validate(options: anytype) !void {
     }
 }
 
-fn matches(row: Row, options: anytype) bool {
+fn matches(row: PublishedFinding, options: anytype) bool {
     if (row.rule.len == 0) assert.panic("filter row has no rule", .{});
     if (row.path.len == 0) assert.panic("filter row has no path", .{});
     if (options.rule) |rule| if (!std.mem.eql(u8, row.rule, rule)) return false;
@@ -81,12 +81,12 @@ fn matches(row: Row, options: anytype) bool {
     return true;
 }
 
-pub fn selectRows(ws: anytype, options: anytype, resolved: []const Row) !void {
+pub fn selectRows(ws: anytype, options: anytype, resolved: []const PublishedFinding) !void {
     if (ws.rows.len > ws.rows.capacity()) assert.panic("selection has {d} rows over capacity; bound the rows before adding to the selection", .{ws.rows.len});
     if (resolved.len > ws.limits.findings) assert.panic("selection has {d} resolutions over capacity; bound the resolutions before adding to the selection", .{resolved.len});
     if (!special(options)) return;
     for (resolved) |row| try ws.rows.add(row);
-    std.mem.sort(Row, ws.rows.items(), {}, order);
+    std.mem.sort(PublishedFinding, ws.rows.items(), {}, order);
     var kept: usize = 0;
     var matching: usize = 0;
     const size: usize = options.@"page-size" orelse if (options.triage) @as(u32, triage_page_size) else std.math.maxInt(u32);
@@ -123,7 +123,7 @@ pub fn renderReview(ctx: anytype, ws: anytype, options: anytype, agent: bool) !v
     if (options.watch) try out.writeAll("Saving checks again against the unchanged baseline.\n");
 }
 
-fn assigned(row: Row, options: anytype, agent: bool) bool {
+fn assigned(row: PublishedFinding, options: anytype, agent: bool) bool {
     if (row.classification.len == 0) assert.panic("assignment requires classification", .{});
     if (row.id.len != 64) assert.panic("assignment ID has {d} bytes", .{row.id.len});
     if (!agent or options.baseline == null) return true;
@@ -168,7 +168,7 @@ fn writeCommand(out: *std.Io.Writer, args: []const []const u8, offset: usize, si
     try out.print(" --json --offset {d} --page-size {d}", .{ offset, size });
 }
 
-fn renderBatch(out: *std.Io.Writer, rows: []const Row, options: anytype, agent: bool) !usize {
+fn renderBatch(out: *std.Io.Writer, rows: []const PublishedFinding, options: anytype, agent: bool) !usize {
     if (options.paths.len == 0) assert.panic("batch requires checked paths; pass the checked paths to renderBatch()", .{});
     var shown: usize = 0;
     var last_rule: []const u8 = "";
@@ -259,7 +259,7 @@ pub fn renderOutput(ctx: anytype, ws: anytype, options: anytype, agent: bool) !v
         }, .{}, output.writer);
         try output.writer.writeByte('\n');
     } else {
-        try @import("watch.zig").renderRows(Row, output.writer, false, ws.rows.items());
+        try @import("watch.zig").renderRows(PublishedFinding, output.writer, false, ws.rows.items());
         const err = ctx.runtime.err;
         try err.writer.print("Matching total {d}; returned {d}; next offset {?d}.\n", .{ ws.review.matching, ws.rows.len, ws.review.next });
         try continuation(err.writer, ws.args, ws.review.next orelse options.offset, options.@"page-size" orelse 20);
