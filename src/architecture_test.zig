@@ -36,7 +36,7 @@ fn learn(arena: std.mem.Allocator) !Knowledge {
     return k;
 }
 
-fn violations(arena: std.mem.Allocator, checker: Probe, path: []const u8, source: []const u8) !usize {
+fn architectureFindings(arena: std.mem.Allocator, checker: Probe, path: []const u8, source: []const u8) !usize {
     const k = checker.knowledge;
     if (path.len == 0) assert.panic("asked to scan a file with an empty path ({d} bytes); the walk must pass each file's path relative to its root", .{source.len});
     const parser = ts.ts_parser_new() orelse return error.OutOfMemory;
@@ -60,7 +60,7 @@ fn violations(arena: std.mem.Allocator, checker: Probe, path: []const u8, source
         const at = ts.ts_node_start_point(entry.node);
         std.debug.print("\n{s}:{d}:{d}: '{s}' is {s}; move it into the language's queries or name tables", .{ path, at.row + 1, at.column + 1, word, if (names_language) "a language name" else "a grammar node kind" });
     }
-    if (found > index.triples.len) assert.panic("{s}: reported {d} violations from {d} captured nodes; count at most one violation per captured node, so check the loop's continue", .{ path, found, index.triples.len });
+    if (found > index.triples.len) assert.panic("{s}: reported {d} findings from {d} captured nodes; count at most one finding per captured node, so check the loop's continue", .{ path, found, index.triples.len });
     return found;
 }
 
@@ -118,7 +118,7 @@ test "no Zig source names a language or a grammar node kind" {
     var total: usize = 0;
     for ([_][]const u8{ "build.zig", "src", "languages" }) |root| {
         var dir = Io.Dir.cwd().openDir(io, root, .{ .iterate = true }) catch {
-            total += try violations(arena, probe, root, try Io.Dir.cwd().readFileAlloc(io, root, arena, .unlimited));
+            total += try architectureFindings(arena, probe, root, try Io.Dir.cwd().readFileAlloc(io, root, arena, .unlimited));
             continue;
         };
         defer dir.close(io);
@@ -127,7 +127,7 @@ test "no Zig source names a language or a grammar node kind" {
         while (try walker.next(io)) |entry| {
             if (entry.kind != .file or !std.mem.endsWith(u8, entry.basename, ".zig")) continue;
             const path = try std.fs.path.join(arena, &.{ root, entry.path });
-            total += try violations(arena, probe, path, try dir.readFileAlloc(io, entry.path, arena, .unlimited));
+            total += try architectureFindings(arena, probe, path, try dir.readFileAlloc(io, entry.path, arena, .unlimited));
         }
     }
     try std.testing.expectEqual(@as(usize, 0), total);

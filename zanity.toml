@@ -85,17 +85,27 @@ disable = ["filesystem-in-test"]
 [paths."src/crypto.zig"]
 disable = ["quantum-vulnerable-crypto"]
 
-# zanity's own words, one meaning each across the whole repo. Only a word that holds everywhere
-# goes here: `diagnostic` stays out, because the language server speaks the protocol's word.
+# zanity's own words, one meaning each across the whole repo, so a reader who meets one knows
+# what it means. With --semantic, term-meaning reports documented functions that use a described
+# word in another sense.
 [vocabulary]
 # Words that say a name has no more specific one yet.
 forbidden = ["util", "utils", "helper", "helpers", "misc", "stuff", "thing", "things"]
 
-[vocabulary.synonyms]
-# Saving into zanity's own store. Writing a file a person keeps, such as a baseline, is `write`.
-keep = ["save", "persist"]
-# Noting something during a pass for later in the same run.
-record = ["remember"]
+[vocabulary.terms.finding]
+description = "Something a rule reports about the code: where it is, which rule found it, what is wrong and how to fix it."
+synonyms = ["issue", "violation"]
+
+[vocabulary.terms.diagnostic]
+description = "A finding located within one document, by position, rule and message, before it is tied to a file. It is what the language server protocol means by a diagnostic."
+
+[vocabulary.terms.keep]
+description = "Save into zanity's own store, so a later run can read it back. Writing a file a person keeps, such as a baseline, is write."
+synonyms = ["save", "persist"]
+
+[vocabulary.terms.record]
+description = "Note something during a pass through the code, for a later step of the same run to read."
+synonyms = ["remember"]
 
 # The parts of zanity with a boundary of their own. Each context's exports are the files the rest
 # of zanity may import from it, so context-leak reports anything that reaches past them.
@@ -111,9 +121,9 @@ exports = ["src/store.zig", "src/store_vectors.zig", "src/store_runs.zig", "src/
 include = ["src/infer*.zig"]
 exports = ["src/infer.zig", "src/infer_settings.zig"]
 
-# --semantic: embedding names and bodies and judging them.
+# --semantic: embedding names, docstrings and bodies, and the rules that judge them.
 [contexts.semantic]
-include = ["src/semantic*.zig", "src/embed*.zig"]
+include = ["src/semantic*.zig", "src/embed*.zig", "src/intent.zig", "src/term_meaning.zig"]
 exports = ["src/semantic.zig", "src/embed.zig", "src/semantic_judge.zig"]
 
 # The language server, which speaks the protocol's words, such as diagnostic.
