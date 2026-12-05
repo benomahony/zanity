@@ -44,7 +44,7 @@ pub fn checkMessage(self: *File, node: ts.Node, condition: ?ts.Node) !void {
 pub fn checkAgainstCondition(self: *File, node: ts.Node, condition: ts.Node, words: *const MessageWords) !void {
     if (words.len == 0) assert.panic("{s}: comparing the empty message {f} with its condition; checkMessage handles empty messages", .{ self.work.facts.path, node.where() });
     const has_values = words.has_values;
-    const tested = condition.text(self.source);
+    const tested = testedText(self, condition, node);
     var condition_words: MessageWords = .{};
     condition_words.split(tested);
     if (words.restates(&condition_words)) {
@@ -60,6 +60,20 @@ pub fn checkAgainstCondition(self: *File, node: ts.Node, condition: ts.Node, wor
     const listed = self.work.text.buffer[start..self.work.text.used];
     _ = try self.report(node, "vague-error", try self.say("This message shows none of the values its condition reads ({s}), so a failure can't be diagnosed from the message alone.", .{listed}));
     if (listed.len < values.len) assert.panic("{s}: listing {d} values wrote only {d} bytes; checkAgainstCondition() must write each value's name", .{ self.work.facts.path, values.len, listed.len });
+}
+
+/// The text `condition` tests. Where the query captures the message inside the condition, as
+/// Rust's `assert!(n > 0, "...")` does by capturing the macro's whole token tree, only the text
+/// before the message, without the separators around it.
+fn testedText(self: *File, condition: ts.Node, message: ts.Node) []const u8 {
+    const from = ts.ts_node_start_byte(condition);
+    const to = ts.ts_node_end_byte(condition);
+    if (to > self.source.len or from > to) assert.panic("{s}: the condition {f} spans bytes {d}..{d} of a {d}-byte file; pass a node from this file's tree", .{ self.work.facts.path, condition.where(), from, to, self.source.len });
+    const at = ts.ts_node_start_byte(message);
+    if (at <= from or ts.ts_node_end_byte(message) > to) return condition.text(self.source);
+    const tested = std.mem.trim(u8, self.source[from..at], " \t\r\n,(");
+    if (tested.len > at - from) assert.panic("{s}: trimming the {d} bytes before the message at {f} gave {d}; trimming only shortens", .{ self.work.facts.path, at - from, message.where(), tested.len });
+    return tested;
 }
 
 /// The words of a message or condition, lowercased on comparison, with placeholders such as

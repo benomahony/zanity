@@ -7,3 +7,9 @@ fn check(size: i64, path: Option<&str>) {
         panic!("size {} is over 10; lower --size", size);
     }
 }
+
+fn reserve(count: usize, capacity: usize) -> usize {
+    assert!(count <= capacity, "reserving {} of {} slots; release some first", count, capacity);
+    assert!(count > 0, "count > 0");
+    capacity - count
+}
