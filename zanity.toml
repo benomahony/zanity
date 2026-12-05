@@ -119,7 +119,6 @@ type = "Unit"
 
 [vocabulary.terms.question]
 description = "A yes or no question check --infer asks a model about a unit, with the finding it makes and the fix it gives when the model says yes."
-type = "Rule"
 
 [vocabulary.terms.answer]
 description = "How sure the model was that the answer to one question about one unit is yes, kept in the store so the same unit is never asked twice."
@@ -159,7 +158,7 @@ description = "How serious a finding is: error, warning or information."
 type = "Severity"
 
 [vocabulary.terms.tier]
-description = "When a rule runs: by default, or only with --production, which adds what safety-critical code needs and most code doesn't."
+description = "When a rule runs: by default, or only with --production, which runs every rule, adding what safety-critical code needs and most code doesn't, such as two assertions in every function."
 type = "Tier"
 
 [vocabulary.terms.threshold]
@@ -175,11 +174,9 @@ type = "Insight"
 
 [vocabulary.terms.vocabulary]
 description = "The project's own words in zanity.toml: words no name may use, words other words replace, and what each described word means."
-type = "Term"
 
 [vocabulary.terms.term]
 description = "A word of the vocabulary with its own table in zanity.toml: what it means, and the aliases that it replaces."
-type = "Term"
 
 [vocabulary.terms.adapter]
 description = "One language zanity reads: its grammar, the queries that capture what the rules need, and its tables of names, from languages/manifest.zon."

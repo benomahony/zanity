@@ -41,3 +41,27 @@ test "inference units retain attached documentation across languages" {
         try std.testing.expect(std.mem.endsWith(u8, case.source, unit.source) or std.mem.indexOf(u8, case.source, unit.source) != null);
     }
 }
+
+test "a doc is the comments above a declaration, or the docstring that opens its body, never a nested one" {
+    const documentation = @import("documentation.zig");
+    try std.testing.expectEqualStrings("/// Adds one.", documentation.docOf("/// Adds one.\nfn inc(x: u8) u8 {\n    return x + 1;\n}"));
+    try std.testing.expectEqualStrings("Adds one.", documentation.docOf("def inc(x):\n    \"\"\"Adds one.\"\"\"\n    return x + 1\n"));
+    try std.testing.expectEqualStrings("", documentation.docOf("def inc(x):\n    return x + 1\n"));
+    try std.testing.expectEqualStrings("", documentation.docOf("class Finding:\n    def line(self):\n        \"\"\"The line it is on.\"\"\"\n        return 0\n"));
+}
+
+test "a type's doc of matching line comments carries the span and prefix --fix rewrites" {
+    const documentation = @import("documentation.zig");
+    var buffer: [256]u8 = undefined;
+    var text: memory.Text = .{ .buffer = &buffer };
+    const source = "const a = 1;\n    /// One problem\n    /// in a file.\n    pub const Finding = struct {};\n";
+    const declared = source[17..];
+    const doc = try documentation.typeDoc(&text, source, declared);
+    try std.testing.expectEqualStrings("One problem in a file.", doc.words);
+    try std.testing.expectEqualStrings("    /// ", doc.prefix);
+    try std.testing.expectEqualStrings("    /// One problem\n    /// in a file.", source[doc.start..doc.end]);
+    const mixed = "/// One problem\n// in a file.\nconst Finding = struct {};\n";
+    const unfixable = try documentation.typeDoc(&text, mixed, mixed);
+    try std.testing.expectEqualStrings("One problem in a file.", unfixable.words);
+    try std.testing.expectEqual(@as(u32, 0), unfixable.end);
+}

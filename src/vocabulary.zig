@@ -10,11 +10,12 @@ const naming = @import("naming.zig");
 const facts_module = @import("facts.zig");
 const rename = @import("rename.zig");
 const term_types = @import("term_types.zig");
+const term_docs = @import("term_docs.zig");
 /// The longest words compared for similarity.
 const max_similar_length = 64;
 const Config = config_module.Config;
 const Anchor = config_module.Anchor;
-const Term = config_module.Term;
+const VocabularyWord = config_module.VocabularyWord;
 const Facts = facts_module.Facts;
 const Finding = facts_module.Finding;
 
@@ -71,6 +72,7 @@ pub fn checkVocabulary(asked: Run, facts: *Facts, files: []const []const u8) err
     }
     if (enabled.enabled("misplaced-test") and settings.scopes_len > 0) try misplacedTests(facts, findings);
     if (enabled.enabled("term-without-type") and settings.term_types_len > 0) try term_types.termWithoutType(facts, .{ .types = settings.termTypes(), .text = run.text, .findings = findings });
+    if (enabled.enabled("term-doc-mismatch") and settings.term_types_len > 0) try term_docs.termDocMismatch(facts.definitions.items(), .{ .types = settings.termTypes(), .descriptions = settings.termDescriptions(), .text = run.text, .findings = findings });
     if (findings.len < before) assert.panic("vocabulary checks dropped findings from {d} to {d}; they may only add", .{ before, findings.len });
 }
 
@@ -110,7 +112,7 @@ fn checkPaths(run: Run, files: []const []const u8) error{LimitExceeded}!void {
 
 /// How strongly `term` applies to the definition: 0 when it doesn't, 1 for the whole project,
 /// 2 for its domain and 3 for its context, so the most specific word wins.
-fn reach(settings: *const Config, term: Term, scope: []const u8) u8 {
+fn reach(settings: *const Config, term: VocabularyWord, scope: []const u8) u8 {
     if (term.word.len == 0) assert.panic("weighing an empty vocabulary word; TomlReader must reject an empty term, so check where it adds terms", .{});
     if (term.scope == 0) return 1;
     if (term.scope > settings.scopes_len) assert.panic("a term belongs to scope {d} of {d}; the reader numbers scopes from 1", .{ term.scope, settings.scopes_len });
@@ -133,9 +135,9 @@ fn checkName(run: Run, d: Named) error{LimitExceeded}!void {
 }
 
 /// The vocabulary term for `word` that applies most specifically in `scope`, if any does.
-fn strongest(settings: *const Config, word: []const u8, scope: []const u8) ?Term {
+fn strongest(settings: *const Config, word: []const u8, scope: []const u8) ?VocabularyWord {
     if (word.len == 0) assert.panic("looking up an empty word; fix naming.Words to skip empty tokens", .{});
-    var best: ?Term = null;
+    var best: ?VocabularyWord = null;
     var best_reach: u8 = 0;
     for (settings.vocabulary()) |t| {
         if (!std.ascii.eqlIgnoreCase(t.word, word)) continue;
@@ -150,7 +152,7 @@ fn strongest(settings: *const Config, word: []const u8, scope: []const u8) ?Term
 }
 
 /// Reports `word` in the name as banned, or as an alias of the term's canonical word.
-fn reportTerm(run: Run, d: Named, word: []const u8, term: Term) error{LimitExceeded}!void {
+fn reportTerm(run: Run, d: Named, word: []const u8, term: VocabularyWord) error{LimitExceeded}!void {
     const text = run.text;
     if (!std.ascii.eqlIgnoreCase(term.word, word)) assert.panic("reporting '{s}' in '{s}' under the term for '{s}'; strongest() matches by word", .{ word, d.name, term.word });
     if (@intFromPtr(word.ptr) < @intFromPtr(d.name.ptr)) assert.panic("the word '{s}' is not inside '{s}'; pass a slice of the name from Words", .{ word, d.name });

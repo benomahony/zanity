@@ -4,6 +4,7 @@ const memory = @import("memory.zig");
 const store = @import("store.zig");
 const store_vectors = @import("store_vectors.zig");
 const embed = @import("embed.zig");
+const documentation = @import("documentation.zig");
 const rules = @import("rules.zig");
 const strings = @import("strings.zig");
 const semantic = @import("semantic.zig");
@@ -74,7 +75,7 @@ fn collectFunctions(e: *const embed.Embedding, j: *Judging, settled: []const Fin
         if (u.kind != .@"test" and u.end_line - u.line + 1 >= rules.min_twin_lines and !twinned(settled, u)) try j.bodies.add(.{ .name = u.name, .path = u.path, .line = u.line, .column = u.column, .vector = e.vector(row.body), .subject = subject, .source = u.source });
         const doc = row.doc orelse continue;
         if (strings.contains(&rules.entry_points, u.name)) continue;
-        try j.described.add(.{ .name = u.name, .path = u.path, .line = u.line, .column = u.column, .vectors = .{ e.vector(row.name), e.vector(doc), e.vector(row.body) }, .doc = embed.docOf(u.source), .subject = subject });
+        try j.described.add(.{ .name = u.name, .path = u.path, .line = u.line, .column = u.column, .vectors = .{ e.vector(row.name), e.vector(doc), e.vector(row.body) }, .doc = documentation.docOf(u.source), .subject = subject });
     }
     if (j.bodies.len + j.described.len - before > 2 * e.units.len) assert.panic("collected {d} functions to compare from {d}; each is added at most once to each list", .{ j.bodies.len + j.described.len - before, e.units.len });
 }

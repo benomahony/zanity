@@ -8,11 +8,11 @@ const Cursor = toml_values.Cursor;
 const config_module = @import("config.zig");
 const Config = config_module.Config;
 const Error = config_module.Error;
-const Term = config_module.Term;
+const VocabularyWord = config_module.VocabularyWord;
 const max_terms = config_module.max_terms;
 
 /// Adds one vocabulary word: banned when it has no canonical word, otherwise an alias of it.
-pub fn addTerm(cursor: *const Cursor, config: *Config, term: Term) Error!void {
+pub fn addTerm(cursor: *const Cursor, config: *Config, term: VocabularyWord) Error!void {
     if (term.scope > config.scopes_len) assert.panic("a term for scope {d} of {d}; scopeNamed() numbers each scope before its terms", .{ term.scope, config.scopes_len });
     if (term.word.len == 0) return cursor.fail("a vocabulary word is empty; remove it or write the word.", .{});
     if (config.terms_len == max_terms) return cursor.fail("the vocabulary has more than {d} words; keep the ones that matter most.", .{max_terms});
@@ -61,6 +61,7 @@ fn readTermType(cursor: *Cursor, config: *Config, word: []const u8, at_line: u32
     for (config.termTypes()) |linked| if (std.ascii.eqlIgnoreCase(linked.word, word)) return cursor.fail("'{s}' has two types; link the one that carries its meaning, and name the others for '{s}' so they count as its own.", .{ word, word });
     const name = try toml_values.readString(cursor, "type");
     if (name.len == 0) return cursor.fail("the type of '{s}' is empty; write the type's name as the code declares it, or remove the line.", .{word});
+    for (config.termTypes()) |linked| if (std.mem.eql(u8, linked.type_name, name)) return cursor.fail("{s} is already the type of '{s}'; a type carries one word's meaning, so link '{s}' to a type of its own, or to none.", .{ name, linked.word, word });
     if (config.term_types_len == max_terms) return cursor.fail("there are more than {d} term types; link the types names most often get wrong.", .{max_terms});
     config.term_types[config.term_types_len] = .{ .word = word, .type_name = name, .line = at_line };
     config.term_types_len += 1;

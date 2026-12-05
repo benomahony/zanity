@@ -3,6 +3,7 @@ const assert = @import("assert.zig");
 const Io = std.Io;
 const Allocator = std.mem.Allocator;
 const memory = @import("memory.zig");
+const documentation = @import("documentation.zig");
 const infer = @import("infer.zig");
 const store = @import("store.zig");
 const store_vectors = @import("store_vectors.zig");
@@ -146,7 +147,7 @@ pub const Embedding = struct {
         for (definitions) |*d| try self.names.add(.{ .definition = d, .name = try self.want(.name, try nameText(&self.text, d.name)) });
         for (units) |*unit| {
             if (unit.kind == .setting or unit.kind == .project or unit.kind == .cluster or unit.kind == .file) continue;
-            const doc = docOf(unit.source);
+            const doc = documentation.docOf(unit.source);
             try self.units.add(.{
                 .unit = unit,
                 .name = try self.want(.name, try nameText(&self.text, unit.name)),
@@ -361,28 +362,6 @@ fn plain(text: *memory.Text, code: []const u8) !void {
     if (text.used - before < code.len) assert.panic("plain() wrote {d} bytes of {d}; it only inserts spaces", .{ text.used - before, code.len });
 }
 
-pub fn docOf(source: []const u8) []const u8 {
-    if (source.len == 0) assert.panic("looking for the doc of no source; facts.unit() records the function's source", .{});
-    var lines = std.mem.splitScalar(u8, source, '\n');
-    var start: ?usize = null;
-    var end: usize = 0;
-    for (0..source.len + 1) |_| {
-        const line = lines.next() orelse break;
-        const trimmed = std.mem.trim(u8, line, " \t\r");
-        const commented = std.mem.startsWith(u8, trimmed, "//") or std.mem.startsWith(u8, trimmed, "#") or std.mem.startsWith(u8, trimmed, "/*") or std.mem.startsWith(u8, trimmed, "*") or std.mem.startsWith(u8, trimmed, "--");
-        if (!commented) break;
-        if (start == null) start = @intFromPtr(line.ptr) - @intFromPtr(source.ptr);
-        end = @intFromPtr(line.ptr) - @intFromPtr(source.ptr) + line.len;
-    }
-    if (start) |s| return std.mem.trim(u8, source[s..end], " \t\r\n");
-    const quote = std.mem.indexOf(u8, source, "\"\"\"") orelse std.mem.indexOf(u8, source, "'''") orelse return "";
-    const before = std.mem.trim(u8, source[0..quote], " \t\r\n");
-    if (!(std.mem.endsWith(u8, before, ":") or std.mem.endsWith(u8, before, "{"))) return "";
-    const close = std.mem.indexOfPos(u8, source, quote + 3, source[quote..][0..3]) orelse return "";
-    if (close < quote + 3) assert.panic("a docstring closes at byte {d}, before it opens at {d}", .{ close, quote });
-    return std.mem.trim(u8, source[quote + 3 .. close], " \t\r\n");
-}
-
 test "a name is embedded as its lowercase words, in EmbeddingGemma's similarity prompt" {
     var buffer: [256]u8 = undefined;
     var text: memory.Text = .{ .buffer = &buffer };
@@ -394,10 +373,4 @@ test "a body is titled with its path, and code cannot open a special token" {
     var buffer: [256]u8 = undefined;
     var text: memory.Text = .{ .buffer = &buffer };
     try std.testing.expectEqualStrings("title: a.py | text: x = \"< |audio|>\"", try bodyText(&text, "a.py", "x = \"<|audio|>\""));
-}
-
-test "the doc is the comment above a function, or else its docstring" {
-    try std.testing.expectEqualStrings("/// Adds one.", docOf("/// Adds one.\nfn inc(x: u8) u8 {\n    return x + 1;\n}"));
-    try std.testing.expectEqualStrings("Adds one.", docOf("def inc(x):\n    \"\"\"Adds one.\"\"\"\n    return x + 1\n"));
-    try std.testing.expectEqualStrings("", docOf("def inc(x):\n    return x + 1\n"));
 }

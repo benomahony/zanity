@@ -7,9 +7,8 @@ const captures = @import("captures.zig");
 const facts_module = @import("facts.zig");
 const Rule = @import("rule.zig").Rule;
 
-/// A finding located within one document: position, rule and message, before it is tied to a
-/// file. It means what the language server protocol means by a diagnostic, which also leaves the
-/// file to the message that carries it; Batch.commit() adds the path to make it a Finding.
+/// A finding located within one document, by position, rule and message, before it is tied to a
+/// file. It is what the language server protocol means by a diagnostic.
 pub const Diagnostic = struct {
     line: u32,
     column: u32,
@@ -102,10 +101,12 @@ pub const Context = struct {
 pub const Owned = struct { owner: u32, text: []const u8, arguments: u32 = 0, types: []const u8 = "" };
 pub const Weak = struct { owner: u32, line: u32 };
 pub const Trail = struct { parent: ts.Node.Key, summary: Summary };
-/// A `zanity: ignore` comment on one line, whose rule names are `codes[start..][0..len]` of the
-/// list it was parsed into; none for a bare `zanity: ignore`.
+/// A zanity: ignore comment, such as # zanity: ignore[long-function], which silences the rules it
+/// names on its line.
 pub const Suppression = struct {
     line: u32,
+    /// Where its rule names start in the list it was parsed into, and how many; none for a bare
+    /// `zanity: ignore`.
     start: usize,
     len: usize,
 

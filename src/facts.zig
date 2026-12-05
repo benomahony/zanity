@@ -6,6 +6,12 @@ const rules = @import("rules.zig");
 /// The most arguments or parameters one call is compared across.
 const max_call_arguments = 1 << 16;
 
+/// A type's docstring as term-doc-mismatch reads it: its words, comment markers dropped and
+/// spacing collapsed. Where it is a run of line comments that open alike, `start` to `end` are the
+/// whole lines `--fix` rewrites and `prefix` the indent and marker each rewritten line opens with;
+/// `end` is 0 where it can't.
+pub const Doc = struct { words: []const u8 = "", start: u32 = 0, end: u32 = 0, prefix: []const u8 = "" };
+
 pub const Definition = struct {
     path: []const u8,
     language: []const u8,
@@ -31,6 +37,8 @@ pub const Definition = struct {
     /// The bytes `--fix` deletes to remove it, whole lines; none when `delete_end` is 0.
     delete_start: u32 = 0,
     delete_end: u32 = 0,
+    /// Its docstring, for a type that has one, recorded only while term-doc-mismatch runs.
+    doc: Doc = .{},
 
     /// The hash its references are recorded under: its name's, mixed with its file's when it is local.
     pub fn key(self: Definition) u64 {
@@ -84,8 +92,8 @@ pub const Function = struct {
     types: []const u8 = "",
 };
 
-/// A change that fixes a finding: bytes `start..end` of its file become `replacement`.
-/// `check --fix` applies these; an editor can offer them as code actions.
+/// A change that fixes a finding: a span of bytes in its file and the text that replaces them,
+/// which check --fix applies and an editor offers as a code action.
 pub const Edit = struct {
     start: u32,
     end: u32,
@@ -254,7 +262,8 @@ pub const Edge = struct { caller: u32, callee: []const u8, reach: Reach, argumen
 /// What a unit of code is, which decides the questions `check --infer` asks about it.
 pub const UnitKind = enum { function, fixture, @"test", setting, project, cluster, file };
 
-/// A function or a test, kept whole so `check --infer` can ask about it.
+/// A function, fixture, test, setting, file, project or cluster of functions, kept whole so check
+/// --infer can ask questions about it.
 pub const Unit = struct {
     kind: UnitKind = .function,
     /// Whether it raises, logs or asserts with a message, so the error-message questions apply.
@@ -328,7 +337,7 @@ pub const Facts = struct {
     }
 
     /// Where a definition is and whether code outside its module can use it.
-    pub const Place = struct { at: [2]u32, public: bool, member: bool = false, importable: bool = false, unmarked: []const u8 = "", local: bool = false, delete: [2]u32 = .{ 0, 0 } };
+    pub const Place = struct { at: [2]u32, public: bool, member: bool = false, importable: bool = false, unmarked: []const u8 = "", local: bool = false, delete: [2]u32 = .{ 0, 0 }, doc: Doc = .{} };
 
     /// Adds `found`, sorted and without repeats, as one file's references.
     pub fn addReferences(self: *Facts, found: []Reference) error{LimitExceeded}!void {
@@ -402,6 +411,7 @@ pub const Facts = struct {
             .local = place.local,
             .delete_start = place.delete[0],
             .delete_end = place.delete[1],
+            .doc = .{ .words = try self.text.copy(place.doc.words), .start = place.doc.start, .end = place.doc.end, .prefix = try self.text.copy(place.doc.prefix) },
         });
     }
 

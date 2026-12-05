@@ -486,8 +486,9 @@ customer = ["client", "user"]
 
 # A word the project describes: what it means, the aliases it replaces, and the type that carries
 # it; types named for the word, such as OrderLine, count as its own too. term-without-type reports
-# functions named for the word that use none of its types, and with --semantic, term-meaning
-# reports documented functions that use the word in another sense.
+# functions named for the word that use none of its types, term-doc-mismatch reports the type when
+# its docstring says something else, and with --semantic, term-meaning reports documented
+# functions that use the word in another sense.
 [vocabulary.terms.order]
 description = "A customer's request to buy, from checkout until it is delivered or cancelled."
 synonyms = ["purchase"]
@@ -631,6 +632,7 @@ Rules marked *production* hold code to what safety-critical software needs and m
 | `forbidden-term` | warning | a name using a word `[vocabulary]` or its domain or context bans |
 | `non-canonical-term` | warning | a name using an alias where the project has settled on another word, with the name respelled; `--fix` renames a name of two or more words in every checked file that writes it, unless the new name is already written somewhere |
 | `term-without-type` | warning | a function whose name uses a word `[vocabulary.terms.<word>]` links to a `type`, but which uses neither it nor any type named for the word in its parameters, body or return, such as `countFindings` touching only a `Store`; only where the code names its types, by typing every parameter or using a linked type, so untyped code is left to `term-meaning` |
+| `term-doc-mismatch` | warning | a type `[vocabulary.terms.<word>]` links to as its `type`, whose docstring's words differ from the word's `description`, spacing and comment markers aside; `--fix` rewrites a docstring of line comments to the description |
 | `misplaced-test` | warning | a test in one domain or context whose subject lives in exactly one other |
 | `vocabulary-conflict` | error | a vocabulary that contradicts itself: a word both banned and canonical, an alias mapped two ways, or two domains or contexts with nearly the same name |
 

@@ -13,7 +13,7 @@ pub const Severity = enum {
 /// as a whole, a cluster of functions or tests of one structure, or each source file whole.
 pub const Asks = enum { errors, function, fixture, @"test", setting, project, cluster, file };
 
-/// When a rule runs: by default, or with --production, which runs every rule, adding what
+/// When a rule runs: by default, or only with --production, which runs every rule, adding what
 /// safety-critical code needs and most code doesn't, such as two assertions in every function.
 pub const Tier = enum { default, production };
 

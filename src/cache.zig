@@ -181,6 +181,7 @@ pub fn fillFromCache(run: Replay) (ReplayError || error{ OutOfMemory, LimitExcee
     const snapshot = parsed.value;
     try validateHeader(snapshot, run);
     try validateDefinitions(snapshot, run);
+    try validateImports(snapshot, run);
     try validateGraph(snapshot);
     try validateUnits(snapshot, run);
     try validateDiagnostics(snapshot);
@@ -202,7 +203,15 @@ fn validateDefinitions(snapshot: Snapshot, run: Replay) ReplayError!void {
         if (!std.mem.eql(u8, definition.path, run.path) or !std.mem.eql(u8, definition.language, run.language)) return error.InvalidCache;
         if (definition.name.len == 0 or definition.unmarked.len == 0) return error.InvalidCache;
         if (definition.delete_end < definition.delete_start) return error.InvalidCache;
+        const doc = definition.doc;
+        if (doc.end < doc.start or (doc.end > 0 and doc.prefix.len == 0)) return error.InvalidCache;
     }
+}
+
+/// Checks that a cached file's imports and abstractions belong to the file being replayed.
+fn validateImports(snapshot: Snapshot, run: Replay) ReplayError!void {
+    if (run.path.len == 0) assert.panic("validating imports without their path; facts always belong to a file", .{});
+    if (run.language.len == 0) assert.panic("validating abstractions without their language; facts always belong to an adapter", .{});
     for (snapshot.imports) |i| {
         if (!std.mem.eql(u8, i.path, run.path) or i.spec.len == 0 or i.spec_end < i.spec_start) return error.InvalidCache;
     }
@@ -258,6 +267,7 @@ fn commitFacts(snapshot: Snapshot, run: Replay) error{LimitExceeded}!void {
         .local = definition.local,
         .delete_start = definition.delete_start,
         .delete_end = definition.delete_end,
+        .doc = .{ .words = try run.text.copy(definition.doc.words), .start = definition.doc.start, .end = definition.doc.end, .prefix = try run.text.copy(definition.doc.prefix) },
     });
     for (snapshot.functions) |function| try facts.functions.add(.{ .path = run.path, .name = try run.text.copy(function.name), .method = function.method, .line = function.line, .column = function.column, .parameters = function.parameters, .types = try run.text.copy(function.types) });
     for (snapshot.calls) |call| try facts.calls.add(.{ .caller = @intCast(first + call.caller), .callee = try run.text.copy(call.callee), .reach = call.reach, .arguments = call.arguments, .types = try run.text.copy(call.types) });

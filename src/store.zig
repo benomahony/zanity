@@ -35,7 +35,8 @@ pub fn finishDigest(hash: *std.crypto.hash.sha2.Sha256) Digest {
     return hex[0..32].*;
 }
 
-/// An answer to keep: what was asked, of which function, and how sure the model was.
+/// How sure the model was that the answer to one question about one unit is yes, kept in the store
+/// so the same unit is never asked twice.
 pub const Answer = struct {
     model: []const u8,
     question: Digest,
@@ -45,8 +46,8 @@ pub const Answer = struct {
     probability: f64,
 };
 
-/// What the model said about one question of one unit in this run, kept whether or not it was
-/// sure enough to report, so precision can be measured against `labels`.
+/// One score a judged rule gave one unit in one run, kept whether or not it reported, so the rule's
+/// precision can be measured against labels.
 pub const Observation = struct {
     path: []const u8,
     rule: []const u8,
@@ -116,10 +117,12 @@ pub const FalsePositive = struct {
 /// Wait briefly for another local process holding a SQLite write lock.
 const busy_timeout_ms = 5000;
 
-/// One connection and its prepared statements, used by one thread at a time.
-/// Batch holds its mutex across complete operations when its workers share this connection.
+/// zanity's SQLite database of answers, observations, embeddings and cached file analyses, kept
+/// between runs.
 pub const Store = struct {
     path: []const u8,
+    /// One connection, with the prepared statements below, used by one thread at a time; Batch
+    /// holds its mutex across complete operations when its workers share it.
     db: *sqlite.sqlite3,
     find: *sqlite.sqlite3_stmt,
     insert_unit_if_missing: *sqlite.sqlite3_stmt,

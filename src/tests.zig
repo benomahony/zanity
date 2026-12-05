@@ -52,6 +52,7 @@ test "embedding, inference and search" {
     _ = @import("intent.zig");
     _ = @import("term_meaning.zig");
     _ = @import("term_types.zig");
+    _ = @import("term_docs.zig");
     _ = @import("body_calls.zig");
     _ = @import("cmd_search.zig");
 }

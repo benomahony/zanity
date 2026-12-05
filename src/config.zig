@@ -64,7 +64,7 @@ pub const max_directional = 32;
 /// A word of the project's vocabulary: banned outright when `canonical` is empty, otherwise an
 /// alias to be replaced by `canonical`. `scope` is 0 for the whole project, or one more than the
 /// index of the domain or context it belongs to.
-pub const Term = struct { scope: u8, word: []const u8, canonical: []const u8 = "", line: u32 };
+pub const VocabularyWord = struct { scope: u8, word: []const u8, canonical: []const u8 = "", line: u32 };
 
 /// What the project means by one of its words, from a `[vocabulary.terms.<word>]` table, so
 /// term-meaning can tell a name that uses the word in another sense.
@@ -145,7 +145,7 @@ pub const Config = struct {
     semantic: Semantic = .{},
     paths: [max_path_sections]PathRules = undefined,
     paths_len: usize = 0,
-    terms: [max_terms]Term = undefined,
+    terms: [max_terms]VocabularyWord = undefined,
     terms_len: usize = 0,
     /// At most one per word: a word with two descriptions would leave term-meaning two meanings
     /// to hold a name to.
@@ -169,7 +169,7 @@ pub const Config = struct {
         return self.questions[0..self.questions_len];
     }
 
-    pub fn vocabulary(self: *const Config) []const Term {
+    pub fn vocabulary(self: *const Config) []const VocabularyWord {
         if (self.terms_len > max_terms) assert.panic("{d} vocabulary terms in room for {d}; TomlReader must refuse the term past max_terms, so check where it adds terms", .{ self.terms_len, max_terms });
         if (self.scopes_len > max_scopes) assert.panic("{d} domains and contexts in room for {d}; TomlReader must refuse the table past max_scopes, so check where it adds domains and contexts", .{ self.scopes_len, max_scopes });
         return self.terms[0..self.terms_len];

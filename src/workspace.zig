@@ -33,7 +33,7 @@ const UpgradeRow = @import("rows.zig").UpgradeRow;
 /// The widest terminal believed.
 const max_console_width = 4096;
 
-/// Everything a run needs, allocated once at startup and reused for every file.
+/// Everything one run needs, allocated once at startup and reused for every file.
 pub const Workspace = struct {
     live: ?*Live = null,
     /// What `zanity init` wrote; one run writes one file.

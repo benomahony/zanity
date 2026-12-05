@@ -193,8 +193,8 @@ pub fn weak(self: *File, function: *Context, finding: Note) !void {
     try self.s.weak.add(.{ .owner = function.serial, .line = line });
 }
 
-/// Points at what is worth asserting in this function, its inputs and its
-/// result, rather than asking for any assertion that makes up the count.
+/// The fix for a function with too few assertions: what is worth asserting in it, its inputs and
+/// its result, rather than any assertion that makes up the count.
 pub fn assertionFix(self: *File, ctx: Context, name: []const u8) ![]const u8 {
     if (ctx.family != .function) assert.panic("{s}: advising assertions for {f}, which is a {t}, not a function; call assertionFix() only from closeFunction()", .{ self.work.facts.path, ctx.node.where(), ctx.family });
     const params = self.s.signature.items()[ctx.parameter_start..][0..ctx.parameter_count];

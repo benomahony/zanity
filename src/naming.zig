@@ -14,6 +14,8 @@ const rules = @import("rules.zig");
 const memory = @import("memory.zig");
 const facts_module = @import("facts.zig");
 const Definition = facts_module.Definition;
+const Doc = facts_module.Doc;
+const documentation = @import("documentation.zig");
 const Facts = facts_module.Facts;
 const Finding = facts_module.Finding;
 const Tables = @import("language.zig").Tables;
@@ -71,7 +73,19 @@ pub fn closeDefinition(self: *File, ctx: Context) !void {
     // A module exports names explicitly; elsewhere a name is importable unless marked private.
     const importable = if (prefixes.len > 0 and !self.module) std.mem.indexOfScalar(u8, prefixes, name[0]) == null else public;
     const scoped = try fileLocal(self, ctx, name, importable or member);
-    try self.work.facts.define(name, if (method) "method" else ctx.kind, .{ .at = .{ at.row, at.column }, .public = public, .member = member, .importable = importable, .unmarked = try unmarkedName(self.work.facts.text, self.work.facts.path, self.tables, name), .local = scoped.local, .delete = scoped.delete });
+    const doc = try typeDoc(self, ctx);
+    try self.work.facts.define(name, if (method) "method" else ctx.kind, .{ .at = .{ at.row, at.column }, .public = public, .member = member, .importable = importable, .unmarked = try unmarkedName(self.work.facts.text, self.work.facts.path, self.tables, name), .local = scoped.local, .delete = scoped.delete, .doc = doc });
+}
+
+/// The docstring of the type `ctx` declares, while term-doc-mismatch runs: the comments above it,
+/// or the docstring opening it. None for any other definition.
+fn typeDoc(self: *File, ctx: Context) error{LimitExceeded}!Doc {
+    if (ctx.family != .definition) assert.panic("{s}: reading the doc of {f}, a {t}; closeDefinition() passes definitions", .{ self.work.facts.path, ctx.node.where(), ctx.family });
+    if (!self.checker.enabled.enabled("term-doc-mismatch") or !facts_module.declaresType(ctx.kind)) return .{};
+    const declared = documentation.sourceWithComments(ctx.node, self.source, &self.index, self.checker.compiled.id("unit.prefix"));
+    const doc = try documentation.typeDoc(self.work.text, self.source, declared);
+    if (doc.end > self.source.len or doc.end < doc.start or (doc.end > 0 and doc.prefix.len == 0)) assert.panic("{s}: the doc of {f} spans bytes {d}..{d} of a {d}-byte file", .{ self.work.facts.path, ctx.node.where(), doc.start, doc.end, self.source.len });
+    return doc;
 }
 
 /// Whether only its file can refer to `name`, which another file or construct can `reach` when

@@ -491,3 +491,6 @@
 (field_declaration
   name: (field_identifier)
   name: (field_identifier)) @layout.unknown
+
+; A lone type declaration belongs to the type it declares, so its doc comment does too.
+(type_declaration) @unit.prefix

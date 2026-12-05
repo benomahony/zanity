@@ -154,6 +154,7 @@ pub const Batch = struct {
         var count: usize = 0;
         for (self.checkers, adapters.all) |slot, *adapter| {
             const checker = slot orelse continue;
+            if (checker.enabled.len == 0) continue;
             out[count] = cache_module.contextOf(.{ .language = adapter.name, .query = adapter.query, .revision = adapter.revision, .enabled = checker.enabled, .collect_units = self.facts.collect_units });
             count += 1;
         }
@@ -181,6 +182,7 @@ pub const Batch = struct {
         const path = self.files[index];
         const adapter = language.forPath(path) orelse return;
         const checker = &(self.checkers[language.indexOf(adapter)] orelse unreachable);
+        if (checker.enabled.len == 0) return;
         if (source.len > self.file_bytes) {
             memory.exceeded = "bytes in one file";
             return self.commitOversized(worker, path, checker);
@@ -284,6 +286,8 @@ pub const Batch = struct {
             kept.kind = try worker.retain(self.text, d.kind);
             kept.scope = try worker.retain(self.text, d.scope);
             kept.unmarked = try worker.retain(self.text, d.unmarked);
+            kept.doc.words = try worker.retain(self.text, d.doc.words);
+            kept.doc.prefix = try worker.retain(self.text, d.doc.prefix);
             try facts.definitions.add(kept);
         }
         for (recorded.functions.items()) |f| {
@@ -329,7 +333,8 @@ pub const Batch = struct {
         if (facts.functions.len != first + recorded.functions.len) assert.panic("committed {d} functions from a file that recorded {d}; mergeFacts() must add each once", .{ facts.functions.len - first, recorded.functions.len });
     }
 
-    /// Adds one file's facts and findings to the run's; the caller holds `mutex`.
+    /// Adds one file's facts and findings to the run's, giving each diagnostic the file's path to
+    /// make it a finding; the caller holds `mutex`.
     fn commit(self: *Batch, worker: *const Worker, path: []const u8, diagnostics: []const check.Diagnostic) !void {
         if (!std.mem.eql(u8, worker.facts.path, path)) assert.panic("committing {s} with facts recorded for {s}; startFile() must set the path of the file being checked", .{ path, worker.facts.path });
         try self.mergeFacts(worker);

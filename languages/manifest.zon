@@ -461,6 +461,7 @@
         .name = "lua",
         .not_applicable = .{
             .{ .rule = "padded-struct", .reason = "Lua's runtime decides object layout, so field order does not place fields in memory." },
+            .{ .rule = "term-doc-mismatch", .reason = "Lua declares no types, so no type's docstring can describe a term." },
             .{ .rule = "pointer-collection", .reason = "Every Lua object is a reference, so a collection has no inline alternative to choose." },
             .{ .rule = "dynamic-allocation", .reason = "Lua allocates through its runtime and garbage collector, so code has no allocation calls to move into an init function." },
             .{ .rule = "assertion-side-effect", .reason = "Lua's assert is an ordinary function that always runs, so work inside it is never skipped." },
