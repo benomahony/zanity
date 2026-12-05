@@ -24,7 +24,6 @@ assertion-density
 structural-twins
 context-leak
 extractable-block
-shared-state-in-test
 database-in-test
 unmanaged-temp-in-test
 test-double
@@ -57,9 +56,7 @@ complex-function
 forbidden-call
 long-function
 assertion-message
-assertion-side-effect
 structural-twins
-test-double
 forbidden-term
 non-canonical-term
 misplaced-test
@@ -225,9 +222,6 @@ structural-twins
 dead-symbol
 single-impl-abstraction
 extractable-block
-shared-state-in-test
-database-in-test
-unmanaged-temp-in-test
 broad-expected-error
 opaque-check
 forbidden-term
@@ -265,7 +259,6 @@ wide-scope
 
 [swift]
 forbidden-call
-undocumented-test
 long-function
 dead-parameter
 message-chain
@@ -274,9 +267,6 @@ structural-twins
 dead-symbol
 single-impl-abstraction
 extractable-block
-shared-state-in-test
-database-in-test
-call-verification
 forbidden-term
 non-canonical-term
 misplaced-test
