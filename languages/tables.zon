@@ -207,6 +207,7 @@
     },
     .{
         .ecosystem = "node",
+        .insecure_temp_calls = .{ "tmp.tmpNameSync", "tmp.tmpName" },
         .rsa_transformation_calls = .{ "crypto.publicEncrypt", "crypto.privateDecrypt", "publicEncrypt", "privateDecrypt" },
         .process_exit_calls = .{ "process.exit", "process.abort" },
         .reserved_words = .{ "null", "undefined", "true", "false", "await", "new", "typeof", "instanceof", "in", "of", "void" },

@@ -87,7 +87,6 @@ duplicate-name
 parameter-ldap-filter
 parameter-expression-language
 unsafe-deserialization
-insecure-temp-file
 explicit-finalizer
 shell-command
 complex-function
@@ -144,7 +143,6 @@ sensitive-query-string
 cleartext-http
 cleartext-credential-url
 unsafe-deserialization
-insecure-temp-file
 obsolete-call
 explicit-finalizer
 shell-command
