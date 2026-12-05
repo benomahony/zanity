@@ -114,7 +114,7 @@ fn renderSettingsTables(w: *std.Io.Writer) !void {
         \\
     , .{config.max_path_sections});
     try renderVocabulary(w);
-    try renderVocabularyDefinitions(w);
+    try renderVocabularySchemaTypes(w);
     if (w.end == 0) assert.panic("rendered the settings tables into an empty writer; renderInferSchema() and the [paths] text must write", .{});
 }
 
@@ -252,9 +252,10 @@ fn renderVocabulary(w: *std.Io.Writer) !void {
     if (w.end <= start) assert.panic("rendering the vocabulary tables left the writer at byte {d}, where it started; renderVocabulary() must write them", .{w.end});
 }
 
-/// The definitions the vocabulary tables refer to: word lists, synonyms, terms, and the
-/// domain and context tables.
-fn renderVocabularyDefinitions(w: *std.Io.Writer) !void {
+/// The reusable schema types the vocabulary tables point to with $ref: word lists, synonyms,
+/// terms, and the domain and context tables. JSON Schema keeps them under "definitions", which
+/// is the schema's word, not zanity's Definition of a name in source code.
+fn renderVocabularySchemaTypes(w: *std.Io.Writer) !void {
     if (config.max_scopes == 0) assert.panic("config.max_scopes is 0, so no domain or context could be written; raise it in src/config.zig", .{});
     if (config.max_scope_globs == 0) assert.panic("config.max_scope_globs is 0, so a domain could include no files; raise it in src/config.zig", .{});
     try w.print(
