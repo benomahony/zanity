@@ -5,6 +5,7 @@ files it is about: a comment
 `judge: <rule>` makes that rule's question answer 0.95, anything else 0.05.
 `mock: too-large` refuses the request as Jev refuses one over its input limit, and
 `mock: unauthorized` refuses it as a wrong key is refused.
+While the file named by MOCK_TYPESAFE_REFUSE holds a number N, the Nth request is refused that way.
 While the file named by MOCK_TYPESAFE_HANG holds a number N, the Nth request is never answered,
 so a test can stop zanity while it waits.
 Each request is appended to the file named by MOCK_TYPESAFE_LOG, with the model and the
@@ -40,19 +41,28 @@ NEVER = threading.Event()
 REQUESTS = [0]
 
 
-def hangs() -> bool:
-    """Counts this request and says whether it is the one the test's MOCK_TYPESAFE_HANG file names.
-    The file is absent unless a test writes it, so every other test is answered as before."""
+def count_request() -> int:
+    """Numbers this request from 1, in the order the mock received it, so a test can name a request
+    to hold back."""
     assert REQUESTS[0] >= 0, f"{REQUESTS[0]} requests counted; the counter starts at 0 and only goes up"
     with LOG_LOCK:
         REQUESTS[0] += 1
         number = REQUESTS[0]
-    path = os.environ.get("MOCK_TYPESAFE_HANG")
+    assert number > 0, f"numbered a request {number}; requests are numbered from 1"
+    return number
+
+
+def named_by(variable: str, number: int) -> bool:
+    """Whether request `number` is the one the file named by the environment variable `variable`
+    holds. The file is absent unless a test writes it, so every other test is answered as before."""
+    assert number > 0, f"asked about request {number}; count_request() numbers them from 1"
+    assert variable.startswith("MOCK_TYPESAFE_"), f"{variable} is not one of the mock's request files"
+    path = os.environ.get(variable)
     if not path or not os.path.exists(path):
         return False
-    with open(path, encoding="utf-8") as hang:
-        named = hang.read().strip()
-    assert named.isdigit() and int(named) > 0, f"the hang file holds {named!r}; write the number of the request to leave unanswered, from 1"
+    with open(path, encoding="utf-8") as named_file:
+        named = named_file.read().strip()
+    assert named.isdigit() and int(named) > 0, f"{variable}'s file holds {named!r}; write a request number, from 1"
     return int(named) == number
 
 
@@ -180,12 +190,13 @@ class Handler(BaseHTTPRequestHandler):
                 judged = set(re.findall(r"judge: ([a-z-]+)", source))
                 answers = {name: {"type": "noul", "noul": YES_PROBABILITY if name in judged else NO_PROBABILITY} for name in questions}
                 record_request(source, questions, model, self.headers.get("Authorization", ""))
-                if hangs():
+                number = count_request()
+                if named_by("MOCK_TYPESAFE_HANG", number):
                     NEVER.wait()
                 status, payload = 200, {"model": model, "answers": answers, "usage": {"input_tokens": MOCK_TOKENS_PER_REQUEST, "output_tokens": MOCK_TOKENS_PER_REQUEST}}
                 if "mock: too-large" in source:
                     status, payload = 400, {"detail": {"error_type": "max_tokens_exceeded"}}
-                if "mock: unauthorized" in source:
+                if "mock: unauthorized" in source or named_by("MOCK_TYPESAFE_REFUSE", number):
                     status, payload = 401, {"detail": "Invalid API key"}
             except (ValueError, UnicodeError, RecursionError) as error:
                 status, payload = 400, {"detail": str(error)}

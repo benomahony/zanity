@@ -206,7 +206,7 @@ pub fn checkQuantumCapture(self: *File, node: ts.Node, id: captures.Id) !void {
     if (ts.ts_node_start_byte(node) > ts.ts_node_end_byte(node)) assert.panic("{s}: the captured node {f} runs backwards; pass a node from the live tree", .{ self.work.facts.path, node.where() });
     if (ts.ts_node_end_byte(node) > self.source.len) assert.panic("{s}: the captured node {f} ends past the {d}-byte file; pass a node from the tree parsed from this file", .{ self.work.facts.path, node.where(), self.source.len });
     if (self.v.literal_string == id) return checkQuantumLiteral(self, node);
-    return checkQuantumPath(self, node);
+    return checkAlgorithmConstant(self, node);
 }
 
 /// A string literal that is exactly a known algorithm's identifier, such as `"RS256"` passed to a
@@ -225,13 +225,13 @@ fn checkQuantumLiteral(self: *File, node: ts.Node) !void {
     try reportQuantumVulnerable(self, node, inner, use);
 }
 
-/// A constant whose last name is a known algorithm's identifier, such as Nimbus's
+/// Reports a constant whose last name is a known algorithm's identifier, such as Nimbus's
 /// `JWSAlgorithm.RS256`, .NET's `SecurityAlgorithms.RsaSha256`, or Go's `tls.X25519` in a TLS
 /// configuration. It may also end in one after a word boundary, as golang-jwt's
 /// `jwt.SigningMethodES256` does. The last name must start with a capital, which keeps out module
 /// paths such as Python's `asymmetric.ed25519`. A callee is skipped: the call tables judge calls,
 /// so `ecdh.X25519()` reports once.
-fn checkQuantumPath(self: *File, node: ts.Node) !void {
+fn checkAlgorithmConstant(self: *File, node: ts.Node) !void {
     const text = node.text(self.source);
     if (text.len > max_identifier_bytes) return;
     const dot = std.mem.lastIndexOfAny(u8, text, ".:") orelse return;
@@ -249,8 +249,8 @@ fn checkQuantumPath(self: *File, node: ts.Node) !void {
 /// `SigningMethodES256`: a capital after a lower-case letter, or after an underscore. Only the
 /// few suffixes that start at a boundary are looked up, not every known name.
 fn suffixUse(name: []const u8) ?KeyUse {
-    if (name.len < 3) assert.panic("looking for an algorithm at the end of '{s}', shorter than any; checkQuantumPath() skips names under 3 bytes", .{name});
-    if (!std.ascii.isUpper(name[0])) assert.panic("looking for an algorithm at the end of '{s}', which starts in lower case; checkQuantumPath() passes only names that start with a capital", .{name});
+    if (name.len < 3) assert.panic("looking for an algorithm at the end of '{s}', shorter than any; checkAlgorithmConstant() skips names under 3 bytes", .{name});
+    if (!std.ascii.isUpper(name[0])) assert.panic("looking for an algorithm at the end of '{s}', which starts in lower case; checkAlgorithmConstant() passes only names that start with a capital", .{name});
     for (1..name.len) |at| {
         const boundary = name[at - 1] == '_' or (std.ascii.isLower(name[at - 1]) and std.ascii.isUpper(name[at]));
         if (boundary) if (identified_algorithms.get(name[at..])) |use| return use;

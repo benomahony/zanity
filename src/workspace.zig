@@ -108,7 +108,7 @@ pub const Workspace = struct {
         for (ws.files.items()) |path| {
             const adapter = language.forPath(path) orelse continue;
             const slot = &ws.checkers[language.indexOf(adapter)];
-            if (slot.* == null) slot.* = try check.Checker.initChecker(gpa, try language.load(adapter), selected);
+            if (slot.* == null) slot.* = try check.Checker.initChecker(gpa, try language.compileQueries(adapter), selected);
         }
         if (ws.checkers.len != adapters.all.len) assert.panic("{d} checker slots for {d} languages; initCheckers() must make one slot per adapter in adapters.all", .{ ws.checkers.len, adapters.all.len });
     }

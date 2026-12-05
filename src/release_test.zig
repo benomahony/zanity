@@ -7,21 +7,34 @@ const Finding = @import("facts.zig").Finding;
 const release = @import("release.zig");
 const checkWorkflow = release.checkWorkflow;
 
-fn expectFindings(source: []const u8, expected: []const []const u8) !void {
+/// The most findings one test workflow is checked for.
+pub const max_test_findings = 8;
+
+/// The findings checkWorkflow makes of `source` as .github/workflows/release.yml, kept in
+/// `arena`. Both release test files check a workflow this one way, and differ only in what they
+/// expect of the findings.
+pub fn releaseFindingsOf(arena: std.mem.Allocator, source: []const u8) ![]const Finding {
     if (source.len == 0) assert.panic("checking an empty workflow; give the test a workflow to check", .{});
-    if (expected.len > 8) assert.panic("expecting {d} findings, past the 8 the test collects; raise its capacity", .{expected.len});
-    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
-    defer arena_state.deinit();
-    const arena = arena_state.allocator();
-    var findings = try memory.Bounded(Finding).initBounded(arena, 8, "test findings");
+    var findings = try memory.Bounded(Finding).initBounded(arena, max_test_findings, "test findings");
     var text = try memory.Text.initText(arena, 1 << 16);
     _ = try checkWorkflow(.{ .findings = &findings, .text = &text }, ".github/workflows/release.yml", source, &.{});
+    if (findings.len > max_test_findings) assert.panic("{d} findings kept in room for {d}; memory.Bounded must refuse the rest", .{ findings.len, max_test_findings });
+    return findings.items();
+}
+
+/// Checks `source` and expects one finding per entry of `expected`, each message naming that
+/// entry. release_fix_test.zig checks the edits the findings make instead.
+fn expectFindingMessages(source: []const u8, expected: []const []const u8) !void {
+    if (expected.len > max_test_findings) assert.panic("expecting {d} findings, past the {d} the test collects; raise max_test_findings", .{ expected.len, max_test_findings });
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const findings = try releaseFindingsOf(arena_state.allocator(), source);
     try std.testing.expectEqual(expected.len, findings.len);
-    for (findings.items(), expected) |finding, job| try std.testing.expect(std.mem.indexOf(u8, finding.message, job) != null);
+    for (findings, expected) |finding, job| try std.testing.expect(std.mem.indexOf(u8, finding.message, job) != null);
 }
 
 test "a release job that needs no job running the tests is reported" {
-    try expectFindings(
+    try expectFindingMessages(
         \\on: push
         \\jobs:
         \\  publish:
@@ -32,7 +45,7 @@ test "a release job that needs no job running the tests is reported" {
 }
 
 test "a workflow that only runs when called is judged through its callers, not on its own" {
-    try expectFindings(
+    try expectFindingMessages(
         \\on:
         \\  workflow_call:
         \\    inputs:
@@ -46,7 +59,7 @@ test "a workflow that only runs when called is judged through its callers, not o
 }
 
 test "a called workflow that another event also starts is still judged on its own" {
-    try expectFindings(
+    try expectFindingMessages(
         \\on: [workflow_call, workflow_dispatch]
         \\jobs:
         \\  publish:
@@ -56,7 +69,7 @@ test "a called workflow that another event also starts is still judged on its ow
 }
 
 test "an image build releases only when its with: pushes the image" {
-    try expectFindings(
+    try expectFindingMessages(
         \\jobs:
         \\  image:
         \\    steps:
@@ -81,7 +94,7 @@ test "an image build releases only when its with: pushes the image" {
 }
 
 test "monorepo and registry publish commands are releases" {
-    try expectFindings(
+    try expectFindingMessages(
         \\jobs:
         \\  lerna:
         \\    steps:
@@ -96,7 +109,7 @@ test "monorepo and registry publish commands are releases" {
 }
 
 test "deploy commands and production environments are deploys, unless the job checks first" {
-    try expectFindings(
+    try expectFindingMessages(
         \\jobs:
         \\  cluster:
         \\    steps:
@@ -120,7 +133,7 @@ test "deploy commands and production environments are deploys, unless the job ch
 }
 
 test "a shell equality comparison before publishing is not a release check" {
-    try expectFindings(
+    try expectFindingMessages(
         \\jobs:
         \\  publish:
         \\    steps:
@@ -133,7 +146,7 @@ test "a shell equality comparison before publishing is not a release check" {
 }
 
 test "a release job that needs the tests, directly or through another job, is not reported" {
-    try expectFindings(
+    try expectFindingMessages(
         \\jobs:
         \\  test:
         \\    steps:
@@ -150,7 +163,7 @@ test "a release job that needs the tests, directly or through another job, is no
 }
 
 test "always() on a release job lets it run after the tests fail unless it requires their success" {
-    try expectFindings(
+    try expectFindingMessages(
         \\jobs:
         \\  test:
         \\    uses: ./.github/workflows/ci.yml
@@ -173,7 +186,7 @@ test "always() on a release job lets it run after the tests fail unless it requi
 }
 
 test "a release after a successful workflow run, or after the tests in the same job, is not reported" {
-    try expectFindings(
+    try expectFindingMessages(
         \\on:
         \\  workflow_run:
         \\    workflows: [CI]

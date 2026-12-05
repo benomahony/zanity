@@ -56,7 +56,7 @@ pub fn checkFile(self: *const Checker, work: Work, source: []const u8) !Result {
     const reflects = for (file.tables.reflective_calls) |call| {
         if (scratch.names.mentioned(nameHash(call))) break true;
     } else false;
-    try scratch.names.drain(&work.facts.references, work.facts.path, reflects);
+    try scratch.names.moveReferences(&work.facts.references, work.facts.path, reflects);
     const walked = file.s;
     if (walked.contexts.len != 0) assert.panic("{s}: the walk ended with {d} constructs still open; every node entered must be left", .{ work.facts.path, walked.contexts.len });
     if (walked.opened.len != 0) assert.panic("{s}: the walk ended with {d} nodes still open; every node entered must be left", .{ work.facts.path, walked.opened.len });

@@ -13,7 +13,9 @@ pub const Input = struct {
     path: []const u8,
 };
 
-pub fn mark(input: Input) []bool {
+/// One flag per row of the file: whether the row holds anything but whitespace and comments.
+/// countCodeLines() sums these flags over a function or test to measure it.
+pub fn markCodeLines(input: Input) []bool {
     const in_comment = input.in_comment[0..input.source.len];
     @memset(in_comment, false);
     if (input.comment_id) |comment| {

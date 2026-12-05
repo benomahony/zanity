@@ -61,7 +61,7 @@ pub fn collect(ctx: *zclig.Context, ws: *Workspace, path: []const u8) !void {
 /// Handles one entry of the walk at absolute path `absolute`, leaving any excluded directory it has walked out of.
 fn visit(walk: *Walk, entry: Entry, absolute: []const u8) !void {
     if (!std.fs.path.isAbsolute(absolute)) assert.panic("visiting '{s}', which is relative; join the entry to the walk's real root", .{absolute});
-    if (walk.excluded_dir) |dir_path| if (!watch.within(absolute, dir_path)) {
+    if (walk.excluded_dir) |dir_path| if (!watch.atOrUnderRoot(absolute, dir_path)) {
         walk.excluded_dir = null;
     };
     switch (entry.kind) {
@@ -69,7 +69,7 @@ fn visit(walk: *Walk, entry: Entry, absolute: []const u8) !void {
         .file => try visitFile(walk, entry, absolute),
         else => {},
     }
-    if (walk.excluded_dir) |dir_path| if (!watch.within(absolute, dir_path)) assert.panic("'{s}' is outside the excluded directory '{s}' the walk is in; visit() must leave it first", .{ absolute, dir_path });
+    if (walk.excluded_dir) |dir_path| if (!watch.atOrUnderRoot(absolute, dir_path)) assert.panic("'{s}' is outside the excluded directory '{s}' the walk is in; visit() must leave it first", .{ absolute, dir_path });
 }
 
 /// Enters a directory the walk keeps, or one zanity.toml excludes so its checkable files can be counted.
@@ -84,7 +84,7 @@ fn visitDirectory(walk: *Walk, entry: Entry, absolute: []const u8) !void {
     try ws.ignore.loadFile(ws.io, absolute, ".gitignore");
     if (walk.excluded_dir == null) try ws.dirs.add(try ws.text.copy(absolute));
     try walk.walker.enter(ws.io, entry);
-    if (walk.excluded_dir) |dir_path| if (!watch.within(absolute, dir_path)) assert.panic("entered '{s}' outside the excluded directory '{s}'; an excluded walk only goes deeper", .{ absolute, dir_path });
+    if (walk.excluded_dir) |dir_path| if (!watch.atOrUnderRoot(absolute, dir_path)) assert.panic("entered '{s}' outside the excluded directory '{s}'; an excluded walk only goes deeper", .{ absolute, dir_path });
 }
 
 /// Adds a file the walk keeps, or counts it as skipped when zanity.toml excludes it or its directory.

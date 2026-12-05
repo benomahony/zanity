@@ -51,7 +51,8 @@ pub fn serveEditorStdio(self: *LanguageServer) !bool {
     assert.panic("handled {d} messages without the editor exiting; raise max_messages if a real editor session needs more", .{max_messages});
 }
 
-/// Dispatches a shape-validated request from the launching editor's inherited stdio.
+/// Answers one request from the editor: hands each supported LSP method to its handler, and
+/// refuses an empty or unsupported one with an error response.
 fn dispatchEditorRequest(self: *LanguageServer, request: EditorRequest) !void {
     // requestOf() validated the envelope; each handler validates its method's arguments.
     // The stdio loop consumed this frame before dispatch. A failed command is reported,

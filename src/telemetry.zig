@@ -85,7 +85,7 @@ pub const Telemetry = struct {
     }
 
     /// Whether spans are waiting for the next flush.
-    pub fn pending(self: *const Telemetry) bool {
+    pub fn hasUnflushedSpans(self: *const Telemetry) bool {
         if (self.spans.len > max_spans) assert.panic("{d} spans pending in room for {d}; fix Telemetry.record() to enforce the bound", .{ self.spans.len, max_spans });
         if (self.spans.len == 0 and self.values.len != 0) assert.panic("{d} attributes pending with no span to own them; clear them with their span", .{self.values.len});
         return self.spans.len > 0;
@@ -119,7 +119,7 @@ pub const Telemetry = struct {
     pub fn flush(self: *Telemetry) !void {
         if (self.url.len == 0) assert.panic("flushing telemetry with no URL to post to; initTelemetry() returns null without one", .{});
         defer self.clear();
-        if (!self.pending() or self.failed) return;
+        if (!self.hasUnflushedSpans() or self.failed) return;
         const body = try self.encode();
         const result = self.client.fetch(.{
             .location = .{ .url = self.url },
@@ -142,13 +142,13 @@ pub const Telemetry = struct {
         self.spans.clear();
         self.values.clear();
         self.text.used = 0;
-        if (self.pending()) assert.panic("{d} spans still pending after clear(); fix Telemetry.clear() to empty spans and values", .{self.spans.len});
+        if (self.hasUnflushedSpans()) assert.panic("{d} spans still pending after clear(); fix Telemetry.clear() to empty spans and values", .{self.spans.len});
         if (self.text.used != 0) assert.panic("telemetry text holds {d} bytes after clear(); fix Telemetry.clear() to reset text", .{self.text.used});
     }
 
     /// The pending spans as one OTLP `ExportTraceServiceRequest`.
     fn encode(self: *Telemetry) ![]const u8 {
-        if (!self.pending()) assert.panic("encoding an export request with no spans; flush() returns before encoding nothing", .{});
+        if (!self.hasUnflushedSpans()) assert.panic("encoding an export request with no spans; flush() returns before encoding nothing", .{});
         const resource = [_]KeyValue{
             .{ .key = "service.name", .value = .{ .stringValue = "zanity" } },
             .{ .key = "service.version", .value = .{ .stringValue = self.version } },

@@ -26,6 +26,7 @@ const max_progress_ticks = 24 * 60 * 60 * 1000 / progress_ms;
 pub const default_threshold = 0.8;
 /// Requests to the model at once when zanity.toml doesn't say.
 pub const default_concurrency = 8;
+
 /// Questions sent in one request; a unit with more is asked in several, each with the same state.
 const max_request_questions = 64;
 
@@ -151,7 +152,7 @@ pub const Inference = struct {
     fn plan(self: *Inference, unit: *const Unit, settled: []const Finding, enabled: rules.Set) !void {
         if (unit.source.len == 0) assert.panic("{s}: function '{s}' has no source to ask about; facts.unit() must store the function's source when it records the unit", .{ unit.path, unit.name });
         var job: Job = .{ .unit = unit, .unit_hash = self.unitHash(unit), .first = self.slots.len };
-        const target: Target = .{ .unit = unit, .unit_hash = job.unit_hash, .settled = settled, .enabled = enabled, .adapter = language.named(unit.language) };
+        const target: Target = .{ .unit = unit, .unit_hash = job.unit_hash, .settled = settled, .enabled = enabled, .adapter = language.adapterNamed(unit.language) };
         for (&rules.all) |*builtin| {
             // zanity.toml may retune the question; its own questions follow zanity's.
             const rule = rules.customNamed(builtin.name) orelse builtin;
@@ -367,7 +368,7 @@ pub const Inference = struct {
         const s = self.stats;
         if (s.asked > s.functions) assert.panic("--infer asked about {d} of {d} functions; askAll() must count only queued functions as asked", .{ s.asked, s.functions });
         if (s.asked == 0 and input + output > 0) assert.panic("{d} tokens used with no function asked about; ask() must record usage only for a request it made", .{input + output});
-        try self.store.keepRun(.{ .path = buffer[0..length], .units = s.functions, .asked = s.asked, .cached = s.functions - s.asked, .input_tokens = input, .output_tokens = output });
+        try self.store.recordRunTotals(.{ .path = buffer[0..length], .units = s.functions, .asked = s.asked, .cached = s.functions - s.asked, .input_tokens = input, .output_tokens = output });
     }
 
     /// The language and source identify a function; the model is kept alongside.

@@ -121,7 +121,7 @@ fn throughExported(text: *memory.Text, leak: Leak, imp: facts_module.Import, nam
 /// The tables of the language the import is written in.
 fn tablesOf(imp: facts_module.Import) *const language.Tables {
     if (imp.language.len == 0) assert.panic("{s}:{d}: an import recorded with no language", .{ imp.path, imp.line + 1 });
-    const tables = (language.named(imp.language) orelse assert.panic("{s}: an import was recorded in language '{s}', which zanity doesn't know", .{ imp.path, imp.language })).tables;
+    const tables = (language.adapterNamed(imp.language) orelse assert.panic("{s}: an import was recorded in language '{s}', which zanity doesn't know", .{ imp.path, imp.language })).tables;
     if (tables.import_style == .none) assert.panic("{s}:{d}: an import recorded in {s}, whose imports zanity does not read", .{ imp.path, imp.line + 1, imp.language });
     return tables;
 }

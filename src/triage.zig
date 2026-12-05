@@ -161,7 +161,7 @@ fn writeCommand(out: *std.Io.Writer, args: []const []const u8, offset: usize, si
             skip = true;
             continue;
         }
-        if (omitArgument(arg)) continue;
+        if (droppedFromInspectCommand(arg)) continue;
         try out.writeByte(' ');
         try quote(out, arg);
     }
@@ -186,7 +186,9 @@ fn renderBatch(out: *std.Io.Writer, rows: []const Row, options: anytype, agent: 
     return shown;
 }
 
-fn omitArgument(arg: []const u8) bool {
+/// Whether `arg` is left out of the inspect and export command the report suggests next: paging
+/// and output-mode flags, which that command sets for itself.
+fn droppedFromInspectCommand(arg: []const u8) bool {
     if (arg.len == 0) assert.panic("command argument is empty; skip empty arguments before building the next command", .{});
     if (arg.len > max_argument_bytes) assert.panic("command argument has {d} bytes; refuse oversized arguments when parsing them", .{arg.len});
     for ([_][]const u8{ "--offset=", "--page-size=", "--limit=", "--watch=", "--agent=", "--capture-baseline=", "--update-baseline=", "--fix=" }) |prefix| if (std.mem.startsWith(u8, arg, prefix)) return true;

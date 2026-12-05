@@ -219,8 +219,9 @@ pub fn checkFunctionLength(self: *File, ctx: Context, name_node: ts.Node, name: 
         try test_quality.checkEager(self, ctx, name_node, name);
         try test_quality.checkTestName(self, name_node, name);
     }
-    const lines = self.codeLinesIn(ctx.span);
+    const lines = self.countCodeLines(ctx.span);
     if (ctx.is_test) {
+        try test_quality.checkTestDocumented(self, ctx, name_node, name);
         try test_quality.checkTestLength(self, ctx, name_node, name);
     } else if (lines >= rules.max_function_lines) {
         _ = try self.report(name_node, "long-function", try self.say("'{s}' has {d} lines of code; functions must have fewer than {d}.", .{ name, lines, rules.max_function_lines }));

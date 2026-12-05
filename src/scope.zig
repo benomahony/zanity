@@ -156,7 +156,8 @@ fn blockTop(self: *File, block: ts.Node) ?BlockTop {
 /// A line of the source: its first byte, and the newline that ends it.
 pub const Line = struct { start: u32, end: u32 };
 
-/// The line `node` is on, when it is on one line with nothing else on it but whitespace.
+/// The bounds of the line `node` is on, or null when `node` spans lines or shares its line with
+/// anything but whitespace, so the caller can move or delete that line whole.
 pub fn lineAlone(self: *File, node: ts.Node) ?Line {
     const start = ts.ts_node_start_byte(node);
     const end = ts.ts_node_end_byte(node);
@@ -181,7 +182,7 @@ fn pureInitializer(self: *File, ids: Ids, group: *const Group, target: ts.Node) 
     for (self.index.triples[first..]) |t| {
         if (t.key.start >= end) break;
         if (t.id == ids.effect) return false;
-        if (t.id != ids.reference or isDefinition(self, t.node)) continue;
+        if (t.id != ids.reference or capturedAsLocalDefinition(self, t.node)) continue;
         if (containsWord(between, t.node.text(self.source))) return false;
     }
     if (first > self.index.triples.len) assert.panic("{s}: the captures of {f} start at {d}, past the {d} recorded; take the start from lowerBound over the recorded captures", .{ self.work.facts.path, statement.where(), first, self.index.triples.len });
@@ -231,7 +232,7 @@ fn findUses(self: *File, ids: Ids, group: *const Group, home: ts.Node) !Uses {
 fn referencesGroup(self: *File, ids: Ids, group: *const Group, reference: ts.Node) !bool {
     const text = reference.text(self.source);
     if (text.len == 0) assert.panic("{s}: @local.reference matched the empty {f}; capture a named node as @local.reference in the language's locals.scm", .{ self.work.facts.path, reference.where() });
-    if (isDefinition(self, reference)) return false;
+    if (capturedAsLocalDefinition(self, reference)) return false;
     for (group.declared()) |name| {
         if (!std.mem.eql(u8, name.text(self.source), text)) continue;
         return !try shadowed(self, ids.scope, group.after(), reference);
@@ -250,10 +251,12 @@ fn mentionsGroup(self: *File, group: *const Group, string: ts.Node) bool {
     return false;
 }
 
-fn isDefinition(self: *File, node: ts.Node) bool {
+/// Whether `node` is captured as @local.definition, the place a local is declared, so moving a
+/// declaration doesn't count the declaration itself as a use of the name.
+fn capturedAsLocalDefinition(self: *File, node: ts.Node) bool {
     const names = self.checker.compiled.names;
     const found = self.index.of(node);
-    if (found.len == 0) assert.panic("{s}: {f} was captured but carries no captures; call isDefinition() only with a node from a recorded capture", .{ self.work.facts.path, node.where() });
+    if (found.len == 0) assert.panic("{s}: {f} was captured but carries no captures; call capturedAsLocalDefinition() only with a node from a recorded capture", .{ self.work.facts.path, node.where() });
     for (found) |t| {
         if (std.mem.eql(u8, names[t.id].family, "local.definition")) return true;
     }
@@ -288,7 +291,8 @@ fn shadowed(self: *File, scope_id: captures.Id, after: u32, reference: ts.Node) 
     return false;
 }
 
-/// The innermost block strictly inside `home` that holds every use.
+/// The innermost block strictly inside `home` that holds every use, or null when only `home`
+/// holds them all, so the declaration already sits in the narrowest block it can.
 fn innermostBlock(self: *File, ids: Ids, uses: Uses, home: ts.Node) !?ts.Node {
     const first = uses.first orelse return null;
     const start = ts.ts_node_start_byte(first);

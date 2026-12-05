@@ -168,7 +168,7 @@ class Session:
             raise ValueError(f"expected a JSON-RPC object, got {type(message).__name__}; fix the server's response")
         return message
 
-    def wait(self, accept) -> dict:
+    def read_until_accepted(self, accept) -> dict:
         """Read until a message accept() takes, answering the server's own requests."""
         assert callable(accept), f"accept must be a function of a message, not {accept!r}; pass a predicate"
         assert self.proc.poll() is None, f"the server exited with {self.proc.returncode} before answering; inspect its stderr and fix the server command"
@@ -181,10 +181,10 @@ class Session:
                 self.send({"id": message["id"], "result": None})
         raise TimeoutError(f"no answer within {DEADLINE} s; inspect the server trace or increase DEADLINE")
 
-    def drain(self, quiet: float) -> int:
+    def read_until_quiet(self, quiet: float) -> int:
         """Read whatever the server sends until it has been quiet for `quiet` seconds, so a
         message it queued earlier isn't taken for the answer to what comes next."""
-        assert quiet > 0, f"drain needs a positive quiet spell, not {quiet}"
+        assert quiet > 0, f"read_until_quiet needs a positive quiet spell, not {quiet}"
         assert self.proc.stdout, "the server's stdout is a pipe"
         drained = 0
         deadline = time.perf_counter() + DEADLINE
@@ -224,18 +224,18 @@ def lsp_once(command: list[str], workspace: Path, env: dict[str, str] | None) ->
         session = Session(proc, time.perf_counter())
         try:
             initialize = session.request("initialize", {"processId": os.getpid(), "rootUri": workspace.as_uri(), "capabilities": {}})
-            session.wait(lambda m: m.get("id") == initialize)
+            session.read_until_accepted(lambda m: m.get("id") == initialize)
             session.notify("initialized", {})
             session.notify("textDocument/didOpen", {"textDocument": {"uri": uri, "languageId": "python", "version": 1, "text": text}})
-            first = session.wait(diagnostics_for(uri))["params"]["diagnostics"]
+            first = session.read_until_accepted(diagnostics_for(uri))["params"]["diagnostics"]
             opened = time.perf_counter() - session.started
-            session.drain(1.0)
+            session.read_until_quiet(1.0)
             memory = resident(proc.pid)
             saved = time.perf_counter()
             path.write_text(text + "\n")
             session.notify("textDocument/didChange", {"textDocument": {"uri": uri, "version": 2}, "contentChanges": [{"text": text + "\n"}]})
             session.notify("textDocument/didSave", {"textDocument": {"uri": uri}})
-            session.wait(diagnostics_for(uri))
+            session.read_until_accepted(diagnostics_for(uri))
             return opened, time.perf_counter() - saved, len(first), memory
         finally:
             proc.kill()
