@@ -2,6 +2,7 @@
 //! fixed heap SQLite is given once per process, and why the calling thread's last call failed.
 const std = @import("std");
 const assert = @import("assert.zig");
+const store_failure = @import("store_failure.zig");
 const Io = std.Io;
 const Allocator = std.mem.Allocator;
 
@@ -43,11 +44,6 @@ pub const config_heap = 8;
 pub const transient: isize = -1;
 pub const column_null = 5;
 
-/// Why the calling thread's last store operation failed, as SQLite put it.
-/// A worker using another connection cannot overwrite the caller's failure reason.
-pub threadlocal var failure: [512]u8 = undefined;
-pub threadlocal var failure_len: usize = 0;
-
 /// Process-lifetime ownership of SQLite's accepted heap and the lock guarding its initialization.
 pub const ProcessHeap = struct { configured: bool = false, mutex: Io.Mutex = .init };
 pub var process_heap: ProcessHeap = .{};
@@ -58,21 +54,21 @@ pub const sqlite_heap_alignment = 64;
 pub fn initializeSqliteHeap(owner: *ProcessHeap, gpa: Allocator, io: Io, heap_bytes: usize) !void {
     if (heap_bytes < minimum_heap_bytes) assert.panic("SQLite was given a {d}-byte heap; it needs at least {d} bytes", .{ heap_bytes, minimum_heap_bytes });
     if (heap_bytes > std.math.maxInt(c_int)) {
-        describeStoreFailure("SQLite heap size {d} exceeds its {d}-byte limit; reduce memory.Limits.store_bytes", .{ heap_bytes, std.math.maxInt(c_int) });
+        store_failure.describeStoreFailure("SQLite heap size {d} exceeds its {d}-byte limit; reduce memory.Limits.store_bytes", .{ heap_bytes, std.math.maxInt(c_int) });
         return error.StoreUnavailable;
     }
     owner.mutex.lockUncancelable(io);
     defer owner.mutex.unlock(io);
     if (!owner.configured) {
         const heap = gpa.alignedAlloc(u8, .@"64", heap_bytes) catch {
-            describeStoreFailure("Could not allocate SQLite's {d}-byte heap; free memory or reduce memory.Limits.store_bytes", .{heap_bytes});
+            store_failure.describeStoreFailure("Could not allocate SQLite's {d}-byte heap; free memory or reduce memory.Limits.store_bytes", .{heap_bytes});
             return error.StoreUnavailable;
         };
         if (@intFromPtr(heap.ptr) % sqlite_heap_alignment != 0) assert.panic("SQLite's heap is not {d}-byte aligned; alignedAlloc() must honor its requested alignment", .{sqlite_heap_alignment});
         const configured = sqlite3_config(config_heap, heap.ptr, @as(c_int, @intCast(heap.len)), @as(c_int, sqlite_heap_alignment));
         if (configured != ok) {
             gpa.free(heap);
-            describeStoreFailure("SQLite rejected its fixed heap with status {d}; initialize zanity's cache before any other SQLite user", .{configured});
+            store_failure.describeStoreFailure("SQLite rejected its fixed heap with status {d}; initialize zanity's cache before any other SQLite user", .{configured});
             return error.StoreUnavailable;
         }
         // Even failed sqlite3_initialize() may retain this accepted heap; never free or replace it.
@@ -80,18 +76,9 @@ pub fn initializeSqliteHeap(owner: *ProcessHeap, gpa: Allocator, io: Io, heap_by
     }
     const initialized = sqlite3_initialize();
     if (initialized != ok) {
-        describeStoreFailure("SQLite initialization failed with status {d}; increase memory.Limits.store_bytes and retry", .{initialized});
+        store_failure.describeStoreFailure("SQLite initialization failed with status {d}; increase memory.Limits.store_bytes and retry", .{initialized});
         return error.StoreUnavailable;
     }
-}
-
-/// Sets an actionable failure reason for the calling thread's store-error path.
-pub fn describeStoreFailure(comptime template: []const u8, args: anytype) void {
-    if (template.len == 0) assert.panic("store failure has no description; pass a message naming the failing configuration and recovery", .{});
-    // failure/failure_len are threadlocal, so no other connection can replace this caller's cause.
-    const shown = std.fmt.bufPrint(&failure, template, args) catch assert.panic("store failure reason '{s}' exceeds the {d}-byte failure buffer; shorten the template", .{ template, failure.len });
-    failure_len = shown.len;
-    if (failure_len == 0) assert.panic("the store failure template '{s}' formatted to no reason; retain its description for the caller", .{template});
 }
 
 /// The schema version a store was last made at, 0 for one from before versions were kept.
@@ -144,9 +131,9 @@ pub fn captureDatabaseFailure(db: *sqlite3) error{StoreUnavailable} {
     if (code == ok or code == row or code == done) assert.panic("capturing SQLite failure after successful status {d}; call captureDatabaseFailure() only after an operation reports an error", .{code});
     const message = std.mem.span(sqlite3_errmsg(db));
     if (message.len == 0) assert.panic("SQLite reported a failure with no message; check the store file with the sqlite3 command-line tool", .{});
-    failure_len = @min(message.len, failure.len);
-    @memcpy(failure[0..failure_len], message[0..failure_len]);
-    if (failure_len == 0) assert.panic("kept none of SQLite's {d}-byte failure message; captureDatabaseFailure() must copy at least part of SQLite's message", .{message.len});
+    store_failure.failure_len = @min(message.len, store_failure.failure.len);
+    @memcpy(store_failure.failure[0..store_failure.failure_len], message[0..store_failure.failure_len]);
+    if (store_failure.failure_len == 0) assert.panic("kept none of SQLite's {d}-byte failure message; captureDatabaseFailure() must copy at least part of SQLite's message", .{message.len});
     // SQLite error kinds deliberately share this public error; failure retains the specific cause.
     return error.StoreUnavailable;
 }

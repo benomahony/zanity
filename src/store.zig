@@ -6,6 +6,7 @@ const builtin = @import("builtin");
 const assert = @import("assert.zig");
 const store_sql = @import("store_sql.zig");
 const sqlite = @import("sqlite.zig");
+const store_failure = @import("store_failure.zig");
 const Io = std.Io;
 const Allocator = std.mem.Allocator;
 
@@ -114,8 +115,6 @@ pub const FalsePositive = struct {
 
 /// Wait briefly for another local process holding a SQLite write lock.
 const busy_timeout_ms = 5000;
-/// Space left for cleanup context after retaining the original SQLite failure prefix.
-const rollback_context_bytes = 128;
 
 /// One connection and its prepared statements, used by one thread at a time.
 /// Batch holds its mutex across complete operations when its workers share this connection.
@@ -203,12 +202,12 @@ pub const Store = struct {
 
     /// Rolls back the source/answer pair after its original SQLite cause was copied to this thread.
     fn rollbackUncommittedAnswer(self: *const Store) void {
-        if (sqlite.failure_len == 0) assert.panic("rolling back an answer with {d} diagnostic bytes; retain the original failure before cleanup", .{sqlite.failure_len});
+        if (store_failure.failure_len == 0) assert.panic("rolling back an answer with a {d}-byte failure reason; retain the original failure before cleanup", .{store_failure.failure_len});
         const statement_db = sqlite.sqlite3_db_handle(self.upsert_answer_by_identity);
         if (self.db != statement_db) assert.panic("rolling back cache 0x{x} with an answer statement owned by 0x{x}; retain one connection for both answer writes", .{ @intFromPtr(self.db), @intFromPtr(statement_db) });
         // This Store method is the local SQLite data-access layer, not a caller bypassing it.
         const status = sqlite.sqlite3_exec(self.db, "ROLLBACK TO zanity_answer; RELEASE zanity_answer", null, null, null);
-        if (status != sqlite.ok) appendAnswerRollbackFailure(status);
+        if (status != sqlite.ok) store_failure.appendAnswerRollbackFailure(status);
     }
 
     /// Keeps what the model said about a unit, replacing what an earlier run said there.
@@ -368,18 +367,6 @@ pub const Store = struct {
     }
 };
 
-/// Appends the rollback status to the calling thread's failure, cutting the original cause short
-/// when needed so the appended context always fits.
-fn appendAnswerRollbackFailure(status: c_int) void {
-    if (status == sqlite.ok) assert.panic("recording answer rollback failure with successful SQLite status {d}; only append cleanup context on failure", .{status});
-    if (sqlite.failure_len > sqlite.failure.len) assert.panic("the original SQLite cause has {d} bytes in room for {d}; bound it before adding rollback context", .{ sqlite.failure_len, sqlite.failure.len });
-    // Both diagnostics are threadlocal. The reserved suffix budget is independent of runtime text.
-    var output: Io.Writer = .fixed(&sqlite.failure);
-    output.end = @min(sqlite.failure_len, sqlite.failure.len - rollback_context_bytes);
-    output.print("; answer rollback failed with SQLite status {d}; restart zanity before reusing this cache", .{status}) catch assert.panic("answer rollback status {d} exceeds its {d}-byte context budget; shorten the fixed diagnostic", .{ status, rollback_context_bytes });
-    sqlite.failure_len = output.end;
-}
-
 /// Opens the chosen local cache, creating it if missing, and migrates it to the current schema;
 /// every unsuccessful opening releases its connection.
 fn openMigratedCache(path: [:0]const u8) !*sqlite.sqlite3 {
@@ -437,9 +424,7 @@ fn initPath(gpa: Allocator, io: Io, operator_environ: *const std.process.Environ
     // The person running zanity chooses this local cache path through their own environment.
     if (operator_environ.get("ZANITY_STORE")) |path| {
         if (path.len == 0 or std.mem.indexOfScalar(u8, path, 0) != null) {
-            const reason = "ZANITY_STORE is empty or contains a NUL byte; unset it or name a writable SQLite file";
-            sqlite.failure_len = reason.len;
-            @memcpy(sqlite.failure[0..sqlite.failure_len], reason);
+            store_failure.describeStoreFailure("ZANITY_STORE is empty or contains a NUL byte; unset it or name a writable SQLite file", .{});
             return error.StoreUnavailable;
         }
         const owned = try gpa.dupeSentinel(u8, path, 0);
@@ -484,13 +469,13 @@ fn readObservedRow(stmt: *sqlite.sqlite3_stmt) !Observed {
     var unit: Digest = undefined;
     const hash = sqlite.columnText(stmt, 3);
     if (hash.len != unit.len or std.mem.indexOfNone(u8, hash, "0123456789abcdef") != null) {
-        sqlite.describeStoreFailure("Cached unit hash '{s}' has {d} bytes; expected {d} lowercase hex bytes. Restore a good copy of the store or choose a new ZANITY_STORE", .{ hash[0..@min(hash.len, unit.len)], hash.len, unit.len });
+        store_failure.describeStoreFailure("Cached unit hash '{s}' has {d} bytes; expected {d} lowercase hex bytes. Restore a good copy of the store or choose a new ZANITY_STORE", .{ hash[0..@min(hash.len, unit.len)], hash.len, unit.len });
         return error.StoreUnavailable;
     }
     @memcpy(&unit, hash);
     const line = sqlite.sqlite3_column_int64(stmt, 2);
     if (line < 1 or line > std.math.maxInt(u32)) {
-        sqlite.describeStoreFailure("Cached observation line {d} is outside 1..{d}. Restore a good copy of the store or choose a new ZANITY_STORE", .{ line, std.math.maxInt(u32) });
+        store_failure.describeStoreFailure("Cached observation line {d} is outside 1..{d}. Restore a good copy of the store or choose a new ZANITY_STORE", .{ line, std.math.maxInt(u32) });
         return error.StoreUnavailable;
     }
     const real: ?bool = if (sqlite.sqlite3_column_type(stmt, 7) == sqlite.column_null) null else sqlite.sqlite3_column_int64(stmt, 7) != 0;
