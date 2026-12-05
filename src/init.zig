@@ -7,6 +7,7 @@ const assert = @import("assert.zig");
 const rules = @import("rules.zig");
 const config = @import("config.zig");
 const infer = @import("infer.zig");
+const infer_settings = @import("infer_settings.zig");
 const schema = @import("schema.zig");
 
 /// Directories that usually hold code a project doesn't own or keeps wrong on purpose.
@@ -128,7 +129,7 @@ fn renderExcludeList(w: *std.Io.Writer, present: []const []const u8) !void {
 /// One [infer] setting as zanity init writes it: its note and range as a comment, then the
 /// setting, commented out unless its default is one a person usually changes. TOML has no
 /// separators between settings, so which one is last doesn't matter.
-fn writeTemplateSetting(w: *std.Io.Writer, setting: infer.InferSetting, _: bool) anyerror!void {
+fn writeTemplateSetting(w: *std.Io.Writer, setting: infer_settings.InferSetting, _: bool) anyerror!void {
     if (setting.example.len == 0) assert.panic("[infer] {s} has no example; zanity init shows one for every setting", .{setting.key});
     if (std.mem.indexOfScalar(u8, setting.note, '\n') != null) assert.panic("the note for [infer] {s} spans lines, but zanity init writes it as one comment", .{setting.key});
     try w.print("# {s}{s}{s}\n{s}{s} = {s}\n", .{ setting.note, if (setting.range.len > 0) " " else "", setting.range, if (setting.written) "" else "# ", setting.key, setting.example });
@@ -148,7 +149,7 @@ fn renderInferTemplate(w: *std.Io.Writer) !void {
         \\[infer]
         \\
     );
-    try infer.writeInferSettings(w, writeTemplateSetting);
+    try infer_settings.writeInferSettings(w, writeTemplateSetting);
     try w.writeAll(
         \\
         \\# Rules that don't report in some files, one table per pattern (.gitignore syntax, relative
