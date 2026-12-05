@@ -118,7 +118,6 @@ forbidden-term
 non-canonical-term
 misplaced-test
 name-drift
-duplicate-name
 empty-block
 constant-condition
 discarded-comparison

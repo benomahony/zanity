@@ -1,0 +1,4 @@
+rules: name-drift,duplicate-name
+exit: 0
+billing.js:1:17: warning [duplicate-name]
+shipping.js:1:17: warning [duplicate-name]
