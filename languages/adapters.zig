@@ -22,7 +22,8 @@ pub const Adapter = struct {
     tables: *const Tables,
     families: []const QueryFile,
     query: []const u8,
-    not_applicable: []const []const u8,
+    not_applicable: []const manifest.RuleOmission,
+    unsupported: []const manifest.RuleOmission,
 };
 
 fn families(comptime entry: manifest.Entry) []const QueryFile {
@@ -68,6 +69,7 @@ pub const all: []const Adapter = blk: {
             .query = querySource(entry),
             .tables = tablesFor(entry.ecosystem),
             .not_applicable = entry.not_applicable,
+            .unsupported = entry.unsupported,
         };
     }
     const final = out;

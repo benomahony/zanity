@@ -24,11 +24,8 @@ pub fn build(b: *std.Build) void {
 
     addRelease(b, build_info);
 
-    // `zig build schema` writes zanity.schema.json from the rules and limits in the code.
-    const schema = b.addExecutable(.{ .name = "schema", .root_module = module(b, "src/schema.zig", b.graph.host, .Debug) });
-    const write_schema = b.addUpdateSourceFiles();
-    write_schema.addCopyFileToSource(b.addRunArtifact(schema).captureStdOut(.{}), "zanity.schema.json");
-    b.step("schema", "Write zanity.schema.json, the schema editors check zanity.toml against").dependOn(&write_schema.step);
+    addRepoFileStep(b, .{ .step = "schema", .program = "src/schema.zig", .output = "zanity.schema.json", .description = "Write zanity.schema.json, the schema editors check zanity.toml against" });
+    addRepoFileStep(b, .{ .step = "coverage", .program = "src/coverage.zig", .output = "tests/golden/untested.txt", .description = "Write tests/golden/untested.txt, the rules each language runs with no golden case yet", .reads_repo = true });
 
     const run = b.addRunArtifact(exe);
     run.step.dependOn(b.getInstallStep());
@@ -96,6 +93,34 @@ const release_targets = [_]struct { name: []const u8, query: std.Target.Query }{
 /// zig-out/release as zanity-<os>-<arch>. The names carry no version, so the latest release always
 /// has the same download URLs. ReleaseSafe keeps bounds and overflow checks, so a bug stops with a
 /// message instead of silently checking the wrong thing.
+/// A file kept in the repo but written by zanity's own code, so it can't drift from the code.
+const RepoFile = struct {
+    step: []const u8,
+    program: []const u8,
+    output: []const u8,
+    description: []const u8,
+    /// Whether the program reads the repo, as the untested list reads the manifest and golden
+    /// cases. It then runs from the repo root, and always reruns, because the files it reads are
+    /// outside the build graph.
+    reads_repo: bool = false,
+};
+
+/// Adds `zig build <step>`, which builds the file's program for this machine, runs it and copies
+/// what it prints over the committed file.
+fn addRepoFileStep(b: *std.Build, file: RepoFile) void {
+    if (b.top_level_steps.contains(file.step)) std.debug.panic("zig build {s} is added twice; add each repo file's step once from build()", .{file.step});
+    if (file.output.len == 0 or std.fs.path.isAbsolute(file.output)) std.debug.panic("zig build {s} writes '{s}'; name a path inside the repo", .{ file.step, file.output });
+    const program = b.addExecutable(.{ .name = file.step, .root_module = module(b, file.program, b.graph.host, .Debug) });
+    const run = b.addRunArtifact(program);
+    if (file.reads_repo) {
+        run.setCwd(b.path("."));
+        run.has_side_effects = true;
+    }
+    const write = b.addUpdateSourceFiles();
+    write.addCopyFileToSource(run.captureStdOut(.{}), file.output);
+    b.step(file.step, file.description).dependOn(&write.step);
+}
+
 fn addRelease(b: *std.Build, build_info: *std.Build.Step.Options) void {
     const only = b.option([]const u8, "platform", "Build only this release platform, such as linux-x86_64; the release workflow builds each on its own runner");
     const release = b.step("release", "Build every released platform into zig-out/release");

@@ -135,7 +135,8 @@
         "near-synonym": { "description": "The mean cosine of a cluster of names that share no word at which near-synonym reports.", "type": "number", "exclusiveMinimum": 0, "maximum": 1, "default": 0.95 },
         "context-outlier": { "description": "How much nearer another context's centroid than its own a name must be for context-outlier to report.", "type": "number", "exclusiveMinimum": 0, "maximum": 1, "default": 0.05 },
         "semantic-coupling": { "description": "The cosine of two bodies in different files at which semantic-coupling reports.", "type": "number", "exclusiveMinimum": 0, "maximum": 1, "default": 0.92 },
-        "intent-mismatch": { "description": "How much further one of a function's name, docstring and body must be from the other two than they are from each other for intent-mismatch to report.", "type": "number", "exclusiveMinimum": 0, "maximum": 1, "default": 0.15 }
+        "intent-mismatch": { "description": "How much further one of a function's name, docstring and body must be from the other two than they are from each other for intent-mismatch to report.", "type": "number", "exclusiveMinimum": 0, "maximum": 1, "default": 0.15 },
+        "term-meaning": { "description": "How far a documented function's docstring may sit from what zanity.toml says a word in its name means, as one minus their cosine, before term-meaning reports.", "type": "number", "exclusiveMinimum": 0, "maximum": 1, "default": 0.3 }
       }
     },    "questions": {
       "description": "Questions check --infer asks besides zanity's own, each a table named for its rule. Naming one of zanity's questions, such as cwe-15, retunes it instead: give only what changes.",
@@ -178,7 +179,8 @@
       "properties": {
         "forbidden": { "$ref": "#/definitions/words", "description": "Words no name may use, such as [\"util\", \"manager\"]." },
         "directional": { "$ref": "#/definitions/words", "description": "Words that give a name a direction, so us_to_uk and uk_to_us aren't name drift.", "maxItems": 32 },
-        "synonyms": { "$ref": "#/definitions/synonyms" }
+        "synonyms": { "$ref": "#/definitions/synonyms" },
+        "terms": { "$ref": "#/definitions/terms" }
       }
     },
     "domains": { "$ref": "#/definitions/scopes", "description": "Parts of the code with words of their own, such as [domains.commerce]; contexts apply after them." },
@@ -190,6 +192,18 @@
       "description": "The canonical word = the aliases it replaces, such as customer = [\"client\", \"user\"].",
       "type": "object",
       "additionalProperties": { "$ref": "#/definitions/words" }
+    },
+    "terms": {
+      "description": "One table per word the project describes, such as [vocabulary.terms.customer]: what the word means, beside the aliases it replaces.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "description": { "description": "What the project means by the word; term-meaning reports documented functions that use it in another sense.", "type": "string", "minLength": 1 },
+          "synonyms": { "$ref": "#/definitions/words", "description": "The aliases the word replaces." }
+        }
+      }
     },
     "scopes": {
       "type": "object",
@@ -290,6 +304,7 @@
         { "const": "context-outlier", "description": "information, on by default. Move it to the context whose words it uses, or rename it in the words of the context it lives in." },
         { "const": "semantic-coupling", "description": "information, on by default. Keep one and call it from both places, or name each for how it differs." },
         { "const": "intent-mismatch", "description": "warning, on by default. Make the name, docstring and body say the same thing: change whichever of them is wrong." },
+        { "const": "term-meaning", "description": "information, on by default. Use the project's word only in the project's sense: rename the function to a word for what it does, or, when the description in zanity.toml is out of date, change it there." },
         { "const": "restated-type", "description": "warning, on with --production. Assert something about its value instead." },
         { "const": "NASA05-M1", "description": "The NASA code for restated-type: warning, on with --production. Assert something about its value instead." },
         { "const": "constant-assertion", "description": "error, on with --production. Assert something that depends on the input." },

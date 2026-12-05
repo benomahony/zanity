@@ -13,6 +13,10 @@ pub const Thresholds = struct {
     @"context-outlier": f64 = 0.05,
     @"semantic-coupling": f64 = 0.92,
     @"intent-mismatch": f64 = 0.15,
+    /// How far a documented function's docstring may sit from what zanity.toml says a word in its
+    /// name means, as one minus their cosine. A starting point, not a measurement: every score is
+    /// kept, so zanity stats --thresholds calibrates it as it does the others.
+    @"term-meaning": f64 = 0.3,
 };
 
 pub const global_scope = "global";

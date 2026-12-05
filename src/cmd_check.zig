@@ -169,7 +169,7 @@ fn startNotice(ctx: *zclig.Context, ws: *Workspace, options: CheckOptions, agent
     if (person) ws.notice.start(ws.io, environ, build_version);
 }
 
-pub const embedding_rules = [_][]const u8{ "near-synonym", "context-outlier", "semantic-coupling", "intent-mismatch" };
+pub const embedding_rules = [_][]const u8{ "near-synonym", "context-outlier", "semantic-coupling", "intent-mismatch", "term-meaning" };
 
 pub fn connectEmbedding(ctx: *zclig.Context, ws: *Workspace, selected: *rules.Set, add_embedded: bool) !void {
     if (ws.embedding != null) assert.panic("connecting to the embeddings server a second time; a run connects once", .{});

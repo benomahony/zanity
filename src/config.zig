@@ -66,6 +66,10 @@ pub const max_directional = 32;
 /// index of the domain or context it belongs to.
 pub const Term = struct { scope: u8, word: []const u8, canonical: []const u8 = "", line: u32 };
 
+/// What the project means by one of its words, from a `[vocabulary.terms.<word>]` table, so
+/// term-meaning can tell a name that uses the word in another sense.
+pub const Description = struct { word: []const u8, text: []const u8, line: u32 };
+
 /// A `[domains.<name>]` or `[contexts.<name>]` table: a part of the code with its own words.
 pub const Scope = struct {
     name: []const u8,
@@ -110,6 +114,7 @@ pub const Semantic = struct {
     @"context-outlier": ?f64 = null,
     @"semantic-coupling": ?f64 = null,
     @"intent-mismatch": ?f64 = null,
+    @"term-meaning": ?f64 = null,
 };
 
 pub const Config = struct {
@@ -138,6 +143,10 @@ pub const Config = struct {
     paths_len: usize = 0,
     terms: [max_terms]Term = undefined,
     terms_len: usize = 0,
+    /// At most one per word: a word with two descriptions would leave term-meaning two meanings
+    /// to hold a name to.
+    descriptions: [max_terms]Description = undefined,
+    descriptions_len: usize = 0,
     scopes: [max_scopes]Scope = undefined,
     scopes_len: usize = 0,
     /// Words that give a name its direction, so `us_to_uk` and `uk_to_us` aren't drift; none for the defaults.
@@ -157,6 +166,12 @@ pub const Config = struct {
         if (self.terms_len > max_terms) assert.panic("{d} vocabulary terms in room for {d}; TomlReader must refuse the term past max_terms, so check where it adds terms", .{ self.terms_len, max_terms });
         if (self.scopes_len > max_scopes) assert.panic("{d} domains and contexts in room for {d}; TomlReader must refuse the table past max_scopes, so check where it adds domains and contexts", .{ self.scopes_len, max_scopes });
         return self.terms[0..self.terms_len];
+    }
+
+    pub fn termDescriptions(self: *const Config) []const Description {
+        if (self.descriptions_len > max_terms) assert.panic("{d} term descriptions in room for {d}; TomlReader must refuse the description past max_terms", .{ self.descriptions_len, max_terms });
+        if (self.descriptions_len > 0 and self.descriptions[0].text.len == 0) assert.panic("the description of '{s}' is empty; TomlReader refuses an empty description", .{self.descriptions[0].word});
+        return self.descriptions[0..self.descriptions_len];
     }
 
     pub fn domainsAndContexts(self: *const Config) []const Scope {
