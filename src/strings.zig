@@ -81,3 +81,29 @@ pub fn header(text: []const u8) []const u8 {
     if (result.len > line_end) assert.panic("the first line of '{s}' came out longer than the line itself ({d} > {d}); header() must only trim the line, so check its slicing", .{ text[0..line_end], result.len, line_end });
     return result;
 }
+
+/// One line's value without its trailing comment: a `#` after whitespace, as YAML, TOML and INI
+/// write one. A quote counts only when it opens the value, as in `"a #b"`; in `it's # done` the
+/// apostrophe is part of the text, so the comment is still found.
+pub fn withoutComment(value: []const u8) []const u8 {
+    if (std.mem.indexOfScalar(u8, value, '\n') != null) assert.panic("'{s}' spans lines, but comments are stripped one line at a time", .{value});
+    const lead = value.len - std.mem.trimStart(u8, value, " \t").len;
+    const opening = if (lead < value.len) value[lead] else 0;
+    var from = lead;
+    if (opening == '"' or opening == '\'') {
+        from = if (std.mem.indexOfScalarPos(u8, value, lead + 1, opening)) |close| close + 1 else value.len;
+    }
+    if (from > value.len) assert.panic("looking for a comment past the end of '{s}', at byte {d}", .{ value, from });
+    while (std.mem.indexOfScalarPos(u8, value, from, '#')) |hash| {
+        if (hash > 0 and std.ascii.isWhitespace(value[hash - 1])) return std.mem.trimEnd(u8, value[0..hash], " \t");
+        from = hash + 1;
+    }
+    return std.mem.trimEnd(u8, value, " \t");
+}
+
+test "a comment is cut after whitespace, but not inside a value that opens with a quote" {
+    try std.testing.expectEqualStrings("needs: build", withoutComment("needs: build # after the build"));
+    try std.testing.expectEqualStrings("\"a #b\"", withoutComment("\"a #b\" # a comment"));
+    try std.testing.expectEqualStrings("echo it's done", withoutComment("echo it's done # the apostrophe is text"));
+    try std.testing.expectEqualStrings("issue#12", withoutComment("issue#12"));
+}

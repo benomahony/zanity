@@ -45,12 +45,12 @@ pub const Run = struct {
     findings: *memory.Bounded(Finding),
     reading: rename.Reading,
     renames: *memory.Bounded(Finding),
-    pending: ?*rename.Pending = null,
+    pending: ?*rename.RequestedRenames = null,
 };
 
 /// `files` are every source file checked, sorted, for their module and package names.
 pub fn checkVocabulary(asked: Run, facts: *Facts, files: []const []const u8) error{LimitExceeded}!void {
-    var pending: rename.Pending = .{};
+    var pending: rename.RequestedRenames = .{};
     var run = asked;
     run.pending = &pending;
     const settings = run.anchor.config;
@@ -176,7 +176,7 @@ fn reportTerm(run: Run, d: Named, word: []const u8, term: Term) error{LimitExcee
 
 /// Finds every use of each name to rename, and says in each finding how many --fix changes, or
 /// why it changes none: the new name is written somewhere already, or a file couldn't be read.
-fn renameEverywhere(run: Run, pending: *rename.Pending, files: []const []const u8) error{LimitExceeded}!void {
+fn renameEverywhere(run: Run, pending: *rename.RequestedRenames, files: []const []const u8) error{LimitExceeded}!void {
     if (pending.len == 0) assert.panic("renaming with no renames asked for; call renameEverywhere() only when a finding asked", .{});
     try rename.findUses(run.reading, pending, files, run.renames);
     const findings = run.findings.items();

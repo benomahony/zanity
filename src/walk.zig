@@ -129,7 +129,7 @@ pub fn openFamilies(self: *File, node: ts.Node, found: []const captures.Triple) 
             opened += 1;
         }
     }
-    if (definitionKind(self, found)) |kind| {
+    if (definitionCaptureKind(self, found)) |kind| {
         try open(self, .definition, node);
         self.s.contexts.last().?.kind = kind;
         opened += 1;
@@ -138,7 +138,9 @@ pub fn openFamilies(self: *File, node: ts.Node, found: []const captures.Triple) 
     return opened;
 }
 
-pub fn definitionKind(self: *File, found: []const captures.Triple) ?[]const u8 {
+/// The kind after `definition.` in the first @definition.* capture among `found`, such as
+/// `function` or `class`, the kind of definition context the walk opens for it.
+pub fn definitionCaptureKind(self: *File, found: []const captures.Triple) ?[]const u8 {
     const names = self.checker.compiled.names;
     if (found.len > self.index.triples.len) assert.panic("{s}: {d} captures on one node, more than the {d} in the file; of() must slice within the recorded captures", .{ self.work.facts.path, found.len, self.index.triples.len });
     for (found) |t| {

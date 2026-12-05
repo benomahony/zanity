@@ -61,20 +61,22 @@ fn filesystemCall(self: *File, ctx: Context, name: []const u8) !?[]const u8 {
     const t = self.tables;
     const matched = self.calleeIn(ctx, name, t.filesystem_calls) orelse
         (if (ctx.receiver != null and contains(t.filesystem_methods, name)) name else null) orelse return null;
-    if (underTemp(self, ctx)) return null;
+    if (underTemp(self, ctx, name)) return null;
     if (matched.len == 0) assert.panic("{s}: the file system call {f} matched an empty table entry; remove the empty entry from filesystem_calls in languages/tables.zon", .{ self.work.facts.path, ctx.node.where() });
     return matched;
 }
 
-/// Whether the call's receiver or first argument names one of the test's temporary directories,
+/// Whether the call's receiver or path argument names one of the test's temporary directories,
 /// as in `(tmp_path / "out.txt").write_text(...)` or `os.WriteFile(filepath.Join(dir, "x"), ...)`.
-fn underTemp(self: *File, ctx: Context) bool {
+/// The path is the first argument, or the second for a call in filesystem_path_second_calls.
+fn underTemp(self: *File, ctx: Context, name: []const u8) bool {
     if (ctx.family != .call) assert.panic("{s}: looking for a temporary directory in {f}, which is a {t}, not a call; call underTemp() only from filesystemCall(), with a call context", .{ self.work.facts.path, ctx.node.where(), ctx.family });
     const roots = self.tables.temp_roots;
     if (roots.len > 16) assert.panic("{s} lists {d} temporary directory names in languages/tables.zon; more than 16 means the table is wrong", .{ self.tables.ecosystem, roots.len });
     const function = self.enclosingTest() orelse self.enclosingFunction();
     const body = if (function) |f| f.span.text(self.source) else "";
-    for ([_]?ts.Node{ ctx.receiver, ctx.arguments[0] }) |part| {
+    const path = if (self.calleeIn(ctx, name, self.tables.filesystem_path_second_calls) != null) ctx.arguments[1] else ctx.arguments[0];
+    for ([_]?ts.Node{ ctx.receiver, path }) |part| {
         const node = part orelse continue;
         if (namesTemp(roots, body, node.text(self.source), 3)) return true;
     }

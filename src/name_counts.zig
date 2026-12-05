@@ -11,11 +11,11 @@ pub const NameCounts = struct {
     counts: []i32,
     used: memory.Bounded(u32),
     /// Each distinct pair of a name and the definition holding a reference to it, keyed by a mix
-    /// of both, so drain() can say where each name the file refers to is referred to from.
+    /// of both, so moveReferences() can say where each name the file refers to is referred to from.
     pair_keys: []u64,
     pairs: []facts_module.Reference,
     pairs_used: memory.Bounded(u32),
-    /// The names of the file's top-level definitions no other file can name, which drain()
+    /// The names of the file's top-level definitions no other file can name, which moveReferences()
     /// records under their file's hash.
     privates: memory.Bounded(u64),
 
@@ -139,10 +139,10 @@ pub const NameCounts = struct {
     /// empties the table. A file-private name, as a reference or a holder, is recorded under its
     /// hash in the file at `path`, and is kept alive from module level when the file `reflects`
     /// on all its declarations.
-    pub fn drain(self: *NameCounts, out: *memory.Bounded(facts_module.Reference), path: []const u8, reflects: bool) error{LimitExceeded}!void {
+    pub fn moveReferences(self: *NameCounts, out: *memory.Bounded(facts_module.Reference), path: []const u8, reflects: bool) error{LimitExceeded}!void {
         const before = out.len;
-        if (self.hashes.len == 0) assert.panic("draining an unallocated table; call initNameCounts first", .{});
-        if (path.len == 0 and self.privates.len > 0) assert.panic("draining {d} file-private names with no file to key them by; pass facts.path", .{self.privates.len});
+        if (self.hashes.len == 0) assert.panic("moving references out of an unallocated table; call initNameCounts first", .{});
+        if (path.len == 0 and self.privates.len > 0) assert.panic("moving {d} file-private names with no file to key them by; pass facts.path", .{self.privates.len});
         const privates = self.privates.items();
         std.mem.sort(u64, privates, {}, std.sort.asc(u64));
         for (self.pairs_used.items()) |at| {
@@ -167,7 +167,7 @@ pub const NameCounts = struct {
 /// names hold it.
 fn localKey(sorted: []const u64, path: []const u8, hash: u64) u64 {
     if (hash == 0) assert.panic("{s}: keying the 0 hash; only nonzero name hashes are referred to", .{path});
-    if (sorted.len > 1 and sorted[0] > sorted[sorted.len - 1]) assert.panic("{s}: {d} file-private names are not sorted; drain() sorts them first", .{ path, sorted.len });
+    if (sorted.len > 1 and sorted[0] > sorted[sorted.len - 1]) assert.panic("{s}: {d} file-private names are not sorted; moveReferences() sorts them first", .{ path, sorted.len });
     var low: usize = 0;
     var high: usize = sorted.len;
     while (low < high) {

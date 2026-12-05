@@ -107,11 +107,6 @@ const KeyUse = enum { key_exchange, signature, dual_use };
 const identified_key_exchanges = [_][]const u8{ "ecdh", "x25519", "x448", "diffiehellman", "ecdh-es", "ecdh-es+a128kw", "ecdh-es+a192kw", "ecdh-es+a256kw", "rsa-oaep", "rsa-oaep-256", "rsa-oaep-384", "rsa-oaep-512", "rsa1_5", "curve25519-sha256", "curve25519-sha256@libssh.org", "ecdh-sha2-nistp256", "ecdh-sha2-nistp384", "ecdh-sha2-nistp521", "diffie-hellman-group1-sha1", "diffie-hellman-group14-sha1", "diffie-hellman-group14-sha256", "diffie-hellman-group16-sha512", "diffie-hellman-group18-sha512", "diffie-hellman-group-exchange-sha256", "curvep256", "curvep384", "curvep521" };
 const identified_signatures = [_][]const u8{ "ecdsa", "ed25519", "ed448", "eddsa", "rs256", "rs384", "rs512", "ps256", "ps384", "ps512", "es256", "es256k", "es384", "es512", "rsassa-pss", "rsassa-pkcs1-v1_5", "rsa-pss", "sha1withrsa", "sha224withrsa", "sha256withrsa", "sha384withrsa", "sha512withrsa", "sha256withecdsa", "sha384withecdsa", "sha512withecdsa", "sha256withdsa", "ssh-rsa", "ssh-dss", "ssh-ed25519", "ecdsa-sha2-nistp256", "ecdsa-sha2-nistp384", "ecdsa-sha2-nistp521", "rsa-sha2-256", "rsa-sha2-512", "rsasha256", "rsasha384", "rsasha512", "ecdsasha256", "ecdsasha384", "ecdsasha512", "ecdsa_p256", "ecdsa_p384", "ecdsa_p521", "keyalgorsa", "keyalgodsa" };
 const identified_dual_use = [_][]const u8{ "secp256r1", "secp384r1", "secp521r1", "secp256k1", "prime256v1", "p-256", "p-384", "p-521", "brainpoolp256r1", "brainpoolp384r1", "brainpoolp512r1", "rsa_2048", "rsa_3072", "rsa_4096", "ecc_nist_p256", "ecc_nist_p384", "ecc_nist_p521", "ecc_secg_p256k1" };
-/// Names too common to report on their own, as in a log message saying "rsa"; they count only as
-/// an argument to a call in quantum_algorithm_calls, which takes its algorithm as a string.
-const generic_key_exchanges = [_][]const u8{"dh"};
-const generic_signatures = [_][]const u8{"dsa"};
-const generic_dual_use = [_][]const u8{ "rsa", "ec" };
 /// The longest first argument read for an algorithm name; one longer than this is not a quoted
 /// name or a keyword holding one.
 const max_algorithm_argument_bytes = 4096;
@@ -180,32 +175,47 @@ const Vocabulary = enum { identified, generic };
 fn algorithmUse(name: []const u8, vocabulary: Vocabulary) ?KeyUse {
     if (name.len == 0) assert.panic("looking up the use of an empty algorithm name; skip empty strings before asking", .{});
     if (name.len > max_algorithm_argument_bytes) assert.panic("looking up a {d}-byte algorithm name; every algorithm name is far shorter, so the caller passed the wrong text", .{name.len});
-    const groups: []const AlgorithmGroup = switch (vocabulary) {
-        .identified => &identified_groups,
-        .generic => &generic_groups,
+    return switch (vocabulary) {
+        .identified => identified_algorithms.get(name),
+        .generic => generic_algorithms.get(name),
     };
-    for (groups) |group| for (group.names) |known| if (std.ascii.eqlIgnoreCase(known, name)) return group.use;
-    return null;
 }
 
 const AlgorithmGroup = struct { names: []const []const u8, use: KeyUse };
-const identified_groups = [_]AlgorithmGroup{ .{ .names = &identified_key_exchanges, .use = .key_exchange }, .{ .names = &identified_signatures, .use = .signature }, .{ .names = &identified_dual_use, .use = .dual_use } };
-const generic_groups = [_]AlgorithmGroup{ .{ .names = &generic_key_exchanges, .use = .key_exchange }, .{ .names = &generic_signatures, .use = .signature }, .{ .names = &generic_dual_use, .use = .dual_use } };
+const AlgorithmUses = std.StaticStringMapWithEql(KeyUse, std.static_string_map.eqlAsciiIgnoreCase);
+
+/// Every distinctive name with its use, ignoring case. A lookup compares only names of the same
+/// length, which matters because every string literal and dotted name in a file is looked up.
+const identified_algorithms = blk: {
+    @setEvalBranchQuota(100_000);
+    const groups = [_]AlgorithmGroup{ .{ .names = &identified_key_exchanges, .use = .key_exchange }, .{ .names = &identified_signatures, .use = .signature }, .{ .names = &identified_dual_use, .use = .dual_use } };
+    var count: usize = 0;
+    for (groups) |group| count += group.names.len;
+    var pairs: [count]struct { []const u8, KeyUse } = undefined;
+    var at: usize = 0;
+    for (groups) |group| for (group.names) |name| {
+        pairs[at] = .{ name, group.use };
+        at += 1;
+    };
+    break :blk AlgorithmUses.initComptime(pairs);
+};
+/// Names too common to report on their own, as in a log message saying "rsa": they count only
+/// as an argument to a call in quantum_algorithm_calls, which takes its algorithm as a string.
+const generic_algorithms = AlgorithmUses.initComptime(.{ .{ "dh", KeyUse.key_exchange }, .{ "dsa", KeyUse.signature }, .{ "rsa", KeyUse.dual_use }, .{ "ec", KeyUse.dual_use } });
 
 /// Runs the checks that look at a single captured node rather than a construct: string literals
 /// and dotted names that may name a quantum-vulnerable algorithm.
 pub fn checkQuantumCapture(self: *File, node: ts.Node, id: captures.Id) !void {
+    if (self.v.literal_string != id and self.v.expression_path != id) return;
     if (ts.ts_node_start_byte(node) > ts.ts_node_end_byte(node)) assert.panic("{s}: the captured node {f} runs backwards; pass a node from the live tree", .{ self.work.facts.path, node.where() });
     if (ts.ts_node_end_byte(node) > self.source.len) assert.panic("{s}: the captured node {f} ends past the {d}-byte file; pass a node from the tree parsed from this file", .{ self.work.facts.path, node.where(), self.source.len });
     if (self.v.literal_string == id) return checkQuantumLiteral(self, node);
-    if (self.v.expression_path == id) return checkQuantumPath(self, node);
+    return checkAlgorithmConstant(self, node);
 }
 
 /// A string literal that is exactly a known algorithm's identifier, such as `"RS256"` passed to a
 /// JWT library or `"ssh-rsa"` in an SSH client's settings, whichever call it is passed to.
 fn checkQuantumLiteral(self: *File, node: ts.Node) !void {
-    if (!self.index.marks(node, self.v.literal_string)) assert.panic("{s}: checking {f} as a string literal, but the query doesn't capture it as one; call only for @literal.string", .{ self.work.facts.path, node.where() });
-    if (self.index.marks(node, self.v.string_format)) return;
     const text = node.text(self.source);
     if (text.len > max_identifier_bytes) return;
     const open = std.mem.indexOfAny(u8, text, "\"'`") orelse return;
@@ -214,17 +224,18 @@ fn checkQuantumLiteral(self: *File, node: ts.Node) !void {
     const inner = text[open + 1 .. close];
     if (inner.len > text.len) assert.panic("{s}: the text inside {f} is longer than the literal; take it from between the quotes", .{ self.work.facts.path, node.where() });
     const use = algorithmUse(inner, .identified) orelse return;
+    if (!self.index.marks(node, self.v.literal_string)) assert.panic("{s}: checking {f} as a string literal, but the query doesn't capture it as one; call only for @literal.string", .{ self.work.facts.path, node.where() });
+    if (self.index.marks(node, self.v.string_format)) return;
     try reportQuantumVulnerable(self, node, inner, use);
 }
 
-/// A constant whose last name is a known algorithm's identifier, such as Nimbus's
+/// Reports a constant whose last name is a known algorithm's identifier, such as Nimbus's
 /// `JWSAlgorithm.RS256`, .NET's `SecurityAlgorithms.RsaSha256`, or Go's `tls.X25519` in a TLS
 /// configuration. It may also end in one after a word boundary, as golang-jwt's
 /// `jwt.SigningMethodES256` does. The last name must start with a capital, which keeps out module
 /// paths such as Python's `asymmetric.ed25519`. A callee is skipped: the call tables judge calls,
 /// so `ecdh.X25519()` reports once.
-fn checkQuantumPath(self: *File, node: ts.Node) !void {
-    if (!self.index.marks(node, self.v.expression_path)) assert.panic("{s}: checking {f} as a dotted name, but the query doesn't capture it as one; call only for @expression.path", .{ self.work.facts.path, node.where() });
+fn checkAlgorithmConstant(self: *File, node: ts.Node) !void {
     const text = node.text(self.source);
     if (text.len > max_identifier_bytes) return;
     const dot = std.mem.lastIndexOfAny(u8, text, ".:") orelse return;
@@ -234,20 +245,20 @@ fn checkQuantumPath(self: *File, node: ts.Node) !void {
     const after = std.mem.trimStart(u8, self.source[ts.ts_node_end_byte(node)..], " \t");
     if (after.len > 0 and after[0] == '(') return;
     const use = algorithmUse(last, .identified) orelse suffixUse(last) orelse return;
+    if (!self.index.marks(node, self.v.expression_path)) assert.panic("{s}: checking {f} as a dotted name, but the query doesn't capture it as one; call only for @expression.path", .{ self.work.facts.path, node.where() });
     try reportQuantumVulnerable(self, node, text, use);
 }
 
 /// The use of the identifier `name` ends with after a word boundary, as `ES256` ends
-/// `SigningMethodES256`: a capital after a lower-case letter, or after an underscore.
+/// `SigningMethodES256`: a capital after a lower-case letter, or after an underscore. Only the
+/// few suffixes that start at a boundary are looked up, not every known name.
 fn suffixUse(name: []const u8) ?KeyUse {
-    if (name.len < 3) assert.panic("looking for an algorithm at the end of '{s}', shorter than any; checkQuantumPath() skips names under 3 bytes", .{name});
-    if (!std.ascii.isUpper(name[0])) assert.panic("looking for an algorithm at the end of '{s}', which starts in lower case; checkQuantumPath() passes only names that start with a capital", .{name});
-    for (identified_groups) |group| for (group.names) |known| {
-        if (known.len >= name.len) continue;
-        const at = name.len - known.len;
-        if (!std.ascii.eqlIgnoreCase(name[at..], known)) continue;
-        if (name[at - 1] == '_' or (std.ascii.isLower(name[at - 1]) and std.ascii.isUpper(name[at]))) return group.use;
-    };
+    if (name.len < 3) assert.panic("looking for an algorithm at the end of '{s}', shorter than any; checkAlgorithmConstant() skips names under 3 bytes", .{name});
+    if (!std.ascii.isUpper(name[0])) assert.panic("looking for an algorithm at the end of '{s}', which starts in lower case; checkAlgorithmConstant() passes only names that start with a capital", .{name});
+    for (1..name.len) |at| {
+        const boundary = name[at - 1] == '_' or (std.ascii.isLower(name[at - 1]) and std.ascii.isUpper(name[at]));
+        if (boundary) if (identified_algorithms.get(name[at..])) |use| return use;
+    }
     return null;
 }
 

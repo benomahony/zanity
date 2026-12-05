@@ -6,6 +6,7 @@ const assert = @import("assert.zig");
 const rules = @import("rules.zig");
 const config = @import("config.zig");
 const infer = @import("infer.zig");
+const infer_settings = @import("infer_settings.zig");
 const embed = @import("embed.zig");
 const semantic = @import("semantic.zig");
 /// The longest text quoted into the schema.
@@ -23,7 +24,8 @@ pub fn main(init: std.process.Init) !void {
     if (out.interface.end != 0) assert.panic("flushing the schema left {d} bytes unwritten; check that stdout is writable", .{out.interface.end});
 }
 
-/// Writes the whole schema.
+/// Writes the JSON schema of zanity.toml: rules and exclude, every settings table, then the
+/// shared definitions, so an editor can check the file as it is typed.
 pub fn renderSchema(w: *std.Io.Writer) !void {
     if (rules.all.len == 0) assert.panic("rules.all is empty, so the schema would accept no rule names; add the rules back to src/rules.zig", .{});
     if (!(infer.default_threshold > 0 and infer.default_threshold <= 1)) assert.panic("infer.default_threshold is {d}, outside the (0, 1] the schema allows; set it between 0 and 1 in src/infer.zig", .{infer.default_threshold});
@@ -80,14 +82,14 @@ pub fn renderSchema(w: *std.Io.Writer) !void {
         \\    }},
         \\
     , .{ url, config.max_excludes });
-    try renderInferAndPaths(w);
+    try renderSettingsTables(w);
     try renderDefinitions(w);
 }
 
-/// The [infer] table and the [paths."<pattern>"] tables.
-fn renderInferAndPaths(w: *std.Io.Writer) !void {
+/// The [infer], [semantic], [questions], [paths."<pattern>"] and [vocabulary] tables.
+fn renderSettingsTables(w: *std.Io.Writer) !void {
     if (config.max_path_sections == 0) assert.panic("config.max_path_sections is 0, so no [paths] table could be written; raise it in src/config.zig", .{});
-    try renderInfer(w);
+    try renderInferSchema(w);
     try renderSemantic(w);
     try renderQuestions(w);
     try w.print(
@@ -112,58 +114,34 @@ fn renderInferAndPaths(w: *std.Io.Writer) !void {
         \\
     , .{config.max_path_sections});
     try renderVocabulary(w);
-    if (w.end == 0) assert.panic("rendered the [infer] and [paths] tables into an empty writer; renderInfer() and the [paths] text must write", .{});
+    if (w.end == 0) assert.panic("rendered the settings tables into an empty writer; renderInferSchema() and the [paths] text must write", .{});
 }
 
-/// The [infer] table: which System One server --infer asks, and how hard.
-fn renderInfer(w: *std.Io.Writer) !void {
+/// The JSON schema of the [infer] table, which System One server --infer asks and how hard, for
+/// editors that check zanity.toml. init.zig writes the same settings as commented TOML.
+fn renderInferSchema(w: *std.Io.Writer) !void {
     if (config.max_concurrency < infer.default_concurrency) assert.panic("the default concurrency {d} is above the most config allows, {d}; lower infer.default_concurrency or raise config.max_concurrency", .{ infer.default_concurrency, config.max_concurrency });
     if (!(infer.default_threshold > 0 and infer.default_threshold <= 1)) assert.panic("infer.default_threshold is {d}, outside the (0, 1] the schema allows; set it between 0 and 1 in src/infer.zig", .{infer.default_threshold});
-    try w.print(
-        \\    "infer": {{
+    try w.writeAll(
+        \\    "infer": {
         \\      "description": "Which System One server check --infer asks, and how hard.",
         \\      "type": "object",
         \\      "additionalProperties": false,
-        \\      "properties": {{
-        \\        "enabled": {{
-        \\          "description": "Whether every check asks the model, as if run with --infer.",
-        \\          "type": "boolean",
-        \\          "default": false
-        \\        }},
-        \\        "url": {{
-        \\          "description": "The System One server to ask, such as a local Kev. Defaults to TYPESAFE_BASE_URL, then TypeSafe's API.",
-        \\          "type": "string",
-        \\          "pattern": "^https?://",
-        \\          "examples": ["http://127.0.0.1:8009"]
-        \\        }},
-        \\        "model": {{
-        \\          "description": "The model to ask. Defaults to TYPESAFE_DEFAULT_MODEL, then jev-latest.",
-        \\          "type": "string",
-        \\          "minLength": 1,
-        \\          "examples": ["kev-latest"]
-        \\        }},
-        \\        "api_key_env": {{
-        \\          "description": "The environment variable holding the API key, which only TypeSafe's API requires. Defaults to TYPESAFE_API_KEY.",
-        \\          "type": "string",
-        \\          "minLength": 1
-        \\        }},
-        \\        "concurrency": {{
-        \\          "description": "Requests sent to the model at once.",
-        \\          "type": "integer",
-        \\          "minimum": 1,
-        \\          "maximum": {d},
-        \\          "default": {d}
-        \\        }},
-        \\        "threshold": {{
-        \\          "description": "How sure the model must be for a judgement to become a finding: 0.9 reports only what it is at least 90% sure of, and a lower value reports more.",
-        \\          "type": "number",
-        \\          "exclusiveMinimum": 0,
-        \\          "maximum": 1,
-        \\          "default": {d}
-        \\        }}
-        \\      }}
-        \\    }},
-    , .{ config.max_concurrency, infer.default_concurrency, infer.default_threshold });
+        \\      "properties": {
+        \\
+    );
+    try infer_settings.writeInferSettings(w, writeSchemaSetting);
+    try w.writeAll("      }\n    },");
+}
+
+/// One [infer] setting as a JSON schema property: its description, then its facets, with a comma
+/// after every property but the last, as JSON requires.
+fn writeSchemaSetting(w: *std.Io.Writer, setting: infer_settings.InferSetting, last: bool) anyerror!void {
+    if (setting.schema.len == 0) assert.panic("[infer] {s} has no schema facets; give it at least its type", .{setting.key});
+    for (setting.schema) |facet| if (std.mem.endsWith(u8, facet, ",")) assert.panic("[infer] {s}'s facet {s} ends in a comma; writeSchemaSetting() adds the commas between facets", .{ setting.key, facet });
+    try w.print("        \"{s}\": {{\n          \"description\": \"{s}\",\n", .{ setting.key, setting.note });
+    for (setting.schema, 0..) |facet, j| try w.print("          {s}{s}\n", .{ facet, if (j + 1 < setting.schema.len) "," else "" });
+    try w.print("        }}{s}\n", .{if (last) "" else ","});
 }
 
 fn renderSemantic(w: *std.Io.Writer) !void {

@@ -256,7 +256,7 @@
         { "const": "message-chain", "description": "warning, on by default. Ask the nearest object for what you need, so only it knows how to find it, or pass that value in." },
         { "const": "duplicated-expression", "description": "warning, on by default. Compute it once into a variable named for what it is, and use that." },
         { "const": "structural-twins", "description": "warning, on by default. Keep one, and make the other call it with what differs passed in." },
-        { "const": "dead-symbol", "description": "warning, on by default. Delete it; if something reaches it by name at runtime, such as a framework or a config file, say so in a comment where it is defined and suppress this finding there." },
+        { "const": "dead-symbol", "description": "warning, on by default. Delete it; if a framework or a config file reaches it by name at runtime, make that visible in code: register it with the framework's decorator or annotation, or refer to it from the code that loads it." },
         { "const": "cyclic-import", "description": "warning, on by default. Move what the importing file uses into a file neither imports, or into the importing file, and import it from there, so the cycle has a first file to read and change." },
         { "const": "context-leak", "description": "warning, on by default. Import from the files the other context exports, and export from them what other contexts need, so a context can change its insides without breaking the others." },
         { "const": "single-impl-abstraction", "description": "information, on by default. Use the one implementation directly until a second one is needed." },

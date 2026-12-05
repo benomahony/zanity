@@ -25,9 +25,10 @@ const invalid_params = lsp.invalid_params;
 
 /// The most code action kinds one request may name.
 pub const max_action_kinds = 1 << 10;
-/// Keeps the unit of the first answer `eachObserved` reads.
-fn firstUnit(found: *?store.Digest, observed: store.Observed) anyerror!bool {
-    if (found.* != null) assert.panic("kept a second answer at {s}:{d}; firstUnit() stops after one", .{ observed.path, observed.line });
+/// Keeps only the unit digest of the first answer `eachObserved` reads, which is all markFinding()
+/// needs to label that function's answer real or not a problem.
+fn keepFirstObservedUnit(found: *?store.Digest, observed: store.Observed) anyerror!bool {
+    if (found.* != null) assert.panic("kept a second answer at {s}:{d}; keepFirstObservedUnit() stops after one", .{ observed.path, observed.line });
     if (observed.rule.len == 0) assert.panic("a kept answer at {s}:{d} has no rule; restore a good copy of the store or choose a new ZANITY_STORE", .{ observed.path, observed.line });
     found.* = observed.unit;
     return false;
@@ -171,7 +172,7 @@ pub fn markFinding(self: *LanguageServer, target: Target, real: bool) !void {
     if (target.rule.len == 0) assert.panic("marking a finding with no rule at {s}:{d}", .{ target.path, target.line });
     const kept = self.services.store orelse return self.show(1, "zanity: there is no store to keep the mark in; check ZANITY_STORE names a writable file.");
     var found: ?store.Digest = null;
-    try kept.eachObserved(.{ .rule = target.rule, .path = target.path, .line = target.line }, &found, firstUnit);
+    try kept.eachObserved(.{ .rule = target.rule, .path = target.path, .line = target.line }, &found, keepFirstObservedUnit);
     const unit = found orelse return self.show(2, try self.scratch.text.format("zanity: no answer is kept for {s} at {s}:{d}; check it again with --infer first.", .{ target.rule, target.path, target.line }));
     try kept.label(target.rule, unit, real);
     if (try kept.labelled(target.rule, unit) != real) assert.panic("marked {s} at {s}:{d}, but the store doesn't say so", .{ target.rule, target.path, target.line });
@@ -198,7 +199,7 @@ pub fn flag(self: *LanguageServer, target: Target) !void {
         if (r.line == target.line and r.column == target.column and std.mem.eql(u8, r.rule, target.rule) and std.mem.eql(u8, r.message, target.message)) break i;
     } else return;
     const code = std.mem.trim(u8, lineOf(file.source, target.line - 1), " \t\r");
-    const kept = keepFlag(self, target, code);
+    const kept = recordFalsePositive(self, target, code);
     const started = if (self.services.telemetry) |t| t.now() else Io.Timestamp.zero;
     try self.trace("false positive", started, &attributesOf(target, code));
     try self.flagged.add(flagKey(target.path, target.rule, target.message));
@@ -209,8 +210,9 @@ pub fn flag(self: *LanguageServer, target: Target) !void {
     if (file.count + 1 != entries.len) assert.panic("{s} has {d} findings after hiding one of {d}; remove exactly the matching finding in hide()", .{ file.path, file.count, entries.len });
 }
 
-/// Keeps the flag in the store, and says where it went.
-pub fn keepFlag(self: *LanguageServer, target: Target, code: []const u8) []const u8 {
+/// Records a finding the editor flagged as a false positive in the store, and says where it
+/// went: the store's false_positives table, or this session only when the store can't take it.
+pub fn recordFalsePositive(self: *LanguageServer, target: Target, code: []const u8) []const u8 {
     if (target.path.len == 0) assert.panic("keeping a flag of {s} with no path; pass the finding's file path", .{target.rule});
     const s = self.services.store orelse return "it is hidden for this session only, as zanity's store could not be opened";
     s.keepFalsePositive(.{ .path = target.path, .line = target.line, .column = target.column, .rule = target.rule, .message = target.message, .code = code, .version = self.services.version }) catch |e| {

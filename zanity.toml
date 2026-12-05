@@ -22,22 +22,21 @@ exclude = [
 
 # `zanity check --infer` also asks a decision model what code structure can't settle, such
 # as whether an error message misleads. It sends only the source of the functions it asks
-# about, and caches every answer. By default it asks TypeSafe's Jev, which needs
-# TYPESAFE_API_KEY; any other System One server works, such as Kev on your own machine.
+# about, and caches every answer.
 [infer]
-# LM Studio's local System One server, so --infer costs nothing and no code leaves the machine.
-url = "http://127.0.0.1:1234"      # default: TYPESAFE_BASE_URL, then TypeSafe's API
-model = "pplx-decider-flash-v1.2"  # default: TYPESAFE_DEFAULT_MODEL, then jev-latest
-api_key_env = "LMSTUDIO_API_KEY"   # default: TYPESAFE_API_KEY; LM Studio needs none, so the TypeSafe key is never sent
-# Requests sent to the model at once, 1 to 64; LM Studio serves this model 4 at a time.
-concurrency = 4
+# Fastino's GLiDE-9B served locally by its own glide.server, so no code leaves the machine.
+url = "http://127.0.0.1:8010"
+model = "glide-9b"
+api_key_env = "GLIDE_API_KEY"   # glide.server needs no key unless GLIDE_API_KEY is set
 # How sure the model must be for a judgement to become a finding, above 0 and at most 1: 0.9
 # reports only what it is at least 90% sure of, and a lower value reports more.
 threshold = 0.8
 
 [semantic]
-# The default 0.15 reports readQuestionSetting, whose name and docstring agree; its error messages pull its body 0.18 away.
-intent-mismatch = 0.2
+near-synonym = 0.9        # mean cosine of a name cluster
+context-outlier = 0.10    # how much nearer the other context's centroid
+semantic-coupling = 0.90  # cosine between two bodies
+intent-mismatch = 0.10    # margin for the odd one out of name, doc and body
 
 # Rules that don't report in some files, one table per pattern (.gitignore syntax, relative
 # to this file). For example, end-to-end tests are meant to start processes and read files:
@@ -123,7 +122,7 @@ disable = [
   # "message-chain",                   # warning, on by default. Ask the nearest object for what you need, so only it knows how to find it, or pass that value in.
   # "duplicated-expression",           # warning, on by default. Compute it once into a variable named for what it is, and use that.
   # "structural-twins",                # warning, on by default. Keep one, and make the other call it with what differs passed in.
-  # "dead-symbol",                     # warning, on by default. Delete it; if something reaches it by name at runtime, such as a framework or a config file, say so in a comment where it is defined and suppress this finding there.
+  # "dead-symbol",                     # warning, on by default. Delete it; if a framework or a config file reaches it by name at runtime, make that visible in code: register it with the framework's decorator or annotation, or refer to it from the code that loads it.
   # "single-impl-abstraction",         # information, on by default. Use the one implementation directly until a second one is needed.
   # "extractable-block",               # information, on by default. Move them into a function named for what they do, taking the inputs and returning the output.
   # "swallowed-error",                 # warning, on by default. Handle the error, log it with context, or let it propagate.

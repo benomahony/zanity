@@ -45,7 +45,10 @@ pub fn unquote(buffer: *[command_window_bytes]u8, text: []const u8) []const u8 {
     return buffer[0..kept];
 }
 
-fn hasWord(text: []const u8, words: []const []const u8) bool {
+/// Whether one of the tokens of `text`, split at spaces and punctuation such as `-` and `.`, is
+/// exactly one of `words`. namesChecks() passes a called workflow's lowered file name, so
+/// `ci-test` is read as `ci` and `test`. nameHasWord() in captures.zig splits identifiers instead.
+fn commandHasToken(text: []const u8, words: []const []const u8) bool {
     if (words.len == 0) assert.panic("looking for none of no words in '{s}'; pass a word list", .{text});
     for (words) |word| if (word.len == 0) assert.panic("looking for an empty word in '{s}'; every listed word must have letters", .{text});
     var tokens = std.mem.tokenizeAny(u8, text, " \t-_./:;&|()=$,[]{}<>!");
@@ -59,7 +62,7 @@ pub fn namesChecks(workflow: []const u8) bool {
     var buffer: [command_window_bytes]u8 = undefined;
     const lowered = unquote(&buffer, std.fs.path.stem(workflow));
     if (lowered.len > workflow.len) assert.panic("lowercased '{s}' into more bytes", .{workflow});
-    return hasWord(lowered, &check_workflow_words);
+    return commandHasToken(lowered, &check_workflow_words);
 }
 
 pub fn afterKey(content: []const u8) ?[]const u8 {
@@ -75,11 +78,4 @@ pub fn blockScalar(value: []const u8) bool {
     if (indicator.len > value.len) assert.panic("trimming '{s}' made it longer", .{value});
     if (indicator.len > 3) return false;
     return indicator.len > 0 and (indicator[0] == '|' or indicator[0] == '>');
-}
-
-pub fn withoutComment(value: []const u8) []const u8 {
-    if (std.mem.indexOfScalar(u8, value, '\n') != null) assert.panic("'{s}' spans lines, but comments are stripped one line at a time", .{value});
-    const comment = std.mem.indexOf(u8, value, " #") orelse value.len;
-    if (comment > value.len) assert.panic("found a comment past the end of '{s}'", .{value});
-    return std.mem.trimEnd(u8, value[0..comment], " ");
 }

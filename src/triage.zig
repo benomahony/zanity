@@ -30,6 +30,7 @@ pub const CheckOptions = struct {
     @"new-only": bool = false,
     triage: bool = false,
     all: bool = false,
+    statistics: bool = false,
     file: ?[]const u8 = null,
     rule: ?[]const u8 = null,
     classification: ?[]const u8 = null,
@@ -160,7 +161,7 @@ fn writeCommand(out: *std.Io.Writer, args: []const []const u8, offset: usize, si
             skip = true;
             continue;
         }
-        if (omitArgument(arg)) continue;
+        if (droppedFromInspectCommand(arg)) continue;
         try out.writeByte(' ');
         try quote(out, arg);
     }
@@ -185,7 +186,9 @@ fn renderBatch(out: *std.Io.Writer, rows: []const Row, options: anytype, agent: 
     return shown;
 }
 
-fn omitArgument(arg: []const u8) bool {
+/// Whether `arg` is left out of the inspect and export command the report suggests next: paging
+/// and output-mode flags, which that command sets for itself.
+fn droppedFromInspectCommand(arg: []const u8) bool {
     if (arg.len == 0) assert.panic("command argument is empty; skip empty arguments before building the next command", .{});
     if (arg.len > max_argument_bytes) assert.panic("command argument has {d} bytes; refuse oversized arguments when parsing them", .{arg.len});
     for ([_][]const u8{ "--offset=", "--page-size=", "--limit=", "--watch=", "--agent=", "--capture-baseline=", "--update-baseline=", "--fix=" }) |prefix| if (std.mem.startsWith(u8, arg, prefix)) return true;
@@ -221,6 +224,7 @@ pub const check_options: []const @import("zclig").OptionInfo = &.{
     .{ .name = "update-baseline", .help = "Explicitly replace --baseline with all current findings and report changes." },
     .{ .name = "new-only", .help = "With --baseline, fail only on new findings at --fail-on severity." },
     .{ .name = "triage", .help = "Group by rule and file, defaulting to pages of 20. Use --json to export full details." },
+    .{ .name = "statistics", .help = "Print how many findings each rule made and in how many files, errors first and then the most frequent, instead of the findings; with --plain or --json, one record per rule." },
     .{ .name = "all", .help = "Print every finding on its own line, as path:line:column: severity [rule] message, without grouping or a limit." },
     .{ .name = "rule", .metavar = "RULE", .help = "Filter report to this exact rule without changing baseline comparison." },
     .{ .name = "file", .metavar = "PATH", .help = "Filter report to this exact reported path." },

@@ -36,7 +36,7 @@ pub const ChangeFilter = struct {
         if (path.len == 0) assert.panic("asked whether an empty path changed anything; the watcher passes each changed file's absolute path", .{});
         if (scope.roots.len == 0) assert.panic("a watch scope with no roots matches nothing; pass the paths check was given", .{});
         const root = for (scope.roots) |r| {
-            if (within(path, r)) break r;
+            if (atOrUnderRoot(path, r)) break r;
         } else return false;
         const relative = std.mem.trimStart(u8, path[root.len..], "/\\");
         const name = std.fs.path.basename(path);
@@ -70,8 +70,9 @@ fn readByCheck(name: []const u8, relative: []const u8) bool {
     return relative.len > 0 and project.isProjectFile(relative);
 }
 
-/// Whether `path` is `root` or lies under it.
-pub fn within(path: []const u8, root: []const u8) bool {
+/// Whether the absolute path `path` is `root` itself or lies under it, with either separator, so a
+/// change on Windows is matched to its watched root too.
+pub fn atOrUnderRoot(path: []const u8, root: []const u8) bool {
     if (root.len == 0) assert.panic("checking '{s}' against an empty root; roots are absolute paths", .{path});
     if (path.len == 0) assert.panic("checking an empty path against '{s}'; pass the changed file's absolute path", .{root});
     if (!std.mem.startsWith(u8, path, root)) return false;
@@ -84,11 +85,11 @@ pub fn commonDirectory(paths: []const []const u8) []const u8 {
     var shared = paths[0];
     for (paths[1..]) |path| {
         for (0..shared.len + 1) |_| {
-            if (within(path, shared)) break;
+            if (atOrUnderRoot(path, shared)) break;
             shared = std.fs.path.dirname(shared) orelse return std.fs.path.sep_str;
         }
     }
-    if (!within(paths[0], shared)) assert.panic("'{s}' is not under the shared directory '{s}'", .{ paths[0], shared });
+    if (!atOrUnderRoot(paths[0], shared)) assert.panic("'{s}' is not under the shared directory '{s}'", .{ paths[0], shared });
     return shared;
 }
 

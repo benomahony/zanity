@@ -14,7 +14,7 @@ pub const max_path = std.fs.max_path_bytes;
 /// The checked file `imp` names, by the importing language's rules, or null when it names a
 /// package, a file outside the project, or no file zanity checked.
 pub fn resolve(files: []const []const u8, imp: Import) ?u32 {
-    const adapter = language.named(imp.language) orelse assert.panic("{s}: an import was recorded in language '{s}', which zanity doesn't know", .{ imp.path, imp.language });
+    const adapter = language.adapterNamed(imp.language) orelse assert.panic("{s}: an import was recorded in language '{s}', which zanity doesn't know", .{ imp.path, imp.language });
     if (imp.spec.len == 0) assert.panic("{s}:{d}: an import with an empty module; flush() skips those", .{ imp.path, imp.line + 1 });
     const dir = std.fs.path.dirname(imp.path) orelse "";
     const found = switch (adapter.tables.import_style) {
@@ -103,14 +103,15 @@ fn resolveCratePath(files: []const []const u8, path: []const u8, spec: []const u
     }
     var prefix: []const u8 = name_buffer[0..len];
     for (0..max_inner + max_roots) |_| {
-        if (under(files, base, prefix, suffixes)) |found| return if (within(path, moduleDir(files[found]))) null else found;
+        if (under(files, base, prefix, suffixes)) |found| return if (insideDirectory(path, moduleDir(files[found]))) null else found;
         prefix = prefix[0 .. std.mem.lastIndexOfScalar(u8, prefix, '/') orelse return null];
     }
     return null;
 }
 
-/// Whether the file at `path` sits inside the directory `dir`, at any depth.
-fn within(path: []const u8, dir: []const u8) bool {
+/// Whether the file at `path`, relative to the project, sits inside the directory `dir` at any
+/// depth. An empty `dir` is the project root, which holds every file.
+fn insideDirectory(path: []const u8, dir: []const u8) bool {
     if (path.len == 0) assert.panic("asking whether an empty path is inside '{s}'", .{dir});
     if (dir.len == 0) return true;
     const inside = path.len > dir.len and std.mem.startsWith(u8, path, dir) and path[dir.len] == '/';

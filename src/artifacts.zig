@@ -4,6 +4,7 @@
 const std = @import("std");
 const assert = @import("assert.zig");
 const rules = @import("rules.zig");
+const secrets = @import("secrets.zig");
 const strings = @import("strings.zig");
 const ProjectRun = @import("project_run.zig").ProjectRun;
 
@@ -229,15 +230,8 @@ const DefaultCredential = enum { password, other };
 fn defaultCredential(name: []const u8) ?DefaultCredential {
     if (name.len == 0) assert.panic("classifying an empty default credential name; plaintextConfigSecret returns a name", .{});
     if (std.mem.indexOfAny(u8, name, "\r\n") != null) assert.panic("classifying a multiline credential name; project settings have one line", .{});
-    var squeezed: [96]u8 = undefined;
-    var len: usize = 0;
-    for (name) |c| {
-        if (!std.ascii.isAlphanumeric(c)) continue;
-        if (len == squeezed.len) return null;
-        squeezed[len] = std.ascii.toLower(c);
-        len += 1;
-    }
-    const normalized = squeezed[0..len];
+    var buffer: [96]u8 = undefined;
+    const normalized = secrets.squeezeName(name, &buffer) orelse return null;
     if (!std.mem.startsWith(u8, normalized, "default")) return null;
     if (std.mem.indexOf(u8, normalized, "password") != null or std.mem.indexOf(u8, normalized, "passphrase") != null) return .password;
     return .other;
@@ -254,7 +248,7 @@ fn plaintextConfigSecret(line: []const u8, lower: []const u8) ?[]const u8 {
     const name = lastSettingWord(key);
     if (name.len == 0) return null;
     if (!secretSettingName(name)) return null;
-    const value = std.mem.trim(u8, withoutComment(lower[separator + 1 ..]), " \t\r\"',");
+    const value = std.mem.trim(u8, strings.withoutComment(lower[separator + 1 ..]), " \t\r\"',");
     if (!isLiteralSecret(value)) return null;
     return name;
 }
@@ -278,22 +272,6 @@ fn isLiteralSecret(value: []const u8) bool {
     return std.mem.indexOfScalar(u8, rules.secret_masks, value[0]) == null or std.mem.indexOfNone(u8, value, value[0..1]) != null;
 }
 
-/// A setting's value without a trailing ` #` comment outside quotes, as YAML, TOML and INI allow.
-fn withoutComment(value: []const u8) []const u8 {
-    if (value.len > line_window_bytes) assert.panic("stripping a comment from a {d}-byte value beyond the project line inspection window", .{value.len});
-    if (std.mem.indexOfAny(u8, value, "\r\n") != null) assert.panic("stripping a comment from a multiline value; pass one project line", .{});
-    var quote: ?u8 = null;
-    for (value, 0..) |c, i| {
-        if (quote) |q| {
-            if (c == q) quote = null;
-            continue;
-        }
-        if (c == '"' or c == '\'') quote = c;
-        if (c == '#' and i > 0 and std.ascii.isWhitespace(value[i - 1])) return value[0..i];
-    }
-    return value;
-}
-
 test "a secret setting holding a switch, an access level or a commented value stores no secret" {
     try std.testing.expectEqual(null, plaintextConfigSecret("persist-credentials: false", "persist-credentials: false"));
     try std.testing.expectEqual(null, plaintextConfigSecret("id-token: write # deploy to pages", "id-token: write # deploy to pages"));
@@ -315,17 +293,8 @@ fn lastSettingWord(key: []const u8) []const u8 {
 
 fn secretSettingName(name: []const u8) bool {
     if (name.len == 0) assert.panic("checking an empty configuration key as a secret; plaintextConfigSecret filters empty keys", .{});
-    var squeezed: [96]u8 = undefined;
-    var len: usize = 0;
-    for (name) |c| {
-        if (!std.ascii.isAlphanumeric(c)) continue;
-        if (len == squeezed.len) return false;
-        squeezed[len] = std.ascii.toLower(c);
-        len += 1;
-    }
-    if (len > name.len) assert.panic("squeezed a {d}-byte secret name from a {d}-byte key; normalization can only remove bytes", .{ len, name.len });
-    for (rules.secret_names) |word| if (std.mem.endsWith(u8, squeezed[0..len], word)) return true;
-    return false;
+    if (std.mem.indexOfAny(u8, name, "\r\n") != null) assert.panic("checking the multiline key '{s}' as a secret; pass one project line's key", .{name});
+    return secrets.secretWordAtEnd(name) != null;
 }
 
 fn mutableArtifact(path: []const u8, line: []const u8, lower: []const u8) ?[]const u8 { // zanity: ignore[complex-function]

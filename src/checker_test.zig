@@ -8,7 +8,7 @@ const Checker = @import("check.zig").Checker;
 test "changing selected rules retains the compiled language query" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
-    const loaded = try language.load(language.forPath("a.py").?);
+    const loaded = try language.compileQueries(language.forPath("a.py").?);
     defer ts.ts_query_delete(loaded.query);
     var initial: rules.Set = .{};
     initial.include("assertion-message");

@@ -8,9 +8,11 @@ const checkPaths = check_paths.checkPaths;
 const storeProblem = check_paths.storeProblem;
 const assert = @import("assert.zig");
 const zclig = @import("zclig");
+const tai = @import("tai");
 const rules = @import("rules.zig");
 const report = @import("report.zig");
 const report_agent = @import("report_agent.zig");
+const report_statistics = @import("report_statistics.zig");
 const infer = @import("infer.zig");
 const embed = @import("embed.zig");
 const Live = @import("live.zig").Live;
@@ -44,7 +46,8 @@ pub fn runCheck(ctx: *zclig.Context, requested: CheckOptions) ![]const Row {
     if (requested.paths.len == 0) assert.panic("check ran with no paths; zclig supplies '.' when none are given", .{});
     const ws = workspaceOf(ctx);
     try baseline.validateOptions(ctx, ws, requested);
-    const agent = try speaksToAgent(ctx, ws, requested.agent or requested.all);
+    try refuseStatisticsWith(ctx, requested);
+    const agent = if (requested.statistics) false else try speaksToAgent(ctx, ws, requested.agent or requested.all);
     const settings = try loadSettings(ctx, ws, std.heap.page_allocator);
     const options = withSettings(requested, &settings);
     if (options.watch) return watchCheck(ctx, ws, options, agent);
@@ -70,6 +73,7 @@ pub fn runCheck(ctx: *zclig.Context, requested: CheckOptions) ![]const Row {
         ctx.format = .plain;
         return &.{};
     }
+    if (options.statistics) return reportStatistics(ctx, ws, counts);
     if (agent) return reportToAgent(ctx, ws, options, counts);
     if (ctx.format != .human) try report.summarise(console(ctx, ctx.runtime.err), counts);
     return ws.rows.items();
@@ -83,6 +87,27 @@ fn speaksToAgent(ctx: *zclig.Context, ws: *const Workspace, asked: bool) !bool {
     if (agent and ws.chose_format) assert.panic("writing for an agent although the command line chose --json or --plain; speaksToAgent() must refuse that", .{});
     if (asked and !agent) assert.panic("--agent was given but agent output is off; speaksToAgent() must honour --agent", .{});
     return agent;
+}
+
+/// Stops a check that asks for --statistics with an option that chooses which findings to show,
+/// since --statistics counts every finding of the run.
+fn refuseStatisticsWith(ctx: *zclig.Context, requested: CheckOptions) !void {
+    if (requested.paths.len == 0) assert.panic("check ran with no paths; zclig supplies '.' when none are given", .{});
+    if (requested.paths[0].len == 0) assert.panic("check's first path is empty; zclig supplies '.' when none are given", .{});
+    if (!requested.statistics) return;
+    if (requested.agent or requested.all or requested.watch or triage.special(requested)) return ctx.fail(.usage, "--statistics cannot be combined with --agent, --all, --watch, --triage, --baseline or a report filter.", "--statistics counts every finding of the run; choose its format with --plain or --json.");
+}
+
+/// Writes how many findings each rule made in place of zclig's rows, in the format the command line
+/// chose; zanity check's exit status is already set by then, so it is the same as for the findings.
+fn reportStatistics(ctx: *zclig.Context, ws: *Workspace, counts: report.Counts) ![]const Row {
+    if (ws.findings.len != counts.errors + counts.warnings) assert.panic("{d} findings for {d} errors and {d} warnings; count the findings being reported", .{ ws.findings.len, counts.errors, counts.warnings });
+    if (ws.rows.len != ws.findings.len) assert.panic("{d} output rows for {d} findings; runCheck() adds one row per finding before reporting them", .{ ws.rows.len, ws.findings.len });
+    const format: report_statistics.StatisticsFormat = if (ctx.format == .json) .json else if (ctx.format == .plain) .plain else .table;
+    const out = ctx.runtime.out;
+    try report_statistics.renderStatistics(out.writer, ws.findings.items(), format);
+    ctx.format = .plain;
+    return &.{};
 }
 
 /// Writes the findings for the agent in place of zclig's rows, which it then has none of to print.
@@ -170,7 +195,7 @@ fn connectInference(ctx: *zclig.Context, ws: *Workspace, selected: *rules.Set, a
     const settings = ws.settings orelse assert.panic("connecting --infer before zanity.toml was read; runCheck() reads it first", .{});
     const server: infer.Server = .{ .environ = environ, .url = settings.url, .model = settings.model, .api_key_env = settings.api_key_env };
     ws.inference = infer.Inference.initInference(std.heap.page_allocator, ws.io, ws.limits, server) catch |e| switch (e) {
-        error.MissingApiKey => return ctx.fail(.usage, try ws.text.format("--infer asks TypeSafe's API, which needs an API key in {s}.", .{server.keyVariable()}), try ws.text.format("Set {s}; or point [infer] url in zanity.toml at another System One server, such as a local Kev; or run without --infer.", .{server.keyVariable()})),
+        error.MissingApiKey => return ctx.fail(.usage, try ws.text.format("--infer asks {s}, which needs an API key in {s}.", .{ tai.Client.default_base_url, server.keyVariable() }), try ws.text.format("Set {s}; or point [infer] url in zanity.toml at another System One server, such as one on your own machine; or run without --infer.", .{server.keyVariable()})),
         error.StoreUnavailable => return ctx.fail(.io, try storeProblem(ws, check_paths.infer_store), "Check that the cache directory is writable, or set ZANITY_STORE to a file zanity can create."),
         else => return e,
     };
