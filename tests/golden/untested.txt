@@ -17,7 +17,6 @@ parameter-header-value
 parameter-expression-language
 missing-integer-radix
 parameter-window-opener
-process-exit
 explicit-finalizer
 
 [zig]
@@ -51,7 +50,6 @@ sensitive-query-string
 cleartext-http
 cleartext-credential-url
 insecure-temp-file
-process-exit
 obsolete-call
 explicit-finalizer
 secret-in-log
@@ -80,7 +78,6 @@ sensitive-query-string
 cleartext-http
 cleartext-credential-url
 insecure-temp-file
-process-exit
 explicit-finalizer
 deep-nesting
 complex-function
@@ -99,7 +96,6 @@ parameter-ldap-filter
 parameter-expression-language
 unsafe-deserialization
 insecure-temp-file
-process-exit
 explicit-finalizer
 shell-command
 complex-function
@@ -161,7 +157,6 @@ cleartext-http
 cleartext-credential-url
 unsafe-deserialization
 insecure-temp-file
-process-exit
 obsolete-call
 explicit-finalizer
 shell-command
@@ -199,7 +194,6 @@ sensitive-query-string
 cleartext-http
 cleartext-credential-url
 insecure-temp-file
-process-exit
 explicit-finalizer
 parameter-log-message
 deep-nesting
@@ -332,5 +326,4 @@ name-drift
 conversion-assertion
 guaranteed-length
 quantum-vulnerable-crypto
-process-exit
 explicit-finalizer
