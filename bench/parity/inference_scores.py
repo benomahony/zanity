@@ -48,9 +48,9 @@ def decoded_records(output: str, producer: str, field_types: dict[str, tuple[typ
 
 
 def inference_observations(store: Path, rules: set[str]) -> list[dict]:
-    """Read the public observations schema of one completed zanity child, read-only. This is
-    the cross-language result adapter, not an application repository; both cursor and connection
-    close before the caller deletes its private temporary store. Database failures become ValueError."""
+    """Each observation one completed zanity child kept: the score a judged rule gave a unit, its
+    threshold and whether it fired, refusing any rule that wasn't selected. The store is opened
+    read-only and closed before the caller deletes it; a database failure becomes ValueError."""
     assert store.is_absolute(), f"{store} is relative; create the inference store in the comparison's temporary directory"
     assert rules, "pass the selected rules so unexpected cache observations can be diagnosed"
     fields = ("path", "rule", "probability", "threshold", "fired")
@@ -169,9 +169,9 @@ def listed_inference_rules() -> tuple[tuple[str, ...], bool]:
     return tuple(names), listed["key"]
 
 
-def validated_reference_records(text: str, source: str, prefixes: tuple[str, ...], container: str | None = None) -> list[dict]:
+def validated_reference_entries(text: str, source: str, prefixes: tuple[str, ...], container: str | None = None) -> list[dict]:
     """Validate catalogue IDs and optional deterministic-rule lists before indexing local JSON.
-    Source labels and namespace policy are supplied by this module; malformed records fail with
+    Source labels and namespace policy are supplied by this module; malformed entries fail with
     ValueError rather than leaking KeyError, TypeError or a partially interpreted catalogue."""
     assert source, "label the reference JSON so malformed records can be diagnosed"
     assert prefixes, "name the supported catalogue ID namespaces before validating reference records"
@@ -226,10 +226,10 @@ def score_inference(rules: dict[str, dict]) -> dict:
     assert not flagless, f"zanity rule metadata for {flagless} needs boolean question flags; regenerate it with zanity_rules"
     listed, key_available = listed_inference_rules()
     catalogue_path = REPO / "catalogue" / "catalogue.json"
-    entries = validated_reference_records(catalogue_path.read_text(), str(catalogue_path), ("CWE-", "EXT-"), "entries")
+    entries = validated_reference_entries(catalogue_path.read_text(), str(catalogue_path), ("CWE-", "EXT-"), "entries")
     families = {entry["id"]: entry for entry in entries}
     question_path = REPO / "catalogue" / "questions.json"
-    question_records = validated_reference_records(question_path.read_text(), str(question_path), ("CWE-", "EXT-"))
+    question_records = validated_reference_entries(question_path.read_text(), str(question_path), ("CWE-", "EXT-"))
     asked = {question["id"] for question in question_records}
     mapping = dict(QUESTIONS)
     named = [rule for rule in listed if not rule.startswith(("cwe_", "ext_"))]

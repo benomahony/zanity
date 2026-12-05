@@ -20,9 +20,9 @@ const Resident = cmd_watch.Resident;
 const Row = @import("baseline.zig").Row;
 const memory = @import("memory.zig");
 
-/// Runs `zanity check` over the workspace and publishes what changed since the last check.
+/// Runs `zanity check` over the project the editor opened and publishes what changed since the last check.
 /// When the check fails, the last one's findings stay.
-pub fn checkWorkspace(self: *LanguageServer, trigger: []const u8) !void {
+pub fn checkProject(self: *LanguageServer, trigger: []const u8) !void {
     if (trigger.len == 0) assert.panic("checking with no trigger; name what started the check", .{});
     const started = if (self.services.telemetry) |t| t.now() else Io.Timestamp.zero;
     self.previous.clear();
@@ -55,7 +55,7 @@ pub fn checkWorkspace(self: *LanguageServer, trigger: []const u8) !void {
 /// editor why, when the check fails.
 pub fn runZanityCheck(self: *LanguageServer, into: *Results) !?[]const Record {
     if (!std.fs.path.isAbsolute(self.root)) assert.panic("checking the relative workspace {s}; initialize() must select an absolute workspace first", .{self.root});
-    if (into.entries.len != 0 or into.files.len != 0) assert.panic("checking {s} into results that hold {d} findings in {d} files; checkWorkspace() clears them first", .{ self.root, into.entries.len, into.files.len });
+    if (into.entries.len != 0 or into.files.len != 0) assert.panic("checking {s} into results that hold {d} findings in {d} files; checkProject() clears them first", .{ self.root, into.entries.len, into.files.len });
     if (!self.services.infer) if (self.services.resident) |resident| return residentCheck(self, into, resident);
     return spawnedCheck(self, into);
 }
@@ -102,7 +102,7 @@ fn spawnedCheck(self: *LanguageServer, into: *Results) !?[]const Record {
 /// Checks the workspace in this process, on the workspace kept between checks, so a save analyses
 /// only the files that changed; null, after telling the editor why, when the check fails.
 fn residentCheck(self: *LanguageServer, into: *Results, resident: *Resident) !?[]const Record {
-    if (into.records.len != 0) assert.panic("checking {s} into results that still hold {d} findings; checkWorkspace() clears them first", .{ self.root, into.records.len });
+    if (into.records.len != 0) assert.panic("checking {s} into results that still hold {d} findings; checkProject() clears them first", .{ self.root, into.records.len });
     if (!self.initialized) assert.panic("checking {s} before the editor initialized the session; accepts() admits only initialize first", .{self.root});
     const ctx = self.services.ctx orelse assert.panic("checking {s} in this process without the command's context; runLsp() passes both", .{self.root});
     var root = Io.Dir.cwd().openDir(self.io, self.root, .{}) catch |e| {
@@ -131,7 +131,7 @@ fn residentCheck(self: *LanguageServer, into: *Results, resident: *Resident) !?[
 
 /// Copies each row into the results' own reserved memory, since the next check reuses the workspace's.
 fn copyRecords(into: *Results, rows: []const Row) error{LimitExceeded}!void {
-    if (into.records.len != 0) assert.panic("copying {d} findings into results that hold {d}; checkWorkspace() clears them first", .{ rows.len, into.records.len });
+    if (into.records.len != 0) assert.panic("copying {d} findings into results that hold {d}; checkProject() clears them first", .{ rows.len, into.records.len });
     var text: memory.Text = .{ .buffer = into.outputBuffer() };
     for (rows) |row| {
         if (row.line == 0 or row.column == 0) assert.panic("{s}: the check reported line {d} column {d}; rows count both from 1", .{ row.path, row.line, row.column });

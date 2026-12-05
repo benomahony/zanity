@@ -30,7 +30,8 @@ pub const Checker = struct {
         return checker;
     }
 
-    /// Changes selection without reallocating the language's immutable compiled query.
+    /// Turns on each requested rule, each a named check, that applies to this language and turns
+    /// off the rest, so only those checks report findings in its files.
     pub fn selectRules(self: *Checker, requested: rules.Set) void {
         if (requested.len == 0) assert.panic("selecting no rules for {s}; settings must retain at least one requested rule", .{self.loaded.adapter.name});
         self.enabled = .{};

@@ -47,10 +47,10 @@ const sqlite_ok: c_int = 0;
 /// Space left for cleanup context after retaining the original SQLite failure prefix.
 const rollback_context_bytes = 128;
 
-/// Appends the rollback status to the calling thread's failure, cutting the original cause short
-/// when needed so the appended context always fits.
+/// When undoing a half-kept answer fails too, adds SQLite's status for that to the calling
+/// thread's failure reason, cutting the original cause short when needed so both fit.
 pub fn appendAnswerRollbackFailure(status: c_int) void {
-    if (status == sqlite_ok) assert.panic("recording answer rollback failure with successful SQLite status {d}; only append cleanup context on failure", .{status});
+    if (status == sqlite_ok) assert.panic("appending an answer rollback failure with successful SQLite status {d}; only append cleanup context on failure", .{status});
     if (failure_len > failure.len) assert.panic("the original SQLite cause has {d} bytes in room for {d}; bound it before adding rollback context", .{ failure_len, failure.len });
     var output: Io.Writer = .fixed(&failure);
     output.end = @min(failure_len, failure.len - rollback_context_bytes);

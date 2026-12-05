@@ -32,8 +32,9 @@ pub const Counts = struct {
 /// Where an index's finding has been moved to its sorted place.
 const moved = std.math.maxInt(u32);
 
-/// Sorts findings by path and position, keeping equal ones in the order they came. A finding is
-/// over a hundred bytes, so it sorts their indices in `order` and then moves each finding once.
+/// Sorts the findings a check reports by path, line and column, leaving findings at the same
+/// place in the order the rules reported them. A finding is over a hundred bytes, so it sorts
+/// their indices in `order` and then moves each finding once.
 pub fn sortFindings(findings: []Finding, order: []u32) void {
     if (findings.len >= moved) assert.panic("{d} findings is more than a report can number; raise the u32 counts in report.zig", .{findings.len});
     if (order.len < findings.len) assert.panic("sorting {d} findings with room to order {d}; reserve memory.Limits.findings indices", .{ findings.len, order.len });

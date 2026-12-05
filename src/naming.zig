@@ -70,15 +70,15 @@ pub fn closeDefinition(self: *File, ctx: Context) !void {
     const prefixes = self.tables.private_prefixes;
     // A module exports names explicitly; elsewhere a name is importable unless marked private.
     const importable = if (prefixes.len > 0 and !self.module) std.mem.indexOfScalar(u8, prefixes, name[0]) == null else public;
-    const kept = try keepLocal(self, ctx, name, importable or member);
-    try self.work.facts.define(name, if (method) "method" else ctx.kind, .{ .at = .{ at.row, at.column }, .public = public, .member = member, .importable = importable, .unmarked = try unmarkedName(self.work.facts.text, self.work.facts.path, self.tables, name), .local = kept.local, .delete = kept.delete });
+    const scoped = try fileLocal(self, ctx, name, importable or member);
+    try self.work.facts.define(name, if (method) "method" else ctx.kind, .{ .at = .{ at.row, at.column }, .public = public, .member = member, .importable = importable, .unmarked = try unmarkedName(self.work.facts.text, self.work.facts.path, self.tables, name), .local = scoped.local, .delete = scoped.delete });
 }
 
 /// Whether only its file can refer to `name`, which another file or construct can `reach` when
 /// it is importable or a member, recorded as such; and the bytes `--fix` deletes to remove it,
 /// or 0 to 0 when it can't.
-fn keepLocal(self: *File, ctx: Context, name: []const u8, reach: bool) error{LimitExceeded}!Local {
-    if (name.len == 0) assert.panic("{s}: keeping a nameless definition {f} local; closeDefinition() returns before an empty name", .{ self.work.facts.path, ctx.node.where() });
+fn fileLocal(self: *File, ctx: Context, name: []const u8, reach: bool) error{LimitExceeded}!Local {
+    if (name.len == 0) assert.panic("{s}: deciding whether a nameless definition {f} is local; closeDefinition() returns before an empty name", .{ self.work.facts.path, ctx.node.where() });
     if (!self.tables.file_private or reach) return .{ .local = false };
     if (self.checker.enabled.enabled("dead-symbol")) try self.s.names.private(facts_module.nameHash(name));
     if (!strings.contains(&removable_kinds, ctx.kind)) return .{ .local = true };

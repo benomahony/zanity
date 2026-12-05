@@ -162,7 +162,8 @@ fn longTestFix(self: *File, ctx: Context) ![]const u8 {
     return self.say("Lines {d}-{d} check the result of one step; keep the checks its name promises and move the rest into tests named for what they check.", .{ first + 1, last + 1 });
 }
 
-/// A test that checks after several separate steps: name where each run of checks starts.
+/// The fix for a test that checks after several separate steps: advice, in words, naming the line
+/// where each run of checks starts, so each can become a test of its own.
 fn runsFix(self: *File, runs: Runs) ![]const u8 {
     if (runs.count < 2) assert.panic("{s}: advising how to split a test with {d} run of checks; runsFix() needs two or more", .{ self.work.facts.path, runs.count });
     const text = self.work.text;

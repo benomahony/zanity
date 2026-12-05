@@ -130,7 +130,7 @@ pub fn checkPaths(ctx: *zclig.Context, ws: *Workspace, options: CheckOptions, se
     if (ws.embedding) |*embedding| try judgeEmbeddings(ctx, ws, embedding, selected);
     try dropDisabled(ws);
     report.sortFindings(ws.findings.items(), ws.finding_order);
-    if (options.fix) try fixFiles(ctx, ws);
+    if (options.fix) try applyEdits(ctx, ws);
     const findings = ws.findings.items();
     ws.rows.clear();
     for (findings) |f| {
@@ -269,7 +269,7 @@ pub fn storeProblem(ws: *Workspace, user: []const u8) ![]const u8 {
 }
 
 /// Applies each file's edits, then drops the findings they fixed and moves the rest to their new lines.
-fn fixFiles(ctx: *zclig.Context, ws: *Workspace) !void {
+fn applyEdits(ctx: *zclig.Context, ws: *Workspace) !void {
     try fix_file.mergeRenames(ws);
     const findings = ws.findings.items();
     var edited: usize = 0;

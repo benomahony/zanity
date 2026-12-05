@@ -331,7 +331,7 @@ fn inTestDirectory(path: []const u8) bool {
 
 /// Whether a `zanity: ignore` comment on the source line `node` starts on silences `rule` there.
 /// The comments were parsed when the file was read; a project file's lines go through
-/// rulesLeftOnByIgnore() instead.
+/// rulesLeftOnBySuppression() instead.
 fn ignoreCommentSilences(self: *File, node: ts.Node, rule: []const u8) bool {
     const found = rules.find(rule) orelse unreachable;
     if (!found.answers(rule)) assert.panic("rules.find('{s}') returned rule {s}, which does not answer to that name; rules.find() must return only a rule whose name or alias matches", .{ rule, found.name });

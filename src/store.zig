@@ -175,8 +175,8 @@ pub const Store = struct {
         };
     }
 
-    /// Idempotently caches a source unit and an answer identified by model, question and unit.
-    /// Repeated delivery inserts no duplicate unit and replaces the same keyed answer row.
+    /// Keeps the model's answer to one question about one unit in the store, with the unit's
+    /// source, so a later run never asks it again. Keeping the same answer twice replaces it.
     pub fn keepAnswer(self: *const Store, a: Answer) !void {
         // This operator-owned local SQLite cache has a finite busy_timeout_ms lock wait.
         // No remote database or service is contacted; the keyed writes below are replay-safe.
@@ -292,7 +292,8 @@ pub const Store = struct {
         if (sqlite.sqlite3_step(self.run) != sqlite.done) return sqlite.captureDatabaseFailure(self.db);
     }
 
-    /// Keeps a flagged finding, replacing an earlier flag of the same finding on the same code.
+    /// Keeps a finding the editor flagged as a false positive in the store, for later runs to
+    /// read back; flagging the same finding on the same code again replaces the earlier flag.
     pub fn keepFalsePositive(self: *const Store, f: FalsePositive) !void {
         if (f.line == 0 or f.column == 0) assert.panic("{s}: flagging '{s}' at line {d} column {d}; both count from 1", .{ f.path, f.rule, f.line, f.column });
         if (f.path.len == 0 or f.rule.len == 0) assert.panic("flagging a finding with no path or rule; pass the finding the editor flagged", .{});

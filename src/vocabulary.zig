@@ -48,7 +48,9 @@ pub const Run = struct {
     pending: ?*rename.RequestedRenames = null,
 };
 
-/// `files` are every source file checked, sorted, for their module and package names.
+/// Checks the project's names against its vocabulary: conflicts within the vocabulary itself,
+/// names that use a banned word or an alias, and tests outside their domain. `files` are every
+/// source file checked, sorted, for their module and package names.
 pub fn checkVocabulary(asked: Run, facts: *Facts, files: []const []const u8) error{LimitExceeded}!void {
     var pending: rename.RequestedRenames = .{};
     var run = asked;

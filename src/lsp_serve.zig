@@ -66,14 +66,14 @@ fn dispatchEditorRequest(self: *LanguageServer, request: EditorRequest) !void {
     if (self.root.len == 0) assert.panic("dispatching request {s} without a workspace; retain the validated root in initialize() before accepting requests", .{method});
     const is = std.mem.eql;
     if (is(u8, method, "initialize")) return self.initialize(id, params);
-    if (is(u8, method, "initialized")) return lsp_check.checkWorkspace(self, "initialized");
+    if (is(u8, method, "initialized")) return lsp_check.checkProject(self, "initialized");
     if (is(u8, method, "shutdown")) {
         self.shut_down = true;
         return self.respond(id, no_value);
     }
     if (is(u8, method, "textDocument/didOpen")) return self.republish(params);
     if (is(u8, method, "textDocument/didChange")) return self.markDirty(params);
-    if (is(u8, method, "textDocument/didSave")) return lsp_check.checkWorkspace(self, "save");
+    if (is(u8, method, "textDocument/didSave")) return lsp_check.checkProject(self, "save");
     if (is(u8, method, "textDocument/codeAction")) return actions.codeActions(self, id, params);
     if (is(u8, method, "workspace/executeCommand")) return actions.execute(self, id, params);
     if (request.id != null) try self.sendError(id, method_not_found, try self.scratch.text.format("zanity does not support the editor's request {s}. Send a request supported by the server's advertised capabilities.", .{method}));

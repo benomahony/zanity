@@ -182,9 +182,8 @@ pub const TomlReader = struct {
         return @intCast(config.scopes_len);
     }
 
-    /// Reads one key of [vocabulary], a domain, a context or a synonyms table: a synonym and its
-    /// aliases, forbidden or directional words, or a scope's include and exports patterns,
-    /// refusing any other key with what each table takes.
+    /// Reads one key of the project's vocabulary in zanity.toml, from [vocabulary], a domain, a
+    /// context or a synonyms table, refusing any key that table doesn't take and saying what it does.
     fn readVocabularySetting(self: *TomlReader, config: *Config, key: []const u8) Error!void {
         if (key.len == 0) assert.panic("a vocabulary setting with no name at byte {d}; readEntry() reads a key first", .{self.cursor.at});
         const at_line = self.cursor.line();
@@ -411,14 +410,14 @@ pub const TomlReader = struct {
         if (self.table == .semantic) return self.readSemanticSetting(config, key);
         if (self.table == .term) return config_terms.readTermSetting(&self.cursor, config, self.term_word, key);
         if (self.table == .vocabulary or self.table == .synonyms or self.table == .scope) return self.readVocabularySetting(config, key);
-        try self.storeSetting(config, try self.settingNamed(key), key);
+        try self.applySetting(config, try self.settingNamed(key), key);
         if (config.exclude_len > max_excludes) assert.panic("{d} exclude patterns in room for {d}; readStrings() must refuse lists longer than max_excludes", .{ config.exclude_len, max_excludes });
     }
 
-    /// Reads and stores a top-level or [rules] setting: exclude, or a rule list.
-    fn storeSetting(self: *TomlReader, config: *Config, which: Setting, key: []const u8) Error!void {
+    /// Reads a top-level or [rules] setting, exclude or a rule list, into `config`.
+    fn applySetting(self: *TomlReader, config: *Config, which: Setting, key: []const u8) Error!void {
         const items = try toml_values.readStrings(&self.cursor, key);
-        if (key.len == 0) assert.panic("storing a setting with no name; readEntry() reads its key first", .{});
+        if (key.len == 0) assert.panic("applying a setting with no name; readEntry() reads its key first", .{});
         switch (which) {
             .exclude => {
                 for (items) |glob| if (glob.len == 0) return self.cursor.fail("an 'exclude' pattern is empty; remove it or name a path.", .{});

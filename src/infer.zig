@@ -331,10 +331,12 @@ pub const Inference = struct {
         }
     }
 
-    /// Adds findings for the confident answers; keep() has already stored the fresh ones.
+    /// Observes the model's answer to each of this job's questions about its unit, and reports a
+    /// finding for each answer at or above its question's threshold unless the unit was labelled
+    /// not a problem.
     fn reportConfidentAnswers(self: *Inference, job: *const Job, findings: *memory.Bounded(Finding)) !void {
         const unit = job.unit;
-        if (job.failed) |err| assert.panic("{s}: recording answers about '{s}' after the request failed with {t}; askOne() must skip record() when the job failed", .{ unit.path, unit.name, err });
+        if (job.failed) |err| assert.panic("{s}: reporting answers about '{s}' after the request failed with {t}; the caller must skip reportConfidentAnswers() when the job failed", .{ unit.path, unit.name, err });
         for (self.slotsOf(job)) |slot| {
             const rule = slot.rule;
             const p = slot.answer orelse continue;

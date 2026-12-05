@@ -13,7 +13,7 @@ const report = @import("report.zig");
 /// An edit that overlaps an earlier one waits for the next run.
 pub fn fixFile(ctx: *zclig.Context, ws: anytype, findings: []Finding) !usize {
     const path = findings[0].path;
-    if (!std.mem.eql(u8, path, findings[findings.len - 1].path)) assert.panic("expected the findings of one file, got {s} and {s}; fixFiles() must pass one file's findings at a time", .{ path, findings[findings.len - 1].path });
+    if (!std.mem.eql(u8, path, findings[findings.len - 1].path)) assert.panic("expected the findings of one file, got {s} and {s}; applyEdits() must pass one file's findings at a time", .{ path, findings[findings.len - 1].path });
     var any = false;
     for (findings) |f| any = any or f.edit != null;
     if (!any) return 0;
@@ -24,7 +24,7 @@ pub fn fixFile(ctx: *zclig.Context, ws: anytype, findings: []Finding) !usize {
     try replaceFile(ctx, ws, .{ .path = path, .read = source, .fixed = spliced.bytes });
     edits.shiftLines(source, findings);
     const applied = spliced.applied;
-    if (applied == 0) assert.panic("expected at least one edit to apply to {s}, got none; fixFiles() must call fixFile() only for a file with an edit", .{path});
+    if (applied == 0) assert.panic("expected at least one edit to apply to {s}, got none; applyEdits() must call fixFile() only for a file with an edit", .{path});
     return applied;
 }
 

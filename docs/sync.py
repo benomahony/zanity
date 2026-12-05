@@ -110,7 +110,7 @@ RULE_FIELD = re.compile(r'\.(\w+) = (?:"((?:[^"\\]|\\.)*)"|\.@?"?(\w+)"?|&\.\{([
 
 
 def zig_rules() -> list[dict[str, str]]:
-    """The rules src/rules.zig writes out, one per line, each as its fields."""
+    """Each rule src/rules.zig declares, with its name, severity, tier and advice as declared there."""
     lines = (REPO / "src" / "rules.zig").read_text().splitlines()
     rules = []
     for line in lines:
