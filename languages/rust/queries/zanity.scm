@@ -49,7 +49,13 @@
 ((boolean_literal) @literal.true
   (#eq? @literal.true "true"))
 
-(identifier) @expression.path
+; Names, field accesses and paths, for rules that look at the values an expression reads, as
+; Go's selector_expression and Java's field_access are: `self.config.nonce`, `Algorithm::RS256`.
+[
+  (identifier)
+  (field_expression)
+  (scoped_identifier)
+] @expression.path
 
 ((macro_invocation
   macro: (identifier) @_assert
