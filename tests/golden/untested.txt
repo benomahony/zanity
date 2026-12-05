@@ -6,7 +6,6 @@
 [python]
 unbounded-loop
 assertion-message
-storage-read-in-test
 restated-type
 constant-assertion
 redundant-null-check
@@ -61,7 +60,6 @@ assertion-message
 assertion-side-effect
 structural-twins
 test-double
-storage-read-in-test
 forbidden-term
 non-canonical-term
 misplaced-test
@@ -109,7 +107,6 @@ context-leak
 extractable-block
 call-verification
 branching-double
-storage-read-in-test
 broad-expected-error
 forbidden-term
 non-canonical-term
@@ -169,7 +166,6 @@ structural-twins
 context-leak
 extractable-block
 test-double
-storage-read-in-test
 forbidden-term
 non-canonical-term
 misplaced-test
@@ -199,7 +195,6 @@ structural-twins
 dead-symbol
 context-leak
 extractable-block
-storage-read-in-test
 forbidden-term
 non-canonical-term
 misplaced-test
@@ -233,7 +228,6 @@ extractable-block
 shared-state-in-test
 database-in-test
 unmanaged-temp-in-test
-storage-read-in-test
 broad-expected-error
 opaque-check
 forbidden-term
@@ -283,7 +277,6 @@ extractable-block
 shared-state-in-test
 database-in-test
 call-verification
-storage-read-in-test
 forbidden-term
 non-canonical-term
 misplaced-test
@@ -307,7 +300,6 @@ forbidden-call
 undocumented-test
 long-function
 context-leak
-storage-read-in-test
 forbidden-term
 non-canonical-term
 misplaced-test
