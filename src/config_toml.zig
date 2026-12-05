@@ -182,7 +182,9 @@ pub const TomlReader = struct {
         if (config.terms_len > max_terms) assert.panic("{d} terms in room for {d}; addTerm() must refuse more", .{ config.terms_len, max_terms });
     }
 
-    /// A setting in [vocabulary], a domain or context, or one of their synonyms tables.
+    /// Reads one key of [vocabulary], a domain, a context or a synonyms table: a synonym and its
+    /// aliases, forbidden or directional words, or a scope's include and exports patterns,
+    /// refusing any other key with what each table takes.
     fn readVocabularySetting(self: *TomlReader, config: *Config, key: []const u8) Error!void {
         if (key.len == 0) assert.panic("a vocabulary setting with no name at byte {d}; readEntry() reads a key first", .{self.cursor.at});
         const at_line = self.cursor.line();
@@ -304,7 +306,8 @@ pub const TomlReader = struct {
         if (text.len > self.cursor.bytes.len) assert.panic("read [infer] {s} as {d} bytes from a {d}-byte file; readString() must return part of the file", .{ key, text.len, self.cursor.bytes.len });
     }
 
-    /// A url holds a server's address: http or https, a host, and optionally a port and path.
+    /// Refuses a url that isn't http or https, doesn't parse, or names no host, so --infer is
+    /// only ever pointed at a server it can address.
     fn checkServerUrl(self: *TomlReader, text: []const u8) Error!void {
         if (!(std.mem.startsWith(u8, text, "http://") or std.mem.startsWith(u8, text, "https://"))) return self.cursor.fail("url is '{s}'; it must start with http:// or https://, such as \"http://127.0.0.1:8009\".", .{text});
         const uri = std.Uri.parse(text) catch return self.cursor.fail("url is '{s}', which isn't a URL; write one such as \"http://127.0.0.1:8009\".", .{text});
@@ -337,7 +340,8 @@ pub const TomlReader = struct {
         if (config.questions_len > max_questions) assert.panic("{d} questions in room for {d}; the check above refuses more", .{ config.questions_len, max_questions });
     }
 
-    /// One setting of the question being read.
+    /// Reads one key of the [questions] table being read into its question: question, finding,
+    /// fix, severity, asks or threshold, refusing any other key.
     fn readQuestionSetting(self: *TomlReader, config: *Config, key: []const u8) Error!void {
         if (config.questions_len == 0) assert.panic("reading '{s}' with no [questions] table open; readQuestionHeader() opens one first", .{key});
         const QuestionSetting = enum { question, finding, fix, severity, asks, threshold };

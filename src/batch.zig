@@ -229,7 +229,7 @@ pub const Batch = struct {
         worker.startFile(file.path, file.language, self.facts.collect_units);
         const diagnostics = &worker.scratch.diagnostics;
         diagnostics.clear();
-        cache_module.replay(.{ .payload = json, .scratch = worker.analysis[middle..], .path = file.path, .language = file.language, .text = &worker.text, .facts = &worker.facts, .diagnostics = diagnostics }) catch |err| switch (err) {
+        cache_module.fillFromCache(.{ .payload = json, .scratch = worker.analysis[middle..], .path = file.path, .language = file.language, .text = &worker.text, .facts = &worker.facts, .diagnostics = diagnostics }) catch |err| switch (err) {
             error.InvalidCache => return false,
             error.OutOfMemory => {
                 memory.exceeded = analysis_room;

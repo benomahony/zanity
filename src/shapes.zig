@@ -20,7 +20,7 @@ pub fn recordShape(self: *File, ctx: Context) !void {
     const is_test = ctx.is_test or self.index.marks(ctx.node, self.v.test_outer);
     if (!ctx.body or (is_test and !self.work.facts.collect_units)) return;
     if (ctx.body_start == std.math.maxInt(u32)) assert.panic("{s}: {f} has a body but no recorded start; assign() must set body_start with the first @inner", .{ self.work.facts.path, ctx.node.where() });
-    if (self.codeLinesIn(ctx.span) < rules.min_twin_lines) return;
+    if (self.countCodeLines(ctx.span) < rules.min_twin_lines) return;
     const shape = bodyShape(self, ctx.span, ctx.body_start);
     if (shape.size < rules.min_twin_nodes) return;
     const facts = self.work.facts;

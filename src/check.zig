@@ -124,7 +124,7 @@ pub const File = struct {
     }
 
     /// Lines of code from the first row of `span` to its last, not counting blank and comment lines.
-    pub fn codeLinesIn(self: *File, span: ts.Node) u32 {
+    pub fn countCodeLines(self: *File, span: ts.Node) u32 {
         const first = ts.ts_node_start_point(span).row;
         const last = ts.ts_node_end_point(span).row;
         if (last < first) assert.panic("{s}: {f} ends on row {d}, before it starts on row {d}; pass a node from the tree parsed from this source", .{ self.work.facts.path, span.where(), last, first });
@@ -277,7 +277,7 @@ pub const File = struct {
         if (ts.ts_node_end_byte(node) > self.source.len) assert.panic("{s}: reporting {s} on {f}, which ends past the {d}-byte file; pass a node from the tree parsed from this file", .{ self.work.facts.path, rule, node.where(), self.source.len });
         if (!self.checker.enabled.enabled(rule)) return false;
         const start = ts.ts_node_start_point(node);
-        if (suppressed(self, node, rule)) return false;
+        if (ignoreCommentSilences(self, node, rule)) return false;
         try self.s.diagnostics.add(.{
             .line = start.row,
             .column = start.column,
@@ -290,7 +290,7 @@ pub const File = struct {
     pub fn codeLines(self: *File) []const bool {
         if (self.s.in_comment.len < self.source.len) assert.panic("{s}: comment scratch has {d} bytes for {d} source bytes; initialize scratch from the file limit", .{ self.work.facts.path, self.s.in_comment.len, self.source.len });
         if (self.s.code_lines.len <= self.source.len) assert.panic("{s}: code-line scratch has {d} flags for {d} bytes; allow one flag per byte plus the final row", .{ self.work.facts.path, self.s.code_lines.len, self.source.len });
-        return source_lines.mark(.{
+        return source_lines.markCodeLines(.{
             .source = self.source,
             .in_comment = self.s.in_comment,
             .code_lines = self.s.code_lines,
@@ -329,8 +329,10 @@ fn inTestDirectory(path: []const u8) bool {
     return false;
 }
 
-/// Whether a `zanity: ignore` comment on the line `node` starts on suppresses `rule` there.
-fn suppressed(self: *File, node: ts.Node, rule: []const u8) bool {
+/// Whether a `zanity: ignore` comment on the source line `node` starts on silences `rule` there.
+/// The comments were parsed when the file was read; a project file's lines go through
+/// rulesLeftOnByIgnore() instead.
+fn ignoreCommentSilences(self: *File, node: ts.Node, rule: []const u8) bool {
     const found = rules.find(rule) orelse unreachable;
     if (!found.answers(rule)) assert.panic("rules.find('{s}') returned rule {s}, which does not answer to that name; rules.find() must return only a rule whose name or alias matches", .{ rule, found.name });
     const line = ts.ts_node_start_point(node).row;

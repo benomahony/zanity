@@ -67,26 +67,9 @@ fn sensitiveQueryKey(literal: []const u8) ?[]const u8 {
     while (parameters.next()) |parameter| {
         const equals = std.mem.indexOfScalar(u8, parameter, '=') orelse continue;
         const key = parameter[0..equals];
-        if (queryKeyNamesSecret(key)) return key;
+        if (key.len > 0 and secretWordAtEnd(key) != null) return key;
     }
     return null;
-}
-
-fn queryKeyNamesSecret(key: []const u8) bool {
-    if (key.len == 0) return false;
-    if (std.mem.indexOfAny(u8, key, "&=") != null) assert.panic("checking unsplit query key '{s}'; sensitiveQueryKey must remove separators first", .{key});
-    var squeezed: [96]u8 = undefined;
-    var len: usize = 0;
-    for (key) |c| {
-        if (!std.ascii.isAlphanumeric(c)) continue;
-        if (len == squeezed.len) return false;
-        squeezed[len] = std.ascii.toLower(c);
-        len += 1;
-    }
-    if (len > key.len) assert.panic("normalized a {d}-byte query key from {d} bytes; normalization can only remove bytes", .{ len, key.len });
-    if (len == 0) return false;
-    for (rules.secret_names) |word| if (std.mem.endsWith(u8, squeezed[0..len], word)) return true;
-    return false;
 }
 
 fn cleartextHttp(literal: []const u8) bool {
@@ -132,26 +115,50 @@ pub fn checkLoggedSecret(self: *File, ctx: Context, callee: ts.Node) !void {
     if (first > self.index.triples.len) assert.panic("{s}: the arguments of {f} start at capture {d} of {d}; take the start from lowerBound over the recorded captures", .{ self.work.facts.path, ctx.node.where(), first, self.index.triples.len });
 }
 
+/// `text` in lower case with everything but letters and digits dropped, so `DB_PASSWORD`,
+/// `apiKey` and `api-key` compare alike; null when it doesn't fit in `out`. Every check that
+/// judges a name by its words squeezes it this one way, so they agree.
+pub fn squeezeName(text: []const u8, out: []u8) ?[]const u8 {
+    if (out.len == 0) assert.panic("squeezing '{s}' into no room; pass a buffer", .{text});
+    var len: usize = 0;
+    for (text) |c| {
+        if (!std.ascii.isAlphanumeric(c)) continue;
+        if (len == out.len) return null;
+        out[len] = std.ascii.toLower(c);
+        len += 1;
+    }
+    if (len > text.len) assert.panic("squeezed '{s}' into {d} bytes, more than it has; squeezing only drops bytes", .{ text, len });
+    return out[0..len];
+}
+
+/// The secret's name a text ends in once squeezed, such as `password` in `DB_PASSWORD`, and
+/// whether that name is all of it.
+pub fn secretWordAtEnd(text: []const u8) ?SecretWord {
+    var buffer: [96]u8 = undefined;
+    const squeezed = squeezeName(text, &buffer) orelse return null;
+    if (squeezed.len > text.len) assert.panic("squeezed '{s}' into {d} bytes, more than it has; squeezeName() only drops bytes", .{ text, squeezed.len });
+    for (rules.secret_names) |word| {
+        if (word.len == 0) assert.panic("rules.secret_names lists an empty word, which every name ends in; remove it", .{});
+        if (std.mem.endsWith(u8, squeezed, word)) return .{ .word = word, .whole = squeezed.len == word.len };
+    }
+    return null;
+}
+
+/// A secret's name found at the end of a text by secretWordAtEnd().
+pub const SecretWord = struct {
+    word: []const u8,
+    /// Whether the text is nothing but that name, as in a bare `token`, which is as often a
+    /// parser's token as a credential.
+    whole: bool,
+};
+
 /// Whether a name ends in a secret's name, such as `db_password`, `apiKey` or `self.token`.
 pub fn namesSecret(name: []const u8) bool {
     if (name.len == 0) assert.panic("asked whether an empty name is a secret's; skip empty names before calling namesSecret()", .{});
     const last = name[if (std.mem.lastIndexOfAny(u8, name, ".:>")) |at| at + 1 else 0..];
-    var squeezed: [64]u8 = undefined;
-    var len: usize = 0;
-    for (last) |c| {
-        if (c == '_' or c == '-') continue;
-        if (len == squeezed.len) return false;
-        squeezed[len] = std.ascii.toLower(c);
-        len += 1;
-    }
-    if (len > squeezed.len) assert.panic("squeezed '{s}' into {d} bytes of {d}; namesSecret() must stop at the buffer's end", .{ name, len, squeezed.len });
-    for (rules.secret_names) |word| {
-        if (!std.mem.endsWith(u8, squeezed[0..len], word)) continue;
-        // A bare `token` is as often a parser's token as a credential; `api_token` is not.
-        if (std.mem.eql(u8, word, "token") and len == word.len) return false;
-        return true;
-    }
-    return false;
+    if (last.len > name.len) assert.panic("the last part of '{s}' is longer than the name; take it from after the last separator", .{name});
+    const found = secretWordAtEnd(last) orelse return false;
+    return !(found.whole and std.mem.eql(u8, found.word, "token"));
 }
 
 /// The node inside `node` that spans all of it, such as the one value in a one-item list.

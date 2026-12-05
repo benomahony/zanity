@@ -155,7 +155,7 @@ fn checkProjectFile(run: ProjectRun, path: []const u8, source: []const u8) !void
         if (onlyContradicted(line)) continue;
         const column: u32 = @intCast(std.mem.indexOfNone(u8, raw, " \t") orelse 0);
         var line_run = run;
-        line_run.enabled = try unsuppressed(run.enabled, line);
+        line_run.enabled = try rulesLeftOnByIgnore(run.enabled, line);
         var lower: [artifacts.line_window_bytes]u8 = undefined;
         const kept = @min(line.len, lower.len);
         const lowered = std.ascii.lowerString(lower[0..kept], line[0..kept]);
@@ -175,8 +175,10 @@ fn checkProjectFile(run: ProjectRun, path: []const u8, source: []const u8) !void
     if (row == 0 and source.len > 0) assert.panic("{s}: read {d} bytes as no lines; splitting on newlines always gives at least one", .{ path, source.len });
 }
 
-/// The rules in `enabled` that a `zanity: ignore` comment on `line` leaves on.
-fn unsuppressed(enabled: rules.Set, line: []const u8) !rules.Set {
+/// The rules in `enabled` that a `zanity: ignore` comment on one line of a project file, such as a
+/// workflow or a settings file, leaves on. Source files are not parsed this way; their comments go
+/// through ignoreCommentSilences().
+fn rulesLeftOnByIgnore(enabled: rules.Set, line: []const u8) !rules.Set {
     if (line.len == 0) assert.panic("reading suppressions from an empty setting; checkProjectFile() skips blank lines", .{});
     var slots: [16][]const u8 = undefined;
     var codes: memory.Bounded([]const u8) = .{ .buffer = &slots, .what = "suppressed rule names on one project file line" };
@@ -197,10 +199,10 @@ test "a zanity: ignore comment on a project file line turns off only the rules i
     var enabled: rules.Set = .{};
     enabled.include("plaintext-config-secret");
     enabled.include("relaxed-check");
-    const kept = try unsuppressed(enabled, "api-token: hunter2 # zanity: ignore[plaintext-config-secret]");
+    const kept = try rulesLeftOnByIgnore(enabled, "api-token: hunter2 # zanity: ignore[plaintext-config-secret]");
     try std.testing.expect(!kept.enabled("plaintext-config-secret"));
     try std.testing.expect(kept.enabled("relaxed-check"));
-    try std.testing.expectEqual(0, (try unsuppressed(enabled, "api-token: hunter2 # zanity: ignore")).len);
+    try std.testing.expectEqual(0, (try rulesLeftOnByIgnore(enabled, "api-token: hunter2 # zanity: ignore")).len);
 }
 
 /// Whether every rule code the setting names, before any comment, is one that bans what zanity

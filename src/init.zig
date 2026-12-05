@@ -7,6 +7,7 @@ const assert = @import("assert.zig");
 const rules = @import("rules.zig");
 const config = @import("config.zig");
 const infer = @import("infer.zig");
+const infer_settings = @import("infer_settings.zig");
 const schema = @import("schema.zig");
 
 /// Directories that usually hold code a project doesn't own or keeps wrong on purpose.
@@ -44,7 +45,7 @@ pub fn renderConfig(w: *std.Io.Writer, project: Project) !void {
         \\
     );
     try renderExcludes(w, project.present);
-    try renderInferNotes(w);
+    try renderInferTemplate(w);
     try w.writeAll(
         \\
         \\[rules]
@@ -125,25 +126,31 @@ fn renderExcludeList(w: *std.Io.Writer, present: []const []const u8) !void {
     if (present[0].len == 0) assert.panic("an empty directory name reached the excludes; init must pass only entries of usual_excludes", .{});
 }
 
-fn renderInferNotes(w: *std.Io.Writer) !void {
+/// One [infer] setting as zanity init writes it: its note and range as a comment, then the
+/// setting, commented out unless its default is one a person usually changes. TOML has no
+/// separators between settings, so which one is last doesn't matter.
+fn writeTemplateSetting(w: *std.Io.Writer, setting: infer_settings.InferSetting, _: bool) anyerror!void {
+    if (setting.example.len == 0) assert.panic("[infer] {s} has no example; zanity init shows one for every setting", .{setting.key});
+    if (std.mem.indexOfScalar(u8, setting.note, '\n') != null) assert.panic("the note for [infer] {s} spans lines, but zanity init writes it as one comment", .{setting.key});
+    try w.print("# {s}{s}{s}\n{s}{s} = {s}\n", .{ setting.note, if (setting.range.len > 0) " " else "", setting.range, if (setting.written) "" else "# ", setting.key, setting.example });
+}
+
+/// The [infer] table zanity init writes, then commented examples of [paths] and [vocabulary], as
+/// TOML a person edits. schema.zig describes the same settings for editors as JSON.
+fn renderInferTemplate(w: *std.Io.Writer) !void {
     if (!(infer.default_threshold > 0 and infer.default_threshold <= 1)) assert.panic("infer.default_threshold is {d}, outside (0, 1]; set it between 0 and 1 in src/infer.zig", .{infer.default_threshold});
     if (infer.default_concurrency > config.max_concurrency) assert.panic("the default concurrency {d} is above the most config allows, {d}; lower infer.default_concurrency or raise config.max_concurrency", .{ infer.default_concurrency, config.max_concurrency });
-    try w.print(
+    try w.writeAll(
         \\
         \\# `zanity check --infer` also asks a decision model what code structure can't settle, such
         \\# as whether an error message misleads. It sends only the source of the functions it asks
         \\# about, and caches every answer. By default it asks TypeSafe's Jev, which needs
         \\# TYPESAFE_API_KEY; any other System One server works, such as Kev on your own machine.
         \\[infer]
-        \\# enabled = true                 # every check asks the model, as if run with --infer
-        \\# url = "http://127.0.0.1:8009"    # default: TYPESAFE_BASE_URL, then TypeSafe's API
-        \\# model = "kev-latest"             # default: TYPESAFE_DEFAULT_MODEL, then jev-latest
-        \\# api_key_env = "KEV_API_KEY"      # default: TYPESAFE_API_KEY; optional except for TypeSafe
-        \\# Requests sent to the model at once, 1 to {d}.
-        \\concurrency = {d}
-        \\# How sure the model must be for a judgement to become a finding, above 0 and at most 1: 0.9
-        \\# reports only what it is at least 90% sure of, and a lower value reports more.
-        \\threshold = {d}
+        \\
+    );
+    try infer_settings.writeInferSettings(w, writeTemplateSetting);
+    try w.writeAll(
         \\
         \\# Rules that don't report in some files, one table per pattern (.gitignore syntax, relative
         \\# to this file). For example, end-to-end tests are meant to start processes and read files:
@@ -166,5 +173,5 @@ fn renderInferNotes(w: *std.Io.Writer) !void {
         \\# [contexts.billing.synonyms]
         \\# invoice = ["bill", "statement"]
         \\
-    , .{ config.max_concurrency, infer.default_concurrency, infer.default_threshold });
+    );
 }

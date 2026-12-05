@@ -32,17 +32,18 @@ const analyzer_revision = revisionOfAnalyzer();
 /// analysis.zig and this file. A test fails when an import reaches a file missing here, since
 /// a change to it would otherwise replay findings cached by the build before.
 pub const analyzer_sources = [_][]const u8{
-    "analysis.zig",            "assert.zig",     "cache.zig",          "capture_ids.zig", "captures.zig",
-    "catalogue_questions.zig", "chains.zig",     "check.zig",          "checker.zig",     "closing.zig",
-    "code_lines.zig",          "constructs.zig", "crypto.zig",         "data_layout.zig", "documentation.zig",
-    "extract.zig",             "facts.zig",      "file_scratch.zig",   "hazards.zig",     "import_notes.zig",
-    "isolation.zig",           "language.zig",   "loops.zig",          "memory.zig",      "messages.zig",
-    "name_counts.zig",         "name_words.zig", "naming.zig",         "notes.zig",       "padding.zig",
-    "parameter_sinks.zig",     "parameters.zig", "parser_hazards.zig", "passthrough.zig", "repeats.zig",
-    "rewrite.zig",             "rule.zig",       "rules.zig",          "scope.zig",       "secrets.zig",
-    "shapes.zig",              "spans.zig",      "sqlite.zig",         "store.zig",       "store_sql.zig",
-    "strings.zig",             "suppress.zig",   "test_quality.zig",   "tracing.zig",     "ts.zig",
-    "types.zig",               "unread.zig",     "walk.zig",           "weak.zig",        "words.zig",
+    "analysis.zig",            "assert.zig",     "cache.zig",          "capture_ids.zig",  "captures.zig",
+    "catalogue_questions.zig", "chains.zig",     "check.zig",          "checker.zig",      "closing.zig",
+    "code_lines.zig",          "constructs.zig", "crypto.zig",         "data_layout.zig",  "documentation.zig",
+    "extract.zig",             "facts.zig",      "file_scratch.zig",   "hazards.zig",      "import_notes.zig",
+    "isolation.zig",           "language.zig",   "loops.zig",          "memory.zig",       "messages.zig",
+    "name_counts.zig",         "name_words.zig", "naming.zig",         "notes.zig",        "padding.zig",
+    "parameter_sinks.zig",     "parameters.zig", "parser_hazards.zig", "passthrough.zig",  "query_compile.zig",
+    "repeats.zig",             "rewrite.zig",    "rule.zig",           "rules.zig",        "scope.zig",
+    "secrets.zig",             "shapes.zig",     "spans.zig",          "sqlite.zig",       "store.zig",
+    "store_sql.zig",           "strings.zig",    "suppress.zig",       "test_quality.zig", "tracing.zig",
+    "ts.zig",                  "types.zig",      "unread.zig",         "walk.zig",         "weak.zig",
+    "words.zig",
 };
 
 fn revisionOfAnalyzer() [revision_bytes]u8 {
@@ -164,7 +165,7 @@ pub const Replay = struct {
 
 /// Fills a worker's facts and diagnostics from a cached file exactly as checking it would, so
 /// Batch.commit adds it to the run as it adds a freshly checked one.
-pub fn replay(run: Replay) (ReplayError || error{ OutOfMemory, LimitExceeded })!void {
+pub fn fillFromCache(run: Replay) (ReplayError || error{ OutOfMemory, LimitExceeded })!void {
     if (run.payload.len == 0 or run.scratch.len == 0) assert.panic("replaying a cache row without its JSON or parsing memory; split memory.Limits.analysis_bytes between both", .{});
     if (run.path.len == 0 or run.language.len == 0) assert.panic("replaying a cache row without a path or language; Batch passes both from the collected file", .{});
     var fixed = std.heap.FixedBufferAllocator.init(run.scratch);
@@ -365,7 +366,7 @@ test "a cached analysis replays local findings and cross-file facts" {
     var target_facts = try Facts.initFacts(arena, .{ .definitions = 8, .functions = 8, .calls = 8, .references = 8, .text_bytes = 4096 }, &target_text);
     var findings = try memory.Bounded(Diagnostic).initBounded(arena, 8, "test findings");
     var scratch: [64 * 1024]u8 = undefined;
-    try replay(.{ .payload = payload, .scratch = &scratch, .path = "src/a.py", .language = loaded.adapter.name, .text = &target_text, .facts = &target_facts, .diagnostics = &findings });
+    try fillFromCache(.{ .payload = payload, .scratch = &scratch, .path = "src/a.py", .language = loaded.adapter.name, .text = &target_text, .facts = &target_facts, .diagnostics = &findings });
     try std.testing.expectEqual(@as(usize, 1), target_facts.definitions.len);
     try std.testing.expectEqual(@as(usize, 1), target_facts.functions.len);
     try std.testing.expectEqual(@as(usize, 1), target_facts.calls.len);

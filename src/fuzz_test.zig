@@ -24,7 +24,7 @@ var checkers: [language.count]?check.Checker = @splat(null);
 
 fn checkerFor(adapter: *const language.Adapter) !*const check.Checker {
     const slot = &checkers[language.indexOf(adapter)];
-    if (slot.* == null) slot.* = try check.Checker.initChecker(std.heap.page_allocator, try language.load(adapter), everyRule());
+    if (slot.* == null) slot.* = try check.Checker.initChecker(std.heap.page_allocator, try language.compileQueries(adapter), everyRule());
     const checker = &slot.*.?;
     const built = checker.loaded.adapter;
     if (built != adapter) assert.panic("the fuzz checker for {s} was built for {s}; checkerFor() keeps one slot per adapter", .{ adapter.name, built.name });

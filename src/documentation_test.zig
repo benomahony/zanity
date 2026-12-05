@@ -26,7 +26,7 @@ test "inference units retain attached documentation across languages" {
         const adapter = language.forPath(case.path).?;
         var enabled: @import("rules.zig").Set = .{};
         enabled.include("long-function");
-        const checker = try check.Checker.initChecker(arena, try language.load(adapter), enabled);
+        const checker = try check.Checker.initChecker(arena, try language.compileQueries(adapter), enabled);
         var text = try memory.Text.initText(arena, limits.text_bytes);
         var facts = try Facts.initFacts(arena, limits, &text);
         facts.path = case.path;

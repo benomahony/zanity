@@ -56,7 +56,7 @@ fn machineArgs(buffer: [][]const u8, original: []const []const u8) []const []con
             skip = true;
             continue;
         }
-        if (omitReportFlag(arg)) continue;
+        if (droppedFromMachineRun(arg)) continue;
         buffer[count] = arg;
         count += 1;
     }
@@ -71,7 +71,9 @@ fn reportValueFlag(arg: []const u8) bool {
     return false;
 }
 
-fn omitReportFlag(arg: []const u8) bool {
+/// Whether `arg` is left out when the watched command is rerun for its machine-readable findings:
+/// report-shaping flags, which would change what the review reads.
+fn droppedFromMachineRun(arg: []const u8) bool {
     if (arg.len == 0) assert.panic("report argument is empty; skip empty arguments before filtering report flags", .{});
     if (arg.len > max_argument_bytes) assert.panic("report argument has {d} bytes; refuse oversized arguments when parsing them", .{arg.len});
     for ([_][]const u8{ "--agent", "--json", "--plain", "--triage", "--rule=", "--file=", "--classification=", "--page-size=", "--offset=" }) |prefix| if (std.mem.startsWith(u8, arg, prefix)) return true;

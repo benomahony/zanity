@@ -446,7 +446,7 @@ fn checkAll(arena: Allocator, corpus: *const Corpus, work: check.Work, oversized
     for (corpus.paths.items(), corpus.sources.items()) |path, source| {
         const adapter = language.forPath(path) orelse unreachable;
         const slot = &checkers[language.indexOf(adapter)];
-        if (slot.* == null) slot.* = try check.Checker.initChecker(arena, try language.load(adapter), selected);
+        if (slot.* == null) slot.* = try check.Checker.initChecker(arena, try language.compileQueries(adapter), selected);
         work.text.used = 0;
         work.facts.reset();
         work.facts.path = path;

@@ -70,14 +70,20 @@ fn checkRuns(self: *File, ctx: Context) Runs {
     return runs;
 }
 
+/// A test long enough to need a docstring that has none. A test that checks nothing, such as one
+/// that only imports others, has no behaviour to describe.
+pub fn checkTestDocumented(self: *File, ctx: Context, at: ts.Node, shown: []const u8) !void {
+    if (shown.len == 0) assert.panic("{s}: looking for the docstring of an unnamed test {f}; pass its name or first line", .{ self.work.facts.path, ctx.node.where() });
+    if (ctx.family != .@"test" and !ctx.is_test) assert.panic("{s}: looking for a test's docstring on {f}, which is neither a test construct nor test-named", .{ self.work.facts.path, ctx.node.where() });
+    const lines = self.countCodeLines(ctx.span);
+    if (lines >= rules.max_undocumented_test_lines and ctx.checks > 0 and !documented(self, ctx)) try reportUndocumented(self, at, shown, lines);
+}
+
 /// A test at or past the length limit for tests, with where to split it or what setup to move out.
 pub fn checkTestLength(self: *File, ctx: Context, at: ts.Node, shown: []const u8) !void {
     if (shown.len == 0) assert.panic("{s}: measuring an unnamed test {f}; pass its name or first line", .{ self.work.facts.path, ctx.node.where() });
     if (ctx.family != .@"test" and !ctx.is_test) assert.panic("{s}: measuring {f} as a test, but it is neither a test construct nor test-named", .{ self.work.facts.path, ctx.node.where() });
-    const lines = self.codeLinesIn(ctx.span);
-    // A test that checks nothing, such as one that only imports others, has no behaviour to describe.
-    const checks = lines >= rules.max_undocumented_test_lines and ctx.checks > 0;
-    if (checks and !documented(self, ctx)) try reportUndocumented(self, at, shown, lines);
+    const lines = self.countCodeLines(ctx.span);
     if (lines < rules.max_test_lines) return;
     if (!try self.report(at, "long-test", try self.say("'{s}' has {d} lines of code; tests must have fewer than {d}.", .{ shown, lines, rules.max_test_lines }))) return;
     const fix = try longTestFix(self, ctx);
@@ -180,6 +186,7 @@ pub fn closeTest(self: *File, ctx: Context) !void {
     const at = name_node orelse ctx.node;
     const shown = if (name_node) |n| n.text(self.source) else header(ctx.node.text(self.source));
     if (name_node orelse ctx.name) |named| try checkTestName(self, named, named.text(self.source));
+    try checkTestDocumented(self, ctx, at, shown);
     try checkTestLength(self, ctx, at, shown);
     try checkEager(self, ctx, at, shown);
     if (name_node) |named| try weak.checkAssertionDensity(self, ctx, self.enclosingFunction().?.*, named);
