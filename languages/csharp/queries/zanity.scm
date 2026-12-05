@@ -1269,6 +1269,19 @@
   (declaration_list
     (property_declaration) @layout.unknown))
 
+; A method ASP.NET calls for a route, as [HttpGet] registers it.
+((method_declaration
+  (attribute_list
+    (attribute
+      name: (identifier) @_route))) @route.handler
+  (#any-of? @_route "HttpGet" "HttpPost" "HttpPut" "HttpPatch" "HttpDelete"))
+
+; A function passed to a call, which runs it: a request handler when the call registers a route.
+(invocation_expression
+  arguments: (argument_list
+    (argument
+      (lambda_expression) @call.handler)))
+
 ; A value a using declaration or statement disposes, which stops an activity it holds.
 (local_declaration_statement
   "using"

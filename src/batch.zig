@@ -273,6 +273,27 @@ pub const Batch = struct {
         try self.commit(worker, path, if (checker.enabled.enabled("oversized-file")) &found else &.{});
     }
 
+    /// Adds one file's handlers, routes and tracing calls to the run's, for untraced-entry-point.
+    fn commitTracing(self: *Batch, worker: *const Worker) error{LimitExceeded}!void {
+        const recorded = worker.facts;
+        if (recorded.path.len == 0) assert.panic("committing tracing facts for no file; startFile() sets the path of the file being checked", .{});
+        if (@intFromPtr(self.facts) == @intFromPtr(&worker.facts)) assert.panic("committing {s}'s tracing facts into the worker's own; commit them to the run's", .{recorded.path});
+        const Retained = struct {
+            worker: *const Worker,
+            text: *memory.Text,
+            path: []const u8,
+            /// Copies the fact's name out of the worker's text, which the next file reuses.
+            pub fn keep(r: @This(), fact: facts_module.Definition, comptime _: []const u8) error{LimitExceeded}!facts_module.Definition {
+                if (!std.mem.eql(u8, fact.path, r.path)) assert.panic("committing a tracing fact of {s} with {s}'s; a worker records facts for one file at a time", .{ fact.path, r.path });
+                var kept = fact;
+                kept.name = try r.worker.retain(r.text, fact.name);
+                if (!std.mem.eql(u8, kept.name, fact.name)) assert.panic("{s}: kept tracing fact '{s}' as '{s}'; retain() copies the text unchanged", .{ r.path, fact.name, kept.name });
+                return kept;
+            }
+        };
+        try self.facts.addTracing(.{ .untraced = recorded.untraced.items(), .routes = recorded.routes.items(), .tracing = recorded.tracing.items() }, Retained{ .worker = worker, .text = self.text, .path = recorded.path });
+    }
+
     /// Adds one file's facts to the run's, each function's facts renumbered after the functions
     /// already added, and each text copied into the run's text; the caller holds `mutex`.
     fn mergeFacts(self: *Batch, worker: *const Worker) !void {
@@ -280,16 +301,7 @@ pub const Batch = struct {
         const facts = self.facts;
         const recorded = worker.facts;
         const first = facts.functions.len;
-        for (recorded.definitions.items()) |d| {
-            var kept = d;
-            kept.name = try worker.retain(self.text, d.name);
-            kept.kind = try worker.retain(self.text, d.kind);
-            kept.scope = try worker.retain(self.text, d.scope);
-            kept.unmarked = try worker.retain(self.text, d.unmarked);
-            kept.doc.words = try worker.retain(self.text, d.doc.words);
-            kept.doc.prefix = try worker.retain(self.text, d.doc.prefix);
-            try facts.definitions.add(kept);
-        }
+        try self.mergeDefinitions(worker);
         for (recorded.functions.items()) |f| {
             var kept = f;
             kept.name = try worker.retain(self.text, f.name);
@@ -318,6 +330,7 @@ pub const Batch = struct {
             kept.shown = try worker.retain(self.text, i.shown);
             try facts.imports.add(kept);
         }
+        try self.commitTracing(worker);
         for (recorded.implemented.items()) |hash| try facts.implemented.add(hash);
         for (recorded.passed.items()) |hash| try facts.passed.add(hash);
         try facts.addReferences(recorded.references.items());
@@ -331,6 +344,25 @@ pub const Batch = struct {
             try facts.units.add(kept);
         }
         if (facts.functions.len != first + recorded.functions.len) assert.panic("committed {d} functions from a file that recorded {d}; mergeFacts() must add each once", .{ facts.functions.len - first, recorded.functions.len });
+    }
+
+    /// Adds one file's definitions to the run's, each text they point to copied into the run's text.
+    fn mergeDefinitions(self: *Batch, worker: *const Worker) error{LimitExceeded}!void {
+        const facts = self.facts;
+        const recorded = worker.facts;
+        if (facts == &worker.facts) assert.panic("merging {s}'s definitions into themselves; a worker records into its own facts, never the run's", .{recorded.path});
+        const defined = facts.definitions.len;
+        for (recorded.definitions.items()) |d| {
+            var kept = d;
+            kept.name = try worker.retain(self.text, d.name);
+            kept.kind = try worker.retain(self.text, d.kind);
+            kept.scope = try worker.retain(self.text, d.scope);
+            kept.unmarked = try worker.retain(self.text, d.unmarked);
+            kept.doc.words = try worker.retain(self.text, d.doc.words);
+            kept.doc.prefix = try worker.retain(self.text, d.doc.prefix);
+            try facts.definitions.add(kept);
+        }
+        if (facts.definitions.len != defined + recorded.definitions.len) assert.panic("{s}: merged {d} definitions of {d} recorded; mergeDefinitions() adds each once", .{ recorded.path, facts.definitions.len - defined, recorded.definitions.len });
     }
 
     /// Adds one file's facts and findings to the run's, giving each diagnostic the file's path to

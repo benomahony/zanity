@@ -22,7 +22,7 @@ const revision_bytes = 8;
 /// Comptime branches allowed for hashing every source file of the analyzer into its revision.
 const analyzer_hash_quota = 10_000_000;
 
-const cache_format = "source-analysis-5";
+const cache_format = "source-analysis-6";
 
 /// The source code that produces local findings and facts. Its compile-time digest makes a rebuilt
 /// zanity miss old rows automatically when checker logic, name tables or parser revisions change.
@@ -93,6 +93,9 @@ pub const Snapshot = struct {
     imports: []const facts_module.Import,
     implemented: []const u64,
     passed: []const u64,
+    untraced: []const Definition,
+    routes: []const Definition,
+    tracing: []const Definition,
 };
 
 /// The context every row a checker caches shares: this analyzer, the language's queries and
@@ -136,6 +139,9 @@ pub fn encode(buffer: []u8, context: AnalysisContext, facts: *const Facts, findi
         .collect_units = facts.collect_units,
         .diagnostics = findings,
         .definitions = facts.definitions.items(),
+        .untraced = facts.untraced.items(),
+        .routes = facts.routes.items(),
+        .tracing = facts.tracing.items(),
         .functions = facts.functions.items(),
         .calls = facts.calls.items(),
         .units = facts.units.items(),
@@ -182,10 +188,12 @@ pub fn fillFromCache(run: Replay) (ReplayError || error{ OutOfMemory, LimitExcee
     try validateHeader(snapshot, run);
     try validateDefinitions(snapshot, run);
     try validateImports(snapshot, run);
+    try validateHandlers(snapshot, run);
     try validateGraph(snapshot);
     try validateUnits(snapshot, run);
     try validateDiagnostics(snapshot);
     try commitFacts(snapshot, run);
+    try replayTracing(snapshot, run);
     try commitDiagnostics(snapshot, run);
 }
 
@@ -205,6 +213,20 @@ fn validateDefinitions(snapshot: Snapshot, run: Replay) ReplayError!void {
         if (definition.delete_end < definition.delete_start) return error.InvalidCache;
         const doc = definition.doc;
         if (doc.end < doc.start or (doc.end > 0 and doc.prefix.len == 0)) return error.InvalidCache;
+    }
+}
+
+fn validateHandlers(snapshot: Snapshot, run: Replay) ReplayError!void {
+    if (run.path.len == 0) assert.panic("validating handlers without their path; facts always belong to a file", .{});
+    if (run.language.len == 0) assert.panic("validating handlers without their language; facts always belong to an adapter", .{});
+    for (snapshot.untraced) |handler| {
+        if (!std.mem.eql(u8, handler.path, run.path) or handler.name.len == 0 or !(std.mem.eql(u8, handler.kind, "handler") or std.mem.eql(u8, handler.kind, "route"))) return error.InvalidCache;
+    }
+    for (snapshot.routes) |route| {
+        if (!std.mem.eql(u8, route.path, run.path) or route.name.len == 0) return error.InvalidCache;
+    }
+    for (snapshot.tracing) |call| {
+        if (!std.mem.eql(u8, call.path, run.path) or !(std.mem.eql(u8, call.kind, "tracer") or std.mem.eql(u8, call.kind, "span") or std.mem.eql(u8, call.kind, "instrumentation"))) return error.InvalidCache;
     }
 }
 
@@ -269,7 +291,7 @@ fn commitFacts(snapshot: Snapshot, run: Replay) error{LimitExceeded}!void {
         .delete_end = definition.delete_end,
         .doc = .{ .words = try run.text.copy(definition.doc.words), .start = definition.doc.start, .end = definition.doc.end, .prefix = try run.text.copy(definition.doc.prefix) },
     });
-    for (snapshot.functions) |function| try facts.functions.add(.{ .path = run.path, .name = try run.text.copy(function.name), .method = function.method, .line = function.line, .column = function.column, .parameters = function.parameters, .types = try run.text.copy(function.types) });
+    for (snapshot.functions) |function| try facts.functions.add(.{ .path = run.path, .name = try run.text.copy(function.name), .method = function.method, .line = function.line, .column = function.column, .parameters = function.parameters, .types = try run.text.copy(function.types), .traced = function.traced });
     for (snapshot.calls) |call| try facts.calls.add(.{ .caller = @intCast(first + call.caller), .callee = try run.text.copy(call.callee), .reach = call.reach, .arguments = call.arguments, .types = try run.text.copy(call.types) });
     for (snapshot.shapes) |shape| {
         var kept = shape;
@@ -297,6 +319,33 @@ fn commitFacts(snapshot: Snapshot, run: Replay) error{LimitExceeded}!void {
     for (snapshot.holds) |holding| try facts.holds.add(holding);
     for (snapshot.units) |unit| try facts.units.add(.{ .kind = unit.kind, .reports_error = unit.reports_error, .path = run.path, .language = run.language, .name = try run.text.copy(unit.name), .line = unit.line, .column = unit.column, .end_line = unit.end_line, .source = try run.text.copy(unit.source), .fix = try run.text.copy(unit.fix) });
     if (facts.functions.len != first + snapshot.functions.len) assert.panic("replayed {d} functions from a cache row holding {d}; commitFacts must add each once", .{ facts.functions.len - first, snapshot.functions.len });
+}
+
+/// Fills the worker with a cached file's handlers, routes and tracing calls, for
+/// untraced-entry-point; Batch.commitTracing then adds them to the run.
+fn replayTracing(snapshot: Snapshot, run: Replay) error{ OutOfMemory, LimitExceeded }!void {
+    if (run.path.len == 0 or run.language.len == 0) assert.panic("committing cached tracing facts without their file; validateHeader must run first", .{});
+    if (snapshot.untraced.len + snapshot.routes.len + snapshot.tracing.len > 0 and !std.mem.eql(u8, snapshot.path, run.path)) assert.panic("replaying {s}'s tracing facts into {s}; validateHeader must reject the row first", .{ snapshot.path, run.path });
+    const Cached = struct {
+        path: []const u8,
+        language: []const u8,
+        text: *memory.Text,
+        /// Points the fact at this run's file, copies its name out of the row's parse, and gives
+        /// it the kind validateHandlers allowed as a string that outlives the row.
+        pub fn keep(c: @This(), fact: Definition, comptime list: []const u8) error{LimitExceeded}!Definition {
+            if (!std.mem.eql(u8, fact.path, c.path)) assert.panic("replaying a tracing fact of {s} into {s}; validateHandlers rejects a row naming another file", .{ fact.path, c.path });
+            const kind = if (comptime std.mem.eql(u8, list, "routes"))
+                "route"
+            else if (comptime std.mem.eql(u8, list, "untraced"))
+                (if (std.mem.eql(u8, fact.kind, "route")) "route" else "handler")
+            else
+                (if (std.mem.eql(u8, fact.kind, "tracer")) "tracer" else if (std.mem.eql(u8, fact.kind, "span")) "span" else "instrumentation");
+            const name = try c.text.copy(fact.name);
+            if (!std.mem.eql(u8, name, fact.name)) assert.panic("{s}: replayed tracing fact '{s}' as '{s}'; Text.copy() copies the bytes unchanged", .{ c.path, fact.name, name });
+            return .{ .path = c.path, .language = c.language, .name = name, .kind = kind, .line = fact.line, .column = fact.column };
+        }
+    };
+    try run.facts.addTracing(.{ .untraced = snapshot.untraced, .routes = snapshot.routes, .tracing = snapshot.tracing }, Cached{ .path = run.path, .language = run.language, .text = run.text });
 }
 
 fn commitDiagnostics(snapshot: Snapshot, run: Replay) (ReplayError || error{LimitExceeded})!void {

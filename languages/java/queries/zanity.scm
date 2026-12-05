@@ -767,19 +767,32 @@
   (type_identifier) @_boxed
   (#any-of? @_boxed "Integer" "Long" "Double" "Float" "Short" "Byte" "Character" "Boolean")) @finding.pointer-collection
 
-; `new PBEKeySpec(password, salt, n, bits)` calls a constructor, so the type is the call's name.
-(object_creation_expression
-  type: [
-    (type_identifier) @call.name
-    (generic_type
-      (type_identifier) @call.name)
-    (scoped_type_identifier
-      (type_identifier) @call.name .)
-  ]) @call.outer
+; A method a web framework calls for a route, as Spring's @GetMapping registers it.
+((method_declaration
+  (modifiers
+    [
+      (marker_annotation
+        name: (identifier) @_route)
+      (annotation
+        name: (identifier) @_route)
+    ])) @route.handler
+  (#any-of? @_route "GetMapping" "PostMapping" "PutMapping" "PatchMapping" "DeleteMapping" "RequestMapping"))
 
-(object_creation_expression
+; A method OpenTelemetry's @WithSpan traces, starting a span for each call.
+((method_declaration
+  (modifiers
+    [
+      (marker_annotation
+        name: (identifier) @_span)
+      (annotation
+        name: (identifier) @_span)
+    ])) @span.start
+  (#eq? @_span "WithSpan"))
+
+; A function passed to a call, which runs it: a request handler when the call registers a route.
+(method_invocation
   arguments: (argument_list
-    (_) @call.argument))
+    (lambda_expression) @call.handler))
 
 ; A call whose result something else ends, such as a span: the caller it is returned to, or the
 ; object it is stored on.
@@ -800,3 +813,17 @@
 (assignment_expression
   left: (field_access)
   right: (identifier) @binding.handed_off)
+
+; `new PBEKeySpec(password, salt, n, bits)` calls a constructor, so the type is the call's name.
+(object_creation_expression
+  type: [
+    (type_identifier) @call.name
+    (generic_type
+      (type_identifier) @call.name)
+    (scoped_type_identifier
+      (type_identifier) @call.name .)
+  ]) @call.outer
+
+(object_creation_expression
+  arguments: (argument_list
+    (_) @call.argument))

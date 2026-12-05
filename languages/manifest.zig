@@ -225,6 +225,26 @@ pub const Tables = struct {
     /// Whether a span start returns the context and the span together, as Go's `tracer.Start` does,
     /// so a call to one of its methods that doesn't is something else, such as `cmd.Start()`.
     span_start_pairs: bool = false,
+    /// Methods that register a request handler for the route their first argument names, passed
+    /// last, as Express's `app.get("/orders", handler)` and Go's `mux.HandleFunc` do.
+    route_methods: []const []const u8 = &.{},
+    /// Whether a route names its path without a leading `/`, as Vapor's `app.get("orders")`
+    /// does, so any quoted first argument is a path; elsewhere a path starts with `/`, which
+    /// tells a route from a key, such as `cache.get("recent", load)` takes.
+    route_paths_unrooted: bool = false,
+    /// Decorator methods that register the function below as a request handler, as FastAPI's
+    /// `@app.get(...)` and Flask's `@app.route(...)` do.
+    route_decorators: []const []const u8 = &.{},
+    /// Methods that get a tracer, such as OpenTelemetry's `trace.get_tracer`, so a file calling
+    /// one traces even before it starts a span.
+    tracer_methods: []const []const u8 = &.{},
+    /// Calls and methods that register instrumentation tracing a framework's handlers without
+    /// spans of their own, such as `otelhttp.NewHandler` and `FastAPIInstrumentor.instrument_app`.
+    instrumentation_calls: []const []const u8 = &.{},
+    instrumentation_methods: []const []const u8 = &.{},
+    /// Text in a build, deploy or CI file that attaches instrumentation with no code of its own,
+    /// such as the OpenTelemetry Java agent or the Operator's inject annotation, as a whole word.
+    instrumentation_markers: []const []const u8 = &.{},
     /// Calls that stop the program for a debugger or dump its state for one.
     debug_calls: []const []const u8 = &.{},
     mutating_calls: []const []const u8 = &.{},
