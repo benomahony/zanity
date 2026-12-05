@@ -5,13 +5,11 @@
 
 [python]
 unbounded-loop
-assertion-message
 restated-type
 constant-assertion
 redundant-null-check
 conversion-assertion
 guaranteed-length
-parameter-format-string
 parameter-expression-language
 missing-integer-radix
 parameter-window-opener
@@ -63,9 +61,6 @@ parameter-header-value
 parameter-expression-language
 missing-integer-radix
 parameter-window-opener
-sensitive-query-string
-cleartext-http
-cleartext-credential-url
 insecure-temp-file
 explicit-finalizer
 deep-nesting
@@ -81,9 +76,7 @@ misplaced-test
 duplicate-name
 parameter-ldap-filter
 parameter-expression-language
-unsafe-deserialization
 explicit-finalizer
-shell-command
 complex-function
 
 [javascript]
@@ -100,12 +93,7 @@ relaxed-check
 quantum-vulnerable-crypto
 parameter-ldap-filter
 parameter-expression-language
-sensitive-query-string
-cleartext-http
-cleartext-credential-url
-unsafe-deserialization
 explicit-finalizer
-shell-command
 complex-function
 
 [rust]
@@ -124,9 +112,6 @@ parameter-header-value
 parameter-expression-language
 missing-integer-radix
 parameter-window-opener
-sensitive-query-string
-cleartext-http
-cleartext-credential-url
 insecure-temp-file
 explicit-finalizer
 parameter-log-message
@@ -147,52 +132,33 @@ duplicate-name
 parameter-raw-html
 missing-integer-radix
 parameter-window-opener
-sensitive-query-string
-cleartext-http
-cleartext-credential-url
 insecure-temp-file
-sql-built-from-strings
-secret-in-log
 deep-nesting
 complex-function
 
 [csharp]
 long-function
-message-chain
-duplicated-expression
 structural-twins
 dead-symbol
 single-impl-abstraction
 extractable-block
-broad-expected-error
-opaque-check
 forbidden-term
 non-canonical-term
 misplaced-test
 name-drift
 duplicate-name
-hardcoded-secret
-nested-regex-quantifier
 parameter-ldap-filter
 parameter-header-value
 parameter-expression-language
 missing-integer-radix
 parameter-window-opener
-sensitive-query-string
-cleartext-http
-cleartext-credential-url
 insecure-temp-file
-obsolete-call
 explicit-finalizer
 deep-nesting
 complex-function
-wide-scope
 
 [swift]
 long-function
-dead-parameter
-message-chain
-duplicated-expression
 structural-twins
 dead-symbol
 single-impl-abstraction
@@ -202,12 +168,8 @@ non-canonical-term
 misplaced-test
 name-drift
 duplicate-name
-sensitive-query-string
-cleartext-http
-cleartext-credential-url
 deep-nesting
 complex-function
-wide-scope
 
 [lua]
 undocumented-test
