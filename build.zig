@@ -29,7 +29,7 @@ pub fn build(b: *std.Build) void {
     const write_schema = b.addUpdateSourceFiles();
     write_schema.addCopyFileToSource(b.addRunArtifact(schema).captureStdOut(.{}), "zanity.schema.json");
     b.step("schema", "Write zanity.schema.json, the schema editors check zanity.toml against").dependOn(&write_schema.step);
-    addUntestedListStep(b);
+    addCoverageStep(b);
 
     const run = b.addRunArtifact(exe);
     run.step.dependOn(b.getInstallStep());
@@ -97,11 +97,11 @@ const release_targets = [_]struct { name: []const u8, query: std.Target.Query }{
 /// zig-out/release as zanity-<os>-<arch>. The names carry no version, so the latest release always
 /// has the same download URLs. ReleaseSafe keeps bounds and overflow checks, so a bug stops with a
 /// message instead of silently checking the wrong thing.
-/// `zig build coverage` regenerates tests/golden/untested.txt. It runs from the repo root because
-/// it reads the manifest and the golden cases from there, and it always reruns because those
-/// inputs are files the build graph does not track.
-fn addUntestedListStep(b: *std.Build) void {
-    if (b.top_level_steps.contains("coverage")) std.debug.panic("the coverage step is added twice; call addUntestedListStep() once from build()", .{});
+/// Adds `zig build coverage`, which regenerates tests/golden/untested.txt. It runs from the repo
+/// root because it reads the manifest and the golden cases from there, and it always reruns
+/// because those inputs are files the build graph does not track.
+fn addCoverageStep(b: *std.Build) void {
+    if (b.top_level_steps.contains("coverage")) std.debug.panic("the coverage step is added twice; call addCoverageStep() once from build()", .{});
     if (manifest.entries.len == 0) std.debug.panic("languages/manifest.zon lists no languages, so the untested list would have no sections; add a grammar first", .{});
     const coverage = b.addExecutable(.{ .name = "coverage", .root_module = module(b, "src/coverage.zig", b.graph.host, .Debug) });
     const run_coverage = b.addRunArtifact(coverage);
