@@ -125,6 +125,15 @@ fn renderExcludeList(w: *std.Io.Writer, present: []const []const u8) !void {
     if (present[0].len == 0) assert.panic("an empty directory name reached the excludes; init must pass only entries of usual_excludes", .{});
 }
 
+/// One [infer] setting as zanity init writes it: its note and range as a comment, then the
+/// setting, commented out unless its default is one a person usually changes. TOML has no
+/// separators between settings, so which one is last doesn't matter.
+fn writeTemplateSetting(w: *std.Io.Writer, setting: infer.InferSetting, _: bool) anyerror!void {
+    if (setting.example.len == 0) assert.panic("[infer] {s} has no example; zanity init shows one for every setting", .{setting.key});
+    if (std.mem.indexOfScalar(u8, setting.note, '\n') != null) assert.panic("the note for [infer] {s} spans lines, but zanity init writes it as one comment", .{setting.key});
+    try w.print("# {s}{s}{s}\n{s}{s} = {s}\n", .{ setting.note, if (setting.range.len > 0) " " else "", setting.range, if (setting.written) "" else "# ", setting.key, setting.example });
+}
+
 /// The [infer] table zanity init writes, then commented examples of [paths] and [vocabulary], as
 /// TOML a person edits. schema.zig describes the same settings for editors as JSON.
 fn renderInferTemplate(w: *std.Io.Writer) !void {
@@ -139,9 +148,7 @@ fn renderInferTemplate(w: *std.Io.Writer) !void {
         \\[infer]
         \\
     );
-    for (infer.infer_settings) |setting| {
-        try w.print("# {s}{s}{s}\n{s}{s} = {s}\n", .{ setting.note, if (setting.range.len > 0) " " else "", setting.range, if (setting.written) "" else "# ", setting.key, setting.example });
-    }
+    try infer.writeInferSettings(w, writeTemplateSetting);
     try w.writeAll(
         \\
         \\# Rules that don't report in some files, one table per pattern (.gitignore syntax, relative

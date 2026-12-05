@@ -129,12 +129,18 @@ fn renderInferSchema(w: *std.Io.Writer) !void {
         \\      "properties": {
         \\
     );
-    for (infer.infer_settings, 0..) |setting, i| {
-        try w.print("        \"{s}\": {{\n          \"description\": \"{s}\",\n", .{ setting.key, setting.note });
-        for (setting.schema, 0..) |facet, j| try w.print("          {s}{s}\n", .{ facet, if (j + 1 < setting.schema.len) "," else "" });
-        try w.print("        }}{s}\n", .{if (i + 1 < infer.infer_settings.len) "," else ""});
-    }
+    try infer.writeInferSettings(w, writeSchemaSetting);
     try w.writeAll("      }\n    },");
+}
+
+/// One [infer] setting as a JSON schema property: its description, then its facets, with a comma
+/// after every property but the last, as JSON requires.
+fn writeSchemaSetting(w: *std.Io.Writer, setting: infer.InferSetting, last: bool) anyerror!void {
+    if (setting.schema.len == 0) assert.panic("[infer] {s} has no schema facets; give it at least its type", .{setting.key});
+    for (setting.schema) |facet| if (std.mem.endsWith(u8, facet, ",")) assert.panic("[infer] {s}'s facet {s} ends in a comma; writeSchemaSetting() adds the commas between facets", .{ setting.key, facet });
+    try w.print("        \"{s}\": {{\n          \"description\": \"{s}\",\n", .{ setting.key, setting.note });
+    for (setting.schema, 0..) |facet, j| try w.print("          {s}{s}\n", .{ facet, if (j + 1 < setting.schema.len) "," else "" });
+    try w.print("        }}{s}\n", .{if (last) "" else ","});
 }
 
 fn renderSemantic(w: *std.Io.Writer) !void {
