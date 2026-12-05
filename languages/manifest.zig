@@ -142,6 +142,10 @@ pub const Tables = struct {
     xml_entity_calls: []const []const u8 = &.{},
     /// AEAD constructors that accept a nonce as a named option.
     aead_nonce_calls: []const []const u8 = &.{},
+    /// Constructors that take the nonce itself as their first argument, such as RustCrypto's
+    /// `Nonce::from_slice`, whose own documentation shows it with a literal, so a fixed value there
+    /// is a fixed nonce.
+    aead_nonce_first_calls: []const []const u8 = &.{},
     /// Password derivation calls whose second or third argument is the salt.
     password_salt_second_calls: []const []const u8 = &.{},
     password_salt_third_calls: []const []const u8 = &.{},

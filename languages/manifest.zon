@@ -316,8 +316,6 @@
             .{ .rule = "sql-built-from-strings", .reason = "Rust builds SQL with format!, a macro whose arguments tree-sitter does not parse, so nothing is captured as built at runtime." },
             .{ .rule = "secret-in-log", .reason = "Rust logs through macros such as info! and println!, whose arguments tree-sitter does not parse." },
             .{ .rule = "empty-synchronized", .reason = "Rust takes locks through library calls, not a synchronized statement, and an empty critical section between lock and unlock isn't recognised yet." },
-            .{ .rule = "weak-random", .reason = "Rust's weak generators, such as rand::thread_rng and fastrand, aren't in its tables yet." },
-            .{ .rule = "constant-aead-nonce", .reason = "Rust's AEAD calls aren't in its tables yet, and the query doesn't read a byte-array literal such as &[0u8; 12] as a fixed nonce." },
             .{ .rule = "constant-cbc-iv", .reason = "Rust's CBC APIs take the IV in a separate object or argument, such as Java's IvParameterSpec, which isn't in its tables yet." },
             .{ .rule = "class-name-comparison", .reason = "Rust can compare type names, but no query pattern for its reflection calls exists yet." },
             .{ .rule = "equals-without-hashcode", .reason = "Rust can implement Hash and PartialEq separately, so they can disagree, but nothing checks the pair yet." },
