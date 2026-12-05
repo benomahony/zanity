@@ -1,0 +1,4 @@
+rules: explicit-finalizer
+exit: 0
+explicit_finalizer.lua:4:3: warning [explicit-finalizer]
+explicit_finalizer.py:2:5: warning [explicit-finalizer]

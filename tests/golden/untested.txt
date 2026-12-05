@@ -17,7 +17,6 @@ parameter-header-value
 parameter-expression-language
 missing-integer-radix
 parameter-window-opener
-explicit-finalizer
 
 [zig]
 forbidden-call
@@ -318,4 +317,3 @@ name-drift
 conversion-assertion
 guaranteed-length
 quantum-vulnerable-crypto
-explicit-finalizer
