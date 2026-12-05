@@ -14,6 +14,7 @@ const Finding = facts_module.Finding;
 const Function = facts_module.Function;
 const TermType = config_module.TermType;
 const Use = facts_module.Use;
+const Holding = facts_module.Holding;
 const max_terms = config_module.max_terms;
 
 /// Words of one name compared with the linked terms; longer names are cut, as the vocabulary
@@ -28,25 +29,28 @@ pub const Linked = struct {
     findings: *memory.Bounded(Finding),
 };
 
-/// Reports each function whose name uses a linked word but which uses none of the word's types.
+/// Reports each function whose name uses a linked word but which uses none of the word's types,
+/// itself or through a type it uses that holds one, as `self: *Batch` holds Batch's `*Facts`.
 /// A function is held to it only where its code names its types: it declares a type for every
 /// parameter, or uses a type the vocabulary links. Code that names none is left to term-meaning.
-pub fn termWithoutType(facts: *const Facts, linked: Linked) error{LimitExceeded}!void {
+pub fn termWithoutType(facts: *Facts, linked: Linked) error{LimitExceeded}!void {
     const types = linked.types;
     if (types.len == 0 or types.len > max_terms) assert.panic("checking {d} linked types; checkVocabulary() runs term-without-type only with 1 to {d}", .{ types.len, max_terms });
     var hashes: [max_terms]u64 = undefined;
     for (types, 0..) |t, i| hashes[i] = facts_module.nameHash(t.type_name);
     const functions = facts.functions.items();
     const uses = facts.uses.items();
+    const holds = facts.holds.items();
+    std.mem.sort(Holding, holds, {}, Holding.before);
     const before = linked.findings.len;
     var at: usize = 0;
     for (functions, 0..) |f, i| {
         const start = at;
         while (at < uses.len and uses[at].function == i) at += 1;
         if (at < uses.len and uses[at].function < i) assert.panic("the use at {d} belongs to function {d}, before {d}; Facts.addUses() keeps uses sorted by function", .{ at, uses[at].function, i });
-        const used = uses[start..at];
-        if (f.types.len == 0 and !usesAny(used, hashes[0..types.len])) continue;
-        try checkFunction(f, used, .{ .types = types, .hashes = hashes[0..types.len] }, linked);
+        const reach: Reach = .{ .used = uses[start..at], .holds = holds };
+        if (f.types.len == 0 and !reach.anyOf(hashes[0..types.len])) continue;
+        try checkFunction(f, reach, .{ .types = types, .hashes = hashes[0..types.len] }, linked);
     }
     if (at != uses.len) assert.panic("{d} uses belong to no recorded function; record a use only inside a recorded function", .{uses.len - at});
     if (linked.findings.len < before) assert.panic("term-without-type dropped findings from {d} to {d}; it may only add", .{ before, linked.findings.len });
@@ -55,24 +59,55 @@ pub fn termWithoutType(facts: *const Facts, linked: Linked) error{LimitExceeded}
 /// The linked types and their name hashes, side by side.
 const Hashed = struct { types: []const TermType, hashes: []const u64 };
 
-fn usesAny(used: []const Use, hashes: []const u64) bool {
-    if (hashes.len == 0 or hashes.len > max_terms) assert.panic("looking for {d} type hashes; a word links 1 to {d} types", .{ hashes.len, max_terms });
-    for (used) |u| {
-        if (u.name == 0) assert.panic("function {d} uses the 0 hash; Facts.use() hashes a name, which is never 0", .{u.function});
-        for (hashes) |h| if (u.name == h) return true;
+/// What one function reaches: the names it uses, and every type's holdings, sorted by holder,
+/// so a type it uses lends it what that type holds.
+const Reach = struct {
+    used: []const Use,
+    holds: []const Holding,
+
+    /// Whether the function uses any of `hashes`, itself or through a type it uses.
+    fn anyOf(self: Reach, hashes: []const u64) bool {
+        if (hashes.len == 0 or hashes.len > max_terms) assert.panic("looking for {d} type hashes; a word links 1 to {d} types", .{ hashes.len, max_terms });
+        for (self.used) |u| {
+            if (u.name == 0) assert.panic("function {d} uses the 0 hash; Facts.use() hashes a name, which is never 0", .{u.function});
+            if (contains(hashes, u.name)) return true;
+            for (heldBy(self.holds, u.name)) |h| if (contains(hashes, h.name)) return true;
+        }
+        return false;
     }
+};
+
+fn contains(hashes: []const u64, name: u64) bool {
+    if (name == 0) assert.panic("looking for the 0 hash among {d} types; nameHash() never returns 0", .{hashes.len});
+    if (hashes.len > max_terms) assert.panic("looking among {d} type hashes, more than the {d} config links", .{ hashes.len, max_terms });
+    for (hashes) |h| if (h == name) return true;
     return false;
 }
 
+/// The holdings of the type whose name hashes to `holder`, from `holds` sorted by holder.
+fn heldBy(holds: []const Holding, holder: u64) []const Holding {
+    if (holder == 0) assert.panic("looking up what the 0 hash holds; nameHash() never returns 0", .{});
+    var low: usize = 0;
+    var high: usize = holds.len;
+    while (low < high) {
+        const mid = low + (high - low) / 2;
+        if (holds[mid].holder < holder) low = mid + 1 else high = mid;
+    }
+    var end = low;
+    while (end < holds.len and holds[end].holder == holder) end += 1;
+    if (end < low) assert.panic("the holdings of {d} end at {d}, before they start at {d}", .{ holder, end, low });
+    return holds[low..end];
+}
+
 /// Reports `f` once for each linked word its name uses whose types it doesn't use.
-fn checkFunction(f: Function, used: []const Use, hashed: Hashed, linked: Linked) error{LimitExceeded}!void {
+fn checkFunction(f: Function, reach: Reach, hashed: Hashed, linked: Linked) error{LimitExceeded}!void {
     if (f.name.len == 0) assert.panic("{s}:{d}: a function with no name; facts record only named functions", .{ f.path, f.line + 1 });
     var start: usize = 0;
     while (start < hashed.types.len) {
         const word = hashed.types[start].word;
         var end = start + 1;
         while (end < hashed.types.len and std.mem.eql(u8, hashed.types[end].word, word)) end += 1;
-        if (nameUses(f.name, word) and !usesAny(used, hashed.hashes[start..end])) try report(f, hashed.types[start..end], linked);
+        if (nameUses(f.name, word) and !reach.anyOf(hashed.hashes[start..end])) try report(f, hashed.types[start..end], linked);
         start = end;
     }
     if (start != hashed.types.len) assert.panic("stopped at linked type {d} of {d}; each word's run of types must end inside the list", .{ start, hashed.types.len });
@@ -99,7 +134,8 @@ fn report(f: Function, types: []const TermType, linked: Linked) error{LimitExcee
     if (linked.findings.items()[linked.findings.len - 1].message.ptr != message.ptr) assert.panic("reported '{s}' but read back another finding; Bounded.add() appends", .{f.name});
 }
 
-/// `types` as "A", "A or B", or "A, B or C".
+/// Writes the names of `types` into `text` as one list for a finding's message, "A", "A or B"
+/// or "A, B or C", and returns it.
 fn listTypes(text: *memory.Text, types: []const TermType) error{LimitExceeded}![]const u8 {
     if (types.len == 0) assert.panic("listing no types; report() passes a word's run of types", .{});
     const start = text.used;
@@ -184,4 +220,21 @@ test "term-without-type leaves a function alone when its code names no types" {
     const types = [_]TermType{.{ .word = "finding", .type_name = "Finding", .line = 1 }};
     try termWithoutType(&facts, .{ .types = &types, .text = &text, .findings = &findings });
     if (findings.len != 0) assert.panic("expected an untyped function left to term-meaning, got \"{s}\"", .{findings.items()[0].message});
+}
+
+test "term-without-type counts a linked type that a type the function uses holds" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var text = try memory.Text.initText(arena, 1 << 14);
+    var findings = try memory.Bounded(Finding).initBounded(arena, 8, "findings");
+    var facts = try testFacts(arena, &text);
+    const merges = try facts.function("mergeFindings", .{ 0, 0 }, false);
+    try facts.arity(merges, 1, "*Batch");
+    var found = [_]Use{.{ .function = merges, .name = facts_module.nameHash("Batch") }};
+    try facts.addUses(&found, 0);
+    try facts.hold("Batch", "Finding");
+    const types = [_]TermType{.{ .word = "finding", .type_name = "Finding", .line = 1 }};
+    try termWithoutType(&facts, .{ .types = &types, .text = &text, .findings = &findings });
+    if (findings.len != 0) assert.panic("expected mergeFindings to reach Finding through Batch, got \"{s}\"", .{findings.items()[0].message});
 }

@@ -318,6 +318,7 @@ pub const Batch = struct {
         for (recorded.passed.items()) |hash| try facts.passed.add(hash);
         try facts.addReferences(recorded.references.items());
         try facts.addUses(recorded.uses.items(), first);
+        for (recorded.holds.items()) |holding| try facts.holds.add(holding);
         for (recorded.units.items()) |u| {
             var kept = u;
             kept.name = try worker.retain(self.text, u.name);

@@ -145,6 +145,16 @@ pub const Use = struct {
     pub const before = orderBy(Use, "function", "name");
 };
 
+/// A name, by hash, that a type's own body uses outside its functions, such as a field's type,
+/// keyed by the type's name hash. A function that uses the type works on what it holds, so
+/// term-without-type counts these one level deep.
+pub const Holding = struct {
+    holder: u64,
+    name: u64,
+
+    pub const before = orderBy(Holding, "holder", "name");
+};
+
 /// The hash of a name in one language, so a Python and a Java `Logger` count apart.
 pub fn typeHash(language: []const u8, name: []const u8) u64 {
     if (language.len == 0) assert.panic("hashing '{s}' with no language; facts record each file's language before its types", .{name});
@@ -162,6 +172,21 @@ pub const Reference = struct {
 
     pub const before = orderBy(Reference, "name", "holder");
 };
+
+/// Sorts `list` by `T.before` and drops repeated entries.
+fn compact(comptime T: type, list: *memory.Bounded(T)) void {
+    const found = list.items();
+    std.mem.sort(T, found, {}, T.before);
+    var kept: usize = 0;
+    for (found) |entry| {
+        if (kept > 0 and std.meta.eql(found[kept - 1], entry)) continue;
+        found[kept] = entry;
+        kept += 1;
+    }
+    if (kept > found.len) assert.panic("kept {d} of {d} {s}; compacting only drops repeats", .{ kept, found.len, @typeName(T) });
+    if (kept == 0 and found.len > 0) assert.panic("compacted {d} {s} to none; the first is always kept", .{ found.len, @typeName(T) });
+    list.len = kept;
+}
 
 /// Orders `T` by its field `major`, then `minor`, for sorting hashed name facts. Every such fact
 /// has a `name`, and the 0 hash is never a name's, so seeing it means a fact was never filled in.
@@ -251,6 +276,8 @@ pub const Facts = struct {
     shapes: memory.Bounded(Shape),
     /// The names each function uses, once each, sorted by function.
     uses: memory.Bounded(Use),
+    /// The names each type's body uses outside its functions, once each per file.
+    holds: memory.Bounded(Holding),
     /// Interfaces, traits, protocols and abstract classes, for single-impl-abstraction.
     abstractions: memory.Bounded(Definition),
     /// Hashes of the names types implement or extend, once per implementing type.
@@ -274,6 +301,7 @@ pub const Facts = struct {
             .references = try .initBounded(gpa, limits.references, "names referred to across all files"),
             .shapes = try .initBounded(gpa, limits.functions, "function shapes across all files"),
             .uses = try .initBounded(gpa, limits.references, "names functions use across all files"),
+            .holds = try .initBounded(gpa, limits.references, "names types hold across all files"),
             .abstractions = try .initBounded(gpa, limits.definitions, "interfaces and abstract types across all files"),
             .implemented = try .initBounded(gpa, limits.definitions, "implemented interfaces across all files"),
             .passed = try .initBounded(gpa, limits.references, "functions passed as values across all files"),
@@ -283,7 +311,7 @@ pub const Facts = struct {
 
     /// Empties one run's facts while retaining their allocations.
     pub fn reset(self: *Facts) void {
-        inline for (.{ "definitions", "functions", "calls", "units", "references", "shapes", "uses", "abstractions", "implemented", "passed", "imports" }) |field| @field(self, field).clear();
+        inline for (.{ "definitions", "functions", "calls", "units", "references", "shapes", "uses", "holds", "abstractions", "implemented", "passed", "imports" }) |field| @field(self, field).clear();
         self.path = "";
         self.language = "";
         self.collect_units = false;
@@ -315,20 +343,20 @@ pub const Facts = struct {
         try self.uses.add(.{ .function = id, .name = nameHash(name) });
     }
 
-    /// Sorts the walked file's uses and drops repeats, so a function using a name a hundred times
-    /// is cached and merged with one use of it.
-    pub fn compactUses(self: *Facts) void {
-        const found = self.uses.items();
-        for (found) |u| if (u.function >= self.functions.len) assert.panic("{s}: a use by function {d} of {d} recorded; use() takes only recorded functions", .{ self.path, u.function, self.functions.len });
-        std.mem.sort(Use, found, {}, Use.before);
-        var kept: usize = 0;
-        for (found) |u| {
-            if (kept > 0 and found[kept - 1].function == u.function and found[kept - 1].name == u.name) continue;
-            found[kept] = u;
-            kept += 1;
-        }
-        if (kept > found.len) assert.panic("kept {d} uses of {d}; compacting only drops repeats", .{ kept, found.len });
-        self.uses.len = kept;
+    /// Notes that the type named `holder` uses `name` in its own body, outside its functions.
+    pub fn hold(self: *Facts, holder: []const u8, name: []const u8) error{LimitExceeded}!void {
+        if (holder.len == 0) assert.panic("{s}: a type with no name holds '{s}'; note only named types", .{ self.path, name });
+        if (name.len == 0) assert.panic("{s}: '{s}' holds an empty name; note only captures with text", .{ self.path, holder });
+        try self.holds.add(.{ .holder = nameHash(holder), .name = nameHash(name) });
+    }
+
+    /// Sorts the walked file's uses and holdings and drops repeats, so a function using a name a
+    /// hundred times is cached and merged with one use of it.
+    pub fn compactNames(self: *Facts) void {
+        for (self.uses.items()) |u| if (u.function >= self.functions.len) assert.panic("{s}: a use by function {d} of {d} recorded; use() takes only recorded functions", .{ self.path, u.function, self.functions.len });
+        for (self.holds.items()) |h| if (h.holder == 0 or h.name == 0) assert.panic("{s}: a holding of {d} by {d}; hold() hashes two names, never 0", .{ self.path, h.name, h.holder });
+        compact(Use, &self.uses);
+        compact(Holding, &self.holds);
     }
 
     /// Adds one file's `found` uses, whose functions start at `first` among all functions, sorted

@@ -111,17 +111,45 @@ fn isName(text: []const u8) bool {
     return true;
 }
 
-/// Notes a name the code refers to: for dead-symbol, and as a use by the innermost named function
-/// around it, for term-without-type.
+/// Notes a name the code refers to: for dead-symbol, and, for term-without-type, as a use by the
+/// innermost named function around it, or else as held by the innermost type around it.
 fn noteName(self: *File, node: ts.Node, text: []const u8, id: captures.Id) !void {
     if (text.len == 0) assert.panic("{s}: noting the empty {f} as a name; note() skips empty captures", .{ self.work.facts.path, node.where() });
     const enabled = self.checker.enabled;
     if (enabled.enabled("dead-symbol")) try noteReference(self, node, text, id);
     if (self.v.reference_name != id or !enabled.enabled("term-without-type")) return;
-    const function = self.enclosingFunction() orelse return;
     const facts = self.work.facts;
-    if (function.family != .function) assert.panic("{s}: enclosingFunction() gave a {t} around {f}; it returns only functions", .{ facts.path, function.family, node.where() });
-    try facts.use(function.fact orelse return, text);
+    if (self.enclosingFunction()) |function| {
+        if (function.family != .function) assert.panic("{s}: enclosingFunction() gave a {t} around {f}; it returns only functions", .{ facts.path, function.family, node.where() });
+        return facts.use(function.fact orelse return, text);
+    }
+    const holder = enclosingType(self) orelse return;
+    try facts.hold(holder.text(self.source), text);
+}
+
+/// The name of the innermost class, or definition of a type, open around the walk, unless a
+/// function is open inside it.
+fn enclosingType(self: *File) ?ts.Node {
+    const items = self.s.contexts.items();
+    if (items.len > self.s.contexts.capacity()) assert.panic("{s}: {d} open constructs in room for {d}; leave() must pop what enter() opened", .{ self.work.facts.path, items.len, self.s.contexts.capacity() });
+    var i = items.len;
+    while (i > 0) {
+        i -= 1;
+        const ctx = items[i];
+        if (ctx.family == .function) return null;
+        const typed = ctx.family == .class or (ctx.family == .definition and isTypeKind(ctx.kind));
+        if (typed) return ctx.name;
+    }
+    if (i != 0) assert.panic("{s}: stopped looking for a type at construct {d}; the loop runs to the outermost", .{ self.work.facts.path, i });
+    return null;
+}
+
+/// Whether a definition of `kind` declares a type: a class, interface or type.
+fn isTypeKind(kind: []const u8) bool {
+    if (kind.len == 0) assert.panic("asking whether a definition with no kind declares a type; openFamilies() sets every definition's kind", .{});
+    if (std.mem.indexOfScalar(u8, kind, '.') != null) assert.panic("the kind '{s}' still holds its capture prefix; definitionCaptureKind() strips @definition.", .{kind});
+    for ([_][]const u8{ "class", "interface", "type" }) |k| if (std.mem.eql(u8, kind, k)) return true;
+    return false;
 }
 
 fn tallyName(self: *File, node: ts.Node, name: []const u8) !void {
