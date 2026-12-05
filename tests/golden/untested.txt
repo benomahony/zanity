@@ -76,7 +76,6 @@ deep-nesting
 complex-function
 
 [typescript]
-forbidden-call
 long-function
 structural-twins
 extractable-block
@@ -92,7 +91,6 @@ shell-command
 complex-function
 
 [javascript]
-forbidden-call
 long-function
 dead-parameter
 message-chain
@@ -184,7 +182,6 @@ deep-nesting
 complex-function
 
 [java]
-forbidden-call
 long-function
 structural-twins
 dead-symbol
@@ -212,7 +209,6 @@ deep-nesting
 complex-function
 
 [csharp]
-forbidden-call
 long-function
 message-chain
 duplicated-expression
@@ -256,7 +252,6 @@ complex-function
 wide-scope
 
 [swift]
-forbidden-call
 long-function
 dead-parameter
 message-chain
@@ -284,7 +279,6 @@ complex-function
 wide-scope
 
 [lua]
-forbidden-call
 undocumented-test
 long-function
 context-leak

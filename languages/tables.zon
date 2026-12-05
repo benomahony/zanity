@@ -338,6 +338,7 @@
     },
     .{
         .ecosystem = "jvm",
+        .forbidden_methods = .{"eval"},
         .storage_read_methods = .{ "executeQuery", "queryForObject", "queryForList", "queryForMap" },
         .password_salt_second_calls = .{"PBEKeySpec"},
         .reserved_words = .{ "null", "true", "false", "new", "instanceof" },
@@ -395,6 +396,7 @@
     },
     .{
         .ecosystem = "dotnet",
+        .forbidden_methods = .{"EvaluateAsync"},
         .storage_read_methods = .{ "ExecuteReader", "ExecuteScalar", "QueryFirst", "QueryFirstOrDefault", "QuerySingle", "QuerySingleOrDefault" },
         .password_salt_second_calls = .{ "Rfc2898DeriveBytes", "Rfc2898DeriveBytes.Pbkdf2" },
         .rsa_padding_methods = .{ "Encrypt", "Decrypt", "TryEncrypt", "TryDecrypt" },
@@ -459,6 +461,7 @@
     },
     .{
         .ecosystem = "swift",
+        .forbidden_methods = .{"evaluateScript"},
         .storage_read_methods = .{ "fetchAll", "fetchOne", "fetchCount" },
         .field_sizes = .{ .{ .type = "Bool", .size = 1, .alignment = 1 }, .{ .type = "Int8", .size = 1, .alignment = 1 }, .{ .type = "UInt8", .size = 1, .alignment = 1 }, .{ .type = "Int16", .size = 2, .alignment = 2 }, .{ .type = "UInt16", .size = 2, .alignment = 2 }, .{ .type = "Int32", .size = 4, .alignment = 4 }, .{ .type = "UInt32", .size = 4, .alignment = 4 }, .{ .type = "Float", .size = 4, .alignment = 4 }, .{ .type = "Int", .size = 8, .alignment = 8 }, .{ .type = "UInt", .size = 8, .alignment = 8 }, .{ .type = "Int64", .size = 8, .alignment = 8 }, .{ .type = "UInt64", .size = 8, .alignment = 8 }, .{ .type = "Double", .size = 8, .alignment = 8 }, .{ .type = "String", .size = 16, .alignment = 8 } },
         .reserved_words = .{ "nil", "true", "false", "try", "await", "as", "is", "inout" },
