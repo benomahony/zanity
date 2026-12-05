@@ -81,21 +81,17 @@ disable = ["filesystem-in-test"]
 [paths."src/crypto.zig"]
 disable = ["quantum-vulnerable-crypto"]
 
-# The project's words for things. Names that use a banned word, or an alias of a word the
-# project settled on, are reported. Domains and contexts carry their own words; a context
-# applies after a domain, and a definition can share its name with one in another context.
-# [vocabulary]
-# forbidden = ["util", "manager"]
-#
-# [vocabulary.synonyms]
-# customer = ["client", "user"]
-#
-# [contexts.billing]
-# include = ["src/billing/**"]
-# forbidden = ["discount"]
-#
-# [contexts.billing.synonyms]
-# invoice = ["bill", "statement"]
+# zanity's own words, one meaning each across the whole repo. Only a word that holds everywhere
+# goes here: `diagnostic` stays out, because the language server speaks the protocol's word.
+[vocabulary]
+# Words that say a name has no more specific one yet.
+forbidden = ["util", "utils", "helper", "helpers", "misc", "stuff", "thing", "things"]
+
+[vocabulary.synonyms]
+# Saving into zanity's own store. Writing a file a person keeps, such as a baseline, is `write`.
+keep = ["save", "persist"]
+# Noting something during a pass for later in the same run.
+record = ["remember"]
 
 [rules]
 # Which rules run. "all" is every rule, including those off by default; leave `select` out to

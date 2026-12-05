@@ -96,7 +96,7 @@ pub fn initSnapshot(region: *std.heap.FixedBufferAllocator, io: std.Io, operator
     return snapshot;
 }
 
-pub fn save(gpa: std.mem.Allocator, io: std.Io, target: struct { path: []const u8, replace: bool }, rows: []const Row) !void {
+pub fn writeBaseline(gpa: std.mem.Allocator, io: std.Io, target: struct { path: []const u8, replace: bool }, rows: []const Row) !void {
     if (target.path.len == 0) return error.EmptyBaselinePath;
     if (rows.len > max_baseline_findings) return error.BaselineTooLarge;
     const data = try std.json.Stringify.valueAlloc(gpa, Snapshot{ .schema_version = 1, .identity_version = 1, .findings = rows }, .{ .whitespace = .indent_2 });
@@ -104,7 +104,7 @@ pub fn save(gpa: std.mem.Allocator, io: std.Io, target: struct { path: []const u
     var atomic = try std.Io.Dir.cwd().createFileAtomic(io, target.path, .{ .replace = target.replace });
     defer atomic.deinit(io);
     try atomic.file.writeStreamingAll(io, data);
-    if (rows.len > data.len) assert.panic("serialized {d} findings into only {d} bytes; check what the JSON writer in save() produced", .{ rows.len, data.len });
+    if (rows.len > data.len) assert.panic("serialized {d} findings into only {d} bytes; check what the JSON writer in writeBaseline() produced", .{ rows.len, data.len });
     if (data.len == 0) assert.panic("serialized baseline cannot be empty; write the snapshot's versions and findings before saving it", .{});
     if (target.replace) try atomic.replace(io) else try atomic.link(io);
 }
@@ -158,7 +158,7 @@ pub fn prepare(ctx: anytype, ws: anytype, options: anytype) !void {
             for (ws.rows.items()) |*row| row.classification = "new";
         }
         if (options.@"capture-baseline" or options.@"update-baseline") {
-            save(gpa, ws.io, .{ .path = path, .replace = options.@"update-baseline" }, ws.rows.items()) catch |e| return ctx.fail(.io, try ws.text.format("Cannot write baseline {s}: {t}.", .{ path, e }), "Capture refuses to overwrite; use --update-baseline deliberately to accept current findings.");
+            writeBaseline(gpa, ws.io, .{ .path = path, .replace = options.@"update-baseline" }, ws.rows.items()) catch |e| return ctx.fail(.io, try ws.text.format("Cannot write baseline {s}: {t}.", .{ path, e }), "Capture refuses to overwrite; use --update-baseline deliberately to accept current findings.");
             const err = ctx.runtime.err;
             try err.writer.print("Baseline recorded: {d} findings; {d} added, {d} retained, {d} resolved.\n", .{ ws.rows.len, ws.review.new, ws.review.existing, ws.review.resolved });
         }

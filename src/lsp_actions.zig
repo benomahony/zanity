@@ -199,7 +199,7 @@ pub fn flag(self: *LanguageServer, target: Target) !void {
         if (r.line == target.line and r.column == target.column and std.mem.eql(u8, r.rule, target.rule) and std.mem.eql(u8, r.message, target.message)) break i;
     } else return;
     const code = std.mem.trim(u8, lineOf(file.source, target.line - 1), " \t\r");
-    const kept = recordFalsePositive(self, target, code);
+    const kept = keepFlaggedFalsePositive(self, target, code);
     const started = if (self.services.telemetry) |t| t.now() else Io.Timestamp.zero;
     try self.trace("false positive", started, &attributesOf(target, code));
     try self.flagged.add(flagKey(target.path, target.rule, target.message));
@@ -210,9 +210,9 @@ pub fn flag(self: *LanguageServer, target: Target) !void {
     if (file.count + 1 != entries.len) assert.panic("{s} has {d} findings after hiding one of {d}; remove exactly the matching finding in hide()", .{ file.path, file.count, entries.len });
 }
 
-/// Records a finding the editor flagged as a false positive in the store, and says where it
+/// Keeps a finding the editor flagged as a false positive in the store, and says where it
 /// went: the store's false_positives table, or this session only when the store can't take it.
-pub fn recordFalsePositive(self: *LanguageServer, target: Target, code: []const u8) []const u8 {
+pub fn keepFlaggedFalsePositive(self: *LanguageServer, target: Target, code: []const u8) []const u8 {
     if (target.path.len == 0) assert.panic("keeping a flag of {s} with no path; pass the finding's file path", .{target.rule});
     const s = self.services.store orelse return "it is hidden for this session only, as zanity's store could not be opened";
     s.keepFalsePositive(.{ .path = target.path, .line = target.line, .column = target.column, .rule = target.rule, .message = target.message, .code = code, .version = self.services.version }) catch |e| {

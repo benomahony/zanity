@@ -249,12 +249,14 @@ fn before(a: Coded, b: Coded) bool {
     return order == .lt or (order == .eq and a.line < b.line);
 }
 
-fn shareHelper(items: []const Coded, a: usize, b: usize) bool {
-    if (a == b or a >= items.len or b >= items.len) assert.panic("asking whether bodies {d} and {d} of {d} share a helper; pass two different bodies", .{ a, b, items.len });
-    for (items, 0..) |helper, h| {
-        if (h == a or h == b or !calls(items[a].source, helper.name) or !calls(items[b].source, helper.name)) continue;
+/// Whether bodies `a` and `b` both call a function no other body calls. Then their shared work is
+/// already written once, in that function, so semantic-coupling has nothing left to merge.
+fn shareSoleCallee(items: []const Coded, a: usize, b: usize) bool {
+    if (a == b or a >= items.len or b >= items.len) assert.panic("asking whether bodies {d} and {d} of {d} share a sole callee; pass two different bodies", .{ a, b, items.len });
+    for (items, 0..) |callee, h| {
+        if (h == a or h == b or !calls(items[a].source, callee.name) or !calls(items[b].source, callee.name)) continue;
         const others = for (items, 0..) |other, o| {
-            if (o != a and o != b and o != h and calls(other.source, helper.name)) break true;
+            if (o != a and o != b and o != h and calls(other.source, callee.name)) break true;
         } else false;
         if (!others) return true;
     }
@@ -293,7 +295,7 @@ pub fn semanticCoupling(scratch: Room, items: []const Coded, threshold: f64, out
         const b = items[j];
         if (best[j] == i and before(b, a)) continue;
         const score = scores[i];
-        if (score >= threshold and shareHelper(items, i, j)) continue;
+        if (score >= threshold and shareSoleCallee(items, i, j)) continue;
         try out.add(.{ .rule = "semantic-coupling", .path = a.path, .line = a.line, .column = a.column, .name = a.name, .score = score, .threshold = threshold, .subject = a.subject, .message = try scratch.text.format("'{s}' does what '{s}' in {s}:{d} does (cosine {d:.2}), though their code differs.", .{ a.name, b.name, b.path, b.line + 1, score }), .fix = try scratch.text.format("Keep one of '{s}' ({s}:{d}) and '{s}' ({s}:{d}), call it where the other is called and delete the other; if they differ on purpose, rename each to say how.", .{ a.name, a.path, a.line + 1, b.name, b.path, b.line + 1 }) });
     }
 }

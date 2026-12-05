@@ -278,9 +278,9 @@ pub const Store = struct {
         };
     }
 
-    /// Records one run's totals: the units it had questions about, how many it asked, how many
+    /// Keeps one run's totals: the units it had questions about, how many it asked, how many
     /// the store answered, and the tokens spent.
-    pub fn recordRunTotals(self: *const Store, r: RunTotals) !void {
+    pub fn keepRunTotals(self: *const Store, r: RunTotals) !void {
         if (r.asked + r.cached != r.units) assert.panic("a run with {d} units, {d} asked and {d} answered from the store; each unit is either asked or fully cached", .{ r.units, r.asked, r.cached });
         if (r.path.len == 0) assert.panic("recording a run with no path; pass the directory zanity ran in", .{});
         defer _ = sqlite.sqlite3_reset(self.run);

@@ -278,7 +278,7 @@ pub fn open(self: *File, family: Family, node: ts.Node) !void {
 
 pub fn trailFor(self: *File, parent: ts.Node.Key) Summary {
     const trail = self.s.trail.items();
-    if (trail.len > self.s.trail.capacity()) assert.panic("{s}: {d} statement summaries in room for {d}; raise memory.Limits.depth, or check that remember() trims the trail", .{ self.work.facts.path, trail.len, self.s.trail.capacity() });
+    if (trail.len > self.s.trail.capacity()) assert.panic("{s}: {d} statement summaries in room for {d}; raise memory.Limits.depth, or check that recordPreviousStatement() trims the trail", .{ self.work.facts.path, trail.len, self.s.trail.capacity() });
     var i = trail.len;
     while (i > 0) {
         i -= 1;

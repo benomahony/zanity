@@ -29,10 +29,12 @@ const Context = check.Context;
 const Assertion = check.Assertion;
 const File = check.File;
 
-pub fn remember(self: *File, ctx: Context) !void {
+/// Records what the statement just closed assigned or asserted, as the previous statement under
+/// its parent, so the next statement there can look back at it. Anything recorded inside it goes.
+pub fn recordPreviousStatement(self: *File, ctx: Context) !void {
     const parent = self.parentOf(ctx.node) orelse return;
-    if (ctx.family != .statement) assert.panic("{s}: remembering a {t} ({f}) as the previous statement; only statements are remembered", .{ self.work.facts.path, ctx.family, ctx.node.where() });
-    if (ctx.trail_mark > self.s.trail.len) assert.panic("{s}: the statement {f} marked {d} summaries, but only {d} remain; remember() must trim the trail back to the statement's mark, never below it", .{ self.work.facts.path, ctx.node.where(), ctx.trail_mark, self.s.trail.len });
+    if (ctx.family != .statement) assert.panic("{s}: recording a {t} ({f}) as the previous statement; only statements are recorded", .{ self.work.facts.path, ctx.family, ctx.node.where() });
+    if (ctx.trail_mark > self.s.trail.len) assert.panic("{s}: the statement {f} marked {d} summaries, but only {d} remain; recordPreviousStatement() must trim the trail back to the statement's mark, never below it", .{ self.work.facts.path, ctx.node.where(), ctx.trail_mark, self.s.trail.len });
     self.s.trail.len = ctx.trail_mark;
     const key = parent.key();
     for (self.s.trail.items()) |*entry| {
@@ -53,7 +55,7 @@ pub fn close(self: *File, ctx: Context) !void {
         .assertion => try closeAssertion(self, ctx),
         .assignment => try closeAssignment(self, ctx),
         .function => try closeFunction(self, ctx),
-        .statement => try remember(self, ctx),
+        .statement => try recordPreviousStatement(self, ctx),
         .@"test" => try test_quality.closeTest(self, ctx),
         .class, .control => {},
         .definition => try naming.closeDefinition(self, ctx),

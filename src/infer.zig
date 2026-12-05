@@ -142,9 +142,9 @@ pub const Inference = struct {
         // A failed request still leaves every other answer worth keeping, so the next run resumes.
         const outcome = self.askAll();
         self.stats.seconds = started.durationTo(Io.Timestamp.now(self.io, .awake)).toSeconds();
-        for (self.jobs.items()) |*job| if (job.failed == null) try self.record(job, findings);
+        for (self.jobs.items()) |*job| if (job.failed == null) try self.reportConfidentAnswers(job, findings);
         try outcome;
-        try self.recordRun();
+        try self.keepRunInStore();
         if (findings.len < before) assert.panic("--infer removed findings: {d} before, {d} after; judge() must only add findings", .{ before, findings.len });
     }
 
@@ -330,7 +330,7 @@ pub const Inference = struct {
     }
 
     /// Adds findings for the confident answers; keep() has already stored the fresh ones.
-    fn record(self: *Inference, job: *const Job, findings: *memory.Bounded(Finding)) !void {
+    fn reportConfidentAnswers(self: *Inference, job: *const Job, findings: *memory.Bounded(Finding)) !void {
         const unit = job.unit;
         if (job.failed) |err| assert.panic("{s}: recording answers about '{s}' after the request failed with {t}; askOne() must skip record() when the job failed", .{ unit.path, unit.name, err });
         for (self.slotsOf(job)) |slot| {
@@ -355,7 +355,7 @@ pub const Inference = struct {
     }
 
     /// Keeps a row for this run in the store, with the directory it ran in and the tokens it used.
-    fn recordRun(self: *Inference) !void {
+    fn keepRunInStore(self: *Inference) !void {
         var input: u64 = 0;
         var output: u64 = 0;
         for (self.jobs.items()) |job| {
@@ -368,7 +368,7 @@ pub const Inference = struct {
         const s = self.stats;
         if (s.asked > s.functions) assert.panic("--infer asked about {d} of {d} functions; askAll() must count only queued functions as asked", .{ s.asked, s.functions });
         if (s.asked == 0 and input + output > 0) assert.panic("{d} tokens used with no function asked about; ask() must record usage only for a request it made", .{input + output});
-        try self.store.recordRunTotals(.{ .path = buffer[0..length], .units = s.functions, .asked = s.asked, .cached = s.functions - s.asked, .input_tokens = input, .output_tokens = output });
+        try self.store.keepRunTotals(.{ .path = buffer[0..length], .units = s.functions, .asked = s.asked, .cached = s.functions - s.asked, .input_tokens = input, .output_tokens = output });
     }
 
     /// The language and source identify a function; the model is kept alongside.
