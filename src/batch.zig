@@ -18,9 +18,9 @@ const Finding = facts_module.Finding;
 const Live = @import("live.zig").Live;
 const cache_module = @import("cache.zig");
 const store = @import("store.zig");
+const store_failure = @import("store_failure.zig");
 const Store = store.Store;
 const adapters = @import("adapters");
-const sqlite = @import("sqlite.zig");
 /// What a file's cached analysis ran out of, when it doesn't fit the room the cache keeps for one.
 const analysis_room = "bytes in one file's cached analysis";
 
@@ -125,7 +125,7 @@ pub const Batch = struct {
     cached: usize = 0,
     failure: ?Failure = null,
     /// SQLite's words for the kept failure, copied from the worker thread that saw them.
-    reason: [sqlite.failure.len]u8 = undefined,
+    reason: [store_failure.max_failure_reason_bytes]u8 = undefined,
     next: std.atomic.Value(usize) = .init(0),
 
     /// Checks every file, then returns the first failure in file order, if any. A failure doesn't
@@ -341,7 +341,7 @@ pub const Batch = struct {
             self.failure = failure;
             // SQLite's message is the worker thread's own, so copy it while still on that thread.
             if (failure.err == error.StoreUnavailable) {
-                const said = sqlite.failure[0..sqlite.failure_len];
+                const said = store_failure.failureReason();
                 @memcpy(self.reason[0..said.len], said);
                 self.failure.?.reason = self.reason[0..said.len];
             }

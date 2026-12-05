@@ -23,8 +23,8 @@ const embed = @import("embed.zig");
 const semantic = @import("semantic.zig");
 const semantic_judge = @import("semantic_judge.zig");
 const store = @import("store.zig");
+const store_failure = @import("store_failure.zig");
 const language = @import("language.zig");
-const sqlite = @import("sqlite.zig");
 const Live = @import("live.zig").Live;
 const config = @import("config.zig");
 const config_file = @import("config_file.zig");
@@ -202,7 +202,7 @@ fn checkFiles(ctx: *zclig.Context, ws: *Workspace, selected: rules.Set) !void {
         ws.cache_hits = run.cached;
         var contexts: [language.count]store.Digest = undefined;
         if (run.cache) |source_cache| source_cache.useContexts(run.contexts(&contexts), ws.limits.cached_contexts) catch {
-            const line = try ws.text.format("zanity: could not trim the analysis cache in {s} to its {d} most recently used contexts: {s}. Check the disk is not full and the store is writable.", .{ source_cache.path, ws.limits.cached_contexts, sqlite.failure[0..sqlite.failure_len] });
+            const line = try ws.text.format("zanity: could not trim the analysis cache in {s} to its {d} most recently used contexts: {s}. Check the disk is not full and the store is writable.", .{ source_cache.path, ws.limits.cached_contexts, store_failure.failureReason() });
             const err = console(ctx, ctx.runtime.err);
             try err.styled(line, .{ .fg = .{ .named = .yellow } });
             try err.writer.writeByte('\n');
@@ -262,8 +262,7 @@ pub const embedding_store = "--semantic could not use its vector store";
 /// store", in SQLite's words when it gave some.
 pub fn storeProblem(ws: *Workspace, user: []const u8) ![]const u8 {
     if (user.len == 0) assert.panic("describing a store failure without saying what could not use it", .{});
-    if (sqlite.failure_len > sqlite.failure.len) assert.panic("the store kept {d} bytes of failure message in room for {d}; the store must cut its message to fit its buffer", .{ sqlite.failure_len, sqlite.failure.len });
-    const reason = sqlite.failure[0..sqlite.failure_len];
+    const reason = store_failure.failureReason();
     const text = try ws.text.format("{s}{s}{s}.", .{ user, if (reason.len > 0) ": " else "", reason });
     if (text.len == 0) assert.panic("describing a store failure produced no text; storeProblem() must write the store's message, so check its format call", .{});
     return text;

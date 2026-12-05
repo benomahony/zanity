@@ -93,6 +93,40 @@ keep = ["save", "persist"]
 # Noting something during a pass for later in the same run.
 record = ["remember"]
 
+# The parts of zanity with a boundary of their own. Each context's exports are the files the rest
+# of zanity may import from it, so context-leak reports anything that reaches past them.
+
+# The answer store. SQLite is its own business: other code reads a failure through
+# store_failure.failureReason(), so the store can change how it keeps things without breaking callers.
+[contexts.store]
+include = ["src/store*.zig", "src/sqlite.zig"]
+exports = ["src/store.zig", "src/store_vectors.zig", "src/store_runs.zig", "src/store_failure.zig"]
+
+# --infer: asking the decision model and describing its settings.
+[contexts.infer]
+include = ["src/infer*.zig"]
+exports = ["src/infer.zig", "src/infer_settings.zig"]
+
+# --semantic: embedding names and bodies and judging them.
+[contexts.semantic]
+include = ["src/semantic*.zig", "src/embed*.zig"]
+exports = ["src/semantic.zig", "src/embed.zig", "src/semantic_judge.zig"]
+
+# The language server, which speaks the protocol's words, such as diagnostic.
+[contexts.lsp]
+include = ["src/lsp*.zig"]
+exports = ["src/lsp.zig", "src/lsp_serve.zig"]
+
+# The release workflow checks.
+[contexts.release]
+include = ["src/release*.zig"]
+exports = ["src/release_calls.zig", "src/release_text.zig"]
+
+# zanity.toml and the settings read from it.
+[contexts.config]
+include = ["src/config*.zig"]
+exports = ["src/config.zig", "src/config_file.zig"]
+
 [rules]
 # Which rules run. "all" is every rule, including those off by default; leave `select` out to
 # run only the defaults. `zanity check --rules a,b` overrides it for one run.
