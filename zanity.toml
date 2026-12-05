@@ -159,7 +159,7 @@ description = "One embedding rule's score for one name or function, with the mes
 description = "The project's own words in zanity.toml: words no name may use, words other words replace, and what each described word means."
 
 [vocabulary.terms.term]
-description = "A word of the vocabulary: banned outright, or an alias that another word replaces."
+description = "A word of the vocabulary with its own table in zanity.toml: what it means, and the aliases that it replaces."
 
 [vocabulary.terms.adapter]
 description = "One language zanity reads: its grammar, the queries that capture what the rules need, and its tables of names, from languages/manifest.zon."
