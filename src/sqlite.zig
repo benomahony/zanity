@@ -44,7 +44,7 @@ pub const transient: isize = -1;
 pub const column_null = 5;
 
 /// Why the calling thread's last store operation failed, as SQLite put it.
-/// A worker using another connection cannot overwrite the caller's diagnostic.
+/// A worker using another connection cannot overwrite the caller's failure reason.
 pub threadlocal var failure: [512]u8 = undefined;
 pub threadlocal var failure_len: usize = 0;
 
@@ -85,13 +85,13 @@ pub fn initializeSqliteHeap(owner: *ProcessHeap, gpa: Allocator, io: Io, heap_by
     }
 }
 
-/// Supplies an actionable local-cache diagnostic to the calling thread's store-error path.
+/// Sets an actionable failure reason for the calling thread's store-error path.
 pub fn describeStoreFailure(comptime template: []const u8, args: anytype) void {
     if (template.len == 0) assert.panic("store failure has no description; pass a message naming the failing configuration and recovery", .{});
     // failure/failure_len are threadlocal, so no other connection can replace this caller's cause.
-    const shown = std.fmt.bufPrint(&failure, template, args) catch assert.panic("store diagnostic '{s}' exceeds the {d}-byte diagnostic buffer; shorten the template", .{ template, failure.len });
+    const shown = std.fmt.bufPrint(&failure, template, args) catch assert.panic("store failure reason '{s}' exceeds the {d}-byte failure buffer; shorten the template", .{ template, failure.len });
     failure_len = shown.len;
-    if (failure_len == 0) assert.panic("the store diagnostic template '{s}' formatted to no diagnostic; retain its description for the caller", .{template});
+    if (failure_len == 0) assert.panic("the store failure template '{s}' formatted to no reason; retain its description for the caller", .{template});
 }
 
 /// The schema version a store was last made at, 0 for one from before versions were kept.
@@ -136,7 +136,7 @@ pub fn bindInt(stmt: *sqlite3_stmt, index: c_int, value: u64) !void {
 }
 
 /// Converts a failed SQLite operation into the store's stable error, retaining its detailed cause.
-/// The diagnostic belongs to this calling thread, not to all connections in the process.
+/// The failure reason belongs to this calling thread, not to all connections in the process.
 pub fn captureDatabaseFailure(db: *sqlite3) error{StoreUnavailable} {
     // failure and failure_len are threadlocal, so a different worker cannot replace this cause.
     // Callers still own the connection here, so its message is copied before any next operation.

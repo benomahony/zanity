@@ -6,6 +6,9 @@ const ts = @import("ts.zig");
 const captures = @import("captures.zig");
 const facts_module = @import("facts.zig");
 
+/// A finding located within one document: position, rule and message, before it is tied to a
+/// file. It means what the language server protocol means by a diagnostic, which also leaves the
+/// file to the message that carries it; Batch.commit() adds the path to make it a Finding.
 pub const Diagnostic = struct {
     line: u32,
     column: u32,

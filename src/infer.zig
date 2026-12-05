@@ -45,7 +45,9 @@ const Job = struct {
     too_large: bool = false,
     input_tokens: u64 = 0,
     output_tokens: u64 = 0,
-    diagnostics: tai.Client.Diagnostics = .{},
+    /// What the HTTP client recorded when a request failed. tai calls these its diagnostics; in
+    /// zanity a diagnostic is a finding within one document, so the field says what it holds.
+    client_errors: tai.Client.Diagnostics = .{},
 };
 
 /// Reports how many functions the model has answered for, while the answers arrive.
@@ -211,7 +213,7 @@ pub const Inference = struct {
         for (self.jobs.items()) |*job| group.async(self.io, askOne, .{ self, job, &semaphore });
         try group.await(self.io);
         for (self.jobs.items()) |*job| {
-            defer job.diagnostics.deinit();
+            defer job.client_errors.deinit();
             const err = job.failed orelse continue;
             if (err == error.StoreUnavailable) {
                 store_failure.restoreFailureReason(self.keep_failure[0..self.keep_failure_len]);
@@ -282,7 +284,7 @@ pub const Inference = struct {
         semaphore.waitUncancelable(self.io);
         defer semaphore.post(self.io);
         if (self.stopped.load(.monotonic)) return error.Stopped;
-        var response = try self.client.systemOne(.{ .state = .{ .raw = job.state }, .questions = questions[0..count] }, .{ .diagnostics = &job.diagnostics });
+        var response = try self.client.systemOne(.{ .state = .{ .raw = job.state }, .questions = questions[0..count] }, .{ .diagnostics = &job.client_errors });
         defer response.deinit();
         self.acked.store(true, .monotonic);
         const usage = response.value.usage;
@@ -425,7 +427,7 @@ pub const Inference = struct {
 
     fn describe(self: *Inference, job: *const Job, err: anyerror) ![]const u8 {
         if (job.failed == null) assert.panic("{s}: describing a failure ({t}) for '{s}', whose request succeeded; call describe() only for a job whose failed is set", .{ job.unit.path, err, job.unit.name });
-        const d = job.diagnostics;
+        const d = job.client_errors;
         const status: u32 = if (d.status) |s| @backingInt(s) else 0;
         const detail = std.mem.trim(u8, d.body[0..@min(d.body.len, 300)], " \t\r\n");
         const text = try self.json.format("{s} at {s} could not judge '{s}' in {s}: {t} (HTTP {d}, {d} attempts){s}{s}", .{ self.client.model, self.client.base_url, job.unit.name, job.unit.path, err, status, d.attempts, if (detail.len > 0) ": " else "", detail });
@@ -437,7 +439,7 @@ pub const Inference = struct {
 /// Whether the server refused a request for its size: HTTP 413, or Jev's max_tokens_exceeded.
 fn tooLarge(job: *const Job, err: anyerror) bool {
     if (job.failed == null) assert.panic("{s}: asking whether '{s}' was too large to send, though its request succeeded; call tooLarge() only after a failed request", .{ job.unit.path, job.unit.name });
-    const d = job.diagnostics;
+    const d = job.client_errors;
     if (d.status == .payload_too_large) return true;
     const refused = err == error.BadRequest and std.mem.indexOf(u8, d.body, "max_tokens_exceeded") != null;
     if (refused and d.status != .bad_request) assert.panic("{s}: '{s}' was refused as too large with HTTP {d}, not 400; tai reports BadRequest only for 400", .{ job.unit.path, job.unit.name, if (d.status) |s| @backingInt(s) else 0 });

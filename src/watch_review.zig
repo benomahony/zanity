@@ -31,7 +31,7 @@ pub fn isolatedCheck(ctx: anytype, ws: anytype, rerun: anytype, options: anytype
     const err = ctx.runtime.err;
     try err.writer.writeAll(run.stderr);
     if (run.term != .exited) return ctx.fail(.io, "The isolated watched check was interrupted.", "Run the check again.");
-    if (run.term.exited > 1) return ctx.fail(.io, "The isolated watched check failed; see its diagnostic above.", "Correct the baseline or check options and restart watch.");
+    if (run.term.exited > 1) return ctx.fail(.io, "The isolated watched check failed; see its error above.", "Correct the baseline or check options and restart watch.");
     const result = try std.json.parseFromSliceLeaky(Envelope, arena.allocator(), run.stdout, .{ .ignore_unknown_fields = true });
     for (result.findings) |row| try ws.rows.add(row);
     ws.review = .{ .new = result.summary.new, .existing = result.summary.existing, .resolved = result.summary.resolved, .matching = result.pagination.matching_total, .next = result.pagination.next_offset };
