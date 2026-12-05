@@ -266,7 +266,6 @@ parameter-raw-html
 missing-integer-radix
 parameter-window-opener
 parameter-allocation-size
-xml-entity-expansion
 sensitive-query-string
 cleartext-http
 cleartext-credential-url

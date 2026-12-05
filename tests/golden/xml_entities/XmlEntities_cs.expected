@@ -1,0 +1,3 @@
+rules: xml-entity-expansion
+exit: 1
+XmlEntities_cs.cs:6:59: error [xml-entity-expansion]
