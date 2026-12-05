@@ -209,7 +209,6 @@ misplaced-test
 name-drift
 duplicate-name
 suspicious-comment
-constant-password-salt
 parameter-file-path
 parameter-template-source
 parameter-raw-html
@@ -248,7 +247,6 @@ duplicate-name
 suspicious-comment
 hardcoded-secret
 nested-regex-quantifier
-constant-password-salt
 parameter-format-string
 parameter-network-target
 parameter-redirect-target

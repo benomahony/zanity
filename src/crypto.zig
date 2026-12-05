@@ -305,8 +305,41 @@ fn fixedByteValue(self: *File, node: ts.Node) bool {
     if (ts.ts_node_end_byte(node) > self.source.len) assert.panic("{s}: fixed-byte candidate {f} ends past the {d}-byte source", .{ self.work.facts.path, node.where(), self.source.len });
     if (self.index.marks(node, self.v.literal_string) and !self.index.marks(node, self.v.string_format)) return true;
     const value = std.mem.trim(u8, node.text(self.source), " \t\r\n");
-    if (quotedByteConversion(value)) return true;
+    if (quotedByteConversion(value) or literalDerived(self, node)) return true;
     return fixedNumericByteArray(value);
+}
+
+/// Whether `node` is a call that computes its value from one string literal and nothing else: a
+/// call taking only the literal, as `Encoding.UTF8.GetBytes("salt")` is, or a method of the
+/// literal taking nothing, as `"salt".getBytes()` is, where only the member separator lies
+/// between the literal and the method's name. The call closed before the one `node` is
+/// passed to, so closeCall() has recorded it.
+fn literalDerived(self: *File, node: ts.Node) bool {
+    const key = node.key();
+    const calls = self.s.calls.items();
+    var i = calls.len;
+    const call = while (i > 0) {
+        i -= 1;
+        if (std.meta.eql(calls[i].key, key)) break calls[i];
+    } else return false;
+    if (call.key.start != ts.ts_node_start_byte(node)) assert.panic("{s}: matched the call {f} to one recorded at byte {d}; keys hold the node's start", .{ self.work.facts.path, node.where(), call.key.start });
+    if (call.count == 1) return plainLiteral(self, call.arguments[0] orelse return false);
+    if (call.count != 0 or !call.receiver) return false;
+    const name = call.name orelse return false;
+    const literal = self.index.within(node, self.v.literal_string) orelse return false;
+    if (ts.ts_node_start_byte(literal) < ts.ts_node_start_byte(node)) assert.panic("{s}: within() found {f} before the call {f} it searched", .{ self.work.facts.path, literal.where(), node.where() });
+    const end = ts.ts_node_end_byte(literal);
+    if (ts.ts_node_start_byte(literal) != ts.ts_node_start_byte(node) or end > ts.ts_node_start_byte(name)) return false;
+    const between = std.mem.trim(u8, self.source[end..ts.ts_node_start_byte(name)], " \t\r\n");
+    const separator = std.mem.eql(u8, between, ".") or std.mem.eql(u8, between, "?.") or std.mem.eql(u8, between, ":");
+    return separator and plainLiteral(self, literal);
+}
+
+/// Whether the query marks `node` as a string literal with nothing formatted into it.
+fn plainLiteral(self: *File, node: ts.Node) bool {
+    if (ts.ts_node_start_byte(node) > ts.ts_node_end_byte(node)) assert.panic("{s}: literal candidate {f} runs backwards; pass a node from the live tree", .{ self.work.facts.path, node.where() });
+    if (ts.ts_node_end_byte(node) > self.source.len) assert.panic("{s}: {f} ends past the {d}-byte source; pass a node from this file's tree", .{ self.work.facts.path, node.where(), self.source.len });
+    return self.index.marks(node, self.v.literal_string) and !self.index.marks(node, self.v.string_format);
 }
 
 fn quotedByteConversion(value: []const u8) bool {

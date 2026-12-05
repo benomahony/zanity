@@ -331,6 +331,7 @@
     },
     .{
         .ecosystem = "jvm",
+        .password_salt_second_calls = .{"PBEKeySpec"},
         .reserved_words = .{ "null", "true", "false", "new", "instanceof" },
         .pure_calls = .{ "toLowerCase", "toUpperCase", "trim", "strip", "length", "startsWith", "endsWith", "Pattern.compile", "String.valueOf", "Integer.parseInt", "Long.parseLong", "Math.max", "Math.min", "Math.abs", "Math.sqrt", "Math.floor", "Math.ceil" },
         .growth_calls = .{ "add", "put" },
@@ -386,6 +387,7 @@
     },
     .{
         .ecosystem = "dotnet",
+        .password_salt_second_calls = .{ "Rfc2898DeriveBytes", "Rfc2898DeriveBytes.Pbkdf2" },
         .rsa_padding_methods = .{ "Encrypt", "Decrypt", "TryEncrypt", "TryDecrypt" },
         .xml_entity_calls = .{"XmlReader.Create"},
         .field_sizes = .{ .{ .type = "bool", .size = 1, .alignment = 1 }, .{ .type = "byte", .size = 1, .alignment = 1 }, .{ .type = "sbyte", .size = 1, .alignment = 1 }, .{ .type = "short", .size = 2, .alignment = 2 }, .{ .type = "ushort", .size = 2, .alignment = 2 }, .{ .type = "char", .size = 2, .alignment = 2 }, .{ .type = "int", .size = 4, .alignment = 4 }, .{ .type = "uint", .size = 4, .alignment = 4 }, .{ .type = "float", .size = 4, .alignment = 4 }, .{ .type = "long", .size = 8, .alignment = 8 }, .{ .type = "ulong", .size = 8, .alignment = 8 }, .{ .type = "double", .size = 8, .alignment = 8 }, .{ .type = "nint", .size = 8, .alignment = 8 }, .{ .type = "nuint", .size = 8, .alignment = 8 }, .{ .type = "decimal", .size = 16, .alignment = 8 }, .{ .type = "string", .size = 8, .alignment = 8 }, .{ .type = "object", .size = 8, .alignment = 8 } },
