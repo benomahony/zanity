@@ -91,7 +91,6 @@ forbidden-term
 non-canonical-term
 misplaced-test
 duplicate-name
-rsa-without-oaep
 parameter-ldap-filter
 parameter-expression-language
 unsafe-deserialization
@@ -138,7 +137,6 @@ nested-regex-quantifier
 constant-cbc-iv
 constant-aead-nonce
 constant-password-salt
-rsa-without-oaep
 parameter-format-string
 parameter-network-target
 parameter-redirect-target
@@ -181,7 +179,6 @@ misplaced-test
 name-drift
 duplicate-name
 suspicious-comment
-rsa-without-oaep
 parameter-redirect-target
 parameter-file-path
 parameter-xpath-expression
@@ -252,7 +249,6 @@ suspicious-comment
 hardcoded-secret
 nested-regex-quantifier
 constant-password-salt
-rsa-without-oaep
 parameter-format-string
 parameter-network-target
 parameter-redirect-target

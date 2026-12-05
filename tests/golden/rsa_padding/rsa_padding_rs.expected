@@ -1,0 +1,3 @@
+rules: rsa-without-oaep
+exit: 1
+rsa_padding_rs.rs:4:42: error [rsa-without-oaep]

@@ -202,6 +202,7 @@
     },
     .{
         .ecosystem = "node",
+        .rsa_transformation_calls = .{ "crypto.publicEncrypt", "crypto.privateDecrypt", "publicEncrypt", "privateDecrypt" },
         .process_exit_calls = .{ "process.exit", "process.abort" },
         .reserved_words = .{ "null", "undefined", "true", "false", "await", "new", "typeof", "instanceof", "in", "of", "void" },
         .pure_calls = .{ "toLowerCase", "toUpperCase", "trim", "trimStart", "trimEnd", "startsWith", "endsWith", "Math.max", "Math.min", "Math.abs", "Math.floor", "Math.ceil", "Math.round", "Math.sqrt", "Math.pow", "parseInt", "parseFloat", "encodeURIComponent", "JSON.stringify" },
@@ -278,6 +279,7 @@
     },
     .{
         .ecosystem = "rust",
+        .rsa_padding_methods = .{ "encrypt", "decrypt" },
         .process_exit_calls = .{ "std::process::exit", "process::exit", "std::process::abort", "process::abort" },
         .field_sizes = .{ .{ .type = "bool", .size = 1, .alignment = 1 }, .{ .type = "u8", .size = 1, .alignment = 1 }, .{ .type = "i8", .size = 1, .alignment = 1 }, .{ .type = "u16", .size = 2, .alignment = 2 }, .{ .type = "i16", .size = 2, .alignment = 2 }, .{ .type = "u32", .size = 4, .alignment = 4 }, .{ .type = "i32", .size = 4, .alignment = 4 }, .{ .type = "f32", .size = 4, .alignment = 4 }, .{ .type = "char", .size = 4, .alignment = 4 }, .{ .type = "u64", .size = 8, .alignment = 8 }, .{ .type = "i64", .size = 8, .alignment = 8 }, .{ .type = "f64", .size = 8, .alignment = 8 }, .{ .type = "usize", .size = 8, .alignment = 8 }, .{ .type = "isize", .size = 8, .alignment = 8 }, .{ .type = "u128", .size = 16, .alignment = 16 }, .{ .type = "i128", .size = 16, .alignment = 16 }, .{ .type = "*const ", .size = 8, .alignment = 8, .prefix = true }, .{ .type = "*mut ", .size = 8, .alignment = 8, .prefix = true } },
         .reserved_words = .{ "true", "false", "mut", "ref", "as", "await", "move" },
@@ -384,6 +386,7 @@
     },
     .{
         .ecosystem = "dotnet",
+        .rsa_padding_methods = .{ "Encrypt", "Decrypt", "TryEncrypt", "TryDecrypt" },
         .xml_entity_calls = .{"XmlReader.Create"},
         .field_sizes = .{ .{ .type = "bool", .size = 1, .alignment = 1 }, .{ .type = "byte", .size = 1, .alignment = 1 }, .{ .type = "sbyte", .size = 1, .alignment = 1 }, .{ .type = "short", .size = 2, .alignment = 2 }, .{ .type = "ushort", .size = 2, .alignment = 2 }, .{ .type = "char", .size = 2, .alignment = 2 }, .{ .type = "int", .size = 4, .alignment = 4 }, .{ .type = "uint", .size = 4, .alignment = 4 }, .{ .type = "float", .size = 4, .alignment = 4 }, .{ .type = "long", .size = 8, .alignment = 8 }, .{ .type = "ulong", .size = 8, .alignment = 8 }, .{ .type = "double", .size = 8, .alignment = 8 }, .{ .type = "nint", .size = 8, .alignment = 8 }, .{ .type = "nuint", .size = 8, .alignment = 8 }, .{ .type = "decimal", .size = 16, .alignment = 8 }, .{ .type = "string", .size = 8, .alignment = 8 }, .{ .type = "object", .size = 8, .alignment = 8 } },
         .reserved_words = .{ "null", "true", "false", "new", "await", "ref", "out", "is", "as", "typeof", "nameof" },
