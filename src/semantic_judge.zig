@@ -8,6 +8,8 @@ const rules = @import("rules.zig");
 const strings = @import("strings.zig");
 const semantic = @import("semantic.zig");
 const intent = @import("intent.zig");
+const term_meaning = @import("term_meaning.zig");
+const Description = @import("config.zig").Description;
 const facts_module = @import("facts.zig");
 const Unit = facts_module.Unit;
 const Definition = facts_module.Definition;
@@ -20,6 +22,8 @@ pub const Embedded = struct {
     findings: *memory.Bounded(Finding),
     enabled: rules.Set,
     thresholds: semantic.Thresholds,
+    /// What zanity.toml says the project's words mean, which term-meaning holds names to.
+    descriptions: []const Description = &.{},
 };
 
 const Judging = struct {
@@ -79,6 +83,8 @@ pub fn judge(e: *embed.Embedding, run: Embedded) !void {
     if (run.enabled.len == 0) assert.panic("judging embeddings with no rules enabled; a check enables at least one", .{});
     if (e.entries.len != 0) assert.panic("judging {d} texts collected before; judge() collects them", .{e.entries.len});
     try e.collect(run.units, run.definitions);
+    const description_texts: []u32 = if (run.descriptions.len > 0) try memory.reserveUninitialized(e.gpa, u32, run.descriptions.len) else &.{};
+    try e.collectDescriptions(run.descriptions, description_texts);
     try e.fetch();
     if (!e.judging or e.dimensions == 0 or e.entries.len == 0) return;
     var j = try Judging.initJudging(e.gpa, e.entries.len, e.dimensions);
@@ -96,7 +102,17 @@ pub fn judge(e: *embed.Embedding, run: Embedded) !void {
     if (run.enabled.enabled("context-outlier")) try semantic.contextOutliers(scratch, j.named.items(), t.@"context-outlier", &j.insights);
     if (run.enabled.enabled("semantic-coupling")) try semantic.semanticCoupling(scratch, j.bodies.items(), t.@"semantic-coupling", &j.insights);
     if (run.enabled.enabled("intent-mismatch")) try intent.intentMismatch(scratch, j.described.items(), t.@"intent-mismatch", &j.insights);
+    if (run.enabled.enabled("term-meaning") and run.descriptions.len > 0) try term_meaning.termMeaning(scratch, j.described.items(), .{ .terms = try describedTerms(e, run.descriptions, description_texts), .threshold = t.@"term-meaning" }, &j.insights);
     try report(e, j.insights.items(), run.findings);
+}
+
+/// Each described term with its description's embedding, which fetch() has filled.
+fn describedTerms(e: *const embed.Embedding, descriptions: []const Description, texts: []const u32) error{OutOfMemory}![]const term_meaning.DescribedTerm {
+    if (descriptions.len == 0 or texts.len != descriptions.len) assert.panic("pairing {d} descriptions with {d} embedded texts; judge() embeds one per description", .{ descriptions.len, texts.len });
+    const terms = try memory.reserveUninitialized(e.gpa, term_meaning.DescribedTerm, descriptions.len);
+    for (descriptions, texts, terms) |d, text, *term| term.* = .{ .word = d.word, .text = d.text, .vector = e.vector(text) };
+    if (terms[0].vector.len != e.dimensions) assert.panic("the description of '{s}' has {d} values, not the {d} every vector has", .{ terms[0].word, terms[0].vector.len, e.dimensions });
+    return terms;
 }
 
 fn report(e: *embed.Embedding, insights: []const semantic.Insight, findings: *memory.Bounded(Finding)) !void {
