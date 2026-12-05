@@ -121,10 +121,10 @@ pub fn afterAssertion(self: *File, here: Assertion, previous: ts.Node, previous_
     const call = typeCheck(self, condition) orelse return;
     if (!sameText(call.arguments[0].?.text(self.source), subject.text(self.source))) return;
     const null_name = if (self.tables.null_types.len > 0) self.tables.null_types[0] else "missing";
-    const before = self.s.file_findings.len;
+    const before = self.s.diagnostics.len;
     try weak(self, function, .{ .node = previous, .rule = "redundant-null-check", .message = try self.say("Checking that '{s}' is not {s} is redundant: the {s} on the next line already rules it out.", .{ subject.text(self.source), null_name, call.name.?.text(self.source) }) });
-    if (self.s.file_findings.len == before) return;
-    const finding = self.s.file_findings.last() orelse unreachable;
+    if (self.s.diagnostics.len == before) return;
+    const finding = self.s.diagnostics.last() orelse unreachable;
     if (!std.mem.eql(u8, finding.rule, "redundant-null-check")) assert.panic("{s}: the finding just reported for {f} is {s}, not redundant-null-check; weak() must report the rule it is given", .{ self.work.facts.path, previous.where(), finding.rule });
     const line = scope.lineAlone(self, previous) orelse return;
     finding.fix = try self.say("Delete line {d}, `{s}`.", .{ ts.ts_node_start_point(previous).row + 1, previous.text(self.source) });
@@ -253,7 +253,7 @@ pub fn checkAssertionDensity(self: *File, ctx: Context, function: Context, name_
     else
         try self.say("'{s}' has {d} {s} that can catch a bug; it needs at least {d}.", .{ name, meaningful, if (meaningful == 1) "assertion" else "assertions", minimum });
     if (!try self.report(name_node, "assertion-density", message)) return;
-    self.s.file_findings.last().?.fix = if (ctx.is_test) try checkFix(self, function, name) else try assertionFix(self, function, name);
+    self.s.diagnostics.last().?.fix = if (ctx.is_test) try checkFix(self, function, name) else try assertionFix(self, function, name);
 }
 
 pub fn weakLines(self: *File, ctx: Context) u32 {

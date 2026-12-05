@@ -12,13 +12,13 @@ const naming = @import("naming.zig");
 const check = @import("check.zig");
 const nameHash = @import("facts.zig").nameHash;
 const import_notes = @import("import_notes.zig");
-const FileFinding = check.FileFinding;
+const Diagnostic = check.Diagnostic;
 const File = check.File;
 const Work = check.Work;
 const Checker = checker.Checker;
 const checker = @import("checker.zig");
 
-pub const Result = struct { file_findings: []FileFinding, parse_error: bool };
+pub const Result = struct { diagnostics: []Diagnostic, parse_error: bool };
 
 pub fn checkFile(self: *const Checker, work: Work, source: []const u8) !Result {
     if (source.len >= std.math.maxInt(u32)) assert.panic("{s}: {d} bytes is more than tree-sitter can parse; lower memory.Limits.file_bytes below 4 GiB", .{ work.facts.path, source.len });
@@ -60,5 +60,5 @@ pub fn checkFile(self: *const Checker, work: Work, source: []const u8) !Result {
     const walked = file.s;
     if (walked.contexts.len != 0) assert.panic("{s}: the walk ended with {d} constructs still open; every node entered must be left", .{ work.facts.path, walked.contexts.len });
     if (walked.opened.len != 0) assert.panic("{s}: the walk ended with {d} nodes still open; every node entered must be left", .{ work.facts.path, walked.opened.len });
-    return .{ .file_findings = file.finish(), .parse_error = ts.ts_node_has_error(root) };
+    return .{ .diagnostics = file.finish(), .parse_error = ts.ts_node_has_error(root) };
 }

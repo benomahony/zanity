@@ -19,7 +19,7 @@ pub fn checkPassthrough(self: *File, ctx: Context, name_node: ts.Node, name: []c
     if (ctx.family != .function) assert.panic("{s}: checking the {t} '{s}' for forwarding; only functions forward", .{ self.work.facts.path, ctx.family, name });
     const callee = forwardedTo(self, ctx, name) orelse return;
     if (!try self.report(name_node, "passthrough-wrapper", try self.say("'{s}' only forwards its parameters to {s}, so it adds a name without adding behaviour.", .{ name, callee }))) return;
-    self.s.file_findings.last().?.fix = try self.say("Use {s} directly wherever '{s}' is used, then delete '{s}'.", .{ callee, name, name });
+    self.s.diagnostics.last().?.fix = try self.say("Use {s} directly wherever '{s}' is used, then delete '{s}'.", .{ callee, name, name });
 }
 
 /// The callee `ctx`'s body forwards its parameters to, unchanged and in order, or null when the

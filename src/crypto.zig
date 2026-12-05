@@ -141,7 +141,7 @@ fn reportQuantumVulnerable(self: *File, at: ts.Node, shown: []const u8, use: Key
         .dual_use => try self.say("'{s}' uses a key a large enough quantum computer breaks: data encrypted to it can be recorded now and decrypted later, and its signatures forged.", .{shown}),
     };
     if (!try self.report(at, "quantum-vulnerable-crypto", message)) return;
-    self.s.file_findings.last().?.fix = switch (use) {
+    self.s.diagnostics.last().?.fix = switch (use) {
         .key_exchange => try self.say(key_exchange_fix, .{shown}),
         .signature => try self.say(signature_fix, .{shown}),
         .dual_use => try self.say(dual_use_fix, .{shown}),

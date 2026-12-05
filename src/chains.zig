@@ -49,8 +49,8 @@ fn reportChain(self: *File, node: ts.Node, links: u32, first: []const u8) !void 
     const chain = header(node.text(self.source));
     if (!try self.report(node, "message-chain", try self.say("'{s}' reaches through {d} objects, so this code breaks when any of them changes shape.", .{ chain, links - 1 }))) return;
     const asked = if (calledAt(self, node)) callTarget(chain) else chain;
-    self.s.file_findings.last().?.fix = try askInstead(self, if (asked.len < first.len) first else asked, first);
-    if (self.s.file_findings.last().?.fix.len == 0) assert.panic("{s}: the message-chain fix for '{s}' came out empty; say() always writes text", .{ self.work.facts.path, chain });
+    self.s.diagnostics.last().?.fix = try askInstead(self, if (asked.len < first.len) first else asked, first);
+    if (self.s.diagnostics.last().?.fix.len == 0) assert.panic("{s}: the message-chain fix for '{s}' came out empty; say() always writes text", .{ self.work.facts.path, chain });
 }
 
 /// The field of `self` or `this` a chain starts from, such as `self.provider` in

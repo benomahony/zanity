@@ -63,16 +63,16 @@ pub fn checkExtractable(self: *File, ctx: Context, name: []const u8) !void {
     if (ctx.family != .function) assert.panic("{s}: looking for a block to extract from {f}, which is a {t}, not a function; call checkExtractable() only from closeFunction()", .{ self.work.facts.path, ctx.node.where(), ctx.family });
     if (name.len == 0) assert.panic("{s}: the function {f} has an empty name; capture its identifier as @function.name", .{ self.work.facts.path, ctx.node.where() });
     if (ctx.is_test or ctx.inner == null or self.countCodeLines(ctx.span) < rules.min_extract_lines) return;
-    const long = if (self.s.file_findings.last()) |d| std.mem.eql(u8, d.rule, "long-function") and d.line == ts.ts_node_start_point(ctx.name.?).row else false;
+    const long = if (self.s.diagnostics.last()) |d| std.mem.eql(u8, d.rule, "long-function") and d.line == ts.ts_node_start_point(ctx.name.?).row else false;
     if (!long and !self.checker.enabled.enabled("extractable-block")) return;
     var body: Body = .{};
     const window = (if (readBody(self, ctx, &body)) best(&body) else null) orelse {
-        if (long) self.s.file_findings.last().?.fix = try largestStepFix(self, ctx, name, &body);
+        if (long) self.s.diagnostics.last().?.fix = try largestStepFix(self, ctx, name, &body);
         return;
     };
     const message = try windowMessage(self, &body, window, name);
     if (long) {
-        self.s.file_findings.last().?.fix = message;
+        self.s.diagnostics.last().?.fix = message;
         return;
     }
     _ = try self.report(body.statements[window.start], "extractable-block", message);

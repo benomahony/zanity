@@ -30,9 +30,9 @@ pub fn checkEager(self: *File, ctx: Context, at: ts.Node, shown: []const u8) !vo
     if (!try self.report(at, "eager-test", try self.say("'{s}' makes {d} checks; past {d}, a failure no longer says which behaviour broke.", .{ shown, ctx.checks, rules.max_test_checks }))) return;
     const runs = checkRuns(self, ctx);
     if (runs.count >= 2) {
-        self.s.file_findings.last().?.fix = try runsFix(self, runs);
+        self.s.diagnostics.last().?.fix = try runsFix(self, runs);
     } else if (runs.first_check) |row| {
-        self.s.file_findings.last().?.fix = try self.say("Its checks all follow one step, from line {d}; keep those that check what its name promises, and move the rest into tests named for what they check.", .{row + 1});
+        self.s.diagnostics.last().?.fix = try self.say("Its checks all follow one step, from line {d}; keep those that check what its name promises, and move the rest into tests named for what they check.", .{row + 1});
     }
 }
 
@@ -87,14 +87,14 @@ pub fn checkTestLength(self: *File, ctx: Context, at: ts.Node, shown: []const u8
     if (lines < rules.max_test_lines) return;
     if (!try self.report(at, "long-test", try self.say("'{s}' has {d} lines of code; tests must have fewer than {d}.", .{ shown, lines, rules.max_test_lines }))) return;
     const fix = try longTestFix(self, ctx);
-    if (fix.len > 0) self.s.file_findings.last().?.fix = fix;
+    if (fix.len > 0) self.s.diagnostics.last().?.fix = fix;
 }
 
 fn reportUndocumented(self: *File, at: ts.Node, shown: []const u8, lines: u32) !void {
     if (lines < rules.max_undocumented_test_lines) assert.panic("{s}: '{s}' has {d} lines, under the {d} that need a docstring", .{ self.work.facts.path, shown, lines, rules.max_undocumented_test_lines });
     if (shown.len == 0) assert.panic("{s}: reporting an unnamed test at {f}; pass its name or first line", .{ self.work.facts.path, at.where() });
     if (!try self.report(at, "undocumented-test", try self.say("'{s}' has {d} lines of code and nothing saying which behaviour it checks.", .{ shown, lines }))) return;
-    self.s.file_findings.last().?.fix = try self.say("{s} '{s}' saying which behaviour it checks.", .{ self.tables.test_doc, shown });
+    self.s.diagnostics.last().?.fix = try self.say("{s} '{s}' saying which behaviour it checks.", .{ self.tables.test_doc, shown });
 }
 
 /// Whether the test tells a reader what it checks: a name written as a sentence, as in
@@ -240,7 +240,7 @@ pub fn checkTestDouble(self: *File, ctx: Context, name: []const u8) !void {
     const target = patchTarget(self, ctx, &buffer);
     if (target.len > 0 and boundary(self, target)) return;
     if (!try self.report(ctx.node, "test-double", try self.say("'{s}' replaces real behaviour with a stand-in, so the test can pass while the real code is broken.", .{callee}))) return;
-    self.s.file_findings.last().?.fix = if (target.len > 0)
+    self.s.diagnostics.last().?.fix = if (target.len > 0)
         try self.say("It replaces `{s}`: if that is the project's own code, let the test run it for real; if it is a boundary such as a network client or a keychain, give the code under test a parameter to take a fake through instead of patching it.", .{target})
     else if (patches(callee))
         try self.say("Instead of patching with `{s}`, give the code under test a parameter to take a fake through, or let it run for real.", .{callee})
@@ -257,7 +257,7 @@ fn checkModuleDouble(self: *File, ctx: Context, callee: []const u8) !void {
     const module = modulePath(self, ctx) orelse return;
     if (!strings.startsWithAny(module, self.tables.own_module_prefixes)) return;
     if (!try self.report(ctx.node, "test-double", try self.say("'{s}' replaces '{s}', the project's own module, so the test can pass while the real code is broken.", .{ callee, module }))) return;
-    self.s.file_findings.last().?.fix = try self.say("Let the test run `{s}` for real; if it reaches a boundary such as a network client, give the code under test a parameter to take a fake of that boundary through instead.", .{module});
+    self.s.diagnostics.last().?.fix = try self.say("Let the test run `{s}` for real; if it reaches a boundary such as a network client, give the code under test a parameter to take a fake of that boundary through instead.", .{module});
 }
 
 /// The module a module double names in its first argument, without quotes, or null when the

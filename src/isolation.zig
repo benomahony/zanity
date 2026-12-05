@@ -25,7 +25,7 @@ pub fn checkIsolation(self: *File, ctx: Context, name: []const u8) !void {
     }
     if (try filesystemCall(self, ctx, name)) |m| {
         if (try self.report(at, "filesystem-in-test", try self.say("'{s}' reads or changes the real file system, so the test depends on files another machine may not have and can leave changes behind.", .{m}))) {
-            if (t.temp_roots.len > 0) self.s.file_findings.last().?.fix = try self.say("Build the path from `{s}`, the test framework's temporary directory, or pass the code a reader and writer instead of a path.", .{t.temp_roots[0]});
+            if (t.temp_roots.len > 0) self.s.diagnostics.last().?.fix = try self.say("Build the path from `{s}`, the test framework's temporary directory, or pass the code a reader and writer instead of a path.", .{t.temp_roots[0]});
         }
     }
     if (self.calleeIn(ctx, name, t.unmanaged_temp_calls)) |m| {
@@ -52,7 +52,7 @@ pub fn checkSharedStatement(self: *File, node: ts.Node) !void {
     const code = header(node.text(self.source));
     if (code.len == 0) assert.panic("{s}: the statement {f} that changes shared state covers no text, so the query matched an empty node; in that language's zanity.scm, put @test.shared_state on the whole statement", .{ self.work.facts.path, node.where() });
     _ = try self.report(node, "shared-state-in-test", try self.say("'{s}' changes state shared beyond this test, so the tests that run after it see the change.", .{code}));
-    if (self.s.file_findings.len > self.s.file_findings.capacity()) assert.panic("{s}: {d} findings in room for {d}; raise memory.Limits.per_file, or split the file", .{ self.work.facts.path, self.s.file_findings.len, self.s.file_findings.capacity() });
+    if (self.s.diagnostics.len > self.s.diagnostics.capacity()) assert.panic("{s}: {d} findings in room for {d}; raise memory.Limits.per_file, or split the file", .{ self.work.facts.path, self.s.diagnostics.len, self.s.diagnostics.capacity() });
 }
 
 /// The file system call `ctx` makes, unless it works under the test's own temporary directory.

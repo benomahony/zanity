@@ -6,9 +6,7 @@ const ts = @import("ts.zig");
 const captures = @import("captures.zig");
 const facts_module = @import("facts.zig");
 
-/// A finding in the file being checked, held without the file's path. Batch.commit() adds the
-/// path when it gathers the file's findings into the run, so each one needn't carry a copy.
-pub const FileFinding = struct {
+pub const Diagnostic = struct {
     line: u32,
     column: u32,
     rule: []const u8,
@@ -21,7 +19,7 @@ pub const FileFinding = struct {
     subject: u64 = 0,
 
     /// Whether `a` is reported before `b`: by line, then column, then rule name.
-    pub fn reportedBefore(_: void, a: FileFinding, b: FileFinding) bool {
+    pub fn reportedBefore(_: void, a: Diagnostic, b: Diagnostic) bool {
         if (a.rule.len == 0) assert.panic("a finding at {d}:{d} has no rule name; report() always passes one", .{ a.line + 1, a.column + 1 });
         if (b.rule.len == 0) assert.panic("a finding at {d}:{d} has no rule name; report() always passes one", .{ b.line + 1, b.column + 1 });
         if (a.line != b.line) return a.line < b.line;

@@ -138,7 +138,7 @@ pub fn closeLoop(self: *File, ctx: Context) !void {
     const unbounded = if (ctx.condition) |c| self.index.marks(c, self.v.literal_true) else ctx.iterable == null and ctx.until == null;
     if (!unbounded) return;
     if (try self.report(ctx.node, "unbounded-loop", try self.say("'{s}' has no bound, so it can run forever.", .{header(ctx.node.text(self.source))}))) {
-        self.s.file_findings.last().?.fix = try loops.unboundedFix(self, ctx.node);
+        self.s.diagnostics.last().?.fix = try loops.unboundedFix(self, ctx.node);
     }
 }
 
@@ -191,7 +191,7 @@ pub fn closeFunction(self: *File, ctx: Context) !void {
     try weak.checkAssertionDensity(self, ctx, ctx, name_node);
     try tracing.checkUnendedSpan(self, ctx);
     if (ctx.decisions + 1 > rules.max_complexity) {
-        if (try self.report(name_node, "complex-function", try self.say("'{s}' makes {d} decisions (cyclomatic complexity {d}), past the {d} a reader can follow and a test suite can cover.", .{ name, ctx.decisions, ctx.decisions + 1, rules.max_complexity }))) self.s.file_findings.last().?.fix = try extract.decisionsFix(self, ctx, name);
+        if (try self.report(name_node, "complex-function", try self.say("'{s}' makes {d} decisions (cyclomatic complexity {d}), past the {d} a reader can follow and a test suite can cover.", .{ name, ctx.decisions, ctx.decisions + 1, rules.max_complexity }))) self.s.diagnostics.last().?.fix = try extract.decisionsFix(self, ctx, name);
     }
     if (self.work.facts.collect_units and !self.index.marks(ctx.node, self.v.test_outer)) {
         const at = ts.ts_node_start_point(name_node);

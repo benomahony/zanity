@@ -160,7 +160,7 @@ pub fn checkRepeats(self: *File, ctx: Context, name: []const u8) !void {
         const text = first.text(self.source);
         if (try self.report(first, "duplicated-expression", try self.say("'{s}' is written {d} times in '{s}', so a change to it has to be made in every copy.", .{ text, copies.len, name }))) {
             const variable = variableName(text);
-            self.s.file_findings.last().?.fix = if (variable.len > 0)
+            self.s.diagnostics.last().?.fix = if (variable.len > 0)
                 try self.say("Compute `{s}` once, before line {d}, into a variable such as '{s}', and use that in all {d} places.", .{ text, ts.ts_node_start_point(first).row + 1, variable, copies.len })
             else
                 try self.say("Compute `{s}` once, before line {d}, into a variable named for what it is, and use that in all {d} places.", .{ text, ts.ts_node_start_point(first).row + 1, copies.len });

@@ -27,7 +27,7 @@ pub fn checkParameterCount(self: *File, ctx: Context, name_node: ts.Node, name: 
     if (ctx.parameter_start + ctx.parameter_count > self.s.signature.len) assert.panic("{s}: '{s}' owns parameters {d}..{d}, but only {d} are recorded; parameter() adds each to the signature", .{ self.work.facts.path, name, ctx.parameter_start, ctx.parameter_start + ctx.parameter_count, self.s.signature.len });
     if (signatureFixedElsewhere(self, ctx, name)) return;
     if (!try self.report(name_node, "long-parameter-list", try self.say("'{s}' takes {d} parameters; functions should take at most {d}.", .{ name, ctx.formal_parameters, rules.max_parameters }))) return;
-    self.s.file_findings.last().?.fix = try groupingFix(self, ctx, name);
+    self.s.diagnostics.last().?.fix = try groupingFix(self, ctx, name);
 }
 
 /// Which of `ctx`'s parameters to pass as one value: the most that share a word of their names,
@@ -199,7 +199,7 @@ fn reportUnused(self: *File, ctx: Context, parameter: ts.Node, name: []const u8)
     if (text.len == 0 or name.len == 0) assert.panic("{s}: reporting the parameter '{s}' of '{s}', and one is empty; checkUnusedParameters() skips unnamed ones", .{ self.work.facts.path, text, name });
     if (!try self.report(parameter, "dead-parameter", try self.say("'{s}' is a parameter of '{s}' that its body never uses, so every caller passes a value for nothing.", .{ text, name }))) return;
     const calls = callsIn(self.source, name, ts.ts_node_start_byte(ctx.name orelse ctx.node));
-    const finding = self.s.file_findings.last().?;
+    const finding = self.s.diagnostics.last().?;
     finding.subject = facts_module.nameHash(name);
     finding.fix = if (calls == 0)
         try self.say("Remove '{s}' from '{s}', and its argument from the calls to '{s}' in other files; if the body was meant to use '{s}', that is the bug to fix instead.", .{ text, name, name, text })
