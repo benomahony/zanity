@@ -114,6 +114,7 @@ fn renderSettingsTables(w: *std.Io.Writer) !void {
         \\
     , .{config.max_path_sections});
     try renderVocabulary(w);
+    try renderVocabularyDefinitions(w);
     if (w.end == 0) assert.panic("rendered the settings tables into an empty writer; renderInferSchema() and the [paths] text must write", .{});
 }
 
@@ -194,10 +195,11 @@ fn renderSemantic(w: *std.Io.Writer) !void {
         \\        "near-synonym": {{ "description": "The mean cosine of a cluster of names that share no word at which near-synonym reports.", "type": "number", "exclusiveMinimum": 0, "maximum": 1, "default": {d} }},
         \\        "context-outlier": {{ "description": "How much nearer another context's centroid than its own a name must be for context-outlier to report.", "type": "number", "exclusiveMinimum": 0, "maximum": 1, "default": {d} }},
         \\        "semantic-coupling": {{ "description": "The cosine of two bodies in different files at which semantic-coupling reports.", "type": "number", "exclusiveMinimum": 0, "maximum": 1, "default": {d} }},
-        \\        "intent-mismatch": {{ "description": "How much further one of a function's name, docstring and body must be from the other two than they are from each other for intent-mismatch to report.", "type": "number", "exclusiveMinimum": 0, "maximum": 1, "default": {d} }}
+        \\        "intent-mismatch": {{ "description": "How much further one of a function's name, docstring and body must be from the other two than they are from each other for intent-mismatch to report.", "type": "number", "exclusiveMinimum": 0, "maximum": 1, "default": {d} }},
+        \\        "term-meaning": {{ "description": "How far a documented function's docstring may sit from what zanity.toml says a word in its name means, as one minus their cosine, before term-meaning reports.", "type": "number", "exclusiveMinimum": 0, "maximum": 1, "default": {d} }}
         \\      }}
         \\    }},
-    , .{ embed.default_url, embed.default_model, config.max_embed_batch, embed.default_batch, config.max_concurrency, embed.default_concurrency, t.@"near-synonym", t.@"context-outlier", t.@"semantic-coupling", t.@"intent-mismatch" });
+    , .{ embed.default_url, embed.default_model, config.max_embed_batch, embed.default_batch, config.max_concurrency, embed.default_concurrency, t.@"near-synonym", t.@"context-outlier", t.@"semantic-coupling", t.@"intent-mismatch", t.@"term-meaning" });
 }
 
 /// The [questions."<name>"] tables: questions --infer asks besides zanity's own, or retunes.
@@ -228,8 +230,8 @@ fn renderQuestions(w: *std.Io.Writer) !void {
 
 /// The [vocabulary] table and the [domains.<name>] and [contexts.<name>] tables.
 fn renderVocabulary(w: *std.Io.Writer) !void {
-    if (config.max_scopes == 0) assert.panic("config.max_scopes is 0, so no domain or context could be written; raise it in src/config.zig", .{});
-    if (config.max_scope_globs == 0) assert.panic("config.max_scope_globs is 0, so a domain could include no files; raise it in src/config.zig", .{});
+    if (config.max_directional == 0) assert.panic("config.max_directional is 0, so [vocabulary] could give no word a direction; raise it in src/config.zig", .{});
+    const start = w.end;
     try w.print(
         \\    "vocabulary": {{
         \\      "description": "The project's words for things: names using a banned word, or an alias of the word the project settled on, are reported.",
@@ -238,18 +240,42 @@ fn renderVocabulary(w: *std.Io.Writer) !void {
         \\      "properties": {{
         \\        "forbidden": {{ "$ref": "#/definitions/words", "description": "Words no name may use, such as [\"util\", \"manager\"]." }},
         \\        "directional": {{ "$ref": "#/definitions/words", "description": "Words that give a name a direction, so us_to_uk and uk_to_us aren't name drift.", "maxItems": {d} }},
-        \\        "synonyms": {{ "$ref": "#/definitions/synonyms" }}
+        \\        "synonyms": {{ "$ref": "#/definitions/synonyms" }},
+        \\        "terms": {{ "$ref": "#/definitions/terms" }}
         \\      }}
         \\    }},
         \\    "domains": {{ "$ref": "#/definitions/scopes", "description": "Parts of the code with words of their own, such as [domains.commerce]; contexts apply after them." }},
         \\    "contexts": {{ "$ref": "#/definitions/contexts", "description": "Bounded contexts with words of their own, such as [contexts.billing]; they apply after domains, and each may define its own Customer." }}
         \\  }},
+        \\
+    , .{config.max_directional});
+    if (w.end <= start) assert.panic("rendering the vocabulary tables left the writer at byte {d}, where it started; renderVocabulary() must write them", .{w.end});
+}
+
+/// The definitions the vocabulary tables refer to: word lists, synonyms, terms, and the
+/// domain and context tables.
+fn renderVocabularyDefinitions(w: *std.Io.Writer) !void {
+    if (config.max_scopes == 0) assert.panic("config.max_scopes is 0, so no domain or context could be written; raise it in src/config.zig", .{});
+    if (config.max_scope_globs == 0) assert.panic("config.max_scope_globs is 0, so a domain could include no files; raise it in src/config.zig", .{});
+    try w.print(
         \\  "definitions": {{
         \\    "words": {{ "type": "array", "uniqueItems": true, "items": {{ "type": "string", "minLength": 1 }} }},
         \\    "synonyms": {{
         \\      "description": "The canonical word = the aliases it replaces, such as customer = [\"client\", \"user\"].",
         \\      "type": "object",
         \\      "additionalProperties": {{ "$ref": "#/definitions/words" }}
+        \\    }},
+        \\    "terms": {{
+        \\      "description": "One table per word the project describes, such as [vocabulary.terms.customer]: what the word means, beside the aliases it replaces.",
+        \\      "type": "object",
+        \\      "additionalProperties": {{
+        \\        "type": "object",
+        \\        "additionalProperties": false,
+        \\        "properties": {{
+        \\          "description": {{ "description": "What the project means by the word; term-meaning reports documented functions that use it in another sense.", "type": "string", "minLength": 1 }},
+        \\          "synonyms": {{ "$ref": "#/definitions/words", "description": "The aliases the word replaces." }}
+        \\        }}
+        \\      }}
         \\    }},
         \\    "scopes": {{
         \\      "type": "object",
@@ -279,7 +305,7 @@ fn renderVocabulary(w: *std.Io.Writer) !void {
         \\      }}
         \\    }},
         \\
-    , .{ config.max_directional, config.max_scopes, config.max_scope_globs, config.max_scopes, config.max_scope_globs, config.max_scope_globs });
+    , .{ config.max_scopes, config.max_scope_globs, config.max_scopes, config.max_scope_globs, config.max_scope_globs });
 }
 
 /// The names a rule list may hold: every rule, by name or NASA code, and "all".

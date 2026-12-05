@@ -50,6 +50,7 @@ test "embedding, inference and search" {
     _ = @import("vectors.zig");
     _ = @import("semantic.zig");
     _ = @import("intent.zig");
+    _ = @import("term_meaning.zig");
     _ = @import("body_calls.zig");
     _ = @import("cmd_search.zig");
 }

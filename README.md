@@ -403,6 +403,7 @@ Each text uses EmbeddingGemma's prompts: a name is embedded as its words, `fetch
 | `context-outlier` | information | a name nearer the centroid of another `[contexts.*]` or `[domains.*]` than its own; names in none count as one context, `global` | how much nearer (0.05) |
 | `semantic-coupling` | information | a function whose body is closest to one in another file or context; not tests, functions under six lines, functions `structural-twins` already reported, a function and one it calls (a wrapper reads like what it wraps), or two that already share a helper no other function calls | the cosine (0.92) |
 | `intent-mismatch` | warning | a function whose name, docstring and body disagree: the one furthest from the other two, said by name, when it is further from them than they are from each other, and quotes the docstring's first sentence in the fix; not functions a framework, runner or the operating system calls by a fixed name, such as `main` or `setUp`, whose name says nothing to agree with | the margin (0.15) |
+| `term-meaning` | information | a documented function whose name uses a word `[vocabulary.terms.<word>]` describes, such as `dismissDiagnostic` for `diagnostic`, but whose docstring is far from that description; a plural counts as the word | how far, as one minus the cosine (0.3) |
 
 The first two port [dddlint](https://github.com/benomahony/dddlint)'s embedding insights. `intent-mismatch` and `semantic-coupling` are cheap, deterministic first passes at what `name-behaviour-mismatch`, `comment-drift` and `structural-twins` look for. EmbeddingGemma 2 puts short names close together: on zanity's own source, half of all pairs of unrelated names score above 0.81, and clustering at 0.85 joined all 1830 names into one cluster, so `near-synonym` starts at 0.95, far above dddlint's 0.6 for MiniLM. The default thresholds are a starting point, not a measurement: every score is kept in `observations`, below the threshold as well, so `zanity mark`, `zanity review` and `zanity stats --thresholds` calibrate these rules as they do the `--infer` questions.
 
@@ -453,6 +454,7 @@ near-synonym = 0.95
 context-outlier = 0.05
 semantic-coupling = 0.92
 intent-mismatch = 0.15
+term-meaning = 0.3
 
 # A question of your own for --infer: a table named for its rule, with the question, what a
 # finding says and how to fix it. severity (default "warning"), asks (default "function"; or
@@ -481,6 +483,12 @@ directional = ["to", "from"]
 
 [vocabulary.synonyms]
 customer = ["client", "user"]
+
+# A word the project describes: what it means, beside the aliases it replaces. With --semantic,
+# term-meaning reports documented functions that use the word in another sense.
+[vocabulary.terms.order]
+description = "A customer's request to buy, from checkout until it is delivered or cancelled."
+synonyms = ["purchase"]
 
 # Parts of the code with words of their own: [domains.<name>] and [contexts.<name>] take
 # include (.gitignore patterns), forbidden and a synonyms table. A context applies after a
@@ -630,6 +638,7 @@ Rules marked *production* hold code to what safety-critical software needs and m
 | `context-outlier` | information | a name that reads like another bounded context's vocabulary |
 | `semantic-coupling` | information | a function body that does what one in another file does, in different code |
 | `intent-mismatch` | warning | a function whose name, docstring and body disagree, saying which one |
+| `term-meaning` | information | a function that uses a word the project describes in another sense |
 
 **Project files** (build, lint, type-check, test and CI configuration: `pyproject.toml`, `tsconfig.json`, `Cargo.toml`, `.github/workflows/*.yml` and others, checked as text)
 

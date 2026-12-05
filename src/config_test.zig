@@ -132,7 +132,7 @@ test "mistakes in zanity.toml name the line and what to write" {
     try expectProblem("\ndisabled = []\n", "zanity.toml:2: 'disabled' isn't a setting; the settings are exclude and, under [rules], select and disable, and under [infer], enabled, url, model, api_key_env, concurrency and threshold.");
     try expectProblem("[inference]\n", "zanity.toml:1: '[inference]' isn't a table zanity knows; the tables are [rules], [infer], [semantic], [paths.\"<pattern>\"], [questions.\"<name>\"], [vocabulary], [domains.<name>] and [contexts.<name>].");
     try expectProblem("[contexts]\n", "zanity.toml:1: '[contexts]' needs a name, such as [contexts.billing].");
-    try expectProblem("[vocabulary.words]\n", "zanity.toml:1: '[vocabulary.words]' isn't a table zanity knows; the only one inside [vocabulary] is synonyms.");
+    try expectProblem("[vocabulary.words]\n", "zanity.toml:1: '[vocabulary.words]' isn't a table zanity knows; the tables inside [vocabulary] are synonyms and terms.<word>.");
     try expectProblem("[contexts.billing]\ninclude = [\"\"]\n", "zanity.toml:2: an include pattern of [billing] is empty; name the files it covers.");
     try expectProblem("[contexts.billing]\nexports = [\"\"]\n", "zanity.toml:2: an exports pattern of [billing] is empty; name the files other contexts may import.");
     try expectProblem("[domains.commerce]\nexports = [\"src/api.py\"]\n", "zanity.toml:2: [domains.commerce] can't have exports; only a context has a public surface, so declare it as [contexts.commerce].");
@@ -243,4 +243,35 @@ test "a zanity.toml's vocabulary bans words, maps aliases and scopes them to con
     try std.testing.expect(c.scopes[0].context);
     try std.testing.expect(c.scopes[0].exported("src/billing/__init__.py"));
     try std.testing.expect(!c.scopes[0].exported("src/billing/ledger.py"));
+}
+
+test "a [vocabulary.terms.<word>] table describes the word beside the aliases it replaces" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const c = try parsed(arena_state.allocator(),
+        \\[vocabulary.terms.diagnostic]
+        \\description = "A finding located within one document."
+        \\synonyms = ["issue", "violation"]
+        \\
+        \\[vocabulary.terms.order]
+        \\synonyms = ["purchase"]
+        \\
+    );
+    const described = c.termDescriptions();
+    try std.testing.expectEqual(@as(usize, 1), described.len);
+    try std.testing.expectEqualStrings("diagnostic", described[0].word);
+    try std.testing.expectEqualStrings("A finding located within one document.", described[0].text);
+    const terms = c.vocabulary();
+    try std.testing.expectEqual(@as(usize, 3), terms.len);
+    try std.testing.expectEqualStrings("issue", terms[0].word);
+    try std.testing.expectEqualStrings("diagnostic", terms[0].canonical);
+    try std.testing.expectEqualStrings("order", terms[2].canonical);
+}
+
+test "a term table refuses another setting, an empty or second description, and a scope's terms" {
+    try expectProblem("[vocabulary.terms.order]\nmeaning = \"x\"\n", "zanity.toml:2: 'meaning' isn't a term setting; [vocabulary.terms.order] takes description and synonyms.");
+    try expectProblem("[vocabulary.terms.order]\ndescription = \"\"\n", "zanity.toml:2: the description of 'order' is empty; say what the project means by it, or remove the line.");
+    try expectProblem("[vocabulary.terms.order]\ndescription = \"a\"\ndescription = \"b\"\n", "zanity.toml:3: 'order' has two descriptions; keep the one the project means.");
+    try expectProblem("[vocabulary.terms.order]\ndescription = \"a\"\n[vocabulary.terms.order]\n", "zanity.toml:3: [vocabulary.terms.order] appears twice; describe each word in one table.");
+    try expectProblem("[contexts.billing.terms]\n", "zanity.toml:1: '[contexts.terms]' isn't a table zanity knows; the only one inside [contexts] is synonyms, and words are described once, in [vocabulary.terms.<word>].");
 }

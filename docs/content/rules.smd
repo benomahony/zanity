@@ -103,6 +103,7 @@ Rules marked *production* hold code to what safety-critical software needs and m
 | `context-outlier` | information | a name that reads like another bounded context's vocabulary |
 | `semantic-coupling` | information | a function body that does what one in another file does, in different code |
 | `intent-mismatch` | warning | a function whose name, docstring and body disagree, saying which one |
+| `term-meaning` | information | a function that uses a word the project describes in another sense |
 
 **Project files** (build, lint, type-check, test and CI configuration: `pyproject.toml`, `tsconfig.json`, `Cargo.toml`, `.github/workflows/*.yml` and others, checked as text)
 

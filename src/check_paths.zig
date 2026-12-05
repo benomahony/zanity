@@ -229,7 +229,7 @@ fn judgeEmbeddings(ctx: *zclig.Context, ws: *Workspace, embedding: *embed.Embedd
     if (!ws.facts.collect_units) assert.panic("--semantic ran without the functions kept; connectEmbedding() sets collect_units", .{});
     const definitions = ws.facts.definitions;
     const units = ws.facts.units;
-    semantic_judge.judge(embedding, .{ .units = units.items(), .definitions = definitions.items(), .findings = &ws.findings, .enabled = selected, .thresholds = thresholds(ws.settings) }) catch |e| switch (e) {
+    semantic_judge.judge(embedding, .{ .units = units.items(), .definitions = definitions.items(), .findings = &ws.findings, .enabled = selected, .thresholds = thresholds(ws.settings), .descriptions = if (ws.settings) |s| s.termDescriptions() else &.{} }) catch |e| switch (e) {
         error.EmbedFailed => return ctx.fail(.io, embed.failure, embed.advice),
         error.StoreUnavailable => return ctx.fail(.io, try storeProblem(ws, embedding_store), "Check that the cache directory is writable and not full, then run again."),
         else => return e,

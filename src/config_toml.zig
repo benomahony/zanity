@@ -3,13 +3,13 @@
 //! naming the line, written to `config.problem`.
 const std = @import("std");
 const toml_values = @import("toml_values.zig");
+const config_terms = @import("config_terms.zig");
 const Cursor = toml_values.Cursor;
 const assert = @import("assert.zig");
 const rules = @import("rules.zig");
 const config_module = @import("config.zig");
 const Config = config_module.Config;
 const Error = config_module.Error;
-const Term = config_module.Term;
 const Scope = config_module.Scope;
 const file_name = config_module.file_name;
 const max_excludes = config_module.max_excludes;
@@ -18,7 +18,6 @@ const max_embed_batch = config_module.max_embed_batch;
 const max_questions = config_module.max_questions;
 const max_path_sections = config_module.max_path_sections;
 const max_file_bytes = config_module.max_file_bytes;
-const max_terms = config_module.max_terms;
 const max_scopes = config_module.max_scopes;
 const max_scope_globs = config_module.max_scope_globs;
 const max_directional = config_module.max_directional;
@@ -61,7 +60,7 @@ pub fn parseConfig(bytes: []u8) Error!Config {
     return config;
 }
 
-const Table = enum { root, rules, infer, semantic, paths, vocabulary, synonyms, scope, questions };
+const Table = enum { root, rules, infer, semantic, paths, vocabulary, synonyms, term, scope, questions };
 
 pub const TomlReader = struct {
     /// Where the reader is in the file's text.
@@ -73,6 +72,8 @@ pub const TomlReader = struct {
     scope: u8 = 0,
     /// Where the [questions] table being read starts, for saying which one is incomplete.
     question_line: u32 = 0,
+    /// The word a `[vocabulary.terms.<word>]` table describes, which its synonyms replace.
+    term_word: []const u8 = "",
 
     /// Skips spaces and tabs, then requires the rest of the line to be empty or a comment.
     fn endLine(self: *TomlReader) Error!void {
@@ -151,8 +152,16 @@ pub const TomlReader = struct {
         if (self.cursor.peek() == '.') {
             self.cursor.at += 1;
             const part = toml_values.readKey(&self.cursor) orelse "";
-            if (!std.mem.eql(u8, part, "synonyms")) return self.cursor.fail("'[{s}.{s}]' isn't a table zanity knows; the only one inside [{s}] is synonyms.", .{ kind, part, kind });
-            self.table = .synonyms;
+            if (self.scope == 0 and std.mem.eql(u8, part, "terms")) {
+                self.term_word = try config_terms.readTermWord(&self.cursor, config);
+                self.table = .term;
+            } else {
+                if (!std.mem.eql(u8, part, "synonyms")) {
+                    if (self.scope == 0) return self.cursor.fail("'[{s}.{s}]' isn't a table zanity knows; the tables inside [vocabulary] are synonyms and terms.<word>.", .{ kind, part });
+                    return self.cursor.fail("'[{s}.{s}]' isn't a table zanity knows; the only one inside [{s}] is synonyms, and words are described once, in [vocabulary.terms.<word>].", .{ kind, part, kind });
+                }
+                self.table = .synonyms;
+            }
         }
         if (self.cursor.peek() != ']') return self.cursor.fail("expected ']' after the [{s}] table's name; close it with ']'.", .{kind});
         self.cursor.at += 1;
@@ -173,15 +182,6 @@ pub const TomlReader = struct {
         return @intCast(config.scopes_len);
     }
 
-    fn addTerm(self: *TomlReader, config: *Config, term: Term) Error!void {
-        if (term.scope > config.scopes_len) assert.panic("a term for scope {d} of {d}; scopeNamed() numbers each scope before its terms", .{ term.scope, config.scopes_len });
-        if (term.word.len == 0) return self.cursor.fail("a vocabulary word is empty; remove it or write the word.", .{});
-        if (config.terms_len == max_terms) return self.cursor.fail("the vocabulary has more than {d} words; keep the ones that matter most.", .{max_terms});
-        config.terms[config.terms_len] = term;
-        config.terms_len += 1;
-        if (config.terms_len > max_terms) assert.panic("{d} terms in room for {d}; addTerm() must refuse more", .{ config.terms_len, max_terms });
-    }
-
     /// Reads one key of [vocabulary], a domain, a context or a synonyms table: a synonym and its
     /// aliases, forbidden or directional words, or a scope's include and exports patterns,
     /// refusing any other key with what each table takes.
@@ -191,11 +191,11 @@ pub const TomlReader = struct {
         if (self.table == .scope and self.scope == 0) assert.panic("reading '{s}' in a domain or context table without one; readVocabularyHeader() sets the scope", .{key});
         const items = try toml_values.readStrings(&self.cursor, key);
         if (self.table == .synonyms) {
-            for (items) |alias| try self.addTerm(config, .{ .scope = self.scope, .word = alias, .canonical = key, .line = at_line });
+            for (items) |alias| try config_terms.addTerm(&self.cursor, config, .{ .scope = self.scope, .word = alias, .canonical = key, .line = at_line });
             return;
         }
         if (std.mem.eql(u8, key, "forbidden")) {
-            for (items) |word| try self.addTerm(config, .{ .scope = self.scope, .word = word, .line = at_line });
+            for (items) |word| try config_terms.addTerm(&self.cursor, config, .{ .scope = self.scope, .word = word, .line = at_line });
         } else if (self.table == .vocabulary and std.mem.eql(u8, key, "directional")) {
             if (items.len > max_directional) return self.cursor.fail("'directional' has more than {d} words; keep the ones names use.", .{max_directional});
             @memcpy(config.directional[0..items.len], items);
@@ -409,6 +409,7 @@ pub const TomlReader = struct {
         if (self.table == .questions) return self.readQuestionSetting(config, key);
         if (self.table == .infer) return self.readInferSetting(config, key);
         if (self.table == .semantic) return self.readSemanticSetting(config, key);
+        if (self.table == .term) return config_terms.readTermSetting(&self.cursor, config, self.term_word, key);
         if (self.table == .vocabulary or self.table == .synonyms or self.table == .scope) return self.readVocabularySetting(config, key);
         try self.storeSetting(config, try self.settingNamed(key), key);
         if (config.exclude_len > max_excludes) assert.panic("{d} exclude patterns in room for {d}; readStrings() must refuse lists longer than max_excludes", .{ config.exclude_len, max_excludes });
