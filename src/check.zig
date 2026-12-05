@@ -21,7 +21,7 @@ const max_test_file_affixes = 32;
 const max_test_prefixes = 16;
 
 const constructs = @import("constructs.zig");
-pub const Diagnostic = constructs.Diagnostic;
+pub const FileFinding = constructs.FileFinding;
 pub const Family = constructs.Family;
 pub const Parameter = constructs.Parameter;
 pub const Summary = constructs.Summary;
@@ -278,7 +278,7 @@ pub const File = struct {
         if (!self.checker.enabled.enabled(rule)) return false;
         const start = ts.ts_node_start_point(node);
         if (ignoreCommentSilences(self, node, rule)) return false;
-        try self.s.diagnostics.add(.{
+        try self.s.file_findings.add(.{
             .line = start.row,
             .column = start.column,
             .rule = rule,
@@ -300,12 +300,12 @@ pub const File = struct {
         });
     }
 
-    pub fn finish(self: *File) []Diagnostic {
+    pub fn finish(self: *File) []FileFinding {
         if (self.s.contexts.len != 0) assert.panic("{s}: finishing with {d} constructs still open; every node entered must be left", .{ self.work.facts.path, self.s.contexts.len });
-        const diagnostics = self.s.diagnostics.items();
-        std.mem.sort(Diagnostic, diagnostics, {}, Diagnostic.reportedBefore);
-        if (!std.sort.isSorted(Diagnostic, diagnostics, {}, Diagnostic.reportedBefore)) assert.panic("expected diagnostics in report order, got {d} diagnostics out of order; sort the diagnostics with Diagnostic.reportedBefore before checking them", .{diagnostics.len});
-        return diagnostics;
+        const file_findings = self.s.file_findings.items();
+        std.mem.sort(FileFinding, file_findings, {}, FileFinding.reportedBefore);
+        if (!std.sort.isSorted(FileFinding, file_findings, {}, FileFinding.reportedBefore)) assert.panic("expected file findings in report order, got {d} out of order; sort the file findings with FileFinding.reportedBefore before checking them", .{file_findings.len});
+        return file_findings;
     }
 };
 

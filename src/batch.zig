@@ -194,7 +194,7 @@ pub const Batch = struct {
             error.LimitExceeded => return self.commitOversized(worker, path, checker),
             else => return e,
         };
-        const encoded: ?[]const u8 = if (self.caching) cache_module.encode(worker.analysis, cache_context, &worker.facts, result.diagnostics) catch |err| switch (err) {
+        const encoded: ?[]const u8 = if (self.caching) cache_module.encode(worker.analysis, cache_context, &worker.facts, result.file_findings) catch |err| switch (err) {
             error.WriteFailed => {
                 memory.exceeded = analysis_room;
                 return error.LimitExceeded;
@@ -203,7 +203,7 @@ pub const Batch = struct {
         self.mutex.lockUncancelable(self.io);
         defer self.mutex.unlock(self.io);
         try self.keepEncoded(cached_file, encoded);
-        try self.commit(worker, path, result.diagnostics);
+        try self.commit(worker, path, result.file_findings);
         if (self.checked > self.files.len) assert.panic("committed {d} of {d} files; each file is committed once", .{ self.checked, self.files.len });
     }
 
@@ -227,9 +227,9 @@ pub const Batch = struct {
         const middle = worker.analysis.len / 2;
         const json = (try self.cachedRow(worker.analysis[0..middle], file)) orelse return false;
         worker.startFile(file.path, file.language, self.facts.collect_units);
-        const diagnostics = &worker.scratch.diagnostics;
-        diagnostics.clear();
-        cache_module.fillFromCache(.{ .payload = json, .scratch = worker.analysis[middle..], .path = file.path, .language = file.language, .text = &worker.text, .facts = &worker.facts, .diagnostics = diagnostics }) catch |err| switch (err) {
+        const file_findings = &worker.scratch.file_findings;
+        file_findings.clear();
+        cache_module.fillFromCache(.{ .payload = json, .scratch = worker.analysis[middle..], .path = file.path, .language = file.language, .text = &worker.text, .facts = &worker.facts, .file_findings = file_findings }) catch |err| switch (err) {
             error.InvalidCache => return false,
             error.OutOfMemory => {
                 memory.exceeded = analysis_room;
@@ -239,7 +239,7 @@ pub const Batch = struct {
         };
         self.mutex.lockUncancelable(self.io);
         defer self.mutex.unlock(self.io);
-        try self.commit(worker, file.path, diagnostics.items());
+        try self.commit(worker, file.path, file_findings.items());
         self.cached += 1;
         return true;
     }
@@ -265,14 +265,14 @@ pub const Batch = struct {
         worker.startFile(path, adapter.name, self.facts.collect_units);
         if (!std.mem.eql(u8, worker.facts.path, path)) assert.panic("starting {s} left the worker on {s}; startFile() sets the path it is given", .{ path, worker.facts.path });
         const message = try worker.text.format("This file is too large for zanity to check: it has more {s} than zanity can hold, so no rule checked it.", .{exceeded});
-        const found = [_]check.Diagnostic{.{ .line = 0, .column = 0, .rule = "oversized-file", .message = message }};
+        const found = [_]check.FileFinding{.{ .line = 0, .column = 0, .rule = "oversized-file", .message = message }};
         self.mutex.lockUncancelable(self.io);
         defer self.mutex.unlock(self.io);
         try self.commit(worker, path, if (checker.enabled.enabled("oversized-file")) &found else &.{});
     }
 
     /// Adds one file's facts and findings to the run's; the caller holds `mutex`.
-    fn commit(self: *Batch, worker: *const Worker, path: []const u8, diagnostics: []const check.Diagnostic) !void {
+    fn commit(self: *Batch, worker: *const Worker, path: []const u8, file_findings: []const check.FileFinding) !void {
         if (!std.mem.eql(u8, worker.facts.path, path)) assert.panic("committing {s} with facts recorded for {s}; startFile() must set the path of the file being checked", .{ path, worker.facts.path });
         const facts = self.facts;
         const recorded = worker.facts;
@@ -323,7 +323,7 @@ pub const Batch = struct {
             kept.fix = try worker.retain(self.text, u.fix);
             try facts.units.add(kept);
         }
-        for (diagnostics) |d| {
+        for (file_findings) |d| {
             const edit: ?facts_module.Edit = if (d.edit) |e| .{ .start = e.start, .end = e.end, .replacement = try worker.retain(self.text, e.replacement) } else null;
             try self.findings.add(.{ .path = path, .line = d.line, .column = d.column, .rule = d.rule, .message = try worker.retain(self.text, d.message), .fix = try worker.retain(self.text, d.fix), .edit = edit, .subject = d.subject });
         }

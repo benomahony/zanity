@@ -111,13 +111,13 @@ fn checkGroup(self: *File, ids: Ids, group: *const Group) !void {
     if (ts.ts_node_start_byte(target) < group.after()) assert.panic("{s}: the block {f} that '{s}' would move into starts before the declaration ends; findUses() must start after the declaration ends", .{ self.work.facts.path, target.where(), declared.text(self.source) });
     const line = ts.ts_node_start_point(target).row + 1;
     if (!try self.report(declared, "wide-scope", try wideScopeMessage(self, group, line))) return;
-    const diagnostic = self.s.diagnostics.last().?;
-    diagnostic.edit = try moveEdit(self, ids, group, target);
-    diagnostic.fix = if (diagnostic.edit == null)
+    const file_finding = self.s.file_findings.last().?;
+    file_finding.edit = try moveEdit(self, ids, group, target);
+    file_finding.fix = if (file_finding.edit == null)
         try self.say("Move this declaration to the top of the block on line {d}, unless its initializer has to run before the code in between.", .{line})
     else
         try self.say("Move this declaration to the top of the block on line {d}.", .{line});
-    if (diagnostic.fix.len == 0) assert.panic("{s}: the wide-scope fix for '{s}' came out empty; checkGroup() must write the fix with say()", .{ self.work.facts.path, declared.text(self.source) });
+    if (file_finding.fix.len == 0) assert.panic("{s}: the wide-scope fix for '{s}' came out empty; checkGroup() must write the fix with say()", .{ self.work.facts.path, declared.text(self.source) });
 }
 
 /// The edit that moves the declaration to the top of `target`: it takes the declaration's line

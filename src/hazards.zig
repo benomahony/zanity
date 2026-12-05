@@ -187,7 +187,7 @@ pub fn checkForbiddenCall(self: *File, ctx: Context, name: []const u8) !void {
     const attribute = ctx.receiver == null and contains(self.tables.attribute_calls, name);
     if (attribute and literalName(self, ctx.arguments[1])) return;
     if (!try self.report(ctx.callee orelse ctx.name.?, "forbidden-call", try self.say("Calling '{s}' runs code that can't be reviewed or checked before it runs.", .{name}))) return;
-    self.s.diagnostics.last().?.fix = if (attribute)
+    self.s.file_findings.last().?.fix = if (attribute)
         try self.say("The attribute's name here comes from a value; look it up in a dict of the attributes you allow, or call '{s}' with the name written out.", .{name})
     else if (std.mem.eql(u8, name, "globals") or std.mem.eql(u8, name, "locals"))
         try self.say("Pass the values the code needs explicitly instead of reading '{s}()'.", .{name})
@@ -336,9 +336,9 @@ pub fn patternFinding(self: *File, node: ts.Node, rule_name: []const u8) !void {
     const message = text.buffer[start..text.used];
     if (message.len < rule.pattern.len - "$code".len) assert.panic("expected the message to hold the pattern, got '{s}' for '{s}'; patternFinding() must copy every part of the pattern, so check its loop", .{ message, rule.pattern });
     const reported = try self.report(node, rule.name, message);
-    if (reported and std.mem.eql(u8, rule.name, "precedence-trap")) self.s.diagnostics.last().?.fix = try groupingFix(self, node);
+    if (reported and std.mem.eql(u8, rule.name, "precedence-trap")) self.s.file_findings.last().?.fix = try groupingFix(self, node);
     if (reported) if (specific) |fix| {
-        self.s.diagnostics.last().?.fix = fix;
+        self.s.file_findings.last().?.fix = fix;
     };
 }
 

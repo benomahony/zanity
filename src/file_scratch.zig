@@ -12,7 +12,7 @@ const NameCounts = @import("name_counts.zig").NameCounts;
 const ImportNotes = @import("import_notes.zig").ImportNotes;
 const Call = constructs.Call;
 const Context = constructs.Context;
-const Diagnostic = constructs.Diagnostic;
+const FileFinding = constructs.FileFinding;
 const Owned = constructs.Owned;
 const Parameter = constructs.Parameter;
 const Suppression = constructs.Suppression;
@@ -22,7 +22,7 @@ const Weak = constructs.Weak;
 pub const FileScratch = struct {
     contexts: memory.Bounded(Context),
     opened: memory.Bounded(u8),
-    diagnostics: memory.Bounded(Diagnostic),
+    file_findings: memory.Bounded(FileFinding),
     suppressions: memory.Bounded(Suppression),
     codes: memory.Bounded([]const u8),
     trail: memory.Bounded(Trail),
@@ -55,7 +55,7 @@ pub const FileScratch = struct {
         return .{
             .contexts = try .initBounded(gpa, limits.depth, "nested constructs in one file"),
             .opened = try .initBounded(gpa, limits.depth, "constructs opened per syntax node in one file"),
-            .diagnostics = try .initBounded(gpa, limits.per_file, "findings in one file"),
+            .file_findings = try .initBounded(gpa, limits.per_file, "findings in one file"),
             .suppressions = try .initBounded(gpa, limits.per_file, "suppression comments in one file"),
             .codes = try .initBounded(gpa, limits.per_file, "suppressed rule names in one file"),
             .trail = try .initBounded(gpa, limits.depth, "nested statements in one file"),
@@ -81,13 +81,13 @@ pub const FileScratch = struct {
     }
 
     pub fn clearFile(self: *FileScratch) void {
-        inline for (.{ "contexts", "opened", "diagnostics", "suppressions", "codes", "trail", "calls", "signature", "weak", "locals", "spans", "declared", "bare_calls", "async_names", "statement_calls", "repeats", "writes", "path", "ancestors" }) |field| {
+        inline for (.{ "contexts", "opened", "file_findings", "suppressions", "codes", "trail", "calls", "signature", "weak", "locals", "spans", "declared", "bare_calls", "async_names", "statement_calls", "repeats", "writes", "path", "ancestors" }) |field| {
             @field(self, field).clear();
         }
         self.names.reset();
         self.imports.clear();
         self.pending_type = null;
         if (self.contexts.len != 0) assert.panic("clearing the per-file scratch left {d} open constructs; clearFile() must clear contexts, so add it to the field list there", .{self.contexts.len});
-        if (self.diagnostics.len != 0) assert.panic("clearing the per-file scratch left {d} findings; clearFile() must clear diagnostics, so add it to the field list there", .{self.diagnostics.len});
+        if (self.file_findings.len != 0) assert.panic("clearing the per-file scratch left {d} findings; clearFile() must clear file_findings, so add it to the field list there", .{self.file_findings.len});
     }
 };

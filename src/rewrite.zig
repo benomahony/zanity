@@ -133,15 +133,15 @@ pub fn assertionRewrite(self: *File, condition: ts.Node) ![]const u8 {
 /// Advises the explaining form of an assertion and, where the language has
 /// line comments, the edit that writes it with a TODO for the reason only a person knows.
 pub fn explainAssertion(self: *File, node: ts.Node, condition: ts.Node) !void {
-    const diagnostic = self.s.diagnostics.last() orelse unreachable;
-    if (!std.mem.eql(u8, diagnostic.rule, "assertion-message")) assert.panic("expected the assertion-message finding, got {s}; call explainAssertion() only right after reporting assertion-message", .{diagnostic.rule});
+    const file_finding = self.s.file_findings.last() orelse unreachable;
+    if (!std.mem.eql(u8, file_finding.rule, "assertion-message")) assert.panic("expected the assertion-message finding, got {s}; call explainAssertion() only right after reporting assertion-message", .{file_finding.rule});
     const code = try assertionRewrite(self, condition);
     if (code.len == 0) return;
-    diagnostic.fix = try self.say("Write it as `{s}`, so a failure says what broke and with which values.", .{code});
+    file_finding.fix = try self.say("Write it as `{s}`, so a failure says what broke and with which values.", .{code});
     if (self.tables.line_comment.len == 0) return;
     const edit = try explainingEdit(self, node, code);
     if (std.mem.indexOf(u8, edit.replacement, code) == null) assert.panic("the explaining edit '{s}' leaves out the rewritten assertion '{s}'; explainingEdit() must write it after the TODO", .{ edit.replacement, code });
-    diagnostic.edit = edit;
+    file_finding.edit = edit;
 }
 
 /// The edit that replaces the assertion with `code`, under a TODO comment at its indentation.
