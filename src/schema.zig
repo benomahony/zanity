@@ -267,14 +267,15 @@ fn renderVocabularySchemaTypes(w: *std.Io.Writer) !void {
         \\      "additionalProperties": {{ "$ref": "#/definitions/words" }}
         \\    }},
         \\    "terms": {{
-        \\      "description": "One table per word the project describes, such as [vocabulary.terms.customer]: what the word means, beside the aliases it replaces.",
+        \\      "description": "One table per word the project describes, such as [vocabulary.terms.customer]: what the word means, the aliases it replaces and the types that carry it.",
         \\      "type": "object",
         \\      "additionalProperties": {{
         \\        "type": "object",
         \\        "additionalProperties": false,
         \\        "properties": {{
         \\          "description": {{ "description": "What the project means by the word; term-meaning reports documented functions that use it in another sense.", "type": "string", "minLength": 1 }},
-        \\          "synonyms": {{ "$ref": "#/definitions/words", "description": "The aliases the word replaces." }}
+        \\          "synonyms": {{ "$ref": "#/definitions/words", "description": "The aliases the word replaces." }},
+        \\          "types": {{ "$ref": "#/definitions/words", "description": "The types that carry the word's meaning, as the code declares them, such as [\"Order\", \"OrderLine\"]." }}
         \\        }}
         \\      }}
         \\    }},

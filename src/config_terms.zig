@@ -33,8 +33,9 @@ pub fn readTermWord(cursor: *Cursor, config: *const Config) Error![]const u8 {
     return word;
 }
 
-/// Reads `description` or `synonyms` in the [vocabulary.terms.<word>] table being read, side
-/// by side, so a word's meaning and the aliases it replaces are written in one place.
+/// Reads `description`, `synonyms` or `types` in the [vocabulary.terms.<word>] table being read,
+/// side by side, so a word's meaning, the aliases it replaces and the types that carry it are
+/// written in one place.
 pub fn readTermSetting(cursor: *Cursor, config: *Config, word: []const u8, key: []const u8) Error!void {
     if (word.len == 0 or key.len == 0) assert.panic("reading '{s}' as a setting of the term '{s}'; a term table has a word and each setting a key", .{ key, word });
     const at_line = cursor.line();
@@ -42,7 +43,8 @@ pub fn readTermSetting(cursor: *Cursor, config: *Config, word: []const u8, key: 
         for (try toml_values.readStrings(cursor, key)) |alias| try addTerm(cursor, config, .{ .scope = 0, .word = alias, .canonical = word, .line = at_line });
         return;
     }
-    if (!std.mem.eql(u8, key, "description")) return cursor.fail("'{s}' isn't a term setting; [vocabulary.terms.{s}] takes description and synonyms.", .{ key, word });
+    if (std.mem.eql(u8, key, "types")) return readTermTypes(cursor, config, word, at_line);
+    if (!std.mem.eql(u8, key, "description")) return cursor.fail("'{s}' isn't a term setting; [vocabulary.terms.{s}] takes description, synonyms and types.", .{ key, word });
     const text = try toml_values.readString(cursor, key);
     if (text.len == 0) return cursor.fail("the description of '{s}' is empty; say what the project means by it, or remove the line.", .{word});
     for (config.termDescriptions()) |d| if (std.ascii.eqlIgnoreCase(d.word, word)) return cursor.fail("'{s}' has two descriptions; keep the one the project means.", .{word});
@@ -50,4 +52,21 @@ pub fn readTermSetting(cursor: *Cursor, config: *Config, word: []const u8, key: 
     config.descriptions[config.descriptions_len] = .{ .word = word, .text = text, .line = at_line };
     config.descriptions_len += 1;
     if (config.termDescriptions()[config.descriptions_len - 1].text.ptr != text.ptr) assert.panic("stored the description of '{s}' but read back another", .{word});
+}
+
+/// Links `word` to each type its `types` list names, copying each out of the reader's list,
+/// which the next list read reuses.
+fn readTermTypes(cursor: *Cursor, config: *Config, word: []const u8, at_line: u32) Error!void {
+    if (word.len == 0 or at_line == 0) assert.panic("reading the types of '{s}' at line {d}; readTermSetting() passes the table's word and a line counted from 1", .{ word, at_line });
+    for (config.termTypes()) |linked| if (std.ascii.eqlIgnoreCase(linked.word, word)) return cursor.fail("'{s}' has two types lists; list every type that carries its meaning in one.", .{word});
+    const names = try toml_values.readStrings(cursor, "types");
+    if (names.len == 0) return cursor.fail("the types of '{s}' are empty; name the types that carry its meaning, or remove the line.", .{word});
+    for (names, 0..) |name, i| {
+        if (name.len == 0) return cursor.fail("a type of '{s}' is empty; write the type's name as the code declares it.", .{word});
+        for (names[0..i]) |earlier| if (std.mem.eql(u8, earlier, name)) return cursor.fail("'{s}' lists the type {s} twice; list it once.", .{ word, name });
+        if (config.term_types_len == max_terms) return cursor.fail("there are more than {d} term types; link the types names most often get wrong.", .{max_terms});
+        config.term_types[config.term_types_len] = .{ .word = word, .type_name = name, .line = at_line };
+        config.term_types_len += 1;
+    }
+    if (config.termTypes()[config.term_types_len - 1].type_name.ptr != names[names.len - 1].ptr) assert.panic("linked '{s}' to its types but read back another", .{word});
 }

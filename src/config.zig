@@ -70,6 +70,10 @@ pub const Term = struct { scope: u8, word: []const u8, canonical: []const u8 = "
 /// term-meaning can tell a name that uses the word in another sense.
 pub const Description = struct { word: []const u8, text: []const u8, line: u32 };
 
+/// One type a `[vocabulary.terms.<word>]` table links its word to, so a name that uses the word
+/// can be held to using the type. A word links to as many types as carry its meaning.
+pub const TermType = struct { word: []const u8, type_name: []const u8, line: u32 };
+
 /// A `[domains.<name>]` or `[contexts.<name>]` table: a part of the code with its own words.
 pub const Scope = struct {
     name: []const u8,
@@ -147,6 +151,9 @@ pub const Config = struct {
     /// to hold a name to.
     descriptions: [max_terms]Description = undefined,
     descriptions_len: usize = 0,
+    /// Every term's types, one pair per type, in the order zanity.toml lists them.
+    term_types: [max_terms]TermType = undefined,
+    term_types_len: usize = 0,
     scopes: [max_scopes]Scope = undefined,
     scopes_len: usize = 0,
     /// Words that give a name its direction, so `us_to_uk` and `uk_to_us` aren't drift; none for the defaults.
@@ -172,6 +179,12 @@ pub const Config = struct {
         if (self.descriptions_len > max_terms) assert.panic("{d} term descriptions in room for {d}; TomlReader must refuse the description past max_terms", .{ self.descriptions_len, max_terms });
         if (self.descriptions_len > 0 and self.descriptions[0].text.len == 0) assert.panic("the description of '{s}' is empty; TomlReader refuses an empty description", .{self.descriptions[0].word});
         return self.descriptions[0..self.descriptions_len];
+    }
+
+    pub fn termTypes(self: *const Config) []const TermType {
+        if (self.term_types_len > max_terms) assert.panic("{d} term types in room for {d}; TomlReader must refuse the type past max_terms", .{ self.term_types_len, max_terms });
+        if (self.term_types_len > 0 and self.term_types[0].type_name.len == 0) assert.panic("the term '{s}' links an empty type; TomlReader refuses an empty type name", .{self.term_types[0].word});
+        return self.term_types[0..self.term_types_len];
     }
 
     pub fn domainsAndContexts(self: *const Config) []const Scope {

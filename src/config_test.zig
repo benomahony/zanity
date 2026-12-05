@@ -268,8 +268,34 @@ test "a [vocabulary.terms.<word>] table describes the word beside the aliases it
     try std.testing.expectEqualStrings("order", terms[2].canonical);
 }
 
+test "a term table links its word to every type that carries its meaning" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const c = try parsed(arena_state.allocator(),
+        \\[vocabulary.terms.finding]
+        \\types = ["Finding", "Row"]
+        \\
+        \\[vocabulary.terms.store]
+        \\description = "zanity's database."
+        \\types = ["Store"]
+        \\
+    );
+    const linked = c.termTypes();
+    if (linked.len != 3) assert.panic("expected 3 linked types, got {d}", .{linked.len});
+    const expected = [_][2][]const u8{ .{ "finding", "Finding" }, .{ "finding", "Row" }, .{ "store", "Store" } };
+    for (linked, expected) |l, e| if (!std.mem.eql(u8, l.word, e[0]) or !std.mem.eql(u8, l.type_name, e[1])) assert.panic("expected {s} linked to {s}, got {s} linked to {s}", .{ e[0], e[1], l.word, l.type_name });
+    if (c.termDescriptions().len != 1) assert.panic("expected only store described, got {d} descriptions", .{c.termDescriptions().len});
+}
+
+test "a term's types refuse an empty list, an empty or repeated type, and a second list" {
+    try expectProblem("[vocabulary.terms.order]\ntypes = []\n", "zanity.toml:2: the types of 'order' are empty; name the types that carry its meaning, or remove the line.");
+    try expectProblem("[vocabulary.terms.order]\ntypes = [\"\"]\n", "zanity.toml:2: a type of 'order' is empty; write the type's name as the code declares it.");
+    try expectProblem("[vocabulary.terms.order]\ntypes = [\"Order\", \"Order\"]\n", "zanity.toml:2: 'order' lists the type Order twice; list it once.");
+    try expectProblem("[vocabulary.terms.order]\ntypes = [\"Order\"]\ntypes = [\"Cart\"]\n", "zanity.toml:3: 'order' has two types lists; list every type that carries its meaning in one.");
+}
+
 test "a term table refuses another setting, an empty or second description, and a scope's terms" {
-    try expectProblem("[vocabulary.terms.order]\nmeaning = \"x\"\n", "zanity.toml:2: 'meaning' isn't a term setting; [vocabulary.terms.order] takes description and synonyms.");
+    try expectProblem("[vocabulary.terms.order]\nmeaning = \"x\"\n", "zanity.toml:2: 'meaning' isn't a term setting; [vocabulary.terms.order] takes description, synonyms and types.");
     try expectProblem("[vocabulary.terms.order]\ndescription = \"\"\n", "zanity.toml:2: the description of 'order' is empty; say what the project means by it, or remove the line.");
     try expectProblem("[vocabulary.terms.order]\ndescription = \"a\"\ndescription = \"b\"\n", "zanity.toml:3: 'order' has two descriptions; keep the one the project means.");
     try expectProblem("[vocabulary.terms.order]\ndescription = \"a\"\n[vocabulary.terms.order]\n", "zanity.toml:3: [vocabulary.terms.order] appears twice; describe each word in one table.");
