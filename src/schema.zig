@@ -196,7 +196,7 @@ fn renderSemantic(w: *std.Io.Writer) !void {
         \\        "context-outlier": {{ "description": "How much nearer another context's centroid than its own a name must be for context-outlier to report.", "type": "number", "exclusiveMinimum": 0, "maximum": 1, "default": {d} }},
         \\        "semantic-coupling": {{ "description": "The cosine of two bodies in different files at which semantic-coupling reports.", "type": "number", "exclusiveMinimum": 0, "maximum": 1, "default": {d} }},
         \\        "intent-mismatch": {{ "description": "How much further one of a function's name, docstring and body must be from the other two than they are from each other for intent-mismatch to report.", "type": "number", "exclusiveMinimum": 0, "maximum": 1, "default": {d} }},
-        \\        "term-meaning": {{ "description": "How far a documented function's docstring may sit from what zanity.toml says a word in its name means, as one minus their cosine, before term-meaning reports.", "type": "number", "exclusiveMinimum": 0, "maximum": 1, "default": {d} }}
+        \\        "term-meaning": {{ "description": "How much nearer another word's description than its own word's a documented function's docstring must sit for term-meaning to report.", "type": "number", "exclusiveMinimum": 0, "maximum": 1, "default": {d} }}
         \\      }}
         \\    }},
     , .{ embed.default_url, embed.default_model, config.max_embed_batch, embed.default_batch, config.max_concurrency, embed.default_concurrency, t.@"near-synonym", t.@"context-outlier", t.@"semantic-coupling", t.@"intent-mismatch", t.@"term-meaning" });

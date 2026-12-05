@@ -136,7 +136,7 @@
         "context-outlier": { "description": "How much nearer another context's centroid than its own a name must be for context-outlier to report.", "type": "number", "exclusiveMinimum": 0, "maximum": 1, "default": 0.05 },
         "semantic-coupling": { "description": "The cosine of two bodies in different files at which semantic-coupling reports.", "type": "number", "exclusiveMinimum": 0, "maximum": 1, "default": 0.92 },
         "intent-mismatch": { "description": "How much further one of a function's name, docstring and body must be from the other two than they are from each other for intent-mismatch to report.", "type": "number", "exclusiveMinimum": 0, "maximum": 1, "default": 0.15 },
-        "term-meaning": { "description": "How far a documented function's docstring may sit from what zanity.toml says a word in its name means, as one minus their cosine, before term-meaning reports.", "type": "number", "exclusiveMinimum": 0, "maximum": 1, "default": 0.3 }
+        "term-meaning": { "description": "How much nearer another word's description than its own word's a documented function's docstring must sit for term-meaning to report.", "type": "number", "exclusiveMinimum": 0, "maximum": 1, "default": 0.05 }
       }
     },    "questions": {
       "description": "Questions check --infer asks besides zanity's own, each a table named for its rule. Naming one of zanity's questions, such as cwe-15, retunes it instead: give only what changes.",
@@ -304,7 +304,7 @@
         { "const": "context-outlier", "description": "information, on by default. Move it to the context whose words it uses, or rename it in the words of the context it lives in." },
         { "const": "semantic-coupling", "description": "information, on by default. Keep one and call it from both places, or name each for how it differs." },
         { "const": "intent-mismatch", "description": "warning, on by default. Make the name, docstring and body say the same thing: change whichever of them is wrong." },
-        { "const": "term-meaning", "description": "information, on by default. Use the project's word only in the project's sense: rename the function to a word for what it does, or, when the description in zanity.toml is out of date, change it there." },
+        { "const": "term-meaning", "description": "information, on by default. Use the project's word only in the project's sense: rename the function to the word whose description its docstring reads like, or, when a description in zanity.toml is out of date, change it there." },
         { "const": "restated-type", "description": "warning, on with --production. Assert something about its value instead." },
         { "const": "NASA05-M1", "description": "The NASA code for restated-type: warning, on with --production. Assert something about its value instead." },
         { "const": "constant-assertion", "description": "error, on with --production. Assert something that depends on the input." },
