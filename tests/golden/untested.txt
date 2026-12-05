@@ -34,7 +34,6 @@ non-canonical-term
 misplaced-test
 name-drift
 constant-assertion
-suspicious-comment
 relaxed-check
 quantum-vulnerable-crypto
 parameter-raw-html
@@ -47,7 +46,6 @@ cleartext-credential-url
 insecure-temp-file
 obsolete-call
 explicit-finalizer
-secret-in-log
 parameter-log-message
 complex-function
 
@@ -60,7 +58,6 @@ forbidden-term
 non-canonical-term
 misplaced-test
 duplicate-name
-suspicious-comment
 parameter-ldap-filter
 parameter-header-value
 parameter-expression-language
@@ -99,7 +96,6 @@ forbidden-term
 non-canonical-term
 misplaced-test
 name-drift
-suspicious-comment
 relaxed-check
 quantum-vulnerable-crypto
 parameter-ldap-filter
@@ -124,7 +120,6 @@ non-canonical-term
 misplaced-test
 name-drift
 duplicate-name
-suspicious-comment
 parameter-header-value
 parameter-expression-language
 missing-integer-radix
@@ -149,7 +144,6 @@ non-canonical-term
 misplaced-test
 name-drift
 duplicate-name
-suspicious-comment
 parameter-raw-html
 missing-integer-radix
 parameter-window-opener
@@ -177,7 +171,6 @@ non-canonical-term
 misplaced-test
 name-drift
 duplicate-name
-suspicious-comment
 hardcoded-secret
 nested-regex-quantifier
 parameter-ldap-filter
@@ -209,7 +202,6 @@ non-canonical-term
 misplaced-test
 name-drift
 duplicate-name
-suspicious-comment
 sensitive-query-string
 cleartext-http
 cleartext-credential-url
@@ -225,6 +217,4 @@ forbidden-term
 non-canonical-term
 misplaced-test
 name-drift
-conversion-assertion
-guaranteed-length
 quantum-vulnerable-crypto
