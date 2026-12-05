@@ -87,6 +87,7 @@ pub const Snapshot = struct {
     units: []const Unit,
     references: []facts_module.Reference,
     shapes: []const Shape,
+    uses: []facts_module.Use,
     abstractions: []const Definition,
     imports: []const facts_module.Import,
     implemented: []const u64,
@@ -139,6 +140,7 @@ pub fn encode(buffer: []u8, context: AnalysisContext, facts: *const Facts, findi
         .units = facts.units.items(),
         .references = facts.references.items(),
         .shapes = facts.shapes.items(),
+        .uses = facts.uses.items(),
         .abstractions = facts.abstractions.items(),
         .imports = facts.imports.items(),
         .implemented = facts.implemented.items(),
@@ -213,6 +215,7 @@ fn validateGraph(snapshot: Snapshot) ReplayError!void {
     for (snapshot.functions) |function| if (function.name.len == 0 or !std.mem.eql(u8, function.path, snapshot.path)) return error.InvalidCache;
     for (snapshot.calls) |call| if (call.caller >= snapshot.functions.len or call.callee.len == 0) return error.InvalidCache;
     for (snapshot.shapes) |shape| if (shape.function >= snapshot.functions.len) return error.InvalidCache;
+    for (snapshot.uses) |use| if (use.function >= snapshot.functions.len or use.name == 0) return error.InvalidCache;
 }
 
 fn validateUnits(snapshot: Snapshot, run: Replay) ReplayError!void {
@@ -277,6 +280,7 @@ fn commitFacts(snapshot: Snapshot, run: Replay) error{LimitExceeded}!void {
     for (snapshot.implemented) |hash| try facts.implemented.add(hash);
     for (snapshot.passed) |hash| try facts.passed.add(hash);
     try facts.addReferences(snapshot.references);
+    try facts.addUses(snapshot.uses, first);
     for (snapshot.units) |unit| try facts.units.add(.{ .kind = unit.kind, .reports_error = unit.reports_error, .path = run.path, .language = run.language, .name = try run.text.copy(unit.name), .line = unit.line, .column = unit.column, .end_line = unit.end_line, .source = try run.text.copy(unit.source), .fix = try run.text.copy(unit.fix) });
     if (facts.functions.len != first + snapshot.functions.len) assert.panic("replayed {d} functions from a cache row holding {d}; commitFacts must add each once", .{ facts.functions.len - first, snapshot.functions.len });
 }

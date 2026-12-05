@@ -30,7 +30,7 @@ pub fn note(self: *File, node: ts.Node, id: captures.Id) !bool {
     } else if (v.write_target == id) {
         try repeats.noteWrite(self, node, text);
     } else if (v.reference_name == id or self.checker.compiled.id("reference.text") == id or self.checker.compiled.id("reference.key") == id) {
-        if (enabled.enabled("dead-symbol")) try noteReference(self, node, text, id);
+        try noteName(self, node, text, id);
     } else if (try noteImport(self, node, id)) {
         // the import captures, noted by noteImport().
     } else if (v.abstraction_name == id) {
@@ -109,6 +109,19 @@ fn isName(text: []const u8) bool {
     for (text[1..]) |c| if (!(std.ascii.isAlphanumeric(c) or c == '_')) return false;
     if (std.mem.indexOfAny(u8, text, " \t\r\n.:\"'") != null) assert.panic("accepted '{s}' as a name with a space or separator in it; only letters, digits and '_' make a name", .{text});
     return true;
+}
+
+/// Notes a name the code refers to: for dead-symbol, and as a use by the innermost named function
+/// around it, for term-without-type.
+fn noteName(self: *File, node: ts.Node, text: []const u8, id: captures.Id) !void {
+    if (text.len == 0) assert.panic("{s}: noting the empty {f} as a name; note() skips empty captures", .{ self.work.facts.path, node.where() });
+    const enabled = self.checker.enabled;
+    if (enabled.enabled("dead-symbol")) try noteReference(self, node, text, id);
+    if (self.v.reference_name != id or !enabled.enabled("term-without-type")) return;
+    const function = self.enclosingFunction() orelse return;
+    const facts = self.work.facts;
+    if (function.family != .function) assert.panic("{s}: enclosingFunction() gave a {t} around {f}; it returns only functions", .{ facts.path, function.family, node.where() });
+    try facts.use(function.fact orelse return, text);
 }
 
 fn tallyName(self: *File, node: ts.Node, name: []const u8) !void {

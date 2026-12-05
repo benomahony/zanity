@@ -1,0 +1,5 @@
+[vocabulary.terms.finding]
+types = ["Finding"]
+
+[vocabulary.terms.store]
+types = ["Store"]

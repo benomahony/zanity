@@ -1,0 +1,12 @@
+rules: term-without-type
+exit: 0
+Findings.cs:18:23: warning [term-without-type]
+findings.go:9:6: warning [term-without-type]
+Findings.java:14:23: warning [term-without-type]
+findings.js:13:17: warning [term-without-type]
+findings.lua:8:16: warning [term-without-type]
+findings.py:13:5: warning [term-without-type]
+findings.rs:13:8: warning [term-without-type]
+findings.swift:13:6: warning [term-without-type]
+findings.ts:13:17: warning [term-without-type]
+findings.zig:8:8: warning [term-without-type]

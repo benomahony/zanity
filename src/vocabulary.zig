@@ -9,6 +9,7 @@ const config_module = @import("config.zig");
 const naming = @import("naming.zig");
 const facts_module = @import("facts.zig");
 const rename = @import("rename.zig");
+const term_types = @import("term_types.zig");
 /// The longest words compared for similarity.
 const max_similar_length = 64;
 const Config = config_module.Config;
@@ -49,7 +50,8 @@ pub const Run = struct {
 };
 
 /// Checks the project's names against its vocabulary: conflicts within the vocabulary itself,
-/// names that use a banned word or an alias, and tests outside their domain. `files` are every
+/// names that use a banned word or an alias, functions named for a word without its types, and
+/// tests outside their domain. `files` are every
 /// source file checked, sorted, for their module and package names.
 pub fn checkVocabulary(asked: Run, facts: *Facts, files: []const []const u8) error{LimitExceeded}!void {
     var pending: rename.RequestedRenames = .{};
@@ -68,6 +70,7 @@ pub fn checkVocabulary(asked: Run, facts: *Facts, files: []const []const u8) err
         if (pending.len > 0) try renameEverywhere(run, &pending, files);
     }
     if (enabled.enabled("misplaced-test") and settings.scopes_len > 0) try misplacedTests(facts, findings);
+    if (enabled.enabled("term-without-type") and settings.term_types_len > 0) try term_types.termWithoutType(facts, .{ .types = settings.termTypes(), .text = run.text, .findings = findings });
     if (findings.len < before) assert.panic("vocabulary checks dropped findings from {d} to {d}; they may only add", .{ before, findings.len });
 }
 

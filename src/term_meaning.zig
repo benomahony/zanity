@@ -5,7 +5,8 @@ const std = @import("std");
 const assert = @import("assert.zig");
 const memory = @import("memory.zig");
 const vectors = @import("vectors.zig");
-const Words = @import("words.zig").Words;
+const words_module = @import("words.zig");
+const Words = words_module.Words;
 const semantic = @import("semantic.zig");
 const intent = @import("intent.zig");
 const Insight = semantic.Insight;
@@ -28,16 +29,6 @@ pub const Meanings = struct {
 /// The most words of one name compared with the described terms; longer names are cut, as the
 /// vocabulary rules cut them.
 const max_name_words = 16;
-
-/// Whether `word`, a word of a name, is `term` as written or with a plural s, so
-/// `dismissDiagnostics` uses `diagnostic`.
-fn usesTerm(word: []const u8, term: []const u8) bool {
-    if (word.len == 0 or term.len == 0) assert.panic("comparing the word '{s}' with the term '{s}'; Words yields no empty word and config refuses an empty term", .{ word, term });
-    if (std.ascii.eqlIgnoreCase(word, term)) return true;
-    const plural = word.len == term.len + 1 and std.ascii.toLower(word[word.len - 1]) == 's';
-    if (std.mem.indexOfNone(u8, word, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789") != null) assert.panic("'{s}' holds more than letters and digits; Words splits names on everything else", .{word});
-    return plural and std.ascii.eqlIgnoreCase(word[0..term.len], term);
-}
 
 /// The terms one name uses, by their index among the described terms.
 const UsedTerms = std.StaticBitSet(max_terms);
@@ -75,7 +66,7 @@ pub fn termMeaning(scratch: semantic.Room, items: []const intent.Described, mean
         var used: UsedTerms = .empty;
         for (0..max_name_words) |_| {
             const word = words.next() orelse break;
-            for (terms, 0..) |t, i| if (usesTerm(word, t.word)) used.set(i);
+            for (terms, 0..) |t, i| if (words_module.usesTerm(word, t.word)) used.set(i);
         }
         if (used.count() == 0 or used.count() == terms.len) continue;
         const nearest = nearestOtherDescription(terms, used, item.vectors[1]);

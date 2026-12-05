@@ -187,6 +187,17 @@ pub fn parameter(self: *File, part: []const u8, node: ts.Node) !void {
     }
 }
 
+/// Notes that method `fact` uses the class it is declared in, which it reaches through its
+/// receiver without naming it, for term-without-type.
+fn useOwnClass(self: *File, fact: u32) error{LimitExceeded}!void {
+    const class = self.innermost(.class) orelse return;
+    if (class.family != .class) assert.panic("{s}: innermost(.class) gave a {t}; it returns only classes", .{ self.work.facts.path, class.family });
+    const name = class.name orelse return;
+    if (ts.ts_node_end_byte(name) > self.source.len) assert.panic("{s}: the class name {f} ends past the {d}-byte file; capture names from this file's tree", .{ self.work.facts.path, name.where(), self.source.len });
+    const facts = self.work.facts;
+    try facts.use(fact, name.text(self.source));
+}
+
 pub fn assign(self: *File, ctx: *Context, part: []const u8, node: ts.Node) !void {
     if (ts.ts_node_start_byte(node) < ts.ts_node_start_byte(ctx.node)) assert.panic("{s}: @{t}.{s} captured {f}, which starts before its @{t}.outer {f}; the query must capture parts inside the outer node", .{ self.work.facts.path, ctx.family, part, node.where(), ctx.family, ctx.node.where() });
     if (ts.ts_node_end_byte(node) > ts.ts_node_end_byte(ctx.node)) assert.panic("{s}: @{t}.{s} captured {f}, which ends after its @{t}.outer {f}; the query must capture parts inside the outer node", .{ self.work.facts.path, ctx.family, part, node.where(), ctx.family, ctx.node.where() });
@@ -199,6 +210,7 @@ pub fn assign(self: *File, ctx: *Context, part: []const u8, node: ts.Node) !void
                 const at = ts.ts_node_start_point(node);
                 const method = self.definedInClass() or self.index.marks(ctx.node, self.checker.compiled.id("function.method"));
                 ctx.fact = try self.work.facts.function(node.text(self.source), .{ at.row, at.column }, method);
+                if (method and self.checker.enabled.enabled("term-without-type")) try useOwnClass(self, ctx.fact.?);
             }
             return;
         }

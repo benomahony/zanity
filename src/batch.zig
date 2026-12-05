@@ -271,9 +271,10 @@ pub const Batch = struct {
         try self.commit(worker, path, if (checker.enabled.enabled("oversized-file")) &found else &.{});
     }
 
-    /// Adds one file's facts and findings to the run's; the caller holds `mutex`.
-    fn commit(self: *Batch, worker: *const Worker, path: []const u8, diagnostics: []const check.Diagnostic) !void {
-        if (!std.mem.eql(u8, worker.facts.path, path)) assert.panic("committing {s} with facts recorded for {s}; startFile() must set the path of the file being checked", .{ path, worker.facts.path });
+    /// Adds one file's facts to the run's, each function's facts renumbered after the functions
+    /// already added, and each text copied into the run's text; the caller holds `mutex`.
+    fn mergeFacts(self: *Batch, worker: *const Worker) !void {
+        if (self.facts == &worker.facts) assert.panic("merging {s}'s facts into themselves; a worker records into its own facts, never the run's", .{worker.facts.path});
         const facts = self.facts;
         const recorded = worker.facts;
         const first = facts.functions.len;
@@ -316,6 +317,7 @@ pub const Batch = struct {
         for (recorded.implemented.items()) |hash| try facts.implemented.add(hash);
         for (recorded.passed.items()) |hash| try facts.passed.add(hash);
         try facts.addReferences(recorded.references.items());
+        try facts.addUses(recorded.uses.items(), first);
         for (recorded.units.items()) |u| {
             var kept = u;
             kept.name = try worker.retain(self.text, u.name);
@@ -323,13 +325,21 @@ pub const Batch = struct {
             kept.fix = try worker.retain(self.text, u.fix);
             try facts.units.add(kept);
         }
+        if (facts.functions.len != first + recorded.functions.len) assert.panic("committed {d} functions from a file that recorded {d}; mergeFacts() must add each once", .{ facts.functions.len - first, recorded.functions.len });
+    }
+
+    /// Adds one file's facts and findings to the run's; the caller holds `mutex`.
+    fn commit(self: *Batch, worker: *const Worker, path: []const u8, diagnostics: []const check.Diagnostic) !void {
+        if (!std.mem.eql(u8, worker.facts.path, path)) assert.panic("committing {s} with facts recorded for {s}; startFile() must set the path of the file being checked", .{ path, worker.facts.path });
+        try self.mergeFacts(worker);
+        const before = self.findings.len;
         for (diagnostics) |d| {
             const edit: ?facts_module.Edit = if (d.edit) |e| .{ .start = e.start, .end = e.end, .replacement = try worker.retain(self.text, e.replacement) } else null;
             try self.findings.add(.{ .path = path, .line = d.line, .column = d.column, .rule = d.rule, .message = try worker.retain(self.text, d.message), .fix = try worker.retain(self.text, d.fix), .edit = edit, .subject = d.subject });
         }
+        if (self.findings.len != before + diagnostics.len) assert.panic("{s}: committed {d} findings from {d} diagnostics; commit() adds one finding for each", .{ path, self.findings.len - before, diagnostics.len });
         self.checked += 1;
         if (self.live) |live| live.update("Checking files", self.checked, self.files.len);
-        if (facts.functions.len != first + recorded.functions.len) assert.panic("committed {d} functions from a file that recorded {d}; commit() must add each once", .{ facts.functions.len - first, recorded.functions.len });
     }
 
     /// Keeps the failure of the earliest file, so the same run fails the same way however it was scheduled.

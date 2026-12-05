@@ -30,3 +30,13 @@ pub fn caseBoundary(name: []const u8, i: usize) bool {
     if (acronym_end and i + 1 >= name.len) assert.panic("'{s}': an acronym ending at byte {d} needs a lowercase byte after it; caseBoundary() must end an acronym before its last capital", .{ name, i });
     return acronym_end;
 }
+
+/// Whether `word`, a word of a name, is `term` as written or with a plural s, so
+/// `dismissDiagnostics` uses `diagnostic`.
+pub fn usesTerm(word: []const u8, term: []const u8) bool {
+    if (word.len == 0 or term.len == 0) assert.panic("comparing the word '{s}' with the term '{s}'; Words yields no empty word and config refuses an empty term", .{ word, term });
+    if (std.ascii.eqlIgnoreCase(word, term)) return true;
+    const plural = word.len == term.len + 1 and std.ascii.toLower(word[word.len - 1]) == 's';
+    if (std.mem.indexOfNone(u8, word, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789") != null) assert.panic("'{s}' holds more than letters and digits; Words splits names on everything else", .{word});
+    return plural and std.ascii.eqlIgnoreCase(word[0..term.len], term);
+}

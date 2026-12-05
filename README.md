@@ -485,8 +485,8 @@ directional = ["to", "from"]
 customer = ["client", "user"]
 
 # A word the project describes: what it means, the aliases it replaces, and the types that carry
-# its meaning. With --semantic, term-meaning reports documented functions that use the word in
-# another sense.
+# its meaning. term-without-type reports functions named for the word that use none of its types,
+# and with --semantic, term-meaning reports documented functions that use the word in another sense.
 [vocabulary.terms.order]
 description = "A customer's request to buy, from checkout until it is delivered or cancelled."
 synonyms = ["purchase"]
@@ -629,6 +629,7 @@ Rules marked *production* hold code to what safety-critical software needs and m
 | `duplicate-name` | warning | the same name defined more than once in one language and one domain or context, where another file could use either: not methods, nested functions, tests, or names private to their module |
 | `forbidden-term` | warning | a name using a word `[vocabulary]` or its domain or context bans |
 | `non-canonical-term` | warning | a name using an alias where the project has settled on another word, with the name respelled; `--fix` renames a name of two or more words in every checked file that writes it, unless the new name is already written somewhere |
+| `term-without-type` | warning | a function whose name uses a word `[vocabulary.terms.<word>]` links to `types`, but which uses none of them in its parameters, body or return, such as `countFindings` touching only a `Store`; only where the code names its types, by typing every parameter or using a linked type, so untyped code is left to `term-meaning` |
 | `misplaced-test` | warning | a test in one domain or context whose subject lives in exactly one other |
 | `vocabulary-conflict` | error | a vocabulary that contradicts itself: a word both banned and canonical, an alias mapped two ways, or two domains or contexts with nearly the same name |
 

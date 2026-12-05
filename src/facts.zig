@@ -135,6 +135,16 @@ pub const Reach = enum { any, functions, methods };
 /// Tests have shapes only under --infer, for the clusters it asks about; twins leave them out.
 pub const Shape = struct { function: u32, hash: u64, size: u32, start: u32 = 0, end: u32 = 0, is_test: bool = false };
 
+/// A name, by hash, that one function refers to anywhere in it: a parameter's or the return's
+/// type, a local, a call. Methods also use the class they are declared in. term-without-type reads
+/// these to tell whether a function named for a term touches any of the term's types.
+pub const Use = struct {
+    function: u32,
+    name: u64,
+
+    pub const before = orderBy(Use, "function", "name");
+};
+
 /// The hash of a name in one language, so a Python and a Java `Logger` count apart.
 pub fn typeHash(language: []const u8, name: []const u8) u64 {
     if (language.len == 0) assert.panic("hashing '{s}' with no language; facts record each file's language before its types", .{name});
@@ -150,13 +160,23 @@ pub const Reference = struct {
     name: u64,
     holder: u64 = 0,
 
-    pub fn before(_: void, a: Reference, b: Reference) bool {
-        if (a.name == 0) assert.panic("ordering a reference to no name, held by {d}; NameCounts never records the 0 hash", .{a.holder});
-        if (b.name == 0) assert.panic("ordering a reference to no name, held by {d}; NameCounts never records the 0 hash", .{b.holder});
-        if (a.name != b.name) return a.name < b.name;
-        return a.holder < b.holder;
-    }
+    pub const before = orderBy(Reference, "name", "holder");
 };
+
+/// Orders `T` by its field `major`, then `minor`, for sorting hashed name facts. Every such fact
+/// has a `name`, and the 0 hash is never a name's, so seeing it means a fact was never filled in.
+fn orderBy(comptime T: type, comptime major: []const u8, comptime minor: []const u8) fn (void, T, T) bool {
+    if (std.mem.eql(u8, major, minor)) assert.panic("ordering {s} by {s} twice; name two different fields", .{ @typeName(T), major });
+    if (!@hasField(T, "name")) assert.panic("ordering {s}, which has no name to check for the 0 hash; orderBy() is for hashed name facts", .{@typeName(T)});
+    return struct {
+        fn before(_: void, a: T, b: T) bool {
+            if (a.name == 0) assert.panic("ordering a {s} with no name, {s} {d}; nameHash() never returns 0", .{ @typeName(T), minor, @field(a, minor) });
+            if (b.name == 0) assert.panic("ordering a {s} with no name, {s} {d}; nameHash() never returns 0", .{ @typeName(T), minor, @field(b, minor) });
+            if (@field(a, major) != @field(b, major)) return @field(a, major) < @field(b, major);
+            return @field(a, minor) < @field(b, minor);
+        }
+    }.before;
+}
 
 /// The hash of a name, by its `name_hash`, that only the file at `path` can refer to, so it counts
 /// apart from the same name in every other file.
@@ -229,6 +249,8 @@ pub const Facts = struct {
     /// definition each reference sits in.
     references: memory.Bounded(Reference),
     shapes: memory.Bounded(Shape),
+    /// The names each function uses, once each, sorted by function.
+    uses: memory.Bounded(Use),
     /// Interfaces, traits, protocols and abstract classes, for single-impl-abstraction.
     abstractions: memory.Bounded(Definition),
     /// Hashes of the names types implement or extend, once per implementing type.
@@ -251,6 +273,7 @@ pub const Facts = struct {
             .units = try .initBounded(gpa, limits.functions, "functions with error messages across all files"),
             .references = try .initBounded(gpa, limits.references, "names referred to across all files"),
             .shapes = try .initBounded(gpa, limits.functions, "function shapes across all files"),
+            .uses = try .initBounded(gpa, limits.references, "names functions use across all files"),
             .abstractions = try .initBounded(gpa, limits.definitions, "interfaces and abstract types across all files"),
             .implemented = try .initBounded(gpa, limits.definitions, "implemented interfaces across all files"),
             .passed = try .initBounded(gpa, limits.references, "functions passed as values across all files"),
@@ -260,7 +283,7 @@ pub const Facts = struct {
 
     /// Empties one run's facts while retaining their allocations.
     pub fn reset(self: *Facts) void {
-        inline for (.{ "definitions", "functions", "calls", "units", "references", "shapes", "abstractions", "implemented", "passed", "imports" }) |field| @field(self, field).clear();
+        inline for (.{ "definitions", "functions", "calls", "units", "references", "shapes", "uses", "abstractions", "implemented", "passed", "imports" }) |field| @field(self, field).clear();
         self.path = "";
         self.language = "";
         self.collect_units = false;
@@ -283,6 +306,46 @@ pub const Facts = struct {
             try self.references.add(r);
         }
         if (self.references.len - before > found.len) assert.panic("added {d} references from {d}; each is added at most once", .{ self.references.len - before, found.len });
+    }
+
+    /// Notes that function `id`, recorded in this file, uses `name` anywhere in it.
+    pub fn use(self: *Facts, id: u32, name: []const u8) error{LimitExceeded}!void {
+        if (id >= self.functions.len) assert.panic("{s}: '{s}' is used in function {d} of {d} recorded; record a function before its uses", .{ self.path, name, id, self.functions.len });
+        if (name.len == 0) assert.panic("{s}: function {d} uses an empty name; note only captures with text", .{ self.path, id });
+        try self.uses.add(.{ .function = id, .name = nameHash(name) });
+    }
+
+    /// Sorts the walked file's uses and drops repeats, so a function using a name a hundred times
+    /// is cached and merged with one use of it.
+    pub fn compactUses(self: *Facts) void {
+        const found = self.uses.items();
+        for (found) |u| if (u.function >= self.functions.len) assert.panic("{s}: a use by function {d} of {d} recorded; use() takes only recorded functions", .{ self.path, u.function, self.functions.len });
+        std.mem.sort(Use, found, {}, Use.before);
+        var kept: usize = 0;
+        for (found) |u| {
+            if (kept > 0 and found[kept - 1].function == u.function and found[kept - 1].name == u.name) continue;
+            found[kept] = u;
+            kept += 1;
+        }
+        if (kept > found.len) assert.panic("kept {d} uses of {d}; compacting only drops repeats", .{ kept, found.len });
+        self.uses.len = kept;
+    }
+
+    /// Adds one file's `found` uses, whose functions start at `first` among all functions, sorted
+    /// and without repeats.
+    pub fn addUses(self: *Facts, found: []Use, first: usize) error{LimitExceeded}!void {
+        if (first > self.functions.len) assert.panic("adding uses for functions from {d}, past the {d} recorded; add a file's functions before its uses", .{ first, self.functions.len });
+        const before = self.uses.len;
+        std.mem.sort(Use, found, {}, Use.before);
+        var previous: ?Use = null;
+        for (found) |u| {
+            if (previous) |p| if (p.function == u.function and p.name == u.name) continue;
+            previous = u;
+            const index = first + u.function;
+            if (index >= self.functions.len) assert.panic("a use of name {d} by function {d}, past the {d} recorded; record a use only inside a recorded function", .{ u.name, index, self.functions.len });
+            try self.uses.add(.{ .function = @intCast(index), .name = u.name });
+        }
+        if (self.uses.len - before > found.len) assert.panic("added {d} uses from {d}; each is added at most once", .{ self.uses.len - before, found.len });
     }
 
     pub fn define(self: *Facts, name: []const u8, kind: []const u8, place: Place) error{LimitExceeded}!void {
