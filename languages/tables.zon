@@ -338,6 +338,7 @@
     },
     .{
         .ecosystem = "jvm",
+        .template_first_methods = .{"compileInline"},
         .forbidden_methods = .{"eval"},
         .storage_read_methods = .{ "executeQuery", "queryForObject", "queryForList", "queryForMap" },
         .password_salt_second_calls = .{"PBEKeySpec"},
@@ -396,6 +397,10 @@
     },
     .{
         .ecosystem = "dotnet",
+        .redirect_first_calls = .{ "Redirect", "RedirectPermanent" },
+        .template_first_methods = .{"RunCompile"},
+        .template_first_calls = .{"Handlebars.Compile"},
+        .allocation_size_first_calls = .{ "GC.AllocateUninitializedArray", "GC.AllocateArray" },
         .forbidden_methods = .{"EvaluateAsync"},
         .storage_read_methods = .{ "ExecuteReader", "ExecuteScalar", "QueryFirst", "QueryFirstOrDefault", "QuerySingle", "QuerySingleOrDefault" },
         .password_salt_second_calls = .{ "Rfc2898DeriveBytes", "Rfc2898DeriveBytes.Pbkdf2" },
