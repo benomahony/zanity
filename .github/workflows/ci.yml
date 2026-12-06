@@ -72,5 +72,5 @@ jobs:
     if: ${{ !cancelled() && (inputs.task == 'bench' || (needs.release.result == 'success' && needs.release.outputs.tag != '')) }}
     uses: ./.github/workflows/bench.yml
     with:
-      compare: ${{ inputs.compare }}
-      rules: ${{ inputs.rules }}
+      compare: ${{ inputs.task == 'bench' && inputs.compare || '' }}
+      rules: ${{ inputs.task == 'bench' && inputs.rules || '' }}
