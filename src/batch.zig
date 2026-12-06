@@ -189,7 +189,7 @@ pub const Batch = struct {
         }
         const cache_context: cache_module.AnalysisContext = .{ .language = adapter.name, .query = adapter.query, .revision = adapter.revision, .enabled = checker.enabled, .collect_units = self.facts.collect_units };
         const context = cache_module.contextOf(cache_context);
-        const cached_file: CachedFile = .{ .key = cache_module.key(context, path), .context = context, .source = @import("store.zig").digest(&.{source}), .path = path, .language = adapter.name };
+        const cached_file: CachedFile = .{ .key = cache_module.key(context, path), .context = context, .source = @import("store.zig").digest(&.{ adapter.name, source }), .path = path, .language = adapter.name };
         if (try self.replayCached(worker, cached_file)) return;
         worker.startFile(path, adapter.name, self.facts.collect_units);
         const result = analysis.checkFile(checker, .{ .scratch = &worker.scratch, .text = &worker.text, .facts = &worker.facts }, source) catch |e| switch (e) {

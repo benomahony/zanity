@@ -1,0 +1,3 @@
+rules: forbidden-call
+exit: 0
+pkg/mod.py:2:12: warning [forbidden-call]
