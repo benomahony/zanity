@@ -7,15 +7,12 @@
 
 [zig]
 forbidden-call
-unbounded-loop
 undocumented-test
-assertion-density
 database-in-test
 unmanaged-temp-in-test
 test-double
 call-verification
 storage-read-in-test
-constant-assertion
 relaxed-check
 quantum-vulnerable-crypto
 parameter-raw-html
