@@ -4,6 +4,6 @@
   "failed": "\\bfailed\\b|\\b[1-9][0-9]* (?:errors?|warnings?)\\b",
   "failure": "^(.+:[0-9]+:[0-9]+: (?:error|warning|info) \\[.*)$",
   "watchers": {
-    "zanity": { "argv": ["./zig-out/bin/zanity", "check", ".", "--watch", "--no-color"] }
+    "zanity": { "argv": ["./zig-out/bin/zanity", "check", ".", "--watch", "--prod", "--semantic", "--no-color"] }
   }
 }
