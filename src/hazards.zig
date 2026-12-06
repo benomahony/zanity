@@ -323,11 +323,11 @@ fn followsLocalTerminator(self: *File, node: ts.Node) !bool {
 fn resolvedTimeoutReceiver(self: *File, node: ts.Node) bool {
     const args = self.parentOf(node) orelse assert.panic("A timeout finding at {f} must be in an argument list; capture the keyword inside the call", .{node.where()});
     const call = self.parentOf(args) orelse assert.panic("A timeout argument list at {f} must belong to a call; keep the finding inside its call pattern", .{args.where()});
-    if (!std.mem.eql(u8, std.mem.span(ts.ts_node_type(args)), "argument_list")) assert.panic("A timeout finding at {f} has a parent {f} that is not an argument list; capture the keyword inside a call", .{ node.where(), args.where() });
-    if (!std.mem.eql(u8, std.mem.span(ts.ts_node_type(call)), "call")) assert.panic("A timeout argument list at {f} is inside {f}, not a call; keep the finding inside its call pattern", .{ args.where(), call.where() });
     const compiled = self.checker.compiled;
     const receiver = self.index.within(call, compiled.id("http-timeout.receiver")) orelse return false;
     const name = receiver.text(self.source);
+    if (ts.ts_node_end_byte(receiver) > ts.ts_node_start_byte(args)) assert.panic("Timeout receiver {f} extends into its arguments at {f}; capture the receiver before the arguments", .{ receiver.where(), args.where() });
+    if (name.len == 0) assert.panic("Timeout receiver {f} has no name; capture a non-empty name", .{receiver.where()});
     const imported = compiled.id("http-timeout.import");
     var found = false;
     for (self.index.triples) |t| {
