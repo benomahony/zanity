@@ -181,3 +181,60 @@ fn reportUnread(path: []const u8, full: []const u8) usize {
     std.debug.print("\n{s}: reads @{s}, but unread.reads() says no check does, so the patterns capturing it are disabled; add it to unread.looked_up or unread.read_families", .{ path, full });
     return 1;
 }
+
+/// How many fields of a format string pad to a width, `{s:<32}`, `{d:>9.3}` or the escaped
+/// `{{s:<{d}}}` a comptimePrint builds, which line columns up by hand.
+fn paddedFields(literal: []const u8) usize {
+    var count: usize = 0;
+    var at: usize = 0;
+    while (std.mem.indexOfScalarPos(u8, literal, at, ':')) |colon| {
+        at = colon + 1;
+        const open = std.mem.lastIndexOfScalar(u8, literal[0..colon], '{') orelse continue;
+        if (std.mem.indexOfAny(u8, literal[open..colon], "} ") != null) continue;
+        var spec = colon + 1;
+        if (spec + 1 < literal.len and std.mem.indexOfScalar(u8, "<>^", literal[spec + 1]) != null) spec += 1;
+        if (spec + 1 >= literal.len or std.mem.indexOfScalar(u8, "<>^", literal[spec]) == null) continue;
+        if (std.ascii.isDigit(literal[spec + 1]) or literal[spec + 1] == '{') count += 1;
+    }
+    return count;
+}
+
+test "a format string that pads two or more columns counts each" {
+    try std.testing.expectEqual(@as(usize, 4), paddedFields("{s:<32} {d:>9} {d:>9} {d:>9}\n"));
+    try std.testing.expectEqual(@as(usize, 4), paddedFields("{{s:<{d}}}  {{s:<8}}  {{s:>8}}  {{s:>5}}\n"));
+    try std.testing.expectEqual(@as(usize, 1), paddedFields("read     {d:>7.3} s\n"));
+    try std.testing.expectEqual(@as(usize, 0), paddedFields("{s}:{d}:{d}: {s}"));
+}
+
+test "every table for a person is drawn by zrich's console.table, never padded by hand" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const io = std.testing.io;
+    var dir = try Io.Dir.cwd().openDir(io, "src", .{ .iterate = true });
+    defer dir.close(io);
+    var walker = try dir.walk(arena);
+    defer walker.deinit();
+    var hand_drawn: usize = 0;
+    while (try walker.next(io)) |entry| {
+        if (entry.kind != .file or !std.mem.endsWith(u8, entry.basename, ".zig")) continue;
+        if (std.mem.endsWith(u8, entry.basename, "_test.zig")) continue;
+        const source = try dir.readFileAlloc(io, entry.path, arena, .unlimited);
+        var lines = std.mem.splitScalar(u8, source, '\n');
+        var number: usize = 0;
+        while (lines.next()) |line| {
+            number += 1;
+            var at: usize = 0;
+            while (std.mem.indexOfScalarPos(u8, line, at, '"')) |open| {
+                var close = open + 1;
+                while (close < line.len and line[close] != '"') close += if (line[close] == '\\') 2 else 1;
+                if (close >= line.len) break;
+                at = close + 1;
+                if (paddedFields(line[open + 1 .. close]) < 2) continue;
+                std.debug.print("\nsrc/{s}:{d}: lines up columns by hand; draw the table with console.table for an interactive terminal, and write one record per row otherwise", .{ entry.path, number });
+                hand_drawn += 1;
+            }
+        }
+    }
+    try std.testing.expectEqual(@as(usize, 0), hand_drawn);
+}
