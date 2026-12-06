@@ -85,7 +85,10 @@ def coverage(rules: list[dict]) -> tuple[list[dict], list[dict]]:
         for rule in tracked:
             name = rule["name"]
             omitted = adapter["omissions"].get(name) or adapter["omissions"].get(rule.get("alias"))
-            evidence = findings.get((adapter["name"], name)) or findings.get((adapter["name"], rule.get("alias", "")))
+            evidence = findings.get(
+                (adapter["name"], name),
+                findings.get((adapter["name"], rule.get("alias", ""))),
+            )
             if omitted:
                 cells[name] = omitted
             elif evidence:
