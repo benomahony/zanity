@@ -324,7 +324,7 @@ pytest --junitxml=test-results.xml
 zanity check . --junit test-results.xml --slow-test-ms 1000
 ```
 
-`slow-test` reports each measured test exceeding the threshold (default 1000 ms), at its line in the report. Missing durations and skipped tests are excluded. Reports describe that run; regenerate them after changing tests. Zanity does not execute tests itself. `constant-test-assertion` deterministically flags assertions containing only constants and operators; broader judgments about test value remain inference questions.
+`slow-test` reports each measured test exceeding the threshold (default 1000 ms), at its line in the report. Missing durations and skipped tests are excluded. Reports describe that run; regenerate them after changing tests. Zanity does not execute tests itself. `constant-test-assertion` deterministically flags assertions containing only constants and operators; `hollow-test` deterministically flags a simple Python test that skips its only assertion when the result is falsey. Broader judgments about test value remain inference questions.
 
 And every test case:
 

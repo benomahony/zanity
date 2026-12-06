@@ -321,7 +321,11 @@ test "--infer asks each unit only its own questions and skips what checks settle
     var project = try InferRun.initInferRun(arena, std.testing.io);
     defer project.tmp.cleanup();
     defer project.mock.child.kill(std.testing.io);
-    _ = try project.checkInferring(arena, std.testing.io);
+    const guarded = try Io.Dir.cwd().readFileAlloc(std.testing.io, "tests/golden/tests/test_conditional_assertion.py", arena, .unlimited);
+    try project.tmp.dir.writeFile(std.testing.io, .{ .sub_path = "test_conditional_assertion.py", .data = guarded });
+    const run = try project.checkInferring(arena, std.testing.io);
+    try expectOutput(run.stdout, &.{"This test can pass without checking the result when it is falsey."}, &.{});
+    try std.testing.expectEqual(@as(usize, 2), std.mem.count(u8, run.stdout, "rule=\"hollow-test\""));
     const requests = try project.tmp.dir.readFileAlloc(std.testing.io, "requests.log", arena, .unlimited);
     // Sixteen functions, tests, fixtures, settings and the project, each asked at least once; a
     // unit with more questions than one request carries is asked in several.
@@ -336,11 +340,21 @@ test "--infer asks each unit only its own questions and skips what checks settle
         if (!entry.found_existing) entry.value_ptr.* = .empty;
         try entry.value_ptr.appendSlice(arena, request);
     }
+    var saw_guarded = false;
+    var saw_unguarded = false;
     for (asked.values()) |joined| {
         const line = joined.items;
         const fine = std.mem.indexOf(u8, line, "def fine") != null;
         const is_test = std.mem.indexOf(u8, line, "def test_") != null;
         const is_fixture = std.mem.indexOf(u8, line, "@pytest.fixture") != null;
+        if (std.mem.indexOf(u8, line, "def test_checks_total_if_truthy") != null) {
+            saw_guarded = true;
+            try expectOutput(line, &.{}, &.{"hollow-test"});
+        }
+        if (std.mem.indexOf(u8, line, "def test_checks_total_unconditionally") != null) {
+            saw_unguarded = true;
+            try expectOutput(line, &.{"hollow-test"}, &.{});
+        }
         if (fine or is_test) try expectOutput(line, &.{}, &.{"vague-error"});
         if (is_test) try expectOutput(line, &.{}, &.{"name-behaviour-mismatch"});
         if (!is_test) try expectOutput(line, &.{}, &.{"hollow-test"});
@@ -351,4 +365,6 @@ test "--infer asks each unit only its own questions and skips what checks settle
         const config_line = std.mem.indexOf(u8, line, "weakened-check") != null or std.mem.indexOf(u8, line, "unscheduled-analysis") != null;
         if (config_line) try expectOutput(line, &.{}, &.{"name-behaviour-mismatch"});
     }
+    try std.testing.expect(saw_guarded);
+    try std.testing.expect(saw_unguarded);
 }

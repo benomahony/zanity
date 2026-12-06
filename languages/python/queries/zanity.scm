@@ -51,7 +51,7 @@
             "=="
             [(integer) (float) (string) (true)]
             .))
-        .)) @finding.conditional-assertion
+        .)) @finding.hollow-test
     .))
  (#any-prefix? @conditional-test.name "test_")
  (#eq? @conditional-test.result @conditional-test.guard)
