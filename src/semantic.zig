@@ -97,7 +97,7 @@ fn sharesAToken(first: []const u8, second: []const u8) bool {
     if (first.len == 0 or second.len == 0) assert.panic("comparing an empty name; definitions always have one", .{});
     if (first.ptr == second.ptr and first.len == second.len) assert.panic("comparing '{s}' with itself; a cluster lists each name once", .{first});
     var a: Words = .{ .text = first };
-    for (0..first.len) |_| {
+    for (0..first.len + 1) |_| {
         const left = a.next() orelse return false;
         var b: Words = .{ .text = second };
         for (0..second.len) |_| {

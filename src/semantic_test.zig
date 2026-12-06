@@ -24,6 +24,13 @@ test "near-synonym ignores names that already share a word" {
     try std.testing.expectEqual(@as(usize, 0), f.insights.len);
 }
 
+test "near-synonym compares a one-letter name, all of whose words are letters, without stopping" {
+    var f: semantic.Fixture = .{};
+    try semantic.nearSynonyms(f.scratch(), &.{ named("R", &semantic.east), named("load_rows", &semantic.east_ish) }, 0.9, &f.insights);
+    try std.testing.expectEqual(@as(usize, 1), f.fired());
+    try std.testing.expectEqualStrings("'R' and 'load_rows' name the same idea in unrelated words (mean cosine 0.96).", f.found[0].message);
+}
+
 test "near-synonym ignores distant names" {
     var f: semantic.Fixture = .{};
     try semantic.nearSynonyms(f.scratch(), &.{ named("fetch_order", &semantic.east), named("send_invoice", &semantic.north) }, 0.9, &f.insights);
