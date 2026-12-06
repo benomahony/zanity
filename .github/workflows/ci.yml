@@ -6,7 +6,7 @@ name: CI
 # `Release: major` trailer raises that part instead; the highest one wins. Running it by hand
 # tests and releases the chosen commit, and can raise the version further, never lower it:
 #   gh workflow run ci -f bump=minor
-# or measures zanity on ten real repositories instead, for time and peak memory:
+# or queues a separate benchmark on ten real repositories, for time and peak memory:
 #   gh workflow run ci -f task=bench -f compare=v0.7.0
 on:
   push:
@@ -66,11 +66,23 @@ jobs:
     with:
       bump: ${{ inputs.bump || 'patch' }}
 
-  bench:
+  dispatch-bench:
     needs: release
-    # The manual bench path deliberately skips release. A release rerun with no new tag also skips Bench.
+    # Manual Bench skips release; a failed release or a rerun with no new tag does not enqueue one.
     if: ${{ !cancelled() && (inputs.task == 'bench' || (needs.release.result == 'success' && needs.release.outputs.tag != '')) }}
-    uses: ./.github/workflows/bench.yml
-    with:
-      compare: ${{ inputs.task == 'bench' && inputs.compare || '' }}
-      rules: ${{ inputs.task == 'bench' && inputs.rules || '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BENCH_WORKFLOW_REF: ${{ github.event.repository.default_branch }}
+      BENCH_TARGET: ${{ inputs.task == 'bench' && github.sha || format('refs/tags/{0}', needs.release.outputs.tag) }}
+      BENCH_COMPARE: ${{ inputs.task == 'bench' && inputs.compare || '' }}
+      BENCH_RULES: ${{ inputs.task == 'bench' && inputs.rules || '' }}
+    steps:
+      - name: Queue Bench without waiting for it
+        run: |
+          gh workflow run bench.yml --repo "$GITHUB_REPOSITORY" --ref "$BENCH_WORKFLOW_REF" \
+            --raw-field "target=$BENCH_TARGET" \
+            --raw-field "compare=$BENCH_COMPARE" --raw-field "rules=$BENCH_RULES"
