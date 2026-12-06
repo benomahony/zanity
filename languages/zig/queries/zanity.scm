@@ -766,3 +766,19 @@
       (initializer_list . (identifier) @log.message .)) @log.arguments
     .))
   (#eq? @_log_format "\"{s}\""))
+
+; Comparing reflected type names as text is not the same as comparing the types.
+((call_expression
+  function: (field_expression) @_type_name_eql
+  arguments: (arguments
+    .
+    (builtin_type) @_type_name_bytes
+    .
+    (builtin_function (builtin_identifier) @_left_type_name)
+    .
+    (builtin_function (builtin_identifier) @_right_type_name)
+    .)) @finding.class-name-comparison
+  (#eq? @_type_name_eql "std.mem.eql")
+  (#eq? @_type_name_bytes "u8")
+  (#eq? @_left_type_name "@typeName")
+  (#eq? @_right_type_name "@typeName"))

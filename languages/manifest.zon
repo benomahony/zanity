@@ -100,7 +100,7 @@
         },
         .unsupported = .{
             .{ .rule = "guarded-assertion", .reason = "The query doesn't capture guards (@guard.outer) or the logic of conditions (@logic.not, @logic.or, @logic.relation) in Zig yet." },
-            .{ .rule = "field-chain-in-loop", .reason = "The query doesn't capture field chains (@chain.link) in Zig yet." },
+            .{ .rule = "field-chain-in-loop", .reason = "Zig captures chains, but reads through pointers must be distinguished from inline value fields before the loop check can be enabled." },
             .{ .rule = "branching-double", .reason = "zanity doesn't know where Zig's test doubles take their behaviour yet, so a double that routes calls through branches isn't recognised." },
             .{ .rule = "redundant-null-check", .reason = "The query doesn't capture comparisons with null (@compare.not_null) in Zig yet." },
 
@@ -118,7 +118,6 @@
             .{ .rule = "parameter-network-target", .reason = "Zig's HTTP client calls aren't in its tables yet." },
             .{ .rule = "parameter-redirect-target", .reason = "Zig's HTTP framework calls aren't in its tables yet." },
             .{ .rule = "parameter-header-value", .reason = "Zig's HTTP header APIs aren't in its tables yet." },
-            .{ .rule = "class-name-comparison", .reason = "Zig can compare type names, but no query pattern for its reflection calls exists yet." },
         },
     },
     .{
