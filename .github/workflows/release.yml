@@ -5,6 +5,10 @@ name: Release
 # tag raises that part instead; the highest one wins, and `bump` can raise it further.
 on:
   workflow_call:
+    outputs:
+      tag:
+        description: Tag of the newly published release, or empty if no release was published
+        value: ${{ jobs.publish.outputs.tag }}
     inputs:
       bump:
         description: Which part of the version to raise at least
@@ -102,6 +106,8 @@ jobs:
   publish:
     needs: [version, build]
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.publish.outputs.tag }}
     env:
       VERSION: ${{ needs.version.outputs.version }}
     steps:
@@ -111,10 +117,13 @@ jobs:
           merge-multiple: true
       # Creates the tag on the tested commit. GitHub lists each binary's SHA-256 on the release.
       - name: Publish the release
+        id: publish
         env:
           GH_TOKEN: ${{ github.token }}
           NOTES: ${{ needs.version.outputs.notes }}
-        run: >-
-          gh release create "v$VERSION" release/*
-          --repo "$GITHUB_REPOSITORY" --target "${{ needs.version.outputs.commit }}"
-          --title "zanity v$VERSION" --notes "$NOTES"
+        run: |
+          tag="v$VERSION"
+          gh release create "$tag" release/* \
+            --repo "$GITHUB_REPOSITORY" --target "${{ needs.version.outputs.commit }}" \
+            --title "zanity $tag" --notes "$NOTES"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"

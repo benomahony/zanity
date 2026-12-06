@@ -1,7 +1,7 @@
 name: Bench
 
 # Measures zanity on ten real repositories, one per language, for time and peak memory.
-# CI calls it when run by hand with task=bench.
+# CI calls it after publishing a release, or when run by hand with task=bench.
 on:
   workflow_call:
     inputs:

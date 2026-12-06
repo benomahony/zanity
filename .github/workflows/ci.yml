@@ -67,7 +67,9 @@ jobs:
       bump: ${{ inputs.bump || 'patch' }}
 
   bench:
-    if: inputs.task == 'bench'
+    needs: release
+    # The manual bench path deliberately skips release. A release rerun with no new tag also skips Bench.
+    if: ${{ !cancelled() && (inputs.task == 'bench' || (needs.release.result == 'success' && needs.release.outputs.tag != '')) }}
     uses: ./.github/workflows/bench.yml
     with:
       compare: ${{ inputs.compare }}
