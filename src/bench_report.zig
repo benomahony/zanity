@@ -18,10 +18,10 @@ pub const FindingCounts = struct {
 };
 
 /// One way of running zanity, measured: the fastest of its runs and the most memory any used.
-pub const Run = struct { ns: u64, peak: usize };
+pub const Measurement = struct { ns: u64, peak: usize };
 
 /// A zanity measured cold and warm.
-pub const Runs = struct { cold: Run, warm: Run };
+pub const Runs = struct { cold: Measurement, warm: Measurement };
 
 /// Another commit's runs beside this one's, for the comparison table.
 pub const Other = struct { label: []const u8, runs: Runs };

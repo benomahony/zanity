@@ -21,7 +21,7 @@ const memory = @import("memory.zig");
 const zrich = @import("zclig").zrich;
 const bench_report = @import("bench_report.zig");
 const FindingCounts = bench_report.FindingCounts;
-const Run = bench_report.Run;
+const Measurement = bench_report.Measurement;
 const Runs = bench_report.Runs;
 const Facts = @import("facts.zig").Facts;
 
@@ -296,10 +296,10 @@ fn fastest(io: Io, comptime measure: anytype, args: anytype) !u64 {
 
 /// The fastest of `runs` full checks and the most memory any of them used: each from an empty
 /// store when `cold`, or reusing what the run before kept.
-fn timeZanity(io: Io, target: Target, cold: bool) !Run {
+fn timeZanity(io: Io, target: Target, cold: bool) !Measurement {
     comptime if (runs == 0) @compileError("runs is 0, so nothing would be measured; set it to at least 1");
     if (target.store.len == 0) assert.panic("timing {s} without a store of its own; main() names one beside it so bench never deletes the user's own", .{target.zanity});
-    var best: Run = .{ .ns = std.math.maxInt(u64), .peak = 0 };
+    var best: Measurement = .{ .ns = std.math.maxInt(u64), .peak = 0 };
     for (0..runs) |_| {
         if (cold) try forget(io, target.store);
         var timer: Timer = .{ .io = io, .started = Io.Timestamp.now(io, .awake) };
