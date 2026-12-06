@@ -37,6 +37,43 @@ pub const Endpoint = struct {
     api_key_env: ?[]const u8 = null,
 };
 
+/// Refuse to send source excerpts or authentication headers over nonlocal cleartext HTTP.
+fn validateEmbeddingTransport(url: []const u8) !void {
+    const uri = std.Uri.parse(url) catch return error.InvalidEmbeddingUrl;
+    const host = switch (uri.host orelse return error.InvalidEmbeddingUrl) {
+        .raw, .percent_encoded => |host| host,
+    };
+    if (uri.scheme.len == 0) assert.panic("the URI parser accepted an empty embedding URL scheme", .{});
+    if (host.len == 0) assert.panic("the URI parser accepted an empty embedding URL host", .{});
+    if (std.ascii.eqlIgnoreCase(uri.scheme, "https")) return;
+    if (!std.ascii.eqlIgnoreCase(uri.scheme, "http")) return error.InvalidEmbeddingUrl;
+    if (!isLoopbackHost(host)) return error.InsecureEmbeddingUrl;
+}
+
+fn isLoopbackHost(host: []const u8) bool {
+    if (host.len == 0) assert.panic("checking loopback without a hostname", .{});
+    if (host.len > std.Io.net.HostName.max_len) assert.panic("embedding URL host is {d} bytes, beyond the parser limit of {d}", .{ host.len, std.Io.net.HostName.max_len });
+    if (std.ascii.eqlIgnoreCase(host, "localhost") or std.ascii.eqlIgnoreCase(host, "localhost.")) return true;
+    const literal = if (host.len >= 2 and host[0] == '[' and host[host.len - 1] == ']') host[1 .. host.len - 1] else host;
+    const address = std.Io.net.IpAddress.parse(literal, 0) catch return false;
+    return switch (address) {
+        .ip4 => |ip| ip.bytes[0] == 127,
+        .ip6 => |ip| std.mem.eql(u8, &ip.bytes, &std.Io.net.Ip6Address.loopback(0).bytes),
+    };
+}
+
+test "embedding transport accepts remote HTTPS and only loopback HTTP" {
+    for ([_][]const u8{ default_url, "http://LOCALHOST:8080", "http://127.0.0.2:8080", "http://[::1]:8080", "https://embed.example.invalid:443/api" }) |url| {
+        try validateEmbeddingTransport(url);
+    }
+    for ([_][]const u8{ "http://embed.example.invalid", "http://localhost.example.invalid", "http://127.0.0.1.example.invalid", "http://[2001:db8::1]" }) |url| {
+        try std.testing.expectError(error.InsecureEmbeddingUrl, validateEmbeddingTransport(url));
+    }
+    for ([_][]const u8{ "", "http://", "file:///tmp/embeddings" }) |url| {
+        try std.testing.expectError(error.InvalidEmbeddingUrl, validateEmbeddingTransport(url));
+    }
+}
+
 const Entry = struct { kind: TextKind, text: []const u8, hash: store.Digest };
 
 pub const UnitRow = struct { unit: *const Unit, name: u32, doc: ?u32, body: u32 };
@@ -78,6 +115,7 @@ pub const Embedding = struct {
     pub fn initEmbedding(gpa: Allocator, io: Io, limits: memory.Limits, server: Endpoint) !Embedding {
         if (limits.embeddings == 0 or limits.embedding_values == 0) assert.panic("memory.Limits allows {d} texts and {d} vector values to embed; both must be above 0", .{ limits.embeddings, limits.embedding_values });
         const url = std.mem.trimEnd(u8, server.url orelse default_url, "/");
+        try validateEmbeddingTransport(url);
         const key = if (server.api_key_env) |name| infer.present(server.environ, name) else null;
         const served = server.model orelse default_model;
         var lookup: std.AutoHashMapUnmanaged(store.Digest, u32) = .empty;

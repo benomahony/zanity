@@ -120,7 +120,7 @@ pub fn typedReceiverCall(self: *File, ctx: Context, name: []const u8, calls: []c
     for (calls) |call| {
         const dot = std.mem.lastIndexOfScalar(u8, call, '.') orelse continue;
         if (!std.mem.eql(u8, call[dot + 1 ..], name)) continue;
-        const parameter = directParameter(self, receiver) orelse return false;
+        const parameter = readInputBinding(self, receiver) orelse return false;
         const declared = parameter.type orelse return false;
         const after_pointer = std.mem.trimStart(u8, std.mem.trimStart(u8, declared.text(self.source), "*"), " \t");
         const type_name = if (std.mem.startsWith(u8, after_pointer, "const ")) after_pointer["const ".len..] else after_pointer;
@@ -205,10 +205,11 @@ fn directSinkParameter(self: *File, ctx: Context, name: []const u8, sink: Parame
 pub fn directFunctionParameter(self: *File, node: ts.Node) bool {
     if (ts.ts_node_is_null(node)) assert.panic("{s}: looking for a parameter at a null node", .{self.work.facts.path});
     if (ts.ts_node_end_byte(node) > self.source.len) assert.panic("{s}: the parameter use is past the end of its source", .{self.work.facts.path});
-    return directParameter(self, node) != null;
+    return readInputBinding(self, node) != null;
 }
 
-fn directParameter(self: *File, node: ts.Node) ?check.Parameter {
+/// Look up a source expression in the already recorded signature; this does not change the walk.
+fn readInputBinding(self: *File, node: ts.Node) ?check.Parameter {
     if (!self.index.marks(node, self.v.expression_path)) return null;
     const function = self.innermost(.function) orelse return null;
     const signature = self.s.signature.items();

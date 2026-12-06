@@ -145,3 +145,21 @@ test "--semantic with no server listening says how to start one" {
     try std.testing.expectEqual(std.process.Child.Term{ .exited = 74 }, failed.term);
     try expectOutput(failed.stderr, &.{ "ConnectionFailed", "Start an OpenAI-compatible embeddings server" }, &.{});
 }
+
+test "check and search reject a remote HTTP embeddings URL before connecting" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const io = std.testing.io;
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const work = try tmp.dir.realPathFileAlloc(io, ".", arena);
+    const zanity = try Io.Dir.cwd().realPathFileAlloc(io, paths.zanity, arena);
+    try tmp.dir.writeFile(io, .{ .sub_path = "zanity.toml", .data = "[semantic]\nurl = \"http://embeddings.example.invalid\"\n" });
+    const check = try std.process.run(arena, io, .{ .argv = &.{ zanity, "check", ".", "--semantic", "--plain" }, .cwd = .{ .path = work } });
+    const search = try std.process.run(arena, io, .{ .argv = &.{ zanity, "search", "orders" }, .cwd = .{ .path = work } });
+    for ([_]std.process.RunResult{ check, search }) |result| {
+        try std.testing.expectEqual(std.process.Child.Term{ .exited = 2 }, result.term);
+        try expectOutput(result.stderr, &.{ "Remote embeddings require HTTPS", "HTTP is only allowed on loopback" }, &.{"ConnectionFailed"});
+    }
+}

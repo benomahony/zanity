@@ -377,7 +377,7 @@ duckdb -c "ATTACH '~/.cache/zanity/zanity.db' AS z (TYPE sqlite, READ_ONLY);
 
 ### Comparing meanings with `--semantic`
 
-Some problems are about meaning rather than structure: two names for one idea that share no word, a name that reads like another bounded context's vocabulary, two functions in different files doing one job in different code, or a function whose name, docstring and body tell different stories. `--semantic` finds these by embedding every name, docstring and function body with an embedding model on your own machine, then comparing the vectors. Nothing is sent anywhere else, and no model judges anything: each rule is a cosine against a threshold.
+Some problems are about meaning rather than structure: two names for one idea that share no word, a name that reads like another bounded context's vocabulary, two functions in different files doing one job in different code, or a function whose name, docstring and body tell different stories. `--semantic` finds these by embedding every name, docstring and function body with the configured embedding server, then comparing the vectors. The default server is on your own machine. If you configure a remote server, it receives names, docstrings, and source excerpts over HTTPS. Plain HTTP is only accepted for loopback addresses. No model judges anything: each rule is a cosine against a threshold.
 
 Any server with an OpenAI-compatible `POST /v1/embeddings` works: llama.cpp's `llama-server --embedding`, LM Studio, or Hugging Face's Text Embeddings Inference. The default is `llama-server` on its own default address with [EmbeddingGemma 2](https://ai.google.dev/gemma/docs/embeddinggemma/model_card_2), which leads the open models under 1B parameters on MTEB's code to code retrieval:
 
