@@ -28,7 +28,7 @@
             .{ .rule = "discarded-span-context", .reason = "Starting a span in Python returns only the span; its context travels implicitly, so there is no returned context to discard." },
         },
         .unsupported = .{
-            .{ .rule = "guarded-assertion", .reason = "The query doesn't capture guards (@guard.outer) or the logic of conditions (@logic.not, @logic.or, @logic.relation) in Python yet." },
+            // Missing analysis, not just missing golden cases.
             .{ .rule = "parameter-expression-language", .reason = "No Python expression-language API is configured as a sink for this rule yet." },
             .{ .rule = "parameter-window-opener", .reason = "Browser-hosted Python can open windows through JavaScript interop, but this rule does not recognise those calls yet." },
             .{ .rule = "unsafe-jni", .reason = "Python reaches native code through ctypes or cffi, the counterpart of a native method, but their declarations aren't recognised yet." },

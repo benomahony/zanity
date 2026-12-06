@@ -28,6 +28,40 @@
   ","
   (_) @assertion.message)
 
+; A branch that exits on every path it takes leaves its condition false afterwards.
+(if_statement
+  condition: (_) @guard.condition
+  consequence: (block
+    [
+      (return_statement)
+      (raise_statement)
+      (break_statement)
+      (continue_statement)
+    ]
+    .)
+  !alternative) @guard.outer
+
+(not_operator) @logic.not
+
+(boolean_operator
+  operator: "and") @logic.and
+
+(boolean_operator
+  operator: "or") @logic.or
+
+; Identity and membership have complementary operators. Python objects can define
+; __eq__ and __ne__ independently, so do not infer one from the other.
+(comparison_operator
+  .
+  (_)
+  .
+  ["is" "is not" "in" "not in"]
+  .
+  (_)
+  .) @logic.relation
+
+(parenthesized_expression) @logic.group
+
 (call
   arguments: (argument_list
     (_) @call.argument))

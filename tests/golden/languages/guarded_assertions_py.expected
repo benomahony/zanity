@@ -1,0 +1,10 @@
+rules: guarded-assertion
+exit: 0
+guarded_assertions_py.py:4:5: warning [guarded-assertion]
+guarded_assertions_py.py:5:5: warning [guarded-assertion]
+guarded_assertions_py.py:14:9: warning [guarded-assertion]
+guarded_assertions_py.py:20:5: warning [guarded-assertion]
+guarded_assertions_py.py:25:5: warning [guarded-assertion]
+guarded_assertions_py.py:26:5: warning [guarded-assertion]
+guarded_assertions_py.py:66:5: warning [guarded-assertion]
+guarded_assertions_py.py:74:9: warning [guarded-assertion]
