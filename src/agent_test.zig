@@ -1,5 +1,5 @@
-//! End-to-end tests of what zanity writes for a coding agent: --agent and --all, speaking to Claude
-//! Code unless asked otherwise, and environment variables zanity did not set.
+//! End-to-end tests of what zanity writes for a coding agent: --agent and --all, speaking to an
+//! agent that sets AI_AGENT unless asked otherwise, and environment variables zanity did not set.
 const std = @import("std");
 const assert = @import("assert.zig");
 const paths = @import("paths");
@@ -34,18 +34,37 @@ test "--agent puts the totals and the next command first, then findings up to --
     }, &.{});
 }
 
-test "under Claude Code, check speaks to the agent unless --json or --plain asks otherwise" {
+test "with AI_AGENT set, check speaks to the agent unless --json or --plain asks otherwise" {
     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
-    var claude = std.process.Environ.Map.init(arena);
-    try claude.put("CLAUDECODE", "1");
-    const auto = try checkForAgent(arena, std.testing.io, &claude, &.{});
+    var agent = std.process.Environ.Map.init(arena);
+    try agent.put("AI_AGENT", "some-agent@2");
+    const auto = try checkForAgent(arena, std.testing.io, &agent, &.{});
     try std.testing.expect(std.mem.startsWith(u8, auto.stdout, "zanity: 2 errors"));
-    const plain = try checkForAgent(arena, std.testing.io, &claude, &.{"--plain"});
+    const plain = try checkForAgent(arena, std.testing.io, &agent, &.{"--plain"});
     try std.testing.expect(std.mem.startsWith(u8, plain.stdout, "path=\"a.py\""));
-    const both = try checkForAgent(arena, std.testing.io, &claude, &.{ "--agent", "--json" });
+    const json = try checkForAgent(arena, std.testing.io, &agent, &.{"--json"});
+    try std.testing.expectEqual(std.process.Child.Term{ .exited = 1 }, json.term);
+    try std.testing.expect(std.mem.startsWith(u8, json.stdout, "["));
+    const both = try checkForAgent(arena, std.testing.io, &agent, &.{ "--agent", "--json" });
     try std.testing.expectEqual(std.process.Child.Term{ .exited = 2 }, both.term);
+}
+
+test "AI_AGENT set to nothing, or to 0, false, no or off in any case, leaves the output a person's" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var none = std.process.Environ.Map.init(arena);
+    const person = try checkForAgent(arena, std.testing.io, &none, &.{});
+    try std.testing.expect(!std.mem.startsWith(u8, person.stdout, "zanity: 2 errors"));
+    for ([_][2][]const u8{ .{ "AI_AGENT", "0" }, .{ "AI_AGENT", "FALSE" }, .{ "AI_AGENT", " no " }, .{ "AI_AGENT", "Off" }, .{ "AI_AGENT", "" } }) |setting| {
+        var environ = std.process.Environ.Map.init(arena);
+        try environ.put(setting[0], setting[1]);
+        const run = try checkForAgent(arena, std.testing.io, &environ, &.{});
+        try std.testing.expectEqual(std.process.Child.Term{ .exited = 1 }, run.term);
+        try std.testing.expectEqualStrings(person.stdout, run.stdout);
+    }
 }
 
 test "environment variables zanity did not set never crash it" {
@@ -59,7 +78,7 @@ test "environment variables zanity did not set never crash it" {
     var agent = std.process.Environ.Map.init(arena);
     const unusual = try arena.alloc(u8, 100);
     @memset(unusual, 'x');
-    try agent.put("CLAUDECODE", unusual);
+    try agent.put("AI_AGENT", unusual);
     const speaking = try checkForAgent(arena, std.testing.io, &agent, &.{});
     try std.testing.expectEqual(std.process.Child.Term{ .exited = 1 }, speaking.term);
     // The mock project's zanity.toml sets nothing and its URL is dropped, so zanity would ask
@@ -74,13 +93,13 @@ test "environment variables zanity did not set never crash it" {
     try std.testing.expectEqual(std.process.Child.Term{ .exited = 2 }, inferring.term);
 }
 
-test "--all lists every finding on its own line after the totals, with or without Claude Code, and refuses --json" {
+test "--all lists every finding on its own line after the totals, with or without AI_AGENT, and refuses --json" {
     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
-    var claude = std.process.Environ.Map.init(arena);
-    try claude.put("CLAUDECODE", "1");
-    const run = try checkForAgent(arena, std.testing.io, &claude, &.{"--all"});
+    var agent = std.process.Environ.Map.init(arena);
+    try agent.put("AI_AGENT", "1");
+    const run = try checkForAgent(arena, std.testing.io, &agent, &.{"--all"});
     try std.testing.expectEqual(std.process.Child.Term{ .exited = 1 }, run.term);
     try std.testing.expect(std.mem.startsWith(u8, run.stdout,
         \\zanity: 2 errors, 2 warnings in 1/1 file; 1 [--fix].
@@ -93,6 +112,6 @@ test "--all lists every finding on its own line after the totals, with or withou
     var plain = std.process.Environ.Map.init(arena);
     const outside = try checkForAgent(arena, std.testing.io, &plain, &.{"--all"});
     try std.testing.expectEqualStrings(run.stdout, outside.stdout);
-    const both = try checkForAgent(arena, std.testing.io, &claude, &.{ "--all", "--json" });
+    const both = try checkForAgent(arena, std.testing.io, &agent, &.{ "--all", "--json" });
     try std.testing.expectEqual(std.process.Child.Term{ .exited = 2 }, both.term);
 }

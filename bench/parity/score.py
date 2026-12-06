@@ -37,7 +37,7 @@ class Zanity:
         """The environment with a private cache, and without the variables that switch on agent output."""
         assert self.binary.is_file(), f"{self.binary} is missing; run `zig build` first"
         assert self.store.parent.is_dir(), f"{self.store.parent} must exist to hold zanity's cache"
-        env = {k: v for k, v in os.environ.items() if k not in {"CLAUDECODE", "ZANITY_AGENT"}}
+        env = {k: v for k, v in os.environ.items() if k != "AI_AGENT"}
         env["ZANITY_STORE"] = str(store or self.store)
         return env
 

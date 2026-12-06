@@ -74,8 +74,7 @@ pub fn build(b: *std.Build) void {
     integration.setCwd(repo_root);
     integration.has_side_effects = true;
     // Under a coding agent, check would speak to it; the tests expect the output anyone else gets.
-    integration.removeEnvironmentVariable("CLAUDECODE");
-    integration.removeEnvironmentVariable("ZANITY_AGENT");
+    integration.removeEnvironmentVariable("AI_AGENT");
     b.step("test-integration", "Run the built zanity end to end, on the golden fixtures and on its own source").dependOn(&integration.step);
 }
 

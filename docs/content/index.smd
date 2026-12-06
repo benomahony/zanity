@@ -114,7 +114,7 @@ Some mistakes need judgement: a function named for something other than what it 
 
 A linter written for people prints a wall of text and trusts the reader to use judgement. zanity is written for the agent in the loop as much as the person reviewing it.
 
-- **Output an agent can act on.** `--agent` reports in about 1% of the bytes of the terminal report: the totals, the command to run next, and each finding's line and its own fix, with `[--fix]` on those zanity can make itself. It is on by default under Claude Code, and `ZANITY_AGENT=1` turns it on for any other agent.
+- **Output an agent can act on.** `--agent` reports in about 1% of the bytes of the terminal report: the totals, the command to run next, and each finding's line and its own fix, with `[--fix]` on those zanity can make itself. It is on by default for any agent that sets `AI_AGENT`, as more and more of them do.
 ```console
 $ zanity check . --agent
 zanity: 0 errors, 12 warnings in 3/3 files.

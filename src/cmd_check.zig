@@ -140,15 +140,21 @@ fn watching(ws: *const Workspace) bool {
     return std.mem.eql(u8, value, "1");
 }
 
-/// Whether a coding agent is running zanity, by the variable it sets in its commands' environment.
+/// Whether a coding agent is running zanity, by AI_AGENT in its commands' environment: the name
+/// of the agent, as the agents that follow that convention set it, or anything but an empty
+/// value or one that says no.
 fn agentRunning(ws: *const Workspace) bool {
     if (ws.chose_format) assert.panic("asked whether an agent runs zanity after the command line chose a format; speaksToAgent() checks chose_format first", .{});
     const environ = ws.environ orelse return false;
-    const value = environ.get("CLAUDECODE") orelse return false;
-    const running = value.len > 0 and !std.mem.eql(u8, value, "0");
-    if (running and value.len == 0) assert.panic("took an empty CLAUDECODE for a running agent; only a set value other than 0 means one", .{});
+    const value = std.mem.trim(u8, environ.get("AI_AGENT") orelse return false, " \t");
+    var running = value.len > 0;
+    for (agent_off_values) |off| running = running and !std.ascii.eqlIgnoreCase(value, off);
+    if (running and value.len == 0) assert.panic("took an empty AI_AGENT for a running agent; only a value that does not say no means one", .{});
     return running;
 }
+
+/// The AI_AGENT values that say no agent is running.
+const agent_off_values = [_][]const u8{ "0", "false", "no", "off" };
 
 /// The file-oriented terminal layout; `--plain` and `--json` stay zclig's record formats.
 pub fn renderHuman(ctx: *zclig.Context, rows: []const PublishedFinding) !void {
