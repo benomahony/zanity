@@ -76,6 +76,10 @@ pub const Vocabulary = struct {
     logic_group: ?captures.Id,
     /// An assertion written as `if C { panic }`, whose condition is what must not hold.
     logic_failure: ?captures.Id,
+    proof_assert: ?captures.Id,
+    proof_panic: ?captures.Id,
+    proof_unstable: ?captures.Id,
+    proof_operand: ?captures.Id,
     assignment_compound: ?captures.Id,
     function_passthrough: ?captures.Id,
     catch_swallowed: ?captures.Id,

@@ -109,6 +109,8 @@ pub extern fn ts_node_is_extra(node: Node) bool;
 pub extern fn ts_node_symbol(node: Node) u16;
 pub extern fn ts_node_parent(node: Node) Node;
 pub extern fn ts_node_descendant_count(node: Node) u32;
+pub extern fn ts_node_child_count(node: Node) u32;
+pub extern fn ts_node_child(node: Node, index: u32) Node;
 pub extern fn ts_node_named_child_count(node: Node) u32;
 pub extern fn ts_node_named_child(node: Node, index: u32) Node;
 pub extern fn ts_node_is_null(node: Node) bool;
