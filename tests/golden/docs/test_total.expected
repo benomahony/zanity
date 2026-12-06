@@ -1,0 +1,3 @@
+rules: constant-test-assertion
+exit: 0
+test_total.py:2:5: warning [constant-test-assertion]

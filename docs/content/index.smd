@@ -5,13 +5,15 @@
 .layout = "index.shtml",
 ---
 
+Start with [Understanding zanity]($link.page('understanding')) for examples of code that triggers a finding, tested corrections, and the difference between structural checks, semantic comparisons and model questions. Use [Getting started]($link.page('guide')) to install and configure it, then [search the rules]($link.page('rules')) when a finding needs explanation.
+
 # [The problem]($heading.id('the-problem'))
 
 A coding agent can write a thousand lines in an afternoon, and they will compile, pass their tests and look fine in a diff. The mistakes left in them are the ones that look fine too: a test that mocks the function it claims to check, an `except Exception: pass` around the call that matters, a `|| true` that keeps CI green, a second helper that does what the first one already did under a slightly different name.
 
 Type checkers don't look for these. A reviewer skimming a large diff misses them. And the agent writes the same ones again in its next session, because nothing told it they were wrong.
 
-zanity finds them. It reads every file in your repository with [tree-sitter](https://tree-sitter.github.io), runs every rule in one pass, and reports each finding with the fix, in a form an agent can act on without a human translating. The same code always gives the same findings, nothing leaves your machine, and a whole repository checks in moments, so it can run on every agent turn, every commit and every CI job.
+zanity checks supported source files with [tree-sitter](https://tree-sitter.github.io), examines project configuration, and reports findings with advice for correcting them. Structural checks run locally and produce the same findings for the same code and configuration. Optional semantic comparisons and model questions add analysis of meaning and intent through a configured service.
 
 ```console
 $ zanity check . --all
@@ -137,7 +139,7 @@ call-verification [warning] 1 in 1 file: Assert on the result, or the state the 
 
 Keep your formatter, your linter and your type checker. They check that code is written well in its language. zanity checks whether the code and its tests can be trusted: that a test would fail if the behaviour broke, that a failure would be seen and explained, that the checks guarding the code are still switched on, and that the codebase isn't quietly growing two of everything.
 
-It checks Python, TypeScript, JavaScript, Go, Rust, Java, C#, Swift, Lua and Zig, with every rule running on every language where it means something. It is a single binary with no runtime to install, and without `--infer` it never touches the network.
+It checks Python, TypeScript, JavaScript, Go, Rust, Java, C#, Swift, Lua and Zig. Rule support varies by language. The checker is a single binary; `--semantic` and `--infer` additionally use configured model services, which can run locally or remotely.
 
 See [coverage by language]($link.page('coverage')) for the rules backed by golden tests, the tests still missing, and the rules each language does not support yet.
 

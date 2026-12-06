@@ -1,0 +1,2 @@
+rules: sql-built-from-strings
+exit: 0

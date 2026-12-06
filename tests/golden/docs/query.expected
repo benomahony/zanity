@@ -1,0 +1,3 @@
+rules: sql-built-from-strings
+exit: 1
+query.py:3:9: error [sql-built-from-strings]

@@ -6,6 +6,29 @@ const std = @import("std");
 const assert = @import("assert.zig");
 const rules = @import("rules.zig");
 
+test "the tutorial shows the golden input and corrected code for every example" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const io = std.testing.io;
+    const page = try std.Io.Dir.cwd().readFileAlloc(io, "docs/content/understanding.smd", arena, .unlimited);
+    for ([_][]const u8{ "swallowed", "test_total", "query" }) |name| {
+        for ([_][]const u8{ "", "_ok" }) |suffix| {
+            const path = try std.fmt.allocPrint(arena, "tests/golden/docs/{s}{s}.py", .{ name, suffix });
+            const code = try std.Io.Dir.cwd().readFileAlloc(io, path, arena, .unlimited);
+            try std.testing.expect(code.len > 0);
+            try std.testing.expect(std.mem.indexOf(u8, page, code) != null);
+        }
+        const path = try std.fmt.allocPrint(arena, "tests/golden/docs/{s}.expected", .{name});
+        const expected = try std.Io.Dir.cwd().readFileAlloc(io, path, arena, .unlimited);
+        var lines = std.mem.tokenizeScalar(u8, expected, '\n');
+        _ = lines.next();
+        _ = lines.next();
+        const finding = lines.next() orelse return error.MissingExampleFinding;
+        try std.testing.expect(std.mem.indexOf(u8, page, finding) != null);
+    }
+}
+
 test "every built-in rule has a description and exactly one entry in the generated reference" {
     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena_state.deinit();

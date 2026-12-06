@@ -26,6 +26,7 @@
 				</a>
 				<ul>
 					<li><a href="$site.page('').link()">Why zanity</a></li>
+					<li><a href="$site.page('understanding').link()">Understanding zanity</a></li>
 					<li><a href="$site.page('guide').link()">Getting started</a></li>
 					<li><a href="$site.page('rules').link()">Rules</a></li>
 					<li><a href="$site.page('coverage').link()">Language coverage</a></li>

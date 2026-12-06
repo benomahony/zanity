@@ -1,0 +1,3 @@
+rules: swallowed-error
+exit: 0
+swallowed.py:4:5: warning [swallowed-error]

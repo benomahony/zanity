@@ -16,6 +16,7 @@ from pathlib import Path
 
 import rule_coverage
 import rule_reference
+from learning import render_understanding
 from rule_source import zig_rules, tiers
 
 DOCS = Path(__file__).parent.resolve()
@@ -117,6 +118,7 @@ def main() -> None:
             body = intro(readme) + body
         written[name] = page((title, description, layout), body, order)
     written["rules.smd"] = page(("Rules", "Every rule, what it detects, and how to fix it.", "rules.shtml"), rule_reference.render_rule_reference(), 1)
+    written["understanding.smd"] = page(("Understanding zanity", "Follow a finding from the code that triggers it to a tested correction.", "understanding.shtml"), render_understanding(), 2)
     written["test-checks.smd"] = page(("Test checks", "Every check zanity makes of tests, fixtures and test helpers.", "page.shtml"), checks_of_tests(), 3)
     written["coverage.smd"] = page(("Language coverage", "What each language can check, the tests that prove it, and the gaps still to close.", "coverage.shtml"), rule_coverage.render_coverage(zig_rules()), 4)
     pages = {CONTENT / name: text for name, text in written.items()}
