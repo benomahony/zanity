@@ -37,8 +37,8 @@ pub const Endpoint = struct {
     api_key_env: ?[]const u8 = null,
 };
 
-/// Refuse to send source excerpts or authentication headers over nonlocal cleartext HTTP.
-fn validateEmbeddingTransport(url: []const u8) !void {
+/// Require HTTPS unless the embedding server runs on the same machine (loopback HTTP).
+fn requireLoopbackOrHttps(url: []const u8) !void {
     const uri = std.Uri.parse(url) catch return error.InvalidEmbeddingUrl;
     const host = switch (uri.host orelse return error.InvalidEmbeddingUrl) {
         .raw, .percent_encoded => |host| host,
@@ -64,13 +64,13 @@ fn isLoopbackHost(host: []const u8) bool {
 
 test "embedding transport accepts remote HTTPS and only loopback HTTP" {
     for ([_][]const u8{ default_url, "http://LOCALHOST:8080", "http://127.0.0.2:8080", "http://[::1]:8080", "https://embed.example.invalid:443/api" }) |url| {
-        try validateEmbeddingTransport(url);
+        try requireLoopbackOrHttps(url);
     }
     for ([_][]const u8{ "http://embed.example.invalid", "http://localhost.example.invalid", "http://127.0.0.1.example.invalid", "http://[2001:db8::1]" }) |url| {
-        try std.testing.expectError(error.InsecureEmbeddingUrl, validateEmbeddingTransport(url));
+        try std.testing.expectError(error.InsecureEmbeddingUrl, requireLoopbackOrHttps(url));
     }
     for ([_][]const u8{ "", "http://", "file:///tmp/embeddings" }) |url| {
-        try std.testing.expectError(error.InvalidEmbeddingUrl, validateEmbeddingTransport(url));
+        try std.testing.expectError(error.InvalidEmbeddingUrl, requireLoopbackOrHttps(url));
     }
 }
 
@@ -115,7 +115,7 @@ pub const Embedding = struct {
     pub fn initEmbedding(gpa: Allocator, io: Io, limits: memory.Limits, server: Endpoint) !Embedding {
         if (limits.embeddings == 0 or limits.embedding_values == 0) assert.panic("memory.Limits allows {d} texts and {d} vector values to embed; both must be above 0", .{ limits.embeddings, limits.embedding_values });
         const url = std.mem.trimEnd(u8, server.url orelse default_url, "/");
-        try validateEmbeddingTransport(url);
+        try requireLoopbackOrHttps(url);
         const key = if (server.api_key_env) |name| infer.present(server.environ, name) else null;
         const served = server.model orelse default_model;
         var lookup: std.AutoHashMapUnmanaged(store.Digest, u32) = .empty;
