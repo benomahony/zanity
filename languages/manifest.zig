@@ -43,6 +43,7 @@ pub const Tables = struct {
     forbidden_calls: []const []const u8 = &.{},
     /// Methods that run code on any receiver, such as `obj.eval()`; `re.compile` is not one.
     forbidden_methods: []const []const u8 = &.{},
+    forbidden_qualified_calls: []const []const u8 = &.{},
     constant_constructors: []const []const u8 = &.{},
     total_conversions: []const []const u8 = &.{},
     length_calls: []const []const u8 = &.{},
@@ -72,6 +73,7 @@ pub const Tables = struct {
     /// Methods, on any receiver, that read rows from a database through an ORM, such as Drizzle's
     /// and Prisma's `findMany`.
     storage_read_methods: []const []const u8 = &.{},
+    storage_sql_second_calls: []const []const u8 = &.{},
     /// Tags for a raw SQL template, such as `sql`; a test that runs a SELECT through one reads the
     /// database directly.
     sql_tags: []const []const u8 = &.{},
@@ -99,6 +101,8 @@ pub const Tables = struct {
     stdin_reads: []const []const u8 = &.{},
     /// Calls that make a real network request or connection.
     network_calls: []const []const u8 = &.{},
+    http_options_calls: []const []const u8 = &.{},
+    raw_html_response_calls: []const []const u8 = &.{},
     /// Calls that connect to a real database.
     database_calls: []const []const u8 = &.{},
     /// Database names that live only in memory, so a connection to one is isolated.
@@ -185,6 +189,7 @@ pub const Tables = struct {
     raw_html_first_calls: []const []const u8 = &.{},
     /// Integer parsers whose optional second argument selects the radix.
     integer_parse_calls: []const []const u8 = &.{},
+    integer_auto_radix_third_calls: []const []const u8 = &.{},
     /// Browser APIs that open a new browsing context and can retain a writable opener.
     window_open_calls: []const []const u8 = &.{},
     /// The specific check to write for a yes/no check of a comparison or method, such as
@@ -196,6 +201,7 @@ pub const Tables = struct {
     /// Allocation APIs whose first or second argument controls the amount reserved.
     allocation_size_first_calls: []const []const u8 = &.{},
     allocation_size_second_calls: []const []const u8 = &.{},
+    typed_allocation_size_second_calls: []const []const u8 = &.{},
     /// Calls that can run code named in the data they read, such as `pickle.loads`.
     unsafe_deserializers: []const []const u8 = &.{},
     /// Calls that choose a temporary path without securely creating it, leaving a race for an attacker.

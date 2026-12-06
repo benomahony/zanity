@@ -103,11 +103,11 @@ pub fn enterCapture(self: *File, node: ts.Node, name: captures.Name) !void {
         return;
     }
     if (std.mem.eql(u8, name.part, "outer")) return;
-    if (std.mem.eql(u8, name.family, "parameter")) return parameter(self, name.part, node);
+    if (std.mem.eql(u8, name.family, "parameter")) return recordSignaturePart(self, name.part, node);
     if (std.mem.eql(u8, name.family, "type")) return types.capture(self, name.part, node);
     if (std.mem.eql(u8, name.family, "local.definition") and (std.mem.eql(u8, name.part, "var") or std.mem.eql(u8, name.part, "parameter"))) {
         if (self.innermost(.function)) |function| try self.s.locals.add(.{ .owner = function.serial, .text = node.text(self.source) });
-        if (std.mem.eql(u8, name.part, "parameter")) try parameter(self, "name", node);
+        if (std.mem.eql(u8, name.part, "parameter")) try recordSignaturePart(self, "name", node);
         return;
     }
     const family = std.meta.stringToEnum(Family, name.family) orelse return;
@@ -174,7 +174,8 @@ pub fn leave(self: *File) !void {
     if (self.s.path.drop() == null) assert.panic("{s}: left a node, but the walk's path is empty; enter() must add each node it enters to the path", .{self.work.facts.path});
 }
 
-pub fn parameter(self: *File, part: []const u8, node: ts.Node) !void {
+/// Record each declaration part as the walker enters a function signature.
+pub fn recordSignaturePart(self: *File, part: []const u8, node: ts.Node) !void {
     if (part.len == 0) assert.panic("{s}: {f} is captured as a parameter with no part; write @parameter.name or @parameter.type", .{ self.work.facts.path, node.where() });
     if (ts.ts_node_end_byte(node) <= ts.ts_node_start_byte(node)) assert.panic("{s}: parameter capture @parameter.{s} matched the empty {f}; capture a named node", .{ self.work.facts.path, part, node.where() });
     const function = self.innermost(.function) orelse return;

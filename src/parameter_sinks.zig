@@ -7,6 +7,7 @@ const check = @import("check.zig");
 const File = check.File;
 const Context = check.Context;
 const contains = check.contains;
+const sameText = @import("strings.zig").sameText;
 
 pub fn checkDirectParameterSinks(self: *File, ctx: Context, name: []const u8) !void {
     if (ctx.family != .call) assert.panic("{s}: checking direct parameter sinks in {f}, which is a {t}; call only from checkRiskyCall", .{ self.work.facts.path, ctx.node.where(), ctx.family });
@@ -19,6 +20,8 @@ pub fn checkDirectParameterSinks(self: *File, ctx: Context, name: []const u8) !v
         .problem = "flows directly into a redirect destination, so a caller can send users to an untrusted site",
     });
     try checkParameterFilePath(self, ctx, name);
+    try checkTypedResponse(self, ctx, name);
+    try checkTypedAllocation(self, ctx, name);
     try checkDirectSinkParameter(self, ctx, name, .{
         .sink = .{ .first_calls = t.xpath_first_calls, .second_calls = t.xpath_second_calls, .first_methods = t.xpath_first_methods },
         .rule = "parameter-xpath-expression",
@@ -60,6 +63,7 @@ pub fn checkWindowOpener(self: *File, ctx: Context, name: []const u8) !void {
     if (ctx.family != .call) assert.panic("{s}: checking a browser opener in {f}, which is a {t}; call only from checkRiskyCall", .{ self.work.facts.path, ctx.node.where(), ctx.family });
     if (name.len == 0) assert.panic("{s}: checking a browser opener for an unnamed call; capture @call.name in the language query", .{self.work.facts.path});
     _ = self.calleeIn(ctx, name, self.tables.window_open_calls) orelse return;
+    if (self.v.browser_opener != null and !browserOpener(self, ctx, name)) return;
     const url = ctx.arguments[0] orelse return;
     if (!directFunctionParameter(self, url)) return;
     const target = ctx.arguments[1] orelse return;
@@ -74,6 +78,55 @@ pub fn checkWindowOpener(self: *File, ctx: Context, name: []const u8) !void {
         if (std.mem.indexOf(u8, normalized, "noopener") != null or std.mem.indexOf(u8, normalized, "noreferrer") != null) return;
     }
     _ = try self.report(url, "parameter-window-opener", try self.say("Function parameter '{s}' opens in a new tab without noopener, so the opened site can navigate or replace the original page.", .{url.text(self.source)}));
+}
+
+/// An imported browser binding, not just a local function with the same name.
+fn browserOpener(self: *File, ctx: Context, name: []const u8) bool {
+    if (ctx.family != .call) assert.panic("{s}: a browser binding lookup needs a call", .{self.work.facts.path});
+    if (name.len == 0) assert.panic("{s}: a browser binding lookup needs the callee name", .{self.work.facts.path});
+    if (ctx.receiver != null) return false;
+    const marker = self.v.browser_opener orelse return false;
+    for (self.index.triples) |capture| {
+        if (capture.id == marker and std.mem.eql(u8, capture.node.text(self.source), name)) return true;
+    }
+    return false;
+}
+
+fn checkTypedResponse(self: *File, ctx: Context, name: []const u8) !void {
+    if (ctx.family != .call) assert.panic("{s}: the typed response check needs a call", .{self.work.facts.path});
+    if (name.len == 0) assert.panic("{s}: the typed response check needs a named callee", .{self.work.facts.path});
+    if (!self.index.marks(ctx.node, self.v.http_html_response)) return;
+    if (!typedReceiverCall(self, ctx, name, self.tables.raw_html_response_calls)) return;
+    const body = ctx.arguments[0] orelse return;
+    if (!directFunctionParameter(self, body)) return;
+    _ = try self.report(body, "parameter-raw-html", try self.say("Function parameter '{s}' is sent as an HTML response without output escaping.", .{body.text(self.source)}));
+}
+
+fn checkTypedAllocation(self: *File, ctx: Context, name: []const u8) !void {
+    if (ctx.family != .call) assert.panic("{s}: the typed allocation check needs a call", .{self.work.facts.path});
+    if (name.len == 0) assert.panic("{s}: the typed allocation check needs a named callee", .{self.work.facts.path});
+    if (!typedReceiverCall(self, ctx, name, self.tables.typed_allocation_size_second_calls)) return;
+    const size = ctx.arguments[1] orelse return;
+    if (!directFunctionParameter(self, size)) return;
+    _ = try self.report(size, "parameter-allocation-size", try self.say("Function parameter '{s}' controls an allocation size without a visible bound.", .{size.text(self.source)}));
+}
+
+/// Match a method on a receiver whose type is declared in the current function's signature.
+pub fn typedReceiverCall(self: *File, ctx: Context, name: []const u8, calls: []const []const u8) bool {
+    if (calls.len == 0) return false;
+    if (ctx.family != .call) assert.panic("{s}: typed receiver lookup needs a call", .{self.work.facts.path});
+    if (name.len == 0) assert.panic("{s}: typed receiver lookup needs a method name", .{self.work.facts.path});
+    const receiver = ctx.receiver orelse return false;
+    for (calls) |call| {
+        const dot = std.mem.lastIndexOfScalar(u8, call, '.') orelse continue;
+        if (!std.mem.eql(u8, call[dot + 1 ..], name)) continue;
+        const parameter = readInputBinding(self, receiver) orelse return false;
+        const declared = parameter.type orelse return false;
+        const after_pointer = std.mem.trimStart(u8, std.mem.trimStart(u8, declared.text(self.source), "*"), " \t");
+        const type_name = if (std.mem.startsWith(u8, after_pointer, "const ")) after_pointer["const ".len..] else after_pointer;
+        if (sameText(call[0..dot], type_name)) return true;
+    }
+    return false;
 }
 
 fn checkParameterFormatString(self: *File, ctx: Context, name: []const u8) !void {
@@ -150,14 +203,21 @@ fn directSinkParameter(self: *File, ctx: Context, name: []const u8, sink: Parame
 }
 
 pub fn directFunctionParameter(self: *File, node: ts.Node) bool {
-    if (!self.index.marks(node, self.v.expression_path)) return false;
-    const function = self.innermost(.function) orelse return false;
+    if (ts.ts_node_is_null(node)) assert.panic("{s}: looking for a parameter at a null node", .{self.work.facts.path});
+    if (ts.ts_node_end_byte(node) > self.source.len) assert.panic("{s}: the parameter use is past the end of its source", .{self.work.facts.path});
+    return readInputBinding(self, node) != null;
+}
+
+/// Look up a source expression in the already recorded signature; this does not change the walk.
+fn readInputBinding(self: *File, node: ts.Node) ?check.Parameter {
+    if (!self.index.marks(node, self.v.expression_path)) return null;
+    const function = self.innermost(.function) orelse return null;
     const signature = self.s.signature.items();
     if (function.parameter_start + function.parameter_count > signature.len) assert.panic("{s}: function {f} owns parameters {d}..{d}, past the {d} recorded", .{ self.work.facts.path, function.node.where(), function.parameter_start, function.parameter_start + function.parameter_count, signature.len });
     const candidate = node.text(self.source);
     if (candidate.len == 0) assert.panic("{s}: direct parameter candidate {f} has no text; capture an expression path", .{ self.work.facts.path, node.where() });
     for (signature[function.parameter_start..][0..function.parameter_count]) |parameter| {
-        if (std.mem.eql(u8, parameter.name.text(self.source), candidate)) return true;
+        if (std.mem.eql(u8, parameter.name.text(self.source), candidate)) return parameter;
     }
-    return false;
+    return null;
 }

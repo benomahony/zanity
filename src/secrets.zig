@@ -46,6 +46,16 @@ fn placeholder(value: []const u8) bool {
     return false;
 }
 
+/// Check a configured HTTP client's literal options with the same URL rules as positional APIs.
+pub fn checkHttpOptions(self: *File, ctx: Context, name: []const u8) !void {
+    if (ctx.family != .call) assert.panic("{s}: HTTP options need a call", .{self.work.facts.path});
+    if (name.len == 0) assert.panic("{s}: HTTP options need a callee", .{self.work.facts.path});
+    const options = ctx.arguments[0] orelse return;
+    if (!self.index.marks(options, self.v.http_options)) return;
+    const url = self.index.within(options, self.v.http_endpoint) orelse return;
+    if (parameter_sinks.typedReceiverCall(self, ctx, name, self.tables.http_options_calls)) try checkLiteralNetworkEndpoint(self, url);
+}
+
 pub fn checkLiteralNetworkEndpoint(self: *File, first: ts.Node) !void {
     if (ts.ts_node_start_byte(first) > ts.ts_node_end_byte(first)) assert.panic("{s}: literal network endpoint {f} runs backwards; pass a node from the live tree", .{ self.work.facts.path, first.where() });
     if (ts.ts_node_end_byte(first) > self.source.len) assert.panic("{s}: literal network endpoint {f} ends past the {d}-byte source", .{ self.work.facts.path, first.where(), self.source.len });
@@ -95,12 +105,22 @@ fn cleartextCredentialUrl(literal: []const u8) bool {
     return std.mem.indexOfScalar(u8, authority[0..at], ':') != null;
 }
 
+/// Prefer a captured runtime value for a language whose logger takes a compile-time template.
+fn logMessage(self: *File, ctx: Context) ?ts.Node {
+    if (ctx.family != .call) assert.panic("{s}: log message checking needs a call", .{self.work.facts.path});
+    if (ts.ts_node_is_null(ctx.node)) assert.panic("{s}: log message checking needs a source node", .{self.work.facts.path});
+    if (self.v.log_message == null) return ctx.arguments[0];
+    const arguments = ctx.arguments[1] orelse return null;
+    if (!self.index.marks(arguments, self.v.log_arguments)) return null;
+    return self.index.within(arguments, self.v.log_message);
+}
+
 /// Reports a logged value whose name says it is a secret, such as `token` or `db_password`.
 pub fn checkLoggedSecret(self: *File, ctx: Context, callee: ts.Node) !void {
     const start = ts.ts_node_end_byte(callee);
     const end = ts.ts_node_end_byte(ctx.node);
     if (start > end) assert.panic("{s}: the callee {f} ends after its call {f}; capture @call.name inside @call.outer in the language's zanity.scm", .{ self.work.facts.path, callee.where(), ctx.node.where() });
-    if (ctx.arguments[0]) |message| if (directFunctionParameter(self, message)) {
+    if (logMessage(self, ctx)) |message| if (directFunctionParameter(self, message)) {
         _ = try self.report(message, "parameter-log-message", try self.say("Function parameter '{s}' is used as the whole log message, so line breaks or control characters can forge additional log entries.", .{message.text(self.source)}));
     };
     const first = std.sort.lowerBound(captures.Triple, self.index.triples, start, startsBefore);

@@ -1,0 +1,8 @@
+rules: database-in-test,storage-read-in-test,unmanaged-temp-in-test,insecure-temp-file,test-double,call-verification,explicit-finalizer
+exit: 1
+parity_isolation.zig:10:51: warning [database-in-test]
+parity_isolation.zig:13:51: warning [storage-read-in-test]
+parity_isolation.zig:26:16: warning [unmanaged-temp-in-test]
+parity_isolation.zig:38:12: error [insecure-temp-file]
+parity_isolation.zig:62:18: warning [test-double]
+parity_isolation.zig:64:9: warning [call-verification]

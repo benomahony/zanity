@@ -6,26 +6,6 @@
 [python]
 
 [zig]
-forbidden-call
-undocumented-test
-database-in-test
-unmanaged-temp-in-test
-test-double
-call-verification
-storage-read-in-test
-relaxed-check
-quantum-vulnerable-crypto
-parameter-raw-html
-missing-integer-radix
-parameter-window-opener
-parameter-allocation-size
-sensitive-query-string
-cleartext-http
-cleartext-credential-url
-insecure-temp-file
-obsolete-call
-explicit-finalizer
-parameter-log-message
 
 [go]
 forbidden-call

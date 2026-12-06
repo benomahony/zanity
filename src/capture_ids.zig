@@ -39,6 +39,7 @@ pub const Vocabulary = struct {
     literal_falsy: ?captures.Id,
     literal_none: ?captures.Id,
     literal_collection: ?captures.Id,
+    integer_zero: ?captures.Id,
     literal_string: ?captures.Id,
     error_message: ?captures.Id,
     string_format: ?captures.Id,
@@ -110,9 +111,16 @@ pub const Vocabulary = struct {
     opaque_key: ?captures.Id,
     opaque_right: ?captures.Id,
     double_behaviour: ?captures.Id,
+    double_construct: ?captures.Id,
     double_branch: ?captures.Id,
     call_verification: ?captures.Id,
     storage_read: ?captures.Id,
+    http_options: ?captures.Id,
+    http_endpoint: ?captures.Id,
+    http_html_response: ?captures.Id,
+    browser_opener: ?captures.Id,
+    log_arguments: ?captures.Id,
+    log_message: ?captures.Id,
 
     pub fn lookup(c: captures.Compiled) Vocabulary {
         // Translating every vocabulary field to its dotted capture name is comptime work.

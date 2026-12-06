@@ -187,6 +187,8 @@ pub fn connectEmbedding(ctx: *zclig.Context, ws: *Workspace, selected: *rules.Ru
     const settings = ws.settings orelse assert.panic("connecting --semantic before zanity.toml was read; read it first", .{});
     const server: embed.Endpoint = .{ .environ = environ, .url = settings.semantic.url, .model = settings.semantic.model, .api_key_env = settings.semantic.api_key_env };
     ws.embedding = embed.Embedding.initEmbedding(std.heap.page_allocator, ws.io, ws.limits, server) catch |e| switch (e) {
+        error.InsecureEmbeddingUrl => return ctx.fail(.usage, "Remote embeddings require HTTPS. HTTP is only allowed on loopback.", "Use an https:// [semantic] url for a remote server, or a loopback address for a local server."),
+        error.InvalidEmbeddingUrl => return ctx.fail(.usage, "[semantic] url must be an http:// or https:// URL with a host.", "Set [semantic] url to your embeddings server, or omit it to use the local default."),
         error.StoreUnavailable => return ctx.fail(.io, try storeProblem(ws, check_paths.embedding_store), "Check that the cache directory is writable, or set ZANITY_STORE to a file zanity can create."),
         else => return e,
     };

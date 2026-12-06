@@ -107,3 +107,26 @@ fn regexAtomEnd(pattern: []const u8, start: usize) ?usize {
     }
     return null;
 }
+
+pub fn checkMissingIntegerRadix(self: *File, ctx: Context, name: []const u8) !void {
+    if (ctx.family != .call) assert.panic("{s}: checking an integer radix in {f}, which is a {t}; call only from checkRiskyCall", .{ self.work.facts.path, ctx.node.where(), ctx.family });
+    if (name.len == 0) assert.panic("{s}: checking an integer radix for an unnamed call; capture @call.name in the language query", .{self.work.facts.path});
+    if (self.calleeIn(ctx, name, self.tables.integer_auto_radix_third_calls)) |matched| {
+        const base = ctx.arguments[2] orelse return;
+        if (!self.index.marks(base, self.v.integer_zero)) return;
+        const input = ctx.arguments[1] orelse return;
+        try reportImplicitRadix(self, input, matched);
+        return;
+    }
+    const matched = self.calleeIn(ctx, name, self.tables.integer_parse_calls) orelse return;
+    if (ctx.argument_count != 1) return;
+    const input = ctx.arguments[0] orelse assert.panic("{s}: '{s}' counted one argument but did not retain it; @call.argument must capture the argument expression", .{ self.work.facts.path, matched });
+    try reportImplicitRadix(self, input, matched);
+}
+
+/// Explain both the omitted-base and the opt-in automatic-base forms.
+fn reportImplicitRadix(self: *File, input: ts.Node, matched: []const u8) !void {
+    if (matched.len == 0) assert.panic("{s}: reporting an implicit base without naming its parser", .{self.work.facts.path});
+    if (input.text(self.source).len == 0) assert.panic("{s}: the radix finding needs the parser's input", .{self.work.facts.path});
+    _ = try self.report(input, "missing-integer-radix", try self.say("'{s}' parses this text without a fixed radix, so prefixes can change how the number is interpreted.", .{matched}));
+}
