@@ -1,118 +1,74 @@
 name: CI
 
+# One workflow from checks to release. Every pull request and commit on main is tested; a commit
+# on main that passes deploys the docs and is released, one patch version up from the latest v*
+# tag (0.1.0 if there is none). A commit since that tag with a `Release: minor` or
+# `Release: major` trailer raises that part instead; the highest one wins. Running it by hand
+# tests and releases the chosen commit, and can raise the version further, never lower it:
+#   gh workflow run ci -f bump=minor
+# or measures zanity on ten real repositories instead, for time and peak memory:
+#   gh workflow run ci -f task=bench -f compare=v0.7.0
 on:
   push:
     branches: [main]
   pull_request:
-  # The release workflow runs this first, so nothing is released that fails it.
-  workflow_call:
+  workflow_dispatch:
+    inputs:
+      task:
+        description: Release the chosen commit, or bench it
+        type: choice
+        options: [release, bench]
+        default: release
+      bump:
+        description: For a release, which part of the version to raise
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+      compare:
+        description: For a bench, a branch, tag or commit to measure beside this one
+        required: false
+        default: ""
+      rules:
+        description: For a bench, the rules each zanity check runs, as --rules takes them; all by default
+        required: false
+        default: ""
 
 permissions:
   contents: read
 
-# A newer push to the same branch or pull request makes an older run pointless.
+# A newer commit on a pull request makes its older run pointless. On main every run is kept and
+# they queue, so releases never race for the same version.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  test:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
-    env:
-      ZIG_CACHE_LIMIT_MB: 2048
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-      # Installs the Zig in build.zig.zon's minimum_zig_version.
-      - uses: xyzzylabs/setup-zig@7e5af686da64007a0797898801de180e5f4d3762 # v1.0.5
-        with:
-          cache-size-limit: ${{ env.ZIG_CACHE_LIMIT_MB }}
-      - name: Formatting
-        run: zig fmt --check build.zig build.zig.zon src languages/*.zig languages/*.zon
-      # zanity's store keeps model answers keyed by question and code, so --infer only asks about
-      # what changed since the newest saved store, and an unchanged function keeps its answer.
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/zanity
-          key: zanity-store-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: zanity-store-${{ runner.os }}-
-      # The --fix behaviour tests run what --fix writes, with the interpreter each probe's #! names.
-      - name: Install Lua
-        run: |
-          if [ "$RUNNER_OS" = Linux ]; then sudo apt-get update -q && sudo apt-get install -y -q lua5.4; else brew install lua; fi
-          lua -v
-      # Unit, golden, architecture and catalogue tests, and zanity checking its own Zig source.
-      - run: zig build test test-integration --summary all
-      # Every file in the repository, every rule, warnings included, as a user's CI would run it.
-      # On Linux the semantic job runs the same check with --semantic, so it runs here only on macOS.
-      - name: zanity check . --production --fail-on warning
-        if: runner.os == 'macOS'
-        run: zig build && ./zig-out/bin/zanity check . --production --fail-on warning
-      # Saved even when a check fails, so the answers it paid for are not asked again.
-      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: always()
-        with:
-          path: ~/.cache/zanity
-          key: zanity-store-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
-      - name: Zig cache size
-        if: always() && env.ZIG_GLOBAL_CACHE_DIR != ''
-        run: |
-          bytes=$(python3 -c 'import os, sys; print(sum(os.path.getsize(os.path.join(d, f)) for d, _, fs in os.walk(sys.argv[1]) for f in fs if os.path.isfile(os.path.join(d, f))))' "$ZIG_GLOBAL_CACHE_DIR")
-          used=$((bytes / 1048576))
-          echo "Zig cache: ${used} MB of ${ZIG_CACHE_LIMIT_MB} MB" >> "$GITHUB_STEP_SUMMARY"
-          if [ "$bytes" -gt $((ZIG_CACHE_LIMIT_MB * 1048576)) ]; then
-            echo "::warning::The Zig cache is ${used} MB, past its ${ZIG_CACHE_LIMIT_MB} MB limit, so it is emptied and the next run builds from scratch. If this shows on every run, one build needs more: raise ZIG_CACHE_LIMIT_MB in .github/workflows/ci.yml."
-          fi
+  checks:
+    if: inputs.task != 'bench'
+    uses: ./.github/workflows/checks.yml
 
-  semantic:
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-      - uses: xyzzylabs/setup-zig@7e5af686da64007a0797898801de180e5f4d3762 # v1.0.5
-      - id: server-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/zanity-semantic
-          key: zanity-semantic-${{ runner.os }}-${{ runner.arch }}-b12506-6ea3e3a
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/zanity
-          key: zanity-semantic-store-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: zanity-semantic-store-${{ runner.os }}-
-      - run: scripts/semantic-server
-      # Saved once the server runs, not after the check, so a run that starts while a cold one is
-      # still embedding gets the built server and the model instead of making its own.
-      - if: steps.server-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/zanity-semantic
-          key: zanity-semantic-${{ runner.os }}-${{ runner.arch }}-b12506-6ea3e3a
-      - name: zanity check . --production --semantic --fail-on warning
-        run: zig build && ./zig-out/bin/zanity check . --production --semantic --fail-on warning
-      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: always()
-        with:
-          path: ~/.cache/zanity
-          key: zanity-semantic-store-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
+  docs:
+    needs: checks
+    uses: ./.github/workflows/docs.yml
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    with:
+      deploy: ${{ github.event_name == 'push' }}
 
-  # Files generated by Python scripts, checked on one runner; zig build test checks the docs pages.
-  generated:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-      # The catalogue's rule mapping and triage are generated; a stale copy fails here.
-      - name: Generated catalogue files are current
-        run: |
-          python3 catalogue/sync.py
-          python3 catalogue/triage.py
-          git diff --exit-code -- catalogue || { echo "::error::The files above are out of date. Run: python3 catalogue/sync.py && python3 catalogue/triage.py, then commit the result."; exit 1; }
-      - name: Feature parity and language coverage do not regress
-        run: |
-          python3 -m unittest bench.parity.test_page bench.parity.test_ratchet
-          python3 bench/parity/ratchet.py
-          python3 bench/parity/page.py
-          git diff --exit-code -- docs/content/comparison || { echo "::error::Comparison pages are stale. Run: python3 bench/parity/page.py"; exit 1; }
+  release:
+    needs: checks
+    if: github.event_name != 'pull_request'
+    uses: ./.github/workflows/release.yml
+    permissions:
+      contents: write
+    with:
+      bump: ${{ inputs.bump || 'patch' }}
+
+  bench:
+    if: inputs.task == 'bench'
+    uses: ./.github/workflows/bench.yml
+    with:
+      compare: ${{ inputs.compare }}
+      rules: ${{ inputs.rules }}

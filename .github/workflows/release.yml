@@ -1,47 +1,25 @@
 name: Release
 
-# Every commit that passes CI on main is released, one patch version up from the latest v* tag
-# (0.1.0 if there is none). A commit since that tag with a `Release: minor` or `Release: major`
-# trailer raises that part instead; the highest one wins. Running this by hand can raise it
-# further, never lower it:
-#   gh workflow run release -f bump=minor
+# Releases the commit CI tested, one version up from the latest v* tag; CI calls it only once
+# the checks have passed. A `Release: minor` or `Release: major` trailer on a commit since that
+# tag raises that part instead; the highest one wins, and `bump` can raise it further.
 on:
-  workflow_run:
-    workflows: [CI]
-    types: [completed]
-    branches: [main]
-  workflow_dispatch:
+  workflow_call:
     inputs:
       bump:
-        description: Which part of the version to raise
-        type: choice
-        options: [patch, minor, major]
-        default: patch
+        description: Which part of the version to raise at least
+        type: string
+        required: true
 
 permissions:
   contents: write
 
-# Releases queue rather than race, so two never take the same version.
-concurrency:
-  group: release
-  cancel-in-progress: false
-
 jobs:
-  # A release by hand hasn't been through CI yet; one after CI on main has.
-  test:
-    if: github.event_name == 'workflow_dispatch'
-    uses: ./.github/workflows/ci.yml
-
   version:
-    needs: test
-    if: >-
-      always() &&
-      (github.event_name == 'workflow_dispatch' && needs.test.result == 'success' ||
-       github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
     env:
-      COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
-      ASKED: ${{ inputs.bump || 'patch' }}
+      COMMIT: ${{ github.sha }}
+      ASKED: ${{ inputs.bump }}
     outputs:
       commit: ${{ steps.version.outputs.commit }}
       version: ${{ steps.version.outputs.version }}
@@ -50,7 +28,6 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
-          ref: ${{ env.COMMIT }}
           fetch-depth: 0
       - name: Choose the version
         id: version
@@ -92,7 +69,7 @@ jobs:
 
   build:
     needs: version
-    if: always() && needs.version.result == 'success' && needs.version.outputs.skip != 'true'
+    if: needs.version.outputs.skip != 'true'
     strategy:
       matrix:
         platform: [linux-x86_64, linux-aarch64, macos-x86_64, macos-aarch64, windows-x86_64]
@@ -124,7 +101,6 @@ jobs:
 
   publish:
     needs: [version, build]
-    if: always() && needs.build.result == 'success'
     runs-on: ubuntu-latest
     env:
       VERSION: ${{ needs.version.outputs.version }}

@@ -1,49 +1,38 @@
 name: Docs
 
-# A pull request builds the site; a commit on main is deployed once CI has passed on it, as a
-# release is, so the site never shows a commit whose tests fail.
+# Builds the docs site, and deploys it when CI says the commit passed its checks.
 on:
-  pull_request:
-  workflow_run:
-    workflows: [CI]
-    types: [completed]
-    branches: [main]
+  workflow_call:
+    inputs:
+      deploy:
+        description: Deploy the built site to GitHub Pages
+        type: boolean
+        required: true
 
 permissions:
   contents: read
 
-concurrency:
-  group: docs-publish-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  test:
-    uses: ./.github/workflows/ci.yml
-
-  build:
-    needs: test
+  # The docs site, built for every run so a pull request shows that it builds.
+  site:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-        with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
-
       - name: Install Zine
         run: |
           version=$(sed -n 's/.*\.zine_version[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' docs/zine.ziggy)
           curl -sSfL "https://github.com/kristoff-it/zine/releases/download/v$version/x86_64-linux-musl.tar.xz" | tar -xJ -C /usr/local/bin zine
-
       - name: Build the site
         working-directory: docs
         run: zine release
-
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
         with:
           path: docs/public
 
-  deploy:
-    if: github.event.workflow_run.conclusion == 'success'
-    needs: build
+  # The site goes live only when CI asks, which it does from main once every check passed.
+  pages:
+    needs: site
+    if: inputs.deploy
     runs-on: ubuntu-latest
     permissions:
       pages: write

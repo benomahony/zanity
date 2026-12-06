@@ -1,16 +1,18 @@
 name: Bench
 
+# Measures zanity on ten real repositories, one per language, for time and peak memory.
+# CI calls it when run by hand with task=bench.
 on:
-  workflow_dispatch:
+  workflow_call:
     inputs:
       compare:
-        description: A branch, tag or commit to measure beside this one, for time and peak memory
-        required: false
-        default: ""
+        description: A branch, tag or commit to measure beside this one
+        type: string
+        required: true
       rules:
-        description: The rules each zanity check runs, as --rules takes them; all by default
-        required: false
-        default: ""
+        description: The rules each zanity check runs, as --rules takes them; all when empty
+        type: string
+        required: true
 
 permissions:
   contents: read
