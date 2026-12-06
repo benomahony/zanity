@@ -18,6 +18,11 @@ const language = @import("language.zig");
 const check = @import("check.zig");
 const rules = @import("rules.zig");
 const memory = @import("memory.zig");
+const zrich = @import("zclig").zrich;
+const bench_report = @import("bench_report.zig");
+const FindingCounts = bench_report.FindingCounts;
+const Run = bench_report.Run;
+const Runs = bench_report.Runs;
 const Facts = @import("facts.zig").Facts;
 
 /// Each measurement keeps its fastest run, so a busy moment on the machine doesn't count.
@@ -103,24 +108,18 @@ pub fn main(init: std.process.Init) !void {
     if (corpus.paths.len == 0) assert.panic("timed a corpus of no files; Corpus.read() rejects an empty corpus", .{});
     try printTimings(io, &corpus, .{ .read = read, .parse = parse, .check = checked, .oversized = oversized, .cold = this.cold.ns, .warm = this.warm.ns, .cores = try std.Thread.getCpuCount(), .rules = selection });
     const these = try countFindings(arena, io, here) orelse return error.ZanityFailed;
+    var report_text = try memory.Text.initText(arena, 1 << 16);
+    const output: bench_report.Output = .{ .io = io, .allocator = arena, .options = zrich.Options.detect(io, .stdout(), init.environ_map) catch .{}, .text = &report_text };
     const c = compared orelse {
-        try printMemory(io, this, null);
-        return printFindings(io, &these, null, false);
+        try bench_report.printMemory(output, this, null);
+        return bench_report.printFindings(output, &these, null, false);
     };
     const there: Target = .{ .zanity = c.zanity, .dir = corpus.dir, .environ = init.environ_map, .rules = selection, .store = try std.fmt.allocPrint(arena, "{s}.bench.db", .{c.zanity}) };
     try init.environ_map.put("ZANITY_STORE", there.store);
-    try printMemory(io, this, .{ .label = c.label, .runs = try measureZanity(io, there) });
+    try bench_report.printMemory(output, this, .{ .label = c.label, .runs = try measureZanity(io, there) });
     const those = try countFindings(arena, io, there);
-    try printFindings(io, &these, if (those) |*t| t else null, true);
+    try bench_report.printFindings(output, &these, if (those) |*t| t else null, true);
 }
-
-/// How many findings each rule made in one full check, by the rule's position in rules.all. A
-/// compared commit may have rules this build doesn't know, and those are counted together.
-const FindingCounts = struct {
-    by_rule: [rules.all.len]usize = @splat(0),
-    unknown: usize = 0,
-    total: usize = 0,
-};
 
 /// Runs one more full check, untimed, with --statistics --plain, and reads its line per rule. A
 /// zanity from before --statistics refuses it as a usage error, so its counts are unknown.
@@ -157,67 +156,13 @@ fn fieldText(line: []const u8, key: []const u8, end: u8) ?[]const u8 {
     return line[start .. std.mem.indexOfScalarPos(u8, line, start, end) orelse line.len];
 }
 
-/// Every rule that fired, most findings first, beside the compared commit's count when there is
-/// one. A rule whose count changed is what a change did to what zanity says, not just how fast.
-fn printFindings(io: Io, these: *const FindingCounts, those: ?*const FindingCounts, compared: bool) !void {
-    var sum: usize = these.unknown;
-    for (these.by_rule) |n| sum += n;
-    if (sum > these.total) assert.panic("{d} findings counted by rule out of {d} read; each finding line adds to one count", .{ sum, these.total });
-    if (those) |t| if (t.unknown > t.total) assert.panic("{d} findings from unknown rules out of {d}; each is one finding line", .{ t.unknown, t.total });
-    var order: [rules.all.len]u16 = undefined;
-    for (&order, 0..) |*slot, i| slot.* = @intCast(i);
-    std.mem.sort(u16, &order, these, struct {
-        fn moreFindings(counts: *const FindingCounts, a: u16, b: u16) bool {
-            if (a >= counts.by_rule.len) assert.panic("sorting rule position {d} of {d}; printFindings() sorts positions in rules.all", .{ a, counts.by_rule.len });
-            if (b >= counts.by_rule.len) assert.panic("sorting rule position {d} of {d}; printFindings() sorts positions in rules.all", .{ b, counts.by_rule.len });
-            return counts.by_rule[a] > counts.by_rule[b];
-        }
-    }.moreFindings);
-    var buffer: [4096]u8 = undefined;
-    var writer: Io.File.Writer = .initStreaming(.stdout(), io, &buffer);
-    const out = &writer.interface;
-    try out.print("\nfindings   {d} from one untimed run of zanity check --statistics\n", .{these.total});
-    if (compared and those == null) try out.writeAll("the compared commit has no --statistics, so its counts are unknown\n");
-    if (those != null) try out.print("{s:<32} {s:>9} {s:>9} {s:>9}\n", .{ "", "current", "compared", "change" });
-    for (order) |i| {
-        const now = these.by_rule[i];
-        const before = if (those) |t| t.by_rule[i] else 0;
-        if (now == 0 and before == 0) continue;
-        const name = rules.all[i].name;
-        if (those == null) {
-            try out.print("{s:<32} {d:>9}\n", .{ name, now });
-            continue;
-        }
-        const change = @as(i64, @intCast(now)) - @as(i64, @intCast(before));
-        if (change == 0) {
-            try out.print("{s:<32} {d:>9} {d:>9}\n", .{ name, now, before });
-            continue;
-        }
-        try out.print("{s:<32} {d:>9} {d:>9} {d:>9}\n", .{ name, now, before, change });
-    }
-    if (those) |t| if (t.unknown > 0) try out.print("{s:<32} {s:>9} {d:>9}\n", .{ "(rules only the compared has)", "", t.unknown });
-    try out.flush();
-}
-
 const Timings = struct { read: u64, parse: u64, check: u64, oversized: usize, cold: u64, warm: u64, cores: usize, rules: []const u8 };
-
-/// One way of running zanity, measured: the fastest of its runs and the most memory any used.
-const Run = struct { ns: u64, peak: usize };
-
-/// A zanity measured cold and warm.
-const Runs = struct { cold: Run, warm: Run };
 
 /// The zanity built at the commit `--compare` names, and how to name it in the report.
 const Compared = struct { zanity: []const u8, label: []const u8 };
 
 /// A zanity to run, the corpus it checks, and the store of its own that ZANITY_STORE names.
 const Target = struct { zanity: []const u8, dir: []const u8, environ: *const std.process.Environ.Map, rules: []const u8, store: []const u8 };
-
-/// Another commit's runs beside this one's, for the comparison table.
-const Other = struct { label: []const u8, runs: Runs };
-
-/// One line of the comparison table: a figure for this zanity and for the compared one.
-const Figure = struct { name: []const u8, unit: []const u8, this: f64, other: f64 };
 
 /// The flags bench takes after the zanity binary and the compiler.
 const flags = [_][]const u8{ "--corpus=", "--compare=", "--rules=" };
@@ -293,38 +238,6 @@ fn runOrFail(arena: Allocator, io: Io, argv: []const []const u8, cwd: ?[]const u
         else => {},
     }
     std.process.fatal("bench: '{s}' failed while building the commit to compare with: {s}", .{ argv[0], result.stderr });
-}
-
-/// The peak memory of each run, and with `--compare`, a table of both commits and the change.
-fn printMemory(io: Io, this: Runs, other: ?Other) !void {
-    if (this.cold.ns == 0 or this.warm.ns == 0) assert.panic("a run of zanity took no time; the clock can't resolve the work, so use a larger corpus", .{});
-    if (other) |o| if (o.label.len == 0) assert.panic("comparing with a commit that has no name; buildRef() names it by ref and commit", .{});
-    var buffer: [4096]u8 = undefined;
-    var writer: Io.File.Writer = .initStreaming(.stdout(), io, &buffer);
-    const out = &writer.interface;
-    const mb: f64 = 1e6;
-    const ns: f64 = std.time.ns_per_s;
-    try out.print("memory   {d:>7.1} MB peak cold, {d:.1} MB peak warm\n", .{ @as(f64, @floatFromInt(this.cold.peak)) / mb, @as(f64, @floatFromInt(this.warm.peak)) / mb });
-    const o = other orelse return out.flush();
-    const theirs = o.runs;
-    try out.print("\ncompared with {s}, each running the rules it has of those selected\n", .{o.label});
-    try out.print("{s:<12} {s:>12} {s:>12} {s:>8}\n", .{ "", "current", "compared", "change" });
-    const figures = [_]Figure{
-        .{ .name = "cold time", .unit = "s", .this = @as(f64, @floatFromInt(this.cold.ns)) / ns, .other = @as(f64, @floatFromInt(theirs.cold.ns)) / ns },
-        .{ .name = "warm time", .unit = "s", .this = @as(f64, @floatFromInt(this.warm.ns)) / ns, .other = @as(f64, @floatFromInt(theirs.warm.ns)) / ns },
-        .{ .name = "cold memory", .unit = "MB", .this = @as(f64, @floatFromInt(this.cold.peak)) / mb, .other = @as(f64, @floatFromInt(theirs.cold.peak)) / mb },
-        .{ .name = "warm memory", .unit = "MB", .this = @as(f64, @floatFromInt(this.warm.peak)) / mb, .other = @as(f64, @floatFromInt(theirs.warm.peak)) / mb },
-    };
-    for (figures) |figure| try row(out, figure);
-    try out.flush();
-}
-
-/// One line of the comparison: this zanity's figure, the compared one's, and the change.
-fn row(out: *Io.Writer, figure: Figure) !void {
-    if (figure.name.len == 0 or figure.unit.len == 0) assert.panic("a comparison row with no name or unit; printMemory() names each", .{});
-    if (figure.this < 0 or figure.other < 0) assert.panic("{s} came out negative, {d} against {d}; times and sizes are never below zero", .{ figure.name, figure.this, figure.other });
-    const change = if (figure.other == 0) 0 else (figure.this - figure.other) / figure.other * 100;
-    try out.print("{s:<12} {d:>9.3} {s:<2} {d:>9.3} {s:<2} {s}{d:.1}%\n", .{ figure.name, figure.this, figure.unit, figure.other, figure.unit, if (change >= 0) "  +" else "  ", change });
 }
 
 fn printTimings(io: Io, corpus: *const Corpus, t: Timings) !void {
