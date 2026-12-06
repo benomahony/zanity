@@ -391,7 +391,7 @@ pub fn severityLabel(severity: rules.Severity) []const u8 {
     return text;
 }
 
-fn severityStyle(severity: rules.Severity) zrich.Style {
+pub fn severityStyle(severity: rules.Severity) zrich.Style {
     const colour: zrich.NamedColor = switch (severity) {
         .@"error" => .red,
         .warning => .yellow,

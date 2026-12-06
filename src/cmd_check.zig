@@ -103,9 +103,13 @@ fn refuseStatisticsWith(ctx: *zclig.Context, requested: CheckOptions) !void {
 fn reportStatistics(ctx: *zclig.Context, ws: *Workspace, counts: report.Counts) ![]const PublishedFinding {
     if (ws.findings.len != counts.errors + counts.warnings) assert.panic("{d} findings for {d} errors and {d} warnings; count the findings being reported", .{ ws.findings.len, counts.errors, counts.warnings });
     if (ws.rows.len != ws.findings.len) assert.panic("{d} output rows for {d} findings; runCheck() adds one row per finding before reporting them", .{ ws.rows.len, ws.findings.len });
-    const format: report_statistics.StatisticsFormat = if (ctx.format == .json) .json else if (ctx.format == .plain) .plain else .table;
     const out = ctx.runtime.out;
-    try report_statistics.renderStatistics(out.writer, ws.findings.items(), format);
+    const findings = ws.findings.items();
+    switch (ctx.format) {
+        .human => try report_statistics.renderTable(console(ctx, out), &ws.text, findings),
+        .json => try report_statistics.renderStatistics(out.writer, findings, .json),
+        .plain => try report_statistics.renderStatistics(out.writer, findings, .plain),
+    }
     ctx.format = .plain;
     return &.{};
 }
