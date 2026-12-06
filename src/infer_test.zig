@@ -340,21 +340,12 @@ test "--infer asks each unit only its own questions and skips what checks settle
         if (!entry.found_existing) entry.value_ptr.* = .empty;
         try entry.value_ptr.appendSlice(arena, request);
     }
-    var saw_guarded = false;
-    var saw_unguarded = false;
+    try expectHollowFallback(asked.values());
     for (asked.values()) |joined| {
         const line = joined.items;
         const fine = std.mem.indexOf(u8, line, "def fine") != null;
         const is_test = std.mem.indexOf(u8, line, "def test_") != null;
         const is_fixture = std.mem.indexOf(u8, line, "@pytest.fixture") != null;
-        if (std.mem.indexOf(u8, line, "def test_checks_total_if_truthy") != null) {
-            saw_guarded = true;
-            try expectOutput(line, &.{}, &.{"hollow-test"});
-        }
-        if (std.mem.indexOf(u8, line, "def test_checks_total_unconditionally") != null) {
-            saw_unguarded = true;
-            try expectOutput(line, &.{"hollow-test"}, &.{});
-        }
         if (fine or is_test) try expectOutput(line, &.{}, &.{"vague-error"});
         if (is_test) try expectOutput(line, &.{}, &.{"name-behaviour-mismatch"});
         if (!is_test) try expectOutput(line, &.{}, &.{"hollow-test"});
@@ -364,6 +355,23 @@ test "--infer asks each unit only its own questions and skips what checks settle
         if (std.mem.indexOf(u8, line, "\"=== ") != null) try expectOutput(line, &.{"\"questions\": [\"repeated-mechanics\"]"}, &.{});
         const config_line = std.mem.indexOf(u8, line, "weakened-check") != null or std.mem.indexOf(u8, line, "unscheduled-analysis") != null;
         if (config_line) try expectOutput(line, &.{}, &.{"name-behaviour-mismatch"});
+    }
+}
+
+/// The guarded assertion settles only its own test; the later control still needs the question.
+fn expectHollowFallback(requests: []const std.ArrayList(u8)) !void {
+    var saw_guarded = false;
+    var saw_unguarded = false;
+    for (requests) |joined| {
+        const line = joined.items;
+        if (std.mem.indexOf(u8, line, "def test_checks_total_if_truthy") != null) {
+            saw_guarded = true;
+            try expectOutput(line, &.{}, &.{"hollow-test"});
+        }
+        if (std.mem.indexOf(u8, line, "def test_checks_total_unconditionally") != null) {
+            saw_unguarded = true;
+            try expectOutput(line, &.{"hollow-test"}, &.{});
+        }
     }
     try std.testing.expect(saw_guarded);
     try std.testing.expect(saw_unguarded);
