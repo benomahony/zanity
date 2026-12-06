@@ -62,7 +62,7 @@ jobs:
             exit 0
           fi
           latest=$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n1)
-          trailers=$(git log --format='%(trailers:key=Release,valueonly)' "${latest:+$latest..}HEAD" | tr 'A-Z' 'a-z')
+          trailers=$(git log --format='%(trailers:key=Release,valueonly)' "${latest:+$latest..}HEAD" | tr '[:upper:]' '[:lower:]')
           for value in $trailers; do
             case "$value" in
               major|minor|patch) ;;
@@ -107,7 +107,7 @@ jobs:
         with:
           cache-key: ${{ matrix.platform }}
       - name: Build ${{ matrix.platform }}
-        run: zig build release -Dplatform=${{ matrix.platform }} -Dversion=$VERSION
+        run: zig build release -Dplatform=${{ matrix.platform }} -Dversion="$VERSION"
       - name: Check the version it reports
         if: matrix.platform == 'linux-x86_64'
         run: |
