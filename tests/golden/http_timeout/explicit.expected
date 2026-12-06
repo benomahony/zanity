@@ -1,4 +1,5 @@
 rules: cwe-1088
 exit: 0
-explicit.py:4:19: warning [cwe-1088]
-explicit.py:5:16: warning [cwe-1088]
+explicit.py:5:19: warning [cwe-1088]
+explicit.py:6:16: warning [cwe-1088]
+explicit.py:7:17: warning [cwe-1088]

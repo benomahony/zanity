@@ -375,7 +375,7 @@
   value: (false)) @finding.tls-verification-disabled
   (#eq? @_name "verify"))
 
-; Requests and HTTPX both accept None to disable timeouts on their module-level HTTP calls.
+; Requests, HTTPX and HTTPX2 accept None to disable timeouts on module-level HTTP calls.
 ((call
     function: (attribute
       object: (identifier) @_receiver
@@ -384,14 +384,14 @@
       (keyword_argument
         name: (identifier) @_keyword
         value: (none)) @finding.cwe-1088 @require.imported_receiver))
-  (#any-of? @_receiver "requests" "httpx")
+  (#any-of? @_receiver "requests" "httpx" "httpx2")
   (#any-of? @_method "request" "get" "post" "put" "patch" "delete" "head" "options")
   (#eq? @_keyword "timeout"))
 
 ((module
     (import_statement
       name: (dotted_name . (identifier) @import.direct .)))
-  (#any-of? @import.direct "requests" "httpx"))
+  (#any-of? @import.direct "requests" "httpx" "httpx2"))
 
 ; CWE-478: a match statement without a `case _:` catch-all.
 (match_statement) @finding.missing-default

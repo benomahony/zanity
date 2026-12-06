@@ -89,9 +89,9 @@ test "cwe-1088 asks about calls it could not settle deterministically" {
     defer project.tmp.cleanup();
     defer project.mock.child.kill(io);
     try project.tmp.dir.writeFile(io, .{ .sub_path = "timeouts.py", .data =
-        \\import httpx
+        \\import httpx2
         \\def disabled_timeout(url):
-        \\    return httpx.get(url, timeout=None)
+        \\    return httpx2.get(url, timeout=None)
         \\def unchecked_timeout(client):
         \\    return client.wait()
     });
