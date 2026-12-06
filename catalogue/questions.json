@@ -2087,13 +2087,6 @@
   "scope": "file"
  },
  {
-  "id": "CWE-1088",
-  "question": "Does the function make a synchronous call to a remote resource, such as HTTP, database, RPC or socket, with no timeout or an infinite one?",
-  "message": "A remote call has no timeout and can hang forever. Set an explicit timeout",
-  "severity": "warning",
-  "scope": "function"
- },
- {
   "id": "CWE-1091",
   "question": "Does the function use an object that needs explicit disposal, such as close or dispose, without calling it afterwards?",
   "message": "An object is not disposed after use. Call close or dispose, or use a scoped construct",

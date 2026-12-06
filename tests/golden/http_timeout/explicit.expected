@@ -1,4 +1,4 @@
-rules: http-timeout-disabled
+rules: cwe-1088
 exit: 0
-explicit.py:4:19: warning [http-timeout-disabled]
-explicit.py:5:16: warning [http-timeout-disabled]
+explicit.py:4:19: warning [cwe-1088]
+explicit.py:5:16: warning [cwe-1088]

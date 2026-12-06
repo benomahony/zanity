@@ -378,20 +378,20 @@
 ; Requests and HTTPX both accept None to disable timeouts on their module-level HTTP calls.
 ((call
     function: (attribute
-      object: (identifier) @http-timeout.receiver
+      object: (identifier) @_receiver
       attribute: (identifier) @_method)
     arguments: (argument_list
       (keyword_argument
         name: (identifier) @_keyword
-        value: (none)) @finding.http-timeout-disabled))
-  (#any-of? @http-timeout.receiver "requests" "httpx")
+        value: (none)) @finding.cwe-1088 @require.imported_receiver))
+  (#any-of? @_receiver "requests" "httpx")
   (#any-of? @_method "request" "get" "post" "put" "patch" "delete" "head" "options")
   (#eq? @_keyword "timeout"))
 
 ((module
     (import_statement
-      name: (dotted_name . (identifier) @http-timeout.import .)))
-  (#any-of? @http-timeout.import "requests" "httpx"))
+      name: (dotted_name . (identifier) @import.direct .)))
+  (#any-of? @import.direct "requests" "httpx"))
 
 ; CWE-478: a match statement without a `case _:` catch-all.
 (match_statement) @finding.missing-default

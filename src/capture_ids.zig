@@ -75,6 +75,7 @@ pub const Vocabulary = struct {
     import_submodule: ?captures.Id,
     import_via: ?captures.Id,
     import_used: ?captures.Id,
+    require_imported_receiver: ?captures.Id,
     abstraction_name: ?captures.Id,
     implementation_base: ?captures.Id,
     reference_passed: ?captures.Id,

@@ -318,17 +318,17 @@ fn followsLocalTerminator(self: *File, node: ts.Node) !bool {
     return false;
 }
 
-/// Require a preceding direct package import and decline any ambiguous binding. A package name
-/// used without that import, or shadowed by a parameter or assignment, does not identify an API.
-fn resolvedTimeoutReceiver(self: *File, node: ts.Node) bool {
-    const args = self.parentOf(node) orelse assert.panic("A timeout finding at {f} must be in an argument list; capture the keyword inside the call", .{node.where()});
-    const call = self.parentOf(args) orelse assert.panic("A timeout argument list at {f} must belong to a call; keep the finding inside its call pattern", .{args.where()});
+/// Verify the receiver named by the adapter is backed by a preceding direct import.
+/// A name shadowed by a parameter or assignment does not identify the imported API.
+fn hasImportedReceiver(self: *File, node: ts.Node) bool {
+    const args = self.parentOf(node) orelse assert.panic("A receiver-dependent finding at {f} must be in an argument list; capture the keyword inside the call", .{node.where()});
+    const call = self.parentOf(args) orelse assert.panic("An argument list at {f} must belong to a call; keep the finding inside its call pattern", .{args.where()});
     const compiled = self.checker.compiled;
-    const receiver = self.index.within(call, compiled.id("http-timeout.receiver")) orelse return false;
+    const receiver = self.index.within(call, compiled.id("call.receiver")) orelse return false;
     const name = receiver.text(self.source);
-    if (ts.ts_node_end_byte(receiver) > ts.ts_node_start_byte(args)) assert.panic("Timeout receiver {f} extends into its arguments at {f}; capture the receiver before the arguments", .{ receiver.where(), args.where() });
-    if (name.len == 0) assert.panic("Timeout receiver {f} has no name; capture a non-empty name", .{receiver.where()});
-    const imported = compiled.id("http-timeout.import");
+    if (ts.ts_node_end_byte(receiver) > ts.ts_node_start_byte(args)) assert.panic("Call receiver {f} extends into its arguments at {f}; capture the receiver before the arguments", .{ receiver.where(), args.where() });
+    if (name.len == 0) assert.panic("Call receiver {f} has no name; capture a non-empty name", .{receiver.where()});
+    const imported = compiled.id("import.direct");
     var found = false;
     for (self.index.triples) |t| {
         if (t.id == imported) {
@@ -345,8 +345,8 @@ pub fn reportPatternCapture(self: *File, node: ts.Node, rule_name: []const u8) !
     const rule = rules.find(rule_name) orelse assert.panic("expected @finding.{s} to name a rule, got no such rule; add the rule to rules.all, or fix the capture's name in the language's zanity.scm", .{rule_name});
     if (rule.pattern.len == 0) assert.panic("expected rule {s} to have a pattern message for @finding captures, got none; give it a .pattern in rules.all, with $code where the code goes", .{rule.name});
     if (self.index.marks(node, self.v.comment)) return;
-    if (std.mem.eql(u8, rule.name, "http-timeout-disabled") and
-        (!self.checker.enabled.enabled(rule.name) or !resolvedTimeoutReceiver(self, node))) return;
+    if (self.index.marks(node, self.v.require_imported_receiver) and
+        (!self.checker.enabled.enabled(rule.name) or !hasImportedReceiver(self, node))) return;
     if (try cancelled(self, node, rule.name)) return;
     if (std.mem.eql(u8, rule.name, "unreachable-code") and try followsLocalTerminator(self, node)) return;
     const specific = if (std.mem.eql(u8, rule.name, "opaque-check")) (try specificCheck(self, node)) orelse return else null;

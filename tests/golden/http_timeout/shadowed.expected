@@ -1,2 +1,2 @@
-rules: http-timeout-disabled
+rules: cwe-1088
 exit: 0

@@ -352,3 +352,36 @@ test "--infer asks each unit only its own questions and skips what checks settle
         if (config_line) try expectOutput(line, &.{}, &.{"name-behaviour-mismatch"});
     }
 }
+
+test "cwe-1088 asks about calls it could not settle deterministically" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const io = std.testing.io;
+    var project = try InferRun.initInferRun(arena, io);
+    defer project.tmp.cleanup();
+    defer project.mock.child.kill(io);
+    try project.tmp.dir.writeFile(io, .{ .sub_path = "timeouts.py", .data =
+        \\import httpx
+        \\def disabled_timeout(url):
+        \\    return httpx.get(url, timeout=None)
+        \\def unchecked_timeout(client):
+        \\    return client.wait()
+    });
+    const run = try project.checkInferring(arena, io);
+    try expectOutput(run.stdout, &.{"rule=\"cwe-1088\""}, &.{});
+    const requests = try project.tmp.dir.readFileAlloc(io, "requests.log", arena, .unlimited);
+    var lines = std.mem.tokenizeScalar(u8, requests, '\n');
+    var checked = false;
+    var unchecked_asked = false;
+    while (lines.next()) |line| {
+        if (std.mem.indexOf(u8, line, "def disabled_timeout(") != null) {
+            checked = true;
+            try expectOutput(line, &.{}, &.{"cwe-1088"});
+        }
+        if (std.mem.indexOf(u8, line, "def unchecked_timeout(") != null and
+            std.mem.indexOf(u8, line, "cwe-1088") != null) unchecked_asked = true;
+    }
+    try std.testing.expect(checked);
+    try std.testing.expect(unchecked_asked);
+}
