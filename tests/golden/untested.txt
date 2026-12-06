@@ -4,10 +4,6 @@
 # a golden case in each language that runs it, or a reason under unsupported or not_applicable.
 
 [python]
-unbounded-loop
-parameter-expression-language
-missing-integer-radix
-parameter-window-opener
 
 [zig]
 forbidden-call
@@ -51,11 +47,6 @@ parameter-expression-language
 explicit-finalizer
 
 [javascript]
-relaxed-check
-quantum-vulnerable-crypto
-parameter-ldap-filter
-parameter-expression-language
-explicit-finalizer
 
 [rust]
 forbidden-call
