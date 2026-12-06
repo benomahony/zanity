@@ -188,6 +188,7 @@ What the schema says of the rules described above only by name, or not yet.
 | `unfocused-test` | warning, on by default | Split it up, or assert only on the parts that matter. |
 | `self-mocking-test` | warning, on by default | Exercise the real code, and mock only its external dependencies. |
 | `constant-test-assertion` | warning, on by default | Assert on a result produced by the code under test. |
+| `conditional-assertion` | warning, on by default | Assert on the result without the if, so a falsey result fails when it is not expected. |
 | `trivial-test` | warning, on by default | Test the risky behaviour and edge cases, and make the name match what is verified. |
 | `fixture-leaks-state` | warning, on by default | Restore the state in teardown, or give each test a temporary copy of it. |
 | `fixture-hides-behaviour` | warning, on by default | Use the real implementation, and stub only external dependencies. |

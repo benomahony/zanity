@@ -373,6 +373,7 @@
         { "const": "unfocused-test", "description": "warning, on by default. Split it up, or assert only on the parts that matter." },
         { "const": "self-mocking-test", "description": "warning, on by default. Exercise the real code, and mock only its external dependencies." },
         { "const": "constant-test-assertion", "description": "warning, on by default. Assert on a result produced by the code under test." },
+        { "const": "conditional-assertion", "description": "warning, on by default. Assert on the result without the if, so a falsey result fails when it is not expected." },
         { "const": "trivial-test", "description": "warning, on by default. Test the risky behaviour and edge cases, and make the name match what is verified." },
         { "const": "fixture-leaks-state", "description": "warning, on by default. Restore the state in teardown, or give each test a temporary copy of it." },
         { "const": "fixture-hides-behaviour", "description": "warning, on by default. Use the real implementation, and stub only external dependencies." },
