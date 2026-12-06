@@ -1,5 +1,5 @@
 //! The line `zanity check` ends with when a newer release is out. The latest release is looked up
-//! while the check runs, from GitHub at most once a day, and a finished check waits at most
+//! while the check runs, from GitHub at most once an hour, and a finished check waits at most
 //! `wait` for the answer, so a slow or missing network never holds it up.
 const std = @import("std");
 const assert = @import("assert.zig");
@@ -29,7 +29,7 @@ pub const Notice = struct {
         for (off_variables) |name| if (environ.get(name)) |value| if (value.len != 0) return;
         const dir = store.cacheDir(&notice.dir, io, environ) catch return;
         notice.race = .init(io, &notice.buffer);
-        notice.race.?.async(.latest, upgrade.latestRelease, .{ io, dir, Io.Clock.real.now(io).toSeconds() });
+        notice.race.?.async(.latest, upgrade.latestRelease, .{ io, dir, Io.Clock.real.now(io).toSeconds(), version });
     }
 
     /// Stops the lookup, when the check ends without showing the notice.

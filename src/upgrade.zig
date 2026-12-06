@@ -279,7 +279,8 @@ test "the asset name matches a release platform" {
 }
 
 /// How long GitHub's answer about the latest release is trusted before `zanity check` asks again.
-pub const notice_seconds = 24 * 60 * 60;
+/// Every commit that passes CI on main is released, so an answer goes stale within hours.
+pub const notice_seconds = 60 * 60;
 /// The file in zanity's cache directory that keeps GitHub's last answer between runs.
 const notice_name = "latest-release";
 
@@ -321,8 +322,11 @@ pub const Seen = struct {
         return .{ .at = at, .version = version };
     }
 
-    /// Whether the answer is under a day old at `now`; one from the future is not trusted.
-    pub fn fresh(seen: Seen, now: i64) bool {
+    /// Whether the answer is under an hour old at `now` and names a release no older than
+    /// `running`; one from the future, or one that a newer zanity already proves stale, is not.
+    pub fn fresh(seen: Seen, now: i64, running: []const u8) bool {
+        const order = versionOrder(seen.version.slice(), running) orelse assert.panic("checking the kept release {s} against '{s}', which is not a version; Notice.start() skips builds from source", .{ seen.version.slice(), running });
+        if (order == .lt) return false;
         const age = std.math.sub(i64, now, seen.at) catch return false;
         const trusted = age >= 0 and age < notice_seconds;
         if (trusted and seen.at > now) assert.panic("trusted an answer kept at {d}, after now, {d}; refuse an age below 0 in fresh()", .{ seen.at, now });
@@ -331,16 +335,16 @@ pub const Seen = struct {
     }
 };
 
-/// The latest release: GitHub's answer kept in `dir` when it is under a day old at `now`,
+/// The latest release: GitHub's answer kept in `dir` when `fresh()` trusts it for `running` at `now`,
 /// otherwise GitHub's answer now, which is kept for the next run. Null when neither can say,
 /// because a notice about a newer release must never stop a check.
-pub fn latestRelease(io: Io, dir: []const u8, now: i64) ?Version {
+pub fn latestRelease(io: Io, dir: []const u8, now: i64, running: []const u8) ?Version {
     if (dir.len == 0) assert.panic("looking for the kept release in an unnamed directory; pass store.cacheDir()", .{});
     var path_buffer: [std.fs.max_path_bytes]u8 = undefined;
     const path = std.fmt.bufPrint(&path_buffer, "{s}" ++ std.fs.path.sep_str ++ notice_name, .{dir}) catch return null;
     var kept_buffer: [64]u8 = undefined;
     const kept = Io.Dir.cwd().readFile(io, path, &kept_buffer) catch "";
-    if (Seen.parse(kept)) |seen| if (seen.fresh(now)) return seen.version;
+    if (Seen.parse(kept)) |seen| if (seen.fresh(now, running)) return seen.version;
     const version = askGitHub(io) orelse return null;
     var line_buffer: [64]u8 = undefined;
     const line = std.fmt.bufPrint(&line_buffer, "{d} {s}\n", .{ now, version.slice() }) catch return version;
@@ -380,18 +384,27 @@ fn askGitHub(io: Io) ?Version {
     return Version.of(release.tag_name);
 }
 
-test "a kept answer is read back, and is trusted for a day" {
+test "a kept answer is read back, and is trusted for an hour" {
     const seen = Seen.parse("1000 0.1.34\n").?;
     try std.testing.expectEqualStrings("0.1.34", seen.version.slice());
-    try std.testing.expect(seen.fresh(1000 + notice_seconds - 1));
-    try std.testing.expect(!seen.fresh(1000 + notice_seconds));
-    try std.testing.expect(!seen.fresh(999));
+    try std.testing.expectEqual(60 * 60, notice_seconds);
+    try std.testing.expect(seen.fresh(1000 + notice_seconds - 1, "0.1.34"));
+    try std.testing.expect(!seen.fresh(1000 + notice_seconds, "0.1.34"));
+    try std.testing.expect(!seen.fresh(999, "0.1.34"));
     const ancient: Seen = .{ .at = std.math.minInt(i64), .version = seen.version };
-    try std.testing.expect(!ancient.fresh(std.math.maxInt(i64)));
-    try std.testing.expect(!ancient.fresh(0));
+    try std.testing.expect(!ancient.fresh(std.math.maxInt(i64), "0.1.34"));
+    try std.testing.expect(!ancient.fresh(0, "0.1.34"));
     try std.testing.expectEqual(null, Seen.parse(""));
     try std.testing.expectEqual(null, Seen.parse("1000 dev\n"));
     try std.testing.expectEqual(null, Seen.parse("1000 0.1.34 extra\n"));
+}
+
+test "a kept answer older than the running zanity is stale, however recent" {
+    const seen = Seen.parse("1000 0.6.7\n").?;
+    try std.testing.expect(!seen.fresh(1001, "0.7.2"));
+    try std.testing.expect(!seen.fresh(1001, "0.6.8"));
+    try std.testing.expect(seen.fresh(1001, "0.6.7"));
+    try std.testing.expect(seen.fresh(1001, "0.6.6"));
 }
 
 test "versions compare numerically, with or without v, and dev builds don't compare" {
