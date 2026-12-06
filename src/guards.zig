@@ -55,7 +55,6 @@ pub fn after(self: *File, ctx: Context) Guards {
     if (ctx.family != .statement) assert.panic("{s}: working out the guards after the {t} {f}, which is not a statement; call after() only from recordPreviousStatement()", .{ self.work.facts.path, ctx.family, ctx.node.where() });
     if (ctx.guards.len > Guards.capacity) assert.panic("{s}: the statement {f} starts with {d} guards in room for {d}; Guards.add() drops the oldest", .{ self.work.facts.path, ctx.node.where(), ctx.guards.len, Guards.capacity });
     var guards = ctx.guards;
-    const restricted = self.v.proof_assert != null;
     if (self.index.marks(ctx.node, self.v.guard_outer)) {
         if (self.index.within(ctx.node, self.v.guard_condition)) |condition| {
             if (self.index.within(condition, self.v.proof_unstable) != null) return .{};
@@ -65,6 +64,7 @@ pub fn after(self: *File, ctx: Context) Guards {
     }
     switch (ctx.summary) {
         .assertion => |a| {
+            const restricted = self.v.proof_assert != null;
             const panic = self.index.marks(a.node, self.v.logic_failure);
             if (restricted and !self.index.marks(a.node, if (panic) self.v.proof_panic else self.v.proof_assert)) return .{};
             if (self.index.within(a.condition, self.v.proof_unstable) != null) return .{};
