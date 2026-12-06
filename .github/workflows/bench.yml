@@ -1,18 +1,26 @@
 name: Bench
 
-# Measures zanity on ten real repositories, one per language, for time and peak memory.
-# CI calls it when run by hand with task=bench.
+run-name: Bench ${{ inputs.target || github.ref_name }}
+
+# CI dispatches this separately after publication. Run it directly for ad hoc comparisons.
 on:
-  workflow_call:
+  workflow_dispatch:
     inputs:
+      target:
+        description: Zanity branch, tag or commit to benchmark; defaults to the selected ref
+        type: string
+        required: false
+        default: ""
       compare:
         description: A branch, tag or commit to measure beside this one
         type: string
-        required: true
+        required: false
+        default: ""
       rules:
         description: The rules each zanity check runs, as --rules takes them; all when empty
         type: string
-        required: true
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -53,6 +61,7 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
+          ref: ${{ inputs.target || github.sha }}
           fetch-depth: ${{ inputs.compare != '' && '0' || '1' }}
       - uses: xyzzylabs/setup-zig@7e5af686da64007a0797898801de180e5f4d3762 # v1.0.5
       - name: Clone ${{ matrix.repository }}
