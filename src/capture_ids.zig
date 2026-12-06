@@ -54,6 +54,15 @@ pub const Vocabulary = struct {
     typecheck_outer: ?captures.Id,
     typecheck_subject: ?captures.Id,
     typecheck_type: ?captures.Id,
+    typecheck_typeof: ?captures.Id,
+    typecheck_probe: ?captures.Id,
+    conversion_string: ?captures.Id,
+    conversion_callee: ?captures.Id,
+    conversion_unresolved: ?captures.Id,
+    length_read: ?captures.Id,
+    length_receiver: ?captures.Id,
+    length_source: ?captures.Id,
+    value_binding: ?captures.Id,
     /// An `if` whose body always leaves the block and has no `else`, and its condition.
     guard_outer: ?captures.Id,
     guard_condition: ?captures.Id,
@@ -106,6 +115,8 @@ pub const Vocabulary = struct {
     storage_read: ?captures.Id,
 
     pub fn lookup(c: captures.Compiled) Vocabulary {
+        // Translating every vocabulary field to its dotted capture name is comptime work.
+        @setEvalBranchQuota(4096);
         if (c.names.len == 0) assert.panic("the query has no captures, so no rule could run; check the language's query files", .{});
         if (c.predicates.len == 0) assert.panic("the query has {d} captures but no patterns; check the language's query files listed in languages/manifest.zon", .{c.names.len});
         var v: Vocabulary = undefined;

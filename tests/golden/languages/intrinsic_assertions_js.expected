@@ -1,0 +1,10 @@
+rules: conversion-assertion,guaranteed-length
+exit: 0
+conversions.js:5:3: information [conversion-assertion]
+conversions.js:11:3: information [conversion-assertion]
+conversions.js:16:3: information [conversion-assertion]
+lengths.js:5:3: information [guaranteed-length]
+lengths.js:11:3: information [guaranteed-length]
+lengths.js:16:3: information [guaranteed-length]
+lengths.js:17:3: information [guaranteed-length]
+lengths.js:18:3: information [guaranteed-length]

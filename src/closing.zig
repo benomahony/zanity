@@ -170,6 +170,7 @@ pub fn closeAssertion(self: *File, ctx: Context) !void {
     const statement = self.statementOf(ctx.node) orelse return;
     statement.summary = .{ .assertion = .{ .node = ctx.node, .condition = condition } };
     const here: Assertion = .{ .function = function, .node = ctx.node, .condition = condition };
+    try weak.intrinsicAssertions(self, here);
     try guards.checkGuarded(self, here, statement.guards.items());
     switch (statement.previous) {
         .assignment => |previous| try weak.afterAssignment(self, here, previous.lhs, previous.rhs),

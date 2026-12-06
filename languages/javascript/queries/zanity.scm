@@ -231,6 +231,20 @@
   right: (string
     (string_fragment) @typecheck.type)) @typecheck.outer
 
+; A String result assertion uses this comparison's own operands, never a
+; nested typeof inside the converted input.
+((binary_expression
+  left: (unary_expression operator: "typeof" argument: (_) @typecheck.subject) @typecheck.probe
+  operator: ["===" "=="]
+  right: (string . (string_fragment) @_type .)) @typecheck.typeof
+ (#eq? @_type "string"))
+
+((binary_expression
+  left: (string . (string_fragment) @_type .)
+  operator: ["===" "=="]
+  right: (unary_expression operator: "typeof" argument: (_) @typecheck.subject) @typecheck.probe) @typecheck.typeof
+ (#eq? @_type "string"))
+
 (binary_expression
   left: (_) @typecheck.subject
   operator: "instanceof"
@@ -243,6 +257,74 @@
     "=="
   ]
   right: (_) @compare.value) @compare.equal
+
+; An untagged interpolation produces a string whenever it returns. Its tagged form
+; has a call expression around the template, and that whole call is not a conversion.
+(template_string (template_substitution)) @conversion.string
+
+((call_expression
+  function: (identifier) @conversion.callee
+  arguments: (arguments)
+  !optional_chain) @conversion.string
+ (#eq? @conversion.callee "String"))
+
+; Only a bare, unambiguous standard String call counts. A use of its name outside
+; that form could declare, rebind or alias it, including a declaration later in the file.
+([
+  (identifier)
+  (property_identifier)
+  (shorthand_property_identifier)
+  (shorthand_property_identifier_pattern)
+  (string_fragment)
+] @conversion.unresolved
+ (#eq? @conversion.unresolved "String"))
+
+; Dynamic name resolution makes builtin lookup ambiguous.
+(with_statement) @conversion.unresolved
+((call_expression function: (identifier) @_eval) @conversion.unresolved
+ (#eq? @_eval "eval"))
+
+; Only compare guarantees from simple declarations, not setters or destructuring.
+(variable_declarator name: (identifier) @value.binding)
+
+; Array and string syntax proves normal length semantics. Capture it at a
+; declaration or a length read, not on unrelated literals throughout the file.
+(variable_declarator
+  value: [(array) (string) (template_string)] @length.source)
+
+((member_expression
+  object: [(array) (string) (template_string)] @length.source
+  property: (property_identifier) @_length_source)
+ (#eq? @_length_source "length"))
+
+((member_expression
+  object: (_) @length.receiver
+  property: (property_identifier) @_length) @length.read
+ (#eq? @_length "length"))
+
+((binary_expression
+  left: (_) @compare.subject
+  operator: ">="
+  right: (number) @_zero) @compare.non_negative
+ (#eq? @_zero "0"))
+
+((binary_expression
+  left: (number) @_zero
+  operator: "<="
+  right: (_) @compare.subject) @compare.non_negative
+ (#eq? @_zero "0"))
+
+((binary_expression
+  left: (_) @compare.subject
+  operator: ">"
+  right: (unary_expression operator: "-" argument: (number) @_one)) @compare.non_negative
+ (#eq? @_one "1"))
+
+((binary_expression
+  left: (unary_expression operator: "-" argument: (number) @_one)
+  operator: "<"
+  right: (_) @compare.subject) @compare.non_negative
+ (#eq? @_one "1"))
 
 ; A guard: an `if` with no `else` whose body always leaves, so its condition is false after it.
 (if_statement
