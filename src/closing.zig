@@ -10,6 +10,7 @@ const hazards = @import("hazards.zig");
 const tracing = @import("tracing.zig");
 const secrets = @import("secrets.zig");
 const weak = @import("weak.zig");
+const guards = @import("guards.zig");
 const types = @import("types.zig");
 const test_quality = @import("test_quality.zig");
 const strings = @import("strings.zig");
@@ -40,10 +41,11 @@ pub fn recordPreviousStatement(self: *File, ctx: Context) !void {
     for (self.s.trail.items()) |*entry| {
         if (entry.parent.id == key.id and entry.parent.start == key.start) {
             entry.summary = ctx.summary;
+            entry.guards = guards.after(self, ctx);
             return;
         }
     }
-    try self.s.trail.add(.{ .parent = key, .summary = ctx.summary });
+    try self.s.trail.add(.{ .parent = key, .summary = ctx.summary, .guards = guards.after(self, ctx) });
 }
 
 pub fn close(self: *File, ctx: Context) !void {
@@ -168,6 +170,7 @@ pub fn closeAssertion(self: *File, ctx: Context) !void {
     const statement = self.statementOf(ctx.node) orelse return;
     statement.summary = .{ .assertion = .{ .node = ctx.node, .condition = condition } };
     const here: Assertion = .{ .function = function, .node = ctx.node, .condition = condition };
+    try guards.checkGuarded(self, here, statement.guards.items());
     switch (statement.previous) {
         .assignment => |previous| try weak.afterAssignment(self, here, previous.lhs, previous.rhs),
         .assertion => |previous| try weak.afterAssertion(self, here, previous.node, previous.condition),

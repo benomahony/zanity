@@ -41,6 +41,37 @@ pub const Summary = union(enum) {
     assertion: struct { node: ts.Node, condition: ts.Node },
 };
 
+/// A condition known to hold or not where a statement starts: false after a guard, an `if C` whose
+/// body always leaves, and true after an assertion of it.
+pub const Known = struct { condition: ts.Node, holds: bool };
+
+/// What the guards and assertions before a statement in its block settle, when nothing since
+/// could have changed what they read.
+pub const Guards = struct {
+    pub const capacity = 4;
+    conditions: [capacity]Known = undefined,
+    len: u8 = 0,
+
+    pub fn items(self: *const Guards) []const Known {
+        if (self.len > capacity) assert.panic("{d} guards recorded in room for {d}; add() must drop the oldest when full", .{ self.len, capacity });
+        const held = self.conditions[0..self.len];
+        for (held, 0..) |known, i| if (ts.ts_node_is_null(known.condition)) assert.panic("guard {d} of {d} holds a null node; add() records only the condition a query captured", .{ i, held.len });
+        return held;
+    }
+
+    /// Records what the guard or assertion just closed settles, dropping the oldest when full.
+    pub fn add(self: *Guards, known: Known) void {
+        if (self.len > capacity) assert.panic("{d} guards recorded in room for {d}; add() must drop the oldest when full", .{ self.len, capacity });
+        if (self.len == capacity) {
+            std.mem.copyForwards(Known, self.conditions[0 .. capacity - 1], self.conditions[1..capacity]);
+            self.len -= 1;
+        }
+        self.conditions[self.len] = known;
+        self.len += 1;
+        if (!self.conditions[self.len - 1].condition.eql(known.condition)) assert.panic("the condition {f} just added is not the last of {d} recorded; add() must append it", .{ known.condition.where(), self.len });
+    }
+};
+
 pub const Call = struct {
     key: ts.Node.Key,
     name: ?ts.Node,
@@ -95,12 +126,14 @@ pub const Context = struct {
     kind: []const u8 = "",
     previous: Summary = .none,
     summary: Summary = .none,
+    /// The guards in force where a statement starts, from the statements before it in its block.
+    guards: Guards = .{},
 };
 
 /// Something a function owns, such as a local or an unqualified call and how many arguments it passes.
 pub const Owned = struct { owner: u32, text: []const u8, arguments: u32 = 0, types: []const u8 = "" };
 pub const Weak = struct { owner: u32, line: u32 };
-pub const Trail = struct { parent: ts.Node.Key, summary: Summary };
+pub const Trail = struct { parent: ts.Node.Key, summary: Summary, guards: Guards = .{} };
 /// A zanity: ignore comment, such as # zanity: ignore[long-function], which silences the rules it
 /// names on its line.
 pub const Suppression = struct {

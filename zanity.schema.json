@@ -318,6 +318,8 @@
         { "const": "NASA05-M4", "description": "The NASA code for conversion-assertion: information, on with --production. Assert the property you need it to have." },
         { "const": "guaranteed-length", "description": "information, on with --production. Assert the length you actually require." },
         { "const": "NASA05-M5", "description": "The NASA code for guaranteed-length: information, on with --production. Assert the length you actually require." },
+        { "const": "guarded-assertion", "description": "warning, on with --production. Delete it; the guard or assertion before it already settles this." },
+        { "const": "NASA05-M6", "description": "The NASA code for guarded-assertion: warning, on with --production. Delete it; the guard or assertion before it already settles this." },
         { "const": "variadic-parameter", "description": "information, on with --production. Take explicit parameters, or one collection parameter." },
         { "const": "goto-statement", "description": "warning, on by default. Use a loop, a break or continue, or a function of its own instead." },
         { "const": "empty-block", "description": "warning, on by default. Fill in the body, delete the block, or leave a comment saying why nothing happens here." },

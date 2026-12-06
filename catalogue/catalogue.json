@@ -46375,6 +46375,7 @@
         "constant-assertion",
         "conversion-assertion",
         "guaranteed-length",
+        "guarded-assertion",
         "redundant-null-check",
         "restated-type"
       ],

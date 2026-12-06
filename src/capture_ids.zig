@@ -49,6 +49,18 @@ pub const Vocabulary = struct {
     compare_equal: ?captures.Id,
     compare_subject: ?captures.Id,
     compare_value: ?captures.Id,
+    /// An `if` whose body always leaves the block and has no `else`, and its condition.
+    guard_outer: ?captures.Id,
+    guard_condition: ?captures.Id,
+    /// Logical negation, conjunction and disjunction, a comparison, and brackets, for working out
+    /// what a guard rules out.
+    logic_not: ?captures.Id,
+    logic_and: ?captures.Id,
+    logic_or: ?captures.Id,
+    logic_relation: ?captures.Id,
+    logic_group: ?captures.Id,
+    /// An assertion written as `if C { panic }`, whose condition is what must not hold.
+    logic_failure: ?captures.Id,
     assignment_compound: ?captures.Id,
     function_passthrough: ?captures.Id,
     catch_swallowed: ?captures.Id,

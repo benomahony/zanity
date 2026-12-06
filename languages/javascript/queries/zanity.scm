@@ -224,6 +224,46 @@
   ]
   right: (_) @compare.value) @compare.equal
 
+; A guard: an `if` with no `else` whose body always leaves, so its condition is false after it.
+(if_statement
+  condition: (parenthesized_expression
+    (_) @guard.condition)
+  consequence: [
+    (statement_block
+      [
+        (return_statement)
+        (throw_statement)
+        (break_statement)
+        (continue_statement)
+      ]
+      .)
+    (return_statement)
+    (throw_statement)
+    (break_statement)
+    (continue_statement)
+  ]
+  !alternative) @guard.outer
+
+; The logic of a condition, for working out what a guard rules out.
+(unary_expression
+  operator: "!") @logic.not
+
+(binary_expression
+  operator: "&&") @logic.and
+
+(binary_expression
+  operator: "||") @logic.or
+
+(binary_expression
+  operator: [
+    "==="
+    "!=="
+    "=="
+    "!="
+  ]) @logic.relation
+
+(parenthesized_expression) @logic.group
+
 [
   (while_statement)
   (do_statement)

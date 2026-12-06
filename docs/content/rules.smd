@@ -148,6 +148,7 @@ What the schema says of the rules described above only by name, or not yet.
 
 | Rule | Severity | Fix |
 |---|---|---|
+| `guarded-assertion` | warning, on with --production | Delete it; the guard or assertion before it already settles this. |
 | `divide-by-zero` | error, on by default | Use the intended non-zero divisor, or validate a variable divisor before dividing. |
 | `assignment-in-condition` | warning, on by default | Assign on the preceding line, or compare here with the language's equality operator. |
 | `null-catch` | warning, on by default | Check the value for null before using it, and let unexpected null dereferences fail at their source. |

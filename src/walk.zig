@@ -16,6 +16,7 @@ const padding = @import("padding.zig");
 const check = @import("check.zig");
 const Family = check.Family;
 pub const Summary = check.Summary;
+pub const Trail = check.Trail;
 const Context = check.Context;
 const File = check.File;
 
@@ -277,7 +278,9 @@ pub fn open(self: *File, family: Family, node: ts.Node) !void {
             if (self.enclosingTest()) |unit| unit.checks += 1;
         },
         .statement => if (self.parentOf(node)) |parent| {
-            ctx.previous = trailFor(self, parent.key());
+            const entry = trailFor(self, parent.key());
+            ctx.previous = entry.summary;
+            ctx.guards = entry.guards;
         },
         .control => {
             ctx.chained = self.index.marks(node, self.v.control_chain);
@@ -288,15 +291,15 @@ pub fn open(self: *File, family: Family, node: ts.Node) !void {
     try self.s.contexts.add(ctx);
 }
 
-pub fn trailFor(self: *File, parent: ts.Node.Key) Summary {
+pub fn trailFor(self: *File, parent: ts.Node.Key) Trail {
     const trail = self.s.trail.items();
     if (trail.len > self.s.trail.capacity()) assert.panic("{s}: {d} statement summaries in room for {d}; raise memory.Limits.depth, or check that recordPreviousStatement() trims the trail", .{ self.work.facts.path, trail.len, self.s.trail.capacity() });
     var i = trail.len;
     while (i > 0) {
         i -= 1;
         const entry = trail[i];
-        if (entry.parent.id == parent.id and entry.parent.start == parent.start) return entry.summary;
+        if (entry.parent.id == parent.id and entry.parent.start == parent.start) return entry;
     }
     if (i != 0) assert.panic("{s}: the search for the previous statement stopped at {d} without returning; the loop in trailFor() must return from inside, so check its exits", .{ self.work.facts.path, i });
-    return .none;
+    return .{ .parent = parent, .summary = .none };
 }
