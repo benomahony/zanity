@@ -166,7 +166,7 @@ pub fn lineAlone(self: *File, node: ts.Node) ?Line {
     const line_start = if (std.mem.lastIndexOfScalar(u8, self.source[0..start], '\n')) |newline| newline + 1 else 0;
     const line_end = std.mem.indexOfScalarPos(u8, self.source, end, '\n') orelse return null;
     if (std.mem.trim(u8, self.source[line_start..start], " \t").len != 0) return null;
-    if (std.mem.trim(u8, self.source[end..line_end], " \t\r").len != 0) return null;
+    if (std.mem.trim(u8, self.source[end..line_end], " \t\r;").len != 0) return null;
     if (line_end < end) assert.panic("{s}: the line of {f} ends at byte {d}, before the declaration does; lineAlone() must search for the newline from the declaration's end", .{ self.work.facts.path, node.where(), line_end });
     return .{ .start = @intCast(line_start), .end = @intCast(line_end) };
 }
