@@ -1,0 +1,3 @@
+rules: unbounded-loop
+exit: 0
+unbounded_loop_py.py:2:5: warning [unbounded-loop]

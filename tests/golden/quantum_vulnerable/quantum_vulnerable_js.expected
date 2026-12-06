@@ -1,0 +1,3 @@
+rules: quantum-vulnerable-crypto
+exit: 0
+quantum_vulnerable_js.js:4:30: information [quantum-vulnerable-crypto]
