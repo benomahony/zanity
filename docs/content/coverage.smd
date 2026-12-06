@@ -7,10 +7,10 @@
 
 ```=html
 <div class="coverage-stats">
-<div class="coverage-stat primary"><span class="coverage-eyebrow">Backed by a golden test</span><strong>84.6<span>%</span></strong><span>977 of 1,155 applicable language–rule pairs</span></div>
+<div class="coverage-stat primary"><span class="coverage-eyebrow">Backed by a golden test</span><strong>84.7<span>%</span></strong><span>978 of 1,155 applicable language–rule pairs</span></div>
 <div class="coverage-stat"><span class="coverage-eyebrow">In this report</span><strong>10<span> languages</span></strong><span>142 language-sensitive rules</span></div>
 <div class="coverage-stat"><span class="coverage-eyebrow">Test gaps</span><strong class="coverage-amber">57</strong><span>Supported pairs still needing a golden test</span></div>
-<div class="coverage-stat"><span class="coverage-eyebrow">Implementation gaps</span><strong class="coverage-red">121</strong><span>Applicable pairs not yet supported</span></div>
+<div class="coverage-stat"><span class="coverage-eyebrow">Implementation gaps</span><strong class="coverage-red">120</strong><span>Applicable pairs not yet supported</span></div>
 </div>
 <figure class="coverage-chart" aria-labelledby="language-chart-title">
 <figcaption id="language-chart-title"><strong>Coverage by language</strong><span>142 rules per language</span></figcaption>
@@ -21,18 +21,18 @@
 <li title="The language lacks the construct, or already prevents the mistake."><span class="coverage-key not-applicable" aria-hidden="true">—</span>Not applicable</li>
 </ul>
 <div class="coverage-chart-head" aria-hidden="true"><span>Language</span><span>Share of all rules</span><span>Tested / applicable</span></div>
+<div class="coverage-language"><a class="coverage-language-name" data-select-language="python" href="#rule-matrix">Python</a><div class="coverage-track" role="img" aria-label="Python: 113 tested, 0 test gaps, 9 unsupported, 20 not applicable">
+<span class="covered" style="width:79.5775%" title="113 tested"></span>
+<span class="unsupported" style="width:6.3380%" title="9 unsupported"></span>
+<span class="not-applicable" style="width:14.0845%" title="20 not applicable"></span>
+</div><div class="coverage-ratio"><strong>92.6%</strong><span>113 / 122</span></div>
+<p class="coverage-breakdown">113 tested, 0 test gaps, 9 unsupported, 20 not applicable</p></div>
 <div class="coverage-language"><a class="coverage-language-name" data-select-language="javascript" href="#rule-matrix">JavaScript</a><div class="coverage-track" role="img" aria-label="JavaScript: 109 tested, 0 test gaps, 9 unsupported, 24 not applicable">
 <span class="covered" style="width:76.7606%" title="109 tested"></span>
 <span class="unsupported" style="width:6.3380%" title="9 unsupported"></span>
 <span class="not-applicable" style="width:16.9014%" title="24 not applicable"></span>
 </div><div class="coverage-ratio"><strong>92.4%</strong><span>109 / 118</span></div>
 <p class="coverage-breakdown">109 tested, 0 test gaps, 9 unsupported, 24 not applicable</p></div>
-<div class="coverage-language"><a class="coverage-language-name" data-select-language="python" href="#rule-matrix">Python</a><div class="coverage-track" role="img" aria-label="Python: 112 tested, 0 test gaps, 10 unsupported, 20 not applicable">
-<span class="covered" style="width:78.8732%" title="112 tested"></span>
-<span class="unsupported" style="width:7.0423%" title="10 unsupported"></span>
-<span class="not-applicable" style="width:14.0845%" title="20 not applicable"></span>
-</div><div class="coverage-ratio"><strong>91.8%</strong><span>112 / 122</span></div>
-<p class="coverage-breakdown">112 tested, 0 test gaps, 10 unsupported, 20 not applicable</p></div>
 <div class="coverage-language"><a class="coverage-language-name" data-select-language="csharp" href="#rule-matrix">C#</a><div class="coverage-track" role="img" aria-label="C#: 113 tested, 7 test gaps, 5 unsupported, 17 not applicable">
 <span class="covered" style="width:79.5775%" title="113 tested"></span>
 <span class="untested" style="width:4.9296%" title="7 test gap"></span>
@@ -738,7 +738,7 @@ Find your language, inspect the gaps, or follow a tested rule to its golden expe
 <td data-language="java" data-status="unsupported"><a class="coverage-cell unsupported" href="https://github.com/benomahony/zanity/blob/main/languages/manifest.zon#L356" title="The query doesn&#x27;t capture guards (@guard.outer) or the logic of conditions (@logic.not, @logic.or, @logic.relation) in Java yet." aria-label="Java: guarded-assertion — Unsupported"><span aria-hidden="true">×</span></a></td>
 <td data-language="javascript" data-status="covered"><a class="coverage-cell covered" href="https://github.com/benomahony/zanity/blob/main/tests/golden/languages/guarded_assertions_js.expected#L4" title="Runs here, with a golden test that expects a finding." aria-label="JavaScript: guarded-assertion — Tested"><span aria-hidden="true">✓</span></a></td>
 <td data-language="lua" data-status="unsupported"><a class="coverage-cell unsupported" href="https://github.com/benomahony/zanity/blob/main/languages/manifest.zon#L516" title="The query doesn&#x27;t capture guards (@guard.outer) or the logic of conditions (@logic.not, @logic.or, @logic.relation) in Lua yet." aria-label="Lua: guarded-assertion — Unsupported"><span aria-hidden="true">×</span></a></td>
-<td data-language="python" data-status="unsupported"><a class="coverage-cell unsupported" href="https://github.com/benomahony/zanity/blob/main/languages/manifest.zon#L31" title="The query doesn&#x27;t capture guards (@guard.outer) or the logic of conditions (@logic.not, @logic.or, @logic.relation) in Python yet." aria-label="Python: guarded-assertion — Unsupported"><span aria-hidden="true">×</span></a></td>
+<td data-language="python" data-status="covered"><a class="coverage-cell covered" href="https://github.com/benomahony/zanity/blob/main/tests/golden/languages/guarded_assertions_py.expected#L3" title="Runs here, with a golden test that expects a finding." aria-label="Python: guarded-assertion — Tested"><span aria-hidden="true">✓</span></a></td>
 <td data-language="rust" data-status="unsupported"><a class="coverage-cell unsupported" href="https://github.com/benomahony/zanity/blob/main/languages/manifest.zon#L318" title="The query doesn&#x27;t capture guards (@guard.outer) or the logic of conditions (@logic.not, @logic.or, @logic.relation) in Rust yet." aria-label="Rust: guarded-assertion — Unsupported"><span aria-hidden="true">×</span></a></td>
 <td data-language="swift" data-status="unsupported"><a class="coverage-cell unsupported" href="https://github.com/benomahony/zanity/blob/main/languages/manifest.zon#L451" title="The query doesn&#x27;t capture guards (@guard.outer) or the logic of conditions (@logic.not, @logic.or, @logic.relation) in Swift yet." aria-label="Swift: guarded-assertion — Unsupported"><span aria-hidden="true">×</span></a></td>
 <td data-language="typescript" data-status="unsupported"><a class="coverage-cell unsupported" href="https://github.com/benomahony/zanity/blob/main/languages/manifest.zon#L214" title="The query doesn&#x27;t capture guards (@guard.outer) or the logic of conditions (@logic.not, @logic.or, @logic.relation) in TypeScript yet." aria-label="TypeScript: guarded-assertion — Unsupported"><span aria-hidden="true">×</span></a></td>
