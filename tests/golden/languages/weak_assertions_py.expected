@@ -1,0 +1,7 @@
+rules: assertion-density,restated-type,constant-assertion,redundant-null-check,conversion-assertion,guaranteed-length
+exit: 1
+weak_assertions_py.py:2:5: warning [restated-type]
+weak_assertions_py.py:10:5: error [constant-assertion]
+weak_assertions_py.py:17:5: warning [redundant-null-check]
+weak_assertions_py.py:26:5: information [conversion-assertion]
+weak_assertions_py.py:34:5: information [guaranteed-length]

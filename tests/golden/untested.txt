@@ -5,11 +5,6 @@
 
 [python]
 unbounded-loop
-restated-type
-constant-assertion
-redundant-null-check
-conversion-assertion
-guaranteed-length
 parameter-expression-language
 missing-integer-radix
 parameter-window-opener
