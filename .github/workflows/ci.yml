@@ -57,14 +57,42 @@ jobs:
     with:
       deploy: ${{ github.event_name == 'push' }}
 
-  release:
-    needs: checks
-    if: github.event_name != 'pull_request'
+  release-build:
+    if: github.event_name != 'pull_request' && inputs.task != 'bench'
     uses: ./.github/workflows/release.yml
-    permissions:
-      contents: write
     with:
       bump: ${{ inputs.bump || 'patch' }}
+
+  release:
+    needs: [checks, release-build]
+    # A rerun of an already-tagged commit has no new version to publish.
+    if: needs.release-build.outputs.version != ''
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.publish.outputs.tag }}
+    env:
+      VERSION: ${{ needs.release-build.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: zanity-*
+          path: release
+          merge-multiple: true
+      # Creates the tag on the tested commit. GitHub lists each binary's SHA-256 on the release.
+      - name: Publish the release
+        id: publish
+        env:
+          COMMIT: ${{ github.sha }}
+          GH_TOKEN: ${{ github.token }}
+          NOTES: ${{ needs.release-build.outputs.notes }}
+        run: |
+          tag="v$VERSION"
+          gh release create "$tag" release/* \
+            --repo "$GITHUB_REPOSITORY" --target "$COMMIT" \
+            --title "zanity $tag" --notes "$NOTES"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
   dispatch-bench:
     needs: release

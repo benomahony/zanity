@@ -1,14 +1,16 @@
-name: Release
+name: Release build
 
-# Releases the commit CI tested, one version up from the latest v* tag; CI calls it only once
-# the checks have passed. A `Release: minor` or `Release: major` trailer on a commit since that
-# tag raises that part instead; the highest one wins, and `bump` can raise it further.
+# Prepares versioned binaries while CI checks the same commit. CI publishes them only if both pass.
+# A Release trailer since the latest v* tag can raise the version bump, as can the manual input.
 on:
   workflow_call:
     outputs:
-      tag:
-        description: Tag of the newly published release, or empty if no release was published
-        value: ${{ jobs.publish.outputs.tag }}
+      version:
+        description: Version to publish, or empty if the commit is already tagged
+        value: ${{ jobs.version.outputs.version }}
+      notes:
+        description: Release notes since the latest version tag
+        value: ${{ jobs.version.outputs.notes }}
     inputs:
       bump:
         description: Which part of the version to raise at least
@@ -16,7 +18,7 @@ on:
         required: true
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   version:
@@ -102,28 +104,3 @@ jobs:
           name: zanity-${{ matrix.platform }}
           path: zig-out/release/*
           if-no-files-found: error
-
-  publish:
-    needs: [version, build]
-    runs-on: ubuntu-latest
-    outputs:
-      tag: ${{ steps.publish.outputs.tag }}
-    env:
-      VERSION: ${{ needs.version.outputs.version }}
-    steps:
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          path: release
-          merge-multiple: true
-      # Creates the tag on the tested commit. GitHub lists each binary's SHA-256 on the release.
-      - name: Publish the release
-        id: publish
-        env:
-          GH_TOKEN: ${{ github.token }}
-          NOTES: ${{ needs.version.outputs.notes }}
-        run: |
-          tag="v$VERSION"
-          gh release create "$tag" release/* \
-            --repo "$GITHUB_REPOSITORY" --target "${{ needs.version.outputs.commit }}" \
-            --title "zanity $tag" --notes "$NOTES"
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
