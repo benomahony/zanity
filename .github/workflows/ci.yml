@@ -47,8 +47,10 @@ jobs:
       # Unit, golden, architecture and catalogue tests, and zanity checking its own Zig source.
       - run: zig build test test-integration --summary all
       # Every file in the repository, every rule, warnings included, as a user's CI would run it.
-      - name: zanity check . --fail-on warning
-        run: zig build && ./zig-out/bin/zanity check . --fail-on warning
+      # On Linux the semantic job runs the same check with --semantic, so it runs here only on macOS.
+      - name: zanity check . --production --fail-on warning
+        if: runner.os == 'macOS'
+        run: zig build && ./zig-out/bin/zanity check . --production --fail-on warning
       # Saved even when a check fails, so the answers it paid for are not asked again.
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: always()
@@ -89,8 +91,8 @@ jobs:
         with:
           path: ~/.cache/zanity-semantic
           key: zanity-semantic-${{ runner.os }}-${{ runner.arch }}-b12506-6ea3e3a
-      - name: zanity check . --semantic --fail-on warning
-        run: zig build && ./zig-out/bin/zanity check . --semantic --fail-on warning
+      - name: zanity check . --production --semantic --fail-on warning
+        run: zig build && ./zig-out/bin/zanity check . --production --semantic --fail-on warning
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: always()
         with:
