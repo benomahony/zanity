@@ -1,0 +1,6 @@
+rules: guaranteed-length
+exit: 0
+guaranteed_length.zig:5:5: information [guaranteed-length]
+guaranteed_length.zig:6:5: information [guaranteed-length]
+guaranteed_length.zig:12:5: information [guaranteed-length]
+guaranteed_length.zig:14:5: information [guaranteed-length]

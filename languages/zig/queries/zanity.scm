@@ -117,7 +117,7 @@
   right: _ @assignment.rhs) @assignment.outer
 
 (variable_declaration
-  (identifier) @assignment.lhs
+  (identifier) @assignment.lhs @value.binding
   "="
   _ @assignment.rhs) @assignment.outer
 
@@ -141,6 +141,42 @@
 "null" @literal.none
 
 (anonymous_struct_initializer) @literal.collection
+
+; A string or explicit array literal has an intrinsic non-negative length. Only index known
+; sources at declarations and length reads: an arbitrary field named len can be signed.
+(variable_declaration
+  "="
+  .
+  [(string)
+   (multiline_string)
+   (struct_initializer . (array_type) (initializer_list))] @length.source)
+
+((field_expression
+  object: [(string)
+           (multiline_string)
+           (parenthesized_expression
+             [(string)
+              (multiline_string)
+              (struct_initializer . (array_type) (initializer_list))])] @length.source
+  member: (identifier) @_length_source)
+  (#eq? @_length_source "len"))
+
+((field_expression
+  object: (_) @length.receiver
+  member: (identifier) @_length) @length.read
+  (#eq? @_length "len"))
+
+((binary_expression
+  left: (_) @compare.subject
+  operator: ">="
+  right: (integer) @_length_zero) @compare.non_negative
+  (#eq? @_length_zero "0"))
+
+((binary_expression
+  left: (integer) @_length_zero
+  operator: "<="
+  right: (_) @compare.subject) @compare.non_negative
+  (#eq? @_length_zero "0"))
 
 [
   (identifier)
