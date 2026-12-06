@@ -106,7 +106,8 @@ fn findingRecords(out: *Io.Writer, listing: Listing) !void {
     if (t.unknown > 0) try out.print("rule=\"(rules only the compared has)\"\tcompared={d}\n", .{t.unknown});
 }
 
-/// The same counts as a table for a person, drawn by zrich.
+/// The findings each rule made, and beside a compared commit its findings and the change, as a
+/// table for a person, drawn by zrich.
 fn findingsTable(output: Output, out: *Io.Writer, listing: Listing) !void {
     if (!output.options.interactive) assert.panic("drawing the findings table on a stream that is not an interactive terminal; write records there", .{});
     var cells: [max_rows][4]zrich.Cell = undefined;

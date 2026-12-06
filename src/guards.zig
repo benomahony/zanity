@@ -64,7 +64,7 @@ pub fn after(self: *File, ctx: Context) Guards {
             guards.add(.{ .condition = a.condition, .holds = !self.index.marks(a.node, self.v.logic_failure) });
             return guards;
         },
-        .assignment => |a| if (keeps(self, ctx, a.lhs, a.rhs)) return guards,
+        .assignment => |a| if (leavesSettled(self, ctx, a.lhs, a.rhs)) return guards,
         .none => {},
     }
     return .{};
@@ -72,7 +72,7 @@ pub fn after(self: *File, ctx: Context) Guards {
 
 /// Whether the statement `ctx`, assigning `rhs` to `lhs`, leaves everything settled before it as
 /// it was: the value calls nothing that could change state, and the target is a name none reads.
-fn keeps(self: *File, ctx: Context, lhs: ts.Node, rhs: ts.Node) bool {
+fn leavesSettled(self: *File, ctx: Context, lhs: ts.Node, rhs: ts.Node) bool {
     const statement = ctx.node;
     const guards = ctx.guards.items();
     if (ts.ts_node_start_byte(lhs) < ts.ts_node_start_byte(statement)) assert.panic("{s}: the assignment target {f} starts before its statement {f}; capture @assignment.lhs inside the statement", .{ self.work.facts.path, lhs.where(), statement.where() });
@@ -88,7 +88,7 @@ fn keeps(self: *File, ctx: Context, lhs: ts.Node, rhs: ts.Node) bool {
     }
     const target = rootName(lhs.text(self.source));
     if (target.len == 0) return false;
-    for (guards) |known| if (mentions(known.condition.text(self.source), target)) return false;
+    for (guards) |known| if (scope.containsWord(known.condition.text(self.source), target)) return false;
     return true;
 }
 
@@ -101,21 +101,6 @@ fn rootName(target: []const u8) []const u8 {
 }
 
 const name_bytes = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_$";
-
-/// Whether `name` appears in `text` as a whole name, not inside a longer one.
-fn mentions(text: []const u8, name: []const u8) bool {
-    if (name.len == 0) assert.panic("looking for an empty name in '{s}'; rootName() returns a name or nothing", .{text});
-    if (std.mem.indexOfNone(u8, name, name_bytes) != null) assert.panic("looking for '{s}', which is not a name", .{name});
-    var from: usize = 0;
-    while (std.mem.indexOfPos(u8, text, from, name)) |at| {
-        const end = at + name.len;
-        const before = at == 0 or std.mem.indexOfScalar(u8, name_bytes, text[at - 1]) == null;
-        const after_name = end == text.len or std.mem.indexOfScalar(u8, name_bytes, text[end]) == null;
-        if (before and after_name) return true;
-        from = at + 1;
-    }
-    return false;
-}
 
 /// Reports `here` when the guards and assertions before its statement already make it hold.
 pub fn checkGuarded(self: *File, here: Assertion, guards: []const Known) !void {
