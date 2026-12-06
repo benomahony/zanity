@@ -104,6 +104,88 @@ pub fn plainCall(self: *File, node: ts.Node, table: []const []const u8) ?[]const
     return if (contains(table, text)) text else null;
 }
 
+/// Builtin and syntactic string conversions have a type guarantee, not a truthiness
+/// guarantee: a successful conversion may return the empty string.
+fn yieldsString(self: *File, node: ts.Node) bool {
+    if (ts.ts_node_is_null(node)) assert.panic("{s}: checking a missing conversion expression", .{self.work.facts.path});
+    if (ts.ts_node_end_byte(node) > self.source.len) assert.panic("{s}: conversion {f} ends outside the file", .{ self.work.facts.path, node.where() });
+    if (!self.index.marks(node, self.v.conversion_string)) return false;
+    if (childWith(self, node, self.v.conversion_callee) == null) return true;
+    // Escaped identifiers can give String a different spelling that bypasses the name query.
+    if (std.mem.indexOf(u8, self.source, "\\u") != null) return false;
+    const unresolved = self.v.conversion_unresolved orelse return false;
+    for (self.index.triples) |t| {
+        if (t.id != unresolved) continue;
+        if (!self.index.marks(t.node, self.v.conversion_callee)) return false;
+    }
+    return true;
+}
+
+fn intrinsicLengthOf(self: *File, receiver: ts.Node) bool {
+    if (ts.ts_node_is_null(receiver)) assert.panic("{s}: looking for the length of a missing receiver", .{self.work.facts.path});
+    if (ts.ts_node_end_byte(receiver) > self.source.len) assert.panic("{s}: length receiver {f} ends outside the file", .{ self.work.facts.path, receiver.where() });
+    return self.index.marks(receiver, self.v.length_source) or yieldsString(self, receiver);
+}
+
+fn lengthReceiver(self: *File, node: ts.Node) ?ts.Node {
+    if (!self.index.marks(node, self.v.length_read)) return null;
+    const receiver = childWith(self, node, self.v.length_receiver) orelse return null;
+    if (ts.ts_node_start_byte(receiver) < ts.ts_node_start_byte(node)) assert.panic("{s}: receiver {f} starts before its length read {f}", .{ self.work.facts.path, receiver.where(), node.where() });
+    if (ts.ts_node_end_byte(receiver) >= ts.ts_node_end_byte(node)) assert.panic("{s}: receiver {f} reaches the end of its length read {f}", .{ self.work.facts.path, receiver.where(), node.where() });
+    return receiver;
+}
+
+fn assertedLength(self: *File, condition: ts.Node) ?ts.Node {
+    if (ts.ts_node_is_null(condition)) assert.panic("{s}: checking a missing length assertion", .{self.work.facts.path});
+    if (ts.ts_node_end_byte(condition) > self.source.len) assert.panic("{s}: length assertion {f} ends outside the file", .{ self.work.facts.path, condition.where() });
+    if (!self.index.marks(condition, self.v.compare_non_negative)) return null;
+    return childWith(self, condition, self.v.compare_subject);
+}
+
+fn assertedString(self: *File, condition: ts.Node) ?ts.Node {
+    if (ts.ts_node_is_null(condition)) assert.panic("{s}: checking a missing type assertion", .{self.work.facts.path});
+    if (ts.ts_node_end_byte(condition) > self.source.len) assert.panic("{s}: type assertion {f} ends outside the file", .{ self.work.facts.path, condition.where() });
+    if (!self.index.marks(condition, self.v.typecheck_typeof)) return null;
+    const probe = childWith(self, condition, self.v.typecheck_probe) orelse return null;
+    return childWith(self, probe, self.v.typecheck_subject);
+}
+
+fn reportIntrinsic(self: *File, here: Assertion, rule: []const u8, message: []const u8) !void {
+    if (rule.len == 0) assert.panic("{s}: reporting an unnamed intrinsic assertion rule", .{self.work.facts.path});
+    if (message.len == 0) assert.panic("{s}: reporting '{s}' without explaining its guarantee", .{ self.work.facts.path, rule });
+    try weak(self, here.function, .{ .node = here.node, .rule = rule, .message = message });
+}
+
+/// Redundant checks of the expression itself, before considering a prior assignment.
+pub fn intrinsicAssertions(self: *File, here: Assertion) !void {
+    if (ts.ts_node_start_byte(here.condition) < ts.ts_node_start_byte(here.node)) assert.panic("{s}: condition {f} starts before its assertion {f}", .{ self.work.facts.path, here.condition.where(), here.node.where() });
+    if (ts.ts_node_end_byte(here.condition) > ts.ts_node_end_byte(here.node)) assert.panic("{s}: condition {f} ends after its assertion {f}", .{ self.work.facts.path, here.condition.where(), here.node.where() });
+    if (self.checker.enabled.enabled("conversion-assertion")) if (assertedString(self, here.condition)) |subject| {
+        if (yieldsString(self, subject)) try reportIntrinsic(self, here, "conversion-assertion", "This conversion already guarantees a string, so the type assertion can't catch a bug.");
+    };
+    if (self.checker.enabled.enabled("guaranteed-length")) if (assertedLength(self, here.condition)) |subject| {
+        if (lengthReceiver(self, subject)) |receiver| {
+            if (intrinsicLengthOf(self, receiver)) try reportIntrinsic(self, here, "guaranteed-length", "The length of this array or string can't be negative.");
+        }
+    };
+}
+
+fn assignedIntrinsic(self: *File, here: Assertion, target: []const u8, rhs: ts.Node) !void {
+    if (target.len == 0) assert.panic("{s}: checking an intrinsic guarantee for an empty assignment target", .{self.work.facts.path});
+    if (ts.ts_node_end_byte(rhs) > ts.ts_node_start_byte(here.node)) assert.panic("{s}: assignment {f} extends into assertion {f}", .{ self.work.facts.path, rhs.where(), here.node.where() });
+    if (self.checker.enabled.enabled("conversion-assertion")) if (assertedString(self, here.condition)) |subject| {
+        if (isPath(self, subject, target) and yieldsString(self, rhs)) try reportIntrinsic(self, here, "conversion-assertion", "The assigned conversion already guarantees a string, so the type assertion can't catch a bug.");
+    };
+    if (self.checker.enabled.enabled("guaranteed-length")) if (assertedLength(self, here.condition)) |subject| {
+        if (isPath(self, subject, target)) {
+            const receiver = lengthReceiver(self, rhs) orelse return;
+            if (intrinsicLengthOf(self, receiver)) try reportIntrinsic(self, here, "guaranteed-length", "The assigned length of this array or string can't be negative.");
+        } else if (lengthReceiver(self, subject)) |receiver| {
+            if (isPath(self, receiver, target) and intrinsicLengthOf(self, rhs)) try reportIntrinsic(self, here, "guaranteed-length", "The length of the array or string just assigned here can't be negative.");
+        }
+    };
+}
+
 pub fn afterAssignment(self: *File, here: Assertion, lhs: ts.Node, rhs: ts.Node) !void {
     const function = here.function;
     const node = here.node;
@@ -111,6 +193,7 @@ pub fn afterAssignment(self: *File, here: Assertion, lhs: ts.Node, rhs: ts.Node)
     if (ts.ts_node_end_byte(rhs) > ts.ts_node_start_byte(node)) assert.panic("{s}: the assignment value {f} ends after the assertion {f} that follows it; pass nodes from the tree parsed from this file, since tree-sitter nests a node inside its parent", .{ self.work.facts.path, rhs.where(), node.where() });
     if (ts.ts_node_end_byte(lhs) > ts.ts_node_start_byte(rhs)) assert.panic("{s}: @assignment.lhs {f} overlaps @assignment.rhs {f}; the query captured the wrong nodes", .{ self.work.facts.path, lhs.where(), rhs.where() });
     const target = lhs.text(self.source);
+    if (self.index.marks(lhs, self.v.value_binding)) try assignedIntrinsic(self, here, target, rhs);
     if (isLiteral(self, rhs) and alwaysHolds(self, condition, target, rhs)) {
         try weak(self, function, .{ .node = node, .rule = "constant-assertion", .message = try self.say("This assertion can never fail: '{s}' was just set to a constant.", .{target}) });
     }

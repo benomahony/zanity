@@ -260,8 +260,6 @@
             .{ .rule = "discarded-span-context", .reason = "Starting a span in JavaScript returns only the span; its context travels implicitly, so there is no returned context to discard." },
         },
         .unsupported = .{
-            .{ .rule = "conversion-assertion", .reason = "A JavaScript conversion such as String(x) always succeeds, so checking its result is redundant, but the query doesn't capture conversions for this yet." },
-            .{ .rule = "guaranteed-length", .reason = "The query doesn't capture comparisons of a length with zero (@compare.non_negative) in JavaScript yet." },
             .{ .rule = "identity-comparison", .reason = "=== compares objects by identity, as Java's == does, but telling objects from primitives needs type information zanity doesn't have." },
             .{ .rule = "parameter-ldap-filter", .reason = "LDAP clients such as ldapts carry the filter in a search options object; this rule does not recognise that sink yet." },
             .{ .rule = "parameter-expression-language", .reason = "No JavaScript expression-language API is configured as a sink for this rule yet." },
