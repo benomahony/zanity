@@ -70,6 +70,7 @@
             .{ .rule = "assignment-in-condition", .reason = "Zig assignment is not an expression whose value a condition could test, so the compiler rejects it." },
             .{ .rule = "null-catch", .reason = "Zig panics on a null dereference rather than throwing an exception a handler could name." },
             .{ .rule = "public-finalizer", .reason = "Zig has no finalisers; cleanup is explicit, through deinit and defer." },
+            .{ .rule = "explicit-finalizer", .reason = "Zig has no runtime finalizers to invoke directly; deinit is ordinary explicit cleanup." },
             .{ .rule = "direct-thread", .reason = "The rule enforces Java EE's ban on threads its container doesn't manage; Zig has no container-managed executor that a direct thread bypasses." },
             .{ .rule = "unsafe-jni", .reason = "Zig compiles to native code, so an extern function crosses no managed runtime's checks." },
             .{ .rule = "missing-super-finalizer", .reason = "Zig has no finaliser method that a subclass overrides and must chain to." },

@@ -1,0 +1,8 @@
+rules: sensitive-query-string,cleartext-http,cleartext-credential-url,parameter-raw-html,parameter-window-opener
+exit: 1
+parity_http.zig:5:51: error [sensitive-query-string]
+parity_http.zig:5:51: error [cleartext-http]
+parity_http.zig:5:51: error [cleartext-credential-url]
+parity_http.zig:6:51: error [sensitive-query-string]
+parity_http.zig:12:25: error [parameter-raw-html]
+parity_http.zig:20:16: warning [parameter-window-opener]

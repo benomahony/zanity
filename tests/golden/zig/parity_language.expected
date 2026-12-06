@@ -1,0 +1,7 @@
+rules: forbidden-call,relaxed-check,missing-integer-radix,parameter-allocation-size,obsolete-call
+exit: 0
+parity_language.zig:5:12: warning [forbidden-call]
+parity_language.zig:9:5: warning [relaxed-check]
+parity_language.zig:19:34: warning [missing-integer-radix]
+parity_language.zig:27:32: warning [parameter-allocation-size]
+parity_language.zig:35:12: warning [obsolete-call]

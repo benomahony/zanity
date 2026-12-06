@@ -1,0 +1,4 @@
+rules: quantum-vulnerable-crypto
+exit: 0
+quantum_keys.zig:3:27: information [quantum-vulnerable-crypto]
+quantum_keys.zig:4:28: information [quantum-vulnerable-crypto]
