@@ -214,7 +214,27 @@
     "!=="
     "!="
   ]
-  right: (null)) @compare.not_null
+  right: [
+    (null)
+    (undefined)
+  ]) @compare.not_null
+
+; A type test written as syntax: what it tests, and the type it tests for.
+(binary_expression
+  left: (unary_expression
+    operator: "typeof"
+    argument: (_) @typecheck.subject)
+  operator: [
+    "==="
+    "=="
+  ]
+  right: (string
+    (string_fragment) @typecheck.type)) @typecheck.outer
+
+(binary_expression
+  left: (_) @typecheck.subject
+  operator: "instanceof"
+  right: (_) @typecheck.type) @typecheck.outer
 
 (binary_expression
   left: (_) @compare.subject

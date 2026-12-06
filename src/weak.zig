@@ -19,9 +19,9 @@ const Note = check.Note;
 pub fn restatedType(self: *File, function: *Context, node: ts.Node, condition: ts.Node) !void {
     if (function.family != .function) assert.panic("{s}: checking restated types against the {t} {f}, which is not a function; call restatedType() only with the enclosing function's context", .{ self.work.facts.path, function.family, function.node.where() });
     if (ts.ts_node_start_byte(condition) < ts.ts_node_start_byte(node)) assert.panic("{s}: the condition {f} starts before its assertion {f}; capture @assertion.condition inside @assertion.outer in the language's zanity.scm", .{ self.work.facts.path, condition.where(), node.where() });
-    const call = typeCheck(self, condition) orelse return;
-    const subject = call.arguments[0].?.text(self.source);
-    const type_text = call.arguments[1].?.text(self.source);
+    const tested = typeTest(self, condition) orelse return;
+    const subject = tested.subject.text(self.source);
+    const type_text = tested.type.text(self.source);
     const params = self.s.signature.items()[function.parameter_start..][0..function.parameter_count];
     for (params) |p| {
         if (!std.mem.eql(u8, p.name.text(self.source), subject)) continue;
@@ -68,6 +68,20 @@ pub fn callFor(self: *File, node: ts.Node) ?Call {
     }
     if (i != 0) assert.panic("{s}: the search for the call at {f} stopped at {d} without returning; the loop in callFor() must return from inside, so check its exits", .{ self.work.facts.path, node.where(), i });
     return null;
+}
+
+/// A test of what type a value has: a call such as Python's `isinstance(x, str)`, or syntax such
+/// as JavaScript's `typeof x === "string"`, by what it tests, the type, and how to name it.
+pub const TypeTest = struct { subject: ts.Node, type: ts.Node, shown: []const u8 };
+
+pub fn typeTest(self: *File, node: ts.Node) ?TypeTest {
+    if (ts.ts_node_end_byte(node) > self.source.len) assert.panic("{s}: {f} ends past the {d}-byte file; pass a node from the tree parsed from this file", .{ self.work.facts.path, node.where(), self.source.len });
+    if (typeCheck(self, node)) |call| return .{ .subject = call.arguments[0].?, .type = call.arguments[1].?, .shown = call.name.?.text(self.source) };
+    if (!self.index.marks(node, self.v.typecheck_outer)) return null;
+    const subject = self.index.within(node, self.v.typecheck_subject) orelse return null;
+    const tested = self.index.within(node, self.v.typecheck_type) orelse return null;
+    if (ts.ts_node_end_byte(tested) > ts.ts_node_end_byte(node)) assert.panic("{s}: the tested type {f} ends after its test {f}; capture @typecheck.type inside @typecheck.outer", .{ self.work.facts.path, tested.where(), node.where() });
+    return .{ .subject = subject, .type = tested, .shown = node.text(self.source) };
 }
 
 pub fn typeCheck(self: *File, node: ts.Node) ?Call {
@@ -118,11 +132,12 @@ pub fn afterAssertion(self: *File, here: Assertion, previous: ts.Node, previous_
     if (ts.ts_node_start_byte(previous_condition) < ts.ts_node_start_byte(previous)) assert.panic("{s}: the condition {f} starts before its assertion {f}; capture @assertion.condition inside @assertion.outer in the language's zanity.scm", .{ self.work.facts.path, previous_condition.where(), previous.where() });
     if (!self.index.marks(previous_condition, self.v.compare_not_null)) return;
     const subject = childWith(self, previous_condition, self.v.compare_subject) orelse return;
-    const call = typeCheck(self, condition) orelse return;
-    if (!sameText(call.arguments[0].?.text(self.source), subject.text(self.source))) return;
-    const null_name = if (self.tables.null_types.len > 0) self.tables.null_types[0] else "missing";
+    const tested = typeTest(self, condition) orelse return;
+    if (!sameText(tested.subject.text(self.source), subject.text(self.source))) return;
+    if (contains(self.tables.null_admitting_types, tested.type.text(self.source))) return;
+    const null_name = absentValue(self, previous_condition, subject);
     const before = self.s.diagnostics.len;
-    try weak(self, function, .{ .node = previous, .rule = "redundant-null-check", .message = try self.say("Checking that '{s}' is not {s} is redundant: the {s} on the next line already rules it out.", .{ subject.text(self.source), null_name, call.name.?.text(self.source) }) });
+    try weak(self, function, .{ .node = previous, .rule = "redundant-null-check", .message = try self.say("Checking that '{s}' is not {s} is redundant: the {s} on the next line already rules it out.", .{ subject.text(self.source), null_name, tested.shown }) });
     if (self.s.diagnostics.len == before) return;
     const finding = self.s.diagnostics.last() orelse unreachable;
     if (!std.mem.eql(u8, finding.rule, "redundant-null-check")) assert.panic("{s}: the finding just reported for {f} is {s}, not redundant-null-check; weak() must report the rule it is given", .{ self.work.facts.path, previous.where(), finding.rule });
@@ -130,6 +145,20 @@ pub fn afterAssertion(self: *File, here: Assertion, previous: ts.Node, previous_
     finding.fix = try self.say("Delete line {d}, `{s}`.", .{ ts.ts_node_start_point(previous).row + 1, previous.text(self.source) });
     finding.edit = .{ .start = line.start, .end = line.end + 1, .replacement = "" };
     if (line.end >= self.source.len or self.source[line.end] != '\n') assert.panic("{s}: the line of {f} ends at byte {d}, which is not a newline; lineAlone() returns the newline that ends the line", .{ self.work.facts.path, previous.where(), line.end });
+}
+
+/// What a null check compares its subject against, as written: `undefined` in `x !== undefined`,
+/// `None` in `x is not None`; the language's null name when the comparison holds no other operand.
+fn absentValue(self: *File, comparison: ts.Node, subject: ts.Node) []const u8 {
+    if (ts.ts_node_start_byte(subject) < ts.ts_node_start_byte(comparison)) assert.panic("{s}: the subject {f} starts before its comparison {f}; capture @compare.subject inside the comparison", .{ self.work.facts.path, subject.where(), comparison.where() });
+    const fallback = if (self.tables.null_types.len > 0) self.tables.null_types[0] else "missing";
+    const count = ts.ts_node_named_child_count(comparison);
+    if (count < 2) return fallback;
+    const last = ts.ts_node_named_child(comparison, @intCast(count - 1));
+    if (last.eql(subject)) return fallback;
+    const shown = last.text(self.source);
+    if (shown.len == 0) assert.panic("{s}: the compared value {f} has no text; tree-sitter gives every named node its source", .{ self.work.facts.path, last.where() });
+    return shown;
 }
 
 pub fn isPath(self: *File, node: ts.Node, target: []const u8) bool {

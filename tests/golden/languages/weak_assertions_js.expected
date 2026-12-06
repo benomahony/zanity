@@ -1,0 +1,4 @@
+rules: assertion-density,redundant-null-check
+exit: 0
+weak_assertions_js.js:4:3: warning [redundant-null-check]
+weak_assertions_js.js:11:3: warning [redundant-null-check]

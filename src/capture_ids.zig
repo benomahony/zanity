@@ -49,6 +49,11 @@ pub const Vocabulary = struct {
     compare_equal: ?captures.Id,
     compare_subject: ?captures.Id,
     compare_value: ?captures.Id,
+    /// A type test written as syntax rather than a call, such as `typeof x === "string"` or
+    /// `x instanceof Foo`, with what it tests and the type it tests for.
+    typecheck_outer: ?captures.Id,
+    typecheck_subject: ?captures.Id,
+    typecheck_type: ?captures.Id,
     /// An `if` whose body always leaves the block and has no `else`, and its condition.
     guard_outer: ?captures.Id,
     guard_condition: ?captures.Id,

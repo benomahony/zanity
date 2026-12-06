@@ -48,6 +48,9 @@ pub const Tables = struct {
     length_calls: []const []const u8 = &.{},
     type_checks: []const []const u8 = &.{},
     null_types: []const []const u8 = &.{},
+    /// Types a type test accepts null as, so passing it doesn't rule null out: JavaScript's
+    /// `typeof null` is "object".
+    null_admitting_types: []const []const u8 = &.{},
     /// Methods whose parameters an interface or protocol fixes, such as Python's `__exit__` or
     /// Go's `ServeHTTP`, so a parameter they don't use can't be removed.
     fixed_signatures: []const []const u8 = &.{},

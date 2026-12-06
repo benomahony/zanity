@@ -296,6 +296,7 @@
         .test_file_suffixes = .{ ".test.ts", ".spec.ts", ".test.tsx", ".spec.tsx", ".test.mts", ".spec.mts", ".test.cts", ".spec.cts", ".test.js", ".spec.js", ".test.jsx", ".spec.jsx", ".test.mjs", ".spec.mjs", ".test.cjs", ".spec.cjs" },
         .mutating_calls = .{ "push", "pop", "shift", "unshift", "splice", "set", "delete", "add", "clear", "next", "sort", "reverse" },
         .null_types = .{"null"},
+        .null_admitting_types = .{"object"},
     },
     .{
         .ecosystem = "rust",
