@@ -6,9 +6,6 @@
 [python]
 
 [zig]
-unbounded-loop
-assertion-density
-constant-assertion
 
 [go]
 forbidden-call

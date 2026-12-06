@@ -117,7 +117,7 @@
   right: _ @assignment.rhs) @assignment.outer
 
 (variable_declaration
-  (identifier) @assignment.lhs
+  (identifier) @assignment.lhs @value.binding
   "="
   _ @assignment.rhs) @assignment.outer
 
@@ -141,6 +141,42 @@
 "null" @literal.none
 
 (anonymous_struct_initializer) @literal.collection
+
+; A string or explicit array literal has an intrinsic non-negative length. Only index known
+; sources at declarations and length reads: an arbitrary field named len can be signed.
+(variable_declaration
+  "="
+  .
+  [(string)
+   (multiline_string)
+   (struct_initializer . (array_type) (initializer_list))] @length.source)
+
+((field_expression
+  object: [(string)
+           (multiline_string)
+           (parenthesized_expression
+             [(string)
+              (multiline_string)
+              (struct_initializer . (array_type) (initializer_list))])] @length.source
+  member: (identifier) @_length_source)
+  (#eq? @_length_source "len"))
+
+((field_expression
+  object: (_) @length.receiver
+  member: (identifier) @_length) @length.read
+  (#eq? @_length "len"))
+
+((binary_expression
+  left: (_) @compare.subject
+  operator: ">="
+  right: (integer) @_length_zero) @compare.non_negative
+  (#eq? @_length_zero "0"))
+
+((binary_expression
+  left: (integer) @_length_zero
+  operator: "<="
+  right: (_) @compare.subject) @compare.non_negative
+  (#eq? @_length_zero "0"))
 
 [
   (identifier)
@@ -646,3 +682,87 @@
 
 (container_field
   type: (_) @layout.field) @layout.member
+
+; Runtime library contracts. The HTTP captures describe option literals; the shared checker
+; also requires the receiver to have the configured HTTP type before reporting.
+(function_declaration
+  (parameters
+    (parameter
+      name: (identifier)
+      type: (_) @parameter.type)))
+
+((integer) @integer.zero
+  (#any-of? @integer.zero "0" "0x0" "0o0" "0b0"))
+
+((builtin_function
+  (builtin_identifier) @_safety_builtin
+  (arguments . (boolean) @_safety_value .)) @finding.relaxed-check
+  (#eq? @_safety_builtin "@setRuntimeSafety")
+  (#eq? @_safety_value "false"))
+
+((call_expression
+  function: (field_expression object: (identifier) @_mock_type member: (identifier) @_mock_ctor)) @double.construct
+  (#any-of? @_mock_ctor "init" "create")
+  (#any-word? @_mock_type "Mock"))
+
+((function_declaration
+  "extern"
+  (string) @_browser_host
+  name: (identifier) @browser.opener)
+  (#eq? @_browser_host "\"browser\"")
+  (#eq? @browser.opener "windowOpen"))
+
+((call_expression
+  function: (field_expression member: (identifier) @_fetch)
+  arguments: (arguments
+    .
+    (anonymous_struct_initializer
+      (initializer_list
+        (assignment_expression
+          left: (field_expression member: (identifier) @_location)
+          right: (anonymous_struct_initializer
+            (initializer_list
+              (assignment_expression
+                left: (field_expression member: (identifier) @_url)
+                right: (string) @http.endpoint)))))) @http.options))
+  (#eq? @_fetch "fetch")
+  (#eq? @_location "location")
+  (#eq? @_url "url"))
+
+((call_expression
+  function: (field_expression member: (identifier) @_respond)
+  arguments: (arguments
+    .
+    (_)
+    .
+    (anonymous_struct_initializer
+      (initializer_list
+        (assignment_expression
+          left: (field_expression member: (identifier) @_headers)
+          right: (unary_expression operator: "&"
+            argument: (anonymous_struct_initializer
+              (initializer_list
+                (anonymous_struct_initializer
+                  (initializer_list
+                    (assignment_expression
+                      left: (field_expression member: (identifier) @_name)
+                      right: (string) @_mime_name)
+                    (assignment_expression
+                      left: (field_expression member: (identifier) @_value)
+                      right: (string) @_mime_value))))))))))) @http.html_response
+  (#any-of? @_respond "respond" "respondUnflushed")
+  (#eq? @_headers "extra_headers")
+  (#eq? @_name "name")
+  (#eq? @_value "value")
+  (#eq? @_mime_name "\"content-type\"")
+  (#any-prefix? @_mime_value "\"text/html\"" "\"text/html;"))
+
+((call_expression
+  arguments: (arguments
+    .
+    (string) @_log_format
+    .
+    (anonymous_struct_initializer
+      (initializer_list . (identifier) @log.message .)) @log.arguments
+    .))
+  (#eq? @_log_format "\"{s}\""))

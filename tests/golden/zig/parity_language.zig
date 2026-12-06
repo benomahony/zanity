@@ -38,3 +38,11 @@ fn decodeOld(bytes: []const u8) !u21 {
 fn decodeAscii(byte: u8) ?u21 {
     return if (std.ascii.isAscii(byte)) byte else null;
 }
+
+fn boundedAllocation(allocator: std.mem.Allocator, size: usize) ![]u8 {
+    return allocator.alloc(u8, @min(size, 32));
+}
+
+fn unrelatedAlloc(cache: anytype, size: usize) ![]u8 {
+    return cache.alloc(u8, size);
+}

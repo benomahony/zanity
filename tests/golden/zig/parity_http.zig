@@ -21,3 +21,8 @@ fn preview(url: [*:0]const u8) void {
     windowOpen(url, "_blank", "noopener");
     windowOpen(url, "_self", "");
 }
+
+fn unrelatedMethods(client: anytype, request: anytype, text: []const u8) !void {
+    _ = try client.fetch(.{ .location = .{ .url = "http://orders.example.invalid/api?token=fixture" } });
+    try request.respond(text, .{ .extra_headers = &.{.{ .name = "content-type", .value = "text/html" }} });
+}

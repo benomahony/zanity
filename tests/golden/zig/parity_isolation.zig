@@ -67,3 +67,12 @@ test "verifies the call rather than the settled amount" {
 fn release(buffer: *std.ArrayList(u8), allocator: std.mem.Allocator) void {
     buffer.deinit(allocator);
 }
+
+test "prepares a write rather than checking stored rows" {
+    var database: ?*sqlite.sqlite3 = null;
+    try std.testing.expectEqual(sqlite.SQLITE_OK, sqlite.sqlite3_open(":memory:", &database));
+    defer _ = sqlite.sqlite3_close(database);
+    var statement: ?*sqlite.sqlite3_stmt = null;
+    try std.testing.expectEqual(sqlite.SQLITE_OK, sqlite.sqlite3_prepare_v2(database, "CREATE TABLE orders(id INTEGER)", -1, &statement, null));
+    defer _ = sqlite.sqlite3_finalize(statement);
+}

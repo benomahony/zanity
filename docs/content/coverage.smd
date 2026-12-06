@@ -7,10 +7,10 @@
 
 ```=html
 <div class="coverage-stats">
-<div class="coverage-stat primary"><span class="coverage-eyebrow">Backed by a golden test</span><strong>86.5<span>%</span></strong><span>998 of 1,154 applicable language–rule pairs</span></div>
+<div class="coverage-stat primary"><span class="coverage-eyebrow">Backed by a golden test</span><strong>86.8<span>%</span></strong><span>1,002 of 1,154 applicable language–rule pairs</span></div>
 <div class="coverage-stat"><span class="coverage-eyebrow">In this report</span><strong>10<span> languages</span></strong><span>142 language-sensitive rules</span></div>
-<div class="coverage-stat"><span class="coverage-eyebrow">Test gaps</span><strong class="coverage-amber">37</strong><span>Supported pairs still needing a golden test</span></div>
-<div class="coverage-stat"><span class="coverage-eyebrow">Implementation gaps</span><strong class="coverage-red">119</strong><span>Applicable pairs not yet supported</span></div>
+<div class="coverage-stat"><span class="coverage-eyebrow">Test gaps</span><strong class="coverage-amber">34</strong><span>Supported pairs still needing a golden test</span></div>
+<div class="coverage-stat"><span class="coverage-eyebrow">Implementation gaps</span><strong class="coverage-red">118</strong><span>Applicable pairs not yet supported</span></div>
 </div>
 <figure class="coverage-chart" aria-labelledby="language-chart-title">
 <figcaption id="language-chart-title"><strong>Coverage by language</strong><span>142 rules per language</span></figcaption>
@@ -67,6 +67,12 @@
 <span class="not-applicable" style="width:23.9437%" title="34 not applicable"></span>
 </div><div class="coverage-ratio"><strong>88.0%</strong><span>95 / 108</span></div>
 <p class="coverage-breakdown">95 tested, 0 test gaps, 13 unsupported, 34 not applicable</p></div>
+<div class="coverage-language"><a class="coverage-language-name" data-select-language="zig" href="#rule-matrix">Zig</a><div class="coverage-track" role="img" aria-label="Zig: 81 tested, 0 test gaps, 19 unsupported, 42 not applicable">
+<span class="covered" style="width:57.0423%" title="81 tested"></span>
+<span class="unsupported" style="width:13.3803%" title="19 unsupported"></span>
+<span class="not-applicable" style="width:29.5775%" title="42 not applicable"></span>
+</div><div class="coverage-ratio"><strong>81.0%</strong><span>81 / 100</span></div>
+<p class="coverage-breakdown">81 tested, 0 test gaps, 19 unsupported, 42 not applicable</p></div>
 <div class="coverage-language"><a class="coverage-language-name" data-select-language="rust" href="#rule-matrix">Rust</a><div class="coverage-track" role="img" aria-label="Rust: 87 tested, 9 test gaps, 15 unsupported, 31 not applicable">
 <span class="covered" style="width:61.2676%" title="87 tested"></span>
 <span class="untested" style="width:6.3380%" title="9 test gap"></span>
@@ -74,13 +80,6 @@
 <span class="not-applicable" style="width:21.8310%" title="31 not applicable"></span>
 </div><div class="coverage-ratio"><strong>78.4%</strong><span>87 / 111</span></div>
 <p class="coverage-breakdown">87 tested, 9 test gaps, 15 unsupported, 31 not applicable</p></div>
-<div class="coverage-language"><a class="coverage-language-name" data-select-language="zig" href="#rule-matrix">Zig</a><div class="coverage-track" role="img" aria-label="Zig: 77 tested, 3 test gaps, 20 unsupported, 42 not applicable">
-<span class="covered" style="width:54.2254%" title="77 tested"></span>
-<span class="untested" style="width:2.1127%" title="3 test gap"></span>
-<span class="unsupported" style="width:14.0845%" title="20 unsupported"></span>
-<span class="not-applicable" style="width:29.5775%" title="42 not applicable"></span>
-</div><div class="coverage-ratio"><strong>77.0%</strong><span>77 / 100</span></div>
-<p class="coverage-breakdown">77 tested, 3 test gaps, 20 unsupported, 42 not applicable</p></div>
 <div class="coverage-language"><a class="coverage-language-name" data-select-language="go" href="#rule-matrix">Go</a><div class="coverage-track" role="img" aria-label="Go: 87 tested, 9 test gaps, 18 unsupported, 28 not applicable">
 <span class="covered" style="width:61.2676%" title="87 tested"></span>
 <span class="untested" style="width:6.3380%" title="9 test gap"></span>
@@ -154,7 +153,7 @@ Find your language, inspect the gaps, or follow a tested rule to its golden expe
 <td data-language="rust" data-status="covered"><a class="coverage-cell covered" href="https://github.com/benomahony/zanity/blob/main/tests/golden/languages/matcher_checks_rs.expected#L3" title="Runs here, with a golden test that expects a finding." aria-label="Rust: assertion-density — Tested"><span aria-hidden="true">✓</span></a></td>
 <td data-language="swift" data-status="covered"><a class="coverage-cell covered" href="https://github.com/benomahony/zanity/blob/main/tests/golden/languages/Rules_swift.expected#L3" title="Runs here, with a golden test that expects a finding." aria-label="Swift: assertion-density — Tested"><span aria-hidden="true">✓</span></a></td>
 <td data-language="typescript" data-status="covered"><a class="coverage-cell covered" href="https://github.com/benomahony/zanity/blob/main/tests/golden/languages/rules_ts.expected#L3" title="Runs here, with a golden test that expects a finding." aria-label="TypeScript: assertion-density — Tested"><span aria-hidden="true">✓</span></a></td>
-<td data-language="zig" data-status="untested"><a class="coverage-cell untested" href="https://github.com/benomahony/zanity/blob/main/tests/golden/untested.txt" title="Runs here, but no golden test expects a finding yet." aria-label="Zig: assertion-density — Test gap"><span aria-hidden="true">?</span></a></td>
+<td data-language="zig" data-status="covered"><a class="coverage-cell covered" href="https://github.com/benomahony/zanity/blob/main/tests/golden/zig/assert_density.expected#L3" title="Runs here, with a golden test that expects a finding." aria-label="Zig: assertion-density — Tested"><span aria-hidden="true">✓</span></a></td>
 </tr>
 <tr data-rule="assertion-message"><th scope="row"><a href="../rules/#assertion-message" title="An assertion has no message explaining what must hold and why a failure matters.">assertion-message</a><small>warning · production</small></th>
 <td data-language="csharp" data-status="covered"><a class="coverage-cell covered" href="https://github.com/benomahony/zanity/blob/main/tests/golden/languages/Rules_cs.expected#L18" title="Runs here, with a golden test that expects a finding." aria-label="C#: assertion-message — Tested"><span aria-hidden="true">✓</span></a></td>
@@ -298,7 +297,7 @@ Find your language, inspect the gaps, or follow a tested rule to its golden expe
 <td data-language="rust" data-status="unsupported"><a class="coverage-cell unsupported" href="https://github.com/benomahony/zanity/blob/main/languages/manifest.zon#L322" title="Rust&#x27;s assert! is a macro whose arguments tree-sitter does not parse." aria-label="Rust: constant-assertion — Unsupported"><span aria-hidden="true">×</span></a></td>
 <td data-language="swift" data-status="covered"><a class="coverage-cell covered" href="https://github.com/benomahony/zanity/blob/main/tests/golden/languages/Rules_swift.expected#L19" title="Runs here, with a golden test that expects a finding." aria-label="Swift: constant-assertion — Tested"><span aria-hidden="true">✓</span></a></td>
 <td data-language="typescript" data-status="covered"><a class="coverage-cell covered" href="https://github.com/benomahony/zanity/blob/main/tests/golden/languages/rules_ts.expected#L15" title="Runs here, with a golden test that expects a finding." aria-label="TypeScript: constant-assertion — Tested"><span aria-hidden="true">✓</span></a></td>
-<td data-language="zig" data-status="untested"><a class="coverage-cell untested" href="https://github.com/benomahony/zanity/blob/main/tests/golden/untested.txt" title="Runs here, but no golden test expects a finding yet." aria-label="Zig: constant-assertion — Test gap"><span aria-hidden="true">?</span></a></td>
+<td data-language="zig" data-status="covered"><a class="coverage-cell covered" href="https://github.com/benomahony/zanity/blob/main/tests/golden/zig/constant_assert.expected#L3" title="Runs here, with a golden test that expects a finding." aria-label="Zig: constant-assertion — Tested"><span aria-hidden="true">✓</span></a></td>
 </tr>
 <tr data-rule="constant-cbc-iv"><th scope="row"><a href="../rules/#constant-cbc-iv" title="CBC encryption uses a fixed initialization vector that can repeat under the same key.">constant-cbc-iv</a><small>error · default</small></th>
 <td data-language="csharp" data-status="covered"><a class="coverage-cell covered" href="https://github.com/benomahony/zanity/blob/main/tests/golden/csharp_crypto/Crypto.expected#L3" title="Runs here, with a golden test that expects a finding." aria-label="C#: constant-cbc-iv — Tested"><span aria-hidden="true">✓</span></a></td>
@@ -730,7 +729,7 @@ Find your language, inspect the gaps, or follow a tested rule to its golden expe
 <td data-language="rust" data-status="not-applicable"><a class="coverage-cell not-applicable" href="https://github.com/benomahony/zanity/blob/main/languages/manifest.zon#L283" title="Rust lengths are usize, and comparing a usize with zero for non-negativity is a compiler warning." aria-label="Rust: guaranteed-length — Not applicable"><span aria-hidden="true">—</span></a></td>
 <td data-language="swift" data-status="unsupported"><a class="coverage-cell unsupported" href="https://github.com/benomahony/zanity/blob/main/languages/manifest.zon#L454" title="The query doesn&#x27;t capture comparisons of a length with zero (@compare.non_negative) in Swift yet." aria-label="Swift: guaranteed-length — Unsupported"><span aria-hidden="true">×</span></a></td>
 <td data-language="typescript" data-status="unsupported"><a class="coverage-cell unsupported" href="https://github.com/benomahony/zanity/blob/main/languages/manifest.zon#L219" title="The query doesn&#x27;t capture comparisons of a length with zero (@compare.non_negative) in TypeScript yet." aria-label="TypeScript: guaranteed-length — Unsupported"><span aria-hidden="true">×</span></a></td>
-<td data-language="zig" data-status="unsupported"><a class="coverage-cell unsupported" href="https://github.com/benomahony/zanity/blob/main/languages/manifest.zon#L106" title="The query doesn&#x27;t capture comparisons of a length with zero (@compare.non_negative) in Zig yet." aria-label="Zig: guaranteed-length — Unsupported"><span aria-hidden="true">×</span></a></td>
+<td data-language="zig" data-status="covered"><a class="coverage-cell covered" href="https://github.com/benomahony/zanity/blob/main/tests/golden/zig/guaranteed_length.expected#L3" title="Runs here, with a golden test that expects a finding." aria-label="Zig: guaranteed-length — Tested"><span aria-hidden="true">✓</span></a></td>
 </tr>
 <tr data-rule="guarded-assertion"><th scope="row"><a href="../rules/#guarded-assertion" title="An assertion repeats a condition already established by a preceding guard or assertion.">guarded-assertion</a><small>warning · production</small></th>
 <td data-language="csharp" data-status="unsupported"><a class="coverage-cell unsupported" href="https://github.com/benomahony/zanity/blob/main/languages/manifest.zon#L396" title="The query doesn&#x27;t capture guards (@guard.outer) or the logic of conditions (@logic.not, @logic.or, @logic.relation) in C# yet." aria-label="C#: guarded-assertion — Unsupported"><span aria-hidden="true">×</span></a></td>
@@ -1666,7 +1665,7 @@ Find your language, inspect the gaps, or follow a tested rule to its golden expe
 <td data-language="rust" data-status="covered"><a class="coverage-cell covered" href="https://github.com/benomahony/zanity/blob/main/tests/golden/languages/rules_rs.expected#L4" title="Runs here, with a golden test that expects a finding." aria-label="Rust: unbounded-loop — Tested"><span aria-hidden="true">✓</span></a></td>
 <td data-language="swift" data-status="covered"><a class="coverage-cell covered" href="https://github.com/benomahony/zanity/blob/main/tests/golden/languages/Rules_swift.expected#L6" title="Runs here, with a golden test that expects a finding." aria-label="Swift: unbounded-loop — Tested"><span aria-hidden="true">✓</span></a></td>
 <td data-language="typescript" data-status="covered"><a class="coverage-cell covered" href="https://github.com/benomahony/zanity/blob/main/tests/golden/languages/rules_ts.expected#L4" title="Runs here, with a golden test that expects a finding." aria-label="TypeScript: unbounded-loop — Tested"><span aria-hidden="true">✓</span></a></td>
-<td data-language="zig" data-status="untested"><a class="coverage-cell untested" href="https://github.com/benomahony/zanity/blob/main/tests/golden/untested.txt" title="Runs here, but no golden test expects a finding yet." aria-label="Zig: unbounded-loop — Test gap"><span aria-hidden="true">?</span></a></td>
+<td data-language="zig" data-status="covered"><a class="coverage-cell covered" href="https://github.com/benomahony/zanity/blob/main/tests/golden/zig/loops.expected#L3" title="Runs here, with a golden test that expects a finding." aria-label="Zig: unbounded-loop — Tested"><span aria-hidden="true">✓</span></a></td>
 </tr>
 <tr data-rule="undocumented-test"><th scope="row"><a href="../rules/#undocumented-test" title="A long test has no attached documentation or descriptive sentence explaining the behaviour it checks.">undocumented-test</a><small>warning · default</small></th>
 <td data-language="csharp" data-status="covered"><a class="coverage-cell covered" href="https://github.com/benomahony/zanity/blob/main/tests/golden/tests/UndocumentedTest_cs.expected#L3" title="Runs here, with a golden test that expects a finding." aria-label="C#: undocumented-test — Tested"><span aria-hidden="true">✓</span></a></td>

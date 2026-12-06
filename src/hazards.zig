@@ -162,8 +162,9 @@ pub fn checkRiskyCall(self: *File, ctx: Context, name: []const u8) !void {
     try checkConstantPasswordSalt(self, ctx, name);
     try checkRsaWithoutOaep(self, ctx, name);
     try checkQuantumVulnerable(self, ctx, name);
+    try secrets.checkHttpOptions(self, ctx, name);
     try checkXmlEntityExpansion(self, ctx, name);
-    try checkMissingIntegerRadix(self, ctx, name);
+    try parser_hazards.checkMissingIntegerRadix(self, ctx, name);
     try checkWindowOpener(self, ctx, name);
     try checkDirectParameterSinks(self, ctx, name);
     if (self.calleeIn(ctx, name, t.wall_clocks)) |m| if (self.parentOf(ctx.node)) |parent| {
@@ -182,7 +183,7 @@ pub fn checkForbiddenCall(self: *File, ctx: Context, name: []const u8) !void {
     if (ctx.family != .call) assert.panic("{s}: checking {f} for a forbidden call, but it is a {t}; call checkForbiddenCall() only from closeCall()", .{ self.work.facts.path, ctx.node.where(), ctx.family });
     if (name.len == 0) assert.panic("{s}: the call {f} has an empty name; capture the callee as @call.name in the language's zanity.scm", .{ self.work.facts.path, ctx.node.where() });
     const forbidden = if (ctx.receiver == null) self.tables.forbidden_calls else self.tables.forbidden_methods;
-    if (!contains(forbidden, name)) return;
+    if (!contains(forbidden, name) and self.calleeIn(ctx, name, self.tables.forbidden_qualified_calls) == null) return;
     const attribute = ctx.receiver == null and contains(self.tables.attribute_calls, name);
     if (attribute and literalName(self, ctx.arguments[1])) return;
     if (!try self.report(ctx.callee orelse ctx.name.?, "forbidden-call", try self.say("Calling '{s}' runs code that can't be reviewed or checked before it runs.", .{name}))) return;
@@ -248,15 +249,6 @@ fn atEntryPoint(self: *File) bool {
     if (ts.ts_node_end_byte(name) > self.source.len) assert.panic("{s}: the function name {f} ends past the {d} bytes of source; pass a node from this file's tree", .{ self.work.facts.path, name.where(), self.source.len });
     if (function.family != .function) assert.panic("{s}: the enclosing construct {f} is a {t}, not a function", .{ self.work.facts.path, function.node.where(), function.family });
     return std.mem.eql(u8, name.text(self.source), "main");
-}
-
-fn checkMissingIntegerRadix(self: *File, ctx: Context, name: []const u8) !void {
-    if (ctx.family != .call) assert.panic("{s}: checking an integer radix in {f}, which is a {t}; call only from checkRiskyCall", .{ self.work.facts.path, ctx.node.where(), ctx.family });
-    if (name.len == 0) assert.panic("{s}: checking an integer radix for an unnamed call; capture @call.name in the language query", .{self.work.facts.path});
-    const matched = self.calleeIn(ctx, name, self.tables.integer_parse_calls) orelse return;
-    if (ctx.argument_count != 1) return;
-    const input = ctx.arguments[0] orelse assert.panic("{s}: '{s}' counted one argument but did not retain it; @call.argument must capture the argument expression", .{ self.work.facts.path, matched });
-    _ = try self.report(input, "missing-integer-radix", try self.say("'{s}' parses this text without an explicit radix, so prefixes can change how the number is interpreted.", .{matched}));
 }
 
 /// Reports a branch or loop nested deeper than `rules.max_nesting`, once per function.

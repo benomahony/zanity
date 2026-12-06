@@ -78,7 +78,10 @@ fn buildGoldenFindings(arena: std.mem.Allocator, io: std.Io) !std.StringHashMapU
             const adapter = language.forPath(line[0..colon]) orelse continue;
             const open = std.mem.lastIndexOf(u8, line, " [") orelse continue;
             if (!std.mem.endsWith(u8, line, "]")) continue;
-            try keys.put(arena, try std.fmt.allocPrint(arena, "{s} {s}", .{ adapter.name, line[open + 2 .. line.len - 1] }), {});
+            const code = line[open + 2 .. line.len - 1];
+            if (code.len == 0) continue;
+            const rule = rules.all[rules.ruleIndex(code) orelse continue];
+            try keys.put(arena, try std.fmt.allocPrint(arena, "{s} {s}", .{ adapter.name, rule.name }), {});
         }
     }
     if (keys.count() == 0) assert.panic("no golden case expects a finding; run from the repository root, where tests/golden is", .{});

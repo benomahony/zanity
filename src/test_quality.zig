@@ -235,7 +235,10 @@ pub fn checkTestDouble(self: *File, ctx: Context, name: []const u8) !void {
     if (ctx.family != .call) assert.panic("{s}: checking {f} for a test double, but it is a {t}; call checkTestDouble() only from closeCall(), with a call context", .{ self.work.facts.path, ctx.node.where(), ctx.family });
     if (name.len == 0) assert.panic("{s}: the call {f} has an empty name; capture the callee as @call.name in the language's zanity.scm", .{ self.work.facts.path, ctx.node.where() });
     const double = self.calleeIn(ctx, name, self.tables.test_doubles) orelse (if (ctx.receiver == null and contains(self.tables.test_doubles, name)) name else null);
-    const callee = double orelse return;
+    const callee = double orelse if (self.index.marks(ctx.node, self.v.double_construct))
+        if (ctx.callee) |node| node.text(self.source) else name
+    else
+        return;
     if (self.calleeIn(ctx, name, self.tables.module_doubles) != null) return checkModuleDouble(self, ctx, callee);
     var buffer: [256]u8 = undefined;
     const target = patchTarget(self, ctx, &buffer);
@@ -305,9 +308,20 @@ pub fn checkStorageRead(self: *File, ctx: Context, name: []const u8) !void {
     const by_method = ctx.receiver != null and contains(self.tables.storage_read_methods, name);
     const by_builder = self.index.marks(ctx.node, self.v.storage_read);
     const by_sql = ctx.receiver == null and contains(self.tables.sql_tags, name) and selects(ctx.node.text(self.source)[name.len..]);
-    if (!by_method and !by_builder and !by_sql) return;
-    const shown = if (by_method and ctx.callee != null) ctx.callee.?.text(self.source) else header(ctx.node.text(self.source));
-    _ = try self.report(ctx.node, "storage-read-in-test", try self.say("'{s}' reads the database directly, so the test checks the rows the code left rather than what its interface returns, and breaks when the schema changes but the behaviour doesn't.", .{shown}));
+    const by_statement = sqlStatementRead(self, ctx, name);
+    if (!by_method and !by_builder and !by_sql and !by_statement) return;
+    const at = if (by_statement) ctx.callee orelse ctx.node else ctx.node;
+    const shown = if (by_method and ctx.callee != null) ctx.callee.?.text(self.source) else header(at.text(self.source));
+    _ = try self.report(at, "storage-read-in-test", try self.say("'{s}' reads the database directly, so the test checks the rows the code left rather than what its interface returns, and breaks when the schema changes but the behaviour doesn't.", .{shown}));
+}
+
+/// Whether a recognised storage API receives a literal read statement in its second argument.
+fn sqlStatementRead(self: *File, ctx: Context, name: []const u8) bool {
+    if (ctx.family != .call) assert.panic("{s}: SQL read checking needs a call", .{self.work.facts.path});
+    if (name.len == 0) assert.panic("{s}: SQL read checking needs a named callee", .{self.work.facts.path});
+    _ = self.calleeIn(ctx, name, self.tables.storage_sql_second_calls) orelse return false;
+    const query = ctx.arguments[1] orelse return false;
+    return self.index.marks(query, self.v.literal_string) and selects(query.text(self.source));
 }
 
 /// Whether a raw SQL template, from its opening quote, is a SELECT.
