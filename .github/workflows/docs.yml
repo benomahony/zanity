@@ -1,10 +1,13 @@
 name: Docs
 
+# A pull request builds the site; a commit on main is deployed once CI has passed on it, as a
+# release is, so the site never shows a commit whose tests fail.
 on:
-  push:
-    branches: [main]
   pull_request:
-  workflow_dispatch:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
 
 permissions:
   contents: read
@@ -18,10 +21,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-
-      # Generated pages must match their sources, including the language manifest and golden cases.
-      - name: Check generated documentation
-        run: python3 docs/sync.py --check
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - name: Install Zine
         run: |
@@ -37,7 +38,7 @@ jobs:
           path: docs/public
 
   deploy:
-    if: github.event_name != 'pull_request'
+    if: github.event.workflow_run.conclusion == 'success'
     needs: build
     runs-on: ubuntu-latest
     permissions:
