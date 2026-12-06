@@ -766,3 +766,18 @@
 (array_type
   (type_identifier) @_boxed
   (#any-of? @_boxed "Integer" "Long" "Double" "Float" "Short" "Byte" "Character" "Boolean")) @finding.pointer-collection
+
+; A call result gates the only assertion that checks it.
+((method_declaration body:
+  (block
+    . (local_variable_declaration . (_) . (variable_declarator name: (identifier) @_bound value: (method_invocation)) .)
+    . (if_statement
+        !alternative
+        condition: (parenthesized_expression (identifier) @_guard)
+        consequence: (block . (expression_statement (method_invocation
+          name: (identifier) @_assert
+          arguments: (argument_list . (_) . (identifier) @_checked .))) .))
+    .)) @test.guarded_check
+ (#eq? @_assert "assertEquals")
+ (#eq? @_bound @_guard)
+ (#eq? @_guard @_checked))

@@ -646,3 +646,23 @@
 
 (container_field
   type: (_) @layout.field) @layout.member
+
+; A call result gates the only assertion that checks it.
+((test_declaration
+  (block
+    . (variable_declaration . (identifier) @_bound . (call_expression) .)
+    . (if_statement
+        condition: (identifier) @_guard
+        body: (block_expression (block
+          . (expression_statement (try_expression (call_expression
+              function: (field_expression
+                object: (field_expression object: (identifier) @_std member: (identifier) @_testing)
+                member: (identifier) @_assert)
+              arguments: (arguments . (_) . (identifier) @_checked .)))) .))
+        .)
+    .)) @test.guarded_check
+ (#eq? @_std "std")
+ (#eq? @_testing "testing")
+ (#eq? @_assert "expectEqual")
+ (#eq? @_bound @_guard)
+ (#eq? @_guard @_checked))

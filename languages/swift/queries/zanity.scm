@@ -1063,3 +1063,22 @@
 
 (property_declaration
   computed_value: (computed_property)) @layout.skip
+
+; A call result gates the only assertion that checks it.
+((function_declaration body: (function_body
+  (statements
+    . (property_declaration name: (pattern bound_identifier: (simple_identifier) @_bound) value: (call_expression))
+    . (if_statement
+        condition: (simple_identifier) @_guard
+        . (statements . (call_expression
+          (simple_identifier) @_assert
+          (call_suffix (value_arguments . (value_argument value: (simple_identifier) @_checked) . (value_argument) .))) .)
+        .)
+    .))) @test.guarded_check
+ (#eq? @_assert "XCTAssertEqual")
+ (#eq? @_bound @_guard)
+ (#eq? @_guard @_checked))
+
+; Swift's else has no field, so mark that alternative explicitly.
+(function_declaration
+  body: (function_body (statements (if_statement (else))))) @test.guard_alternative

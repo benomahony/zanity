@@ -218,6 +218,7 @@ pub fn checkFunctionLength(self: *File, ctx: Context, name_node: ts.Node, name: 
     if (!std.mem.eql(u8, name, name_node.text(self.source))) assert.panic("{s}: measuring '{s}' under the name of {f}; pass the function's own name node and its text", .{ self.work.facts.path, name, name_node.where() });
     if (self.index.marks(ctx.node, self.v.test_outer)) return;
     if (ctx.is_test) {
+        try test_quality.checkGuarded(self, ctx, name_node);
         try test_quality.checkEager(self, ctx, name_node, name);
         try test_quality.checkTestName(self, name_node, name);
     }

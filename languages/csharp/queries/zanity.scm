@@ -1268,3 +1268,20 @@
 (struct_declaration
   (declaration_list
     (property_declaration) @layout.unknown))
+
+; A call result gates the only assertion that checks it.
+((method_declaration body:
+  (block
+    . (local_declaration_statement (variable_declaration
+        . (_) . (variable_declarator name: (identifier) @_bound (invocation_expression)) .))
+    . (if_statement
+        !alternative
+        condition: (identifier) @_guard
+        consequence: (block . (expression_statement (invocation_expression
+          function: (member_access_expression expression: (identifier) @_assert name: (identifier) @_equal)
+          arguments: (argument_list . (argument) . (argument (identifier) @_checked) .))) .))
+    .)) @test.guarded_check
+ (#eq? @_assert "Assert")
+ (#any-of? @_equal "Equal" "AreEqual")
+ (#eq? @_bound @_guard)
+ (#eq? @_guard @_checked))

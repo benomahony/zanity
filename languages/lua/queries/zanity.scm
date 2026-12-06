@@ -908,3 +908,24 @@
 (method_index_expression
   table: (identifier) @import.via
   method: (identifier) @import.used)
+
+; A call result gates the only assertion that checks it.
+((function_call arguments: (arguments . (string) . (function_definition body:
+  (block
+    . (variable_declaration (assignment_statement
+        (variable_list . name: (identifier) @_bound .)
+        (expression_list . value: (function_call) .)))
+    . (if_statement
+        !alternative
+        condition: (identifier) @_guard
+        consequence: (block . (function_call
+          name: (dot_index_expression
+            table: (dot_index_expression table: (identifier) @_assert field: (identifier) @_are)
+            field: (identifier) @_equal)
+          arguments: (arguments . (_) . (identifier) @_checked .)) .))
+    .)))) @test.guarded_check
+ (#eq? @_assert "assert")
+ (#eq? @_are "are")
+ (#eq? @_equal "equal")
+ (#eq? @_bound @_guard)
+ (#eq? @_guard @_checked))

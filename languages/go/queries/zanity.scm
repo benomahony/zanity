@@ -494,3 +494,32 @@
 
 ; A lone type declaration belongs to the type it declares, so its doc comment does too.
 (type_declaration) @unit.prefix
+
+; A call result gates the only assertion that checks it.
+((function_declaration
+  parameters: (parameter_list
+    . (parameter_declaration
+        name: (identifier) @_test
+        type: (pointer_type (qualified_type
+          package: (package_identifier) @_package name: (type_identifier) @_type))) .)
+  body: (block (statement_list
+    . (short_var_declaration
+        left: (expression_list . (identifier) @_bound .)
+        right: (expression_list . (call_expression) .))
+    . (if_statement
+        !initializer !alternative
+        condition: (identifier) @_guard
+        consequence: (block (statement_list
+          . (if_statement
+              !initializer !alternative
+              condition: (binary_expression left: (identifier) @_checked operator: "!=")
+              consequence: (block (statement_list
+                . (expression_statement (call_expression
+                  function: (selector_expression operand: (identifier) @_receiver field: (field_identifier) @_fail))) .))) .)))
+    .))) @test.guarded_check
+ (#eq? @_package "testing")
+ (#eq? @_type "T")
+ (#eq? @_test @_receiver)
+ (#any-of? @_fail "Error" "Errorf" "Fatal" "Fatalf")
+ (#eq? @_bound @_guard)
+ (#eq? @_guard @_checked))

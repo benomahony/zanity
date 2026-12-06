@@ -325,7 +325,7 @@ test "--infer asks each unit only its own questions and skips what checks settle
     const controls = guarded[0 .. std.mem.indexOf(u8, guarded, "\n\n\ndef test_checks_total_on_both_paths") orelse return error.MissingAssertionControls];
     try project.tmp.dir.writeFile(std.testing.io, .{ .sub_path = "test_conditional_assertion.py", .data = controls });
     const run = try project.checkInferring(arena, std.testing.io);
-    try expectOutput(run.stdout, &.{"This test can pass without checking the result when it is falsey."}, &.{});
+    try expectOutput(run.stdout, &.{"This test can pass without checking the result when its guard is false."}, &.{});
     try std.testing.expectEqual(@as(usize, 2), std.mem.count(u8, run.stdout, "rule=\"hollow-test\""));
     const requests = try project.tmp.dir.readFileAlloc(std.testing.io, "requests.log", arena, .unlimited);
     // Sixteen functions, tests, fixtures, settings and the project, each asked at least once; a

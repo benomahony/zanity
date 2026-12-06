@@ -28,35 +28,6 @@
   ","
   (_) @assertion.message)
 
-; Start with the unambiguous two-statement test: compute a value, then assert equality
-; only when that same value is truthy. A second statement in either branch or an else
-; path leaves this pattern's scope.
-((function_definition
-  name: (identifier) @conditional-test.name
-  body: (block
-    .
-    (assignment
-      left: (identifier) @conditional-test.result
-      right: (call))
-    .
-    (if_statement
-      !alternative
-      condition: (identifier) @conditional-test.guard
-      consequence: (block
-        .
-        (assert_statement
-          (comparison_operator
-            .
-            (identifier) @conditional-test.checked
-            "=="
-            [(integer) (float) (string) (true)]
-            .))
-        .)) @finding.hollow-test
-    .))
- (#any-prefix? @conditional-test.name "test_")
- (#eq? @conditional-test.result @conditional-test.guard)
- (#eq? @conditional-test.guard @conditional-test.checked))
-
 (call
   arguments: (argument_list
     (_) @call.argument))
@@ -836,3 +807,17 @@
 (attribute
   object: (identifier) @import.via
   attribute: (identifier) @import.used)
+
+; A call result gates the only assertion that checks it.
+((function_definition body:
+  (block
+    . (assignment left: (identifier) @_bound right: (call))
+    . (if_statement
+        !alternative
+        condition: (identifier) @_guard
+        consequence: (block
+          . (assert_statement (comparison_operator
+            . (identifier) @_checked "==" [(integer) (float) (string) (true)] .)) .))
+    .)) @test.guarded_check
+ (#eq? @_bound @_guard)
+ (#eq? @_guard @_checked))

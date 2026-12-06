@@ -1023,3 +1023,20 @@
 (member_expression
   object: (identifier) @import.via
   property: (property_identifier) @import.used)
+
+; A call result gates the only assertion that checks it.
+((call_expression arguments: (arguments . (string) . (_ body:
+  (statement_block
+    . (lexical_declaration . (variable_declarator name: (identifier) @_bound value: (call_expression)) .)
+    . (if_statement
+        !alternative
+        condition: (parenthesized_expression (identifier) @_guard)
+        consequence: (statement_block
+          . (expression_statement (call_expression
+            function: (member_expression object: (identifier) @_assert property: (property_identifier) @_equal)
+            arguments: (arguments . (identifier) @_checked . (_) .))) .))
+    .)))) @test.guarded_check
+ (#eq? @_assert "assert")
+ (#any-of? @_equal "equal" "strictEqual" "deepEqual" "deepStrictEqual")
+ (#eq? @_bound @_guard)
+ (#eq? @_guard @_checked))

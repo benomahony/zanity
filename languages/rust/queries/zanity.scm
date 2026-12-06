@@ -482,3 +482,19 @@
 
 (field_declaration
   type: (_) @layout.field) @layout.member
+
+; A call result gates the only assertion that checks it.
+((function_item body:
+  (block
+    . (let_declaration pattern: (identifier) @_bound value: (call_expression) !alternative)
+    . (expression_statement
+        (if_expression
+          !alternative
+          condition: (identifier) @_guard
+          consequence: (block . (expression_statement (macro_invocation
+            macro: (identifier) @_assert
+            (token_tree . (identifier) @_checked))) .)))
+    .)) @test.guarded_check
+ (#any-of? @_assert "assert_eq" "assert_ne")
+ (#eq? @_bound @_guard)
+ (#eq? @_guard @_checked))

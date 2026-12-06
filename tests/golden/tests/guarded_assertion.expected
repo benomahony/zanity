@@ -1,0 +1,11 @@
+rules: hollow-test
+exit: 1
+GuardedTest.cs:6:17: error [hollow-test]
+GuardedTest.java:7:10: error [hollow-test]
+GuardedTest.swift:5:10: error [hollow-test]
+guarded_spec.lua:2:1: error [hollow-test]
+guarded_test.go:5:6: error [hollow-test]
+guarded_test.js:3:1: error [hollow-test]
+guarded_test.rs:3:4: error [hollow-test]
+guarded_test.ts:3:1: error [hollow-test]
+guarded_test.zig:3:1: error [hollow-test]
