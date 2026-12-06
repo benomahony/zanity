@@ -1,9 +1,8 @@
-"""Write the site's getting started and rules pages from README.md, which stays the one source,
-and its test checks page from src/rules.zig. The home page, index.smd, is written by hand.
+"""Generate the rule reference and test checks from the Rule definitions in src/.
 
-The getting started page is the README from its first paragraph to its rules; the rules page is its
-rules section. Every rule in zanity.schema.json must appear on the rules page. The test checks
-page lists every rule marked `.tests` or asked of tests and fixtures, as rules.zig defines it.
+Every built-in rule must have a description in code. Language coverage comes from those same
+rules, the language manifest and golden expectations. The getting started guide follows the
+README installation and usage instructions; it is not a source of rule descriptions.
 
 Usage: python3 docs/sync.py [--check]
 
@@ -11,17 +10,19 @@ Usage: python3 docs/sync.py [--check]
 edited by hand, or a source edited without rerunning this, fails `zig build test`.
 """
 
-import json
 import re
 import sys
 from pathlib import Path
+
+import rule_coverage
+import rule_reference
+from rule_source import zig_rules, tiers
 
 DOCS = Path(__file__).parent.resolve()
 REPO = DOCS.parent
 CONTENT = DOCS / "content"
 PAGES = {
     "guide.smd": ("Getting started", "Install zanity, check a repository, and keep it clean in pre-commit, CI and your editor.", "page.shtml", "## Install", "## Rules"),
-    "rules.smd": ("Rules", "Every rule zanity runs, what it flags, and how severe it is.", "page.shtml", "## Rules", "## Contributing"),
 }
 
 
@@ -32,7 +33,7 @@ def section(readme: list[str], start: str, end: str) -> list[str]:
     assert first < last, f"README.md has '{end}' before '{start}'; keep the sections in order"
     assert last - first > 3, f"README.md's '{start}' section is empty"
     body, fenced = [], False
-    for line in readme[first + (1 if start == "## Rules" else 0) : last]:
+    for line in readme[first:last]:
         fenced ^= line.startswith("```")
         body.append(heading(line[1:]) if line.startswith("##") and not fenced else line)
     return body
@@ -68,74 +69,6 @@ def intro(readme: list[str]) -> list[str]:
     return [line for line in lines if not line.startswith("Fast, deterministic")]
 
 
-CATALOGUE_RULE = re.compile(r"^(cwe|ext)-")
-
-
-def catalogue_questions() -> list[str]:
-    """A table of the questions --infer asks for each catalogue family no rule detects."""
-    questions = json.loads((REPO / "catalogue" / "questions.json").read_text())
-    assert questions, "catalogue/questions.json lists no questions; run catalogue/questions.py"
-    asked = {"function": "each function", "file": "each file", "project": "the build and CI files"}
-    rows = [f"| `{q['id'].lower()}` | {asked[q['scope']]} | {q['message'].partition('. ')[0]} | {q['severity']} |" for q in questions]
-    assert len(rows) == len({q["id"] for q in questions}), "catalogue/questions.json lists a family twice"
-    return [
-        "",
-        "# [Catalogue questions]($heading.id('catalogue-questions'))",
-        "",
-        f"With `--infer`, zanity also asks the model one question for each of {len(rows)} families of the engineering error catalogue that no deterministic rule detects. Each is a rule named for its family: select or disable it, or its whole family of findings, by that name.",
-        "",
-        "| Rule | Asked about | Finding | Severity |",
-        "|---|---|---|---|",
-        *rows,
-    ]
-
-
-def undescribed(rules_page: str) -> list[str]:
-    """A table of the rules README.md doesn't describe, from what the schema says of each."""
-    schema = json.loads((REPO / "zanity.schema.json").read_text())
-    entries = [e for e in schema["definitions"]["rule"]["oneOf"] if not e["description"].startswith("The NASA code") and not CATALOGUE_RULE.match(e["const"])]
-    missing = [e for e in entries if f"`{e['const']}`" not in rules_page]
-    assert entries, "zanity.schema.json lists no rules; run `zig build schema`"
-    assert len(missing) < len(entries), f"README.md's rules section describes none of the {len(entries)} rules; check its headings"
-    if not missing:
-        return []
-    rows = []
-    for entry in missing:
-        when, _, advice = entry["description"].partition(". ")
-        rows.append(f"| `{entry['const']}` | {when} | {advice} |")
-    return ["", "# More rules", "", "What the schema says of the rules described above only by name, or not yet.", "", "| Rule | Severity | Fix |", "|---|---|---|", *rows]
-
-
-RULE_FIELD = re.compile(r'\.(\w+) = (?:"((?:[^"\\]|\\.)*)"|\.@?"?(\w+)"?|&\.\{([^}]*)\}|(true))')
-
-
-def zig_rules() -> list[dict[str, str]]:
-    """Each rule src/rules.zig declares, with its name, severity, tier and advice as declared there."""
-    lines = (REPO / "src" / "rules.zig").read_text().splitlines()
-    rules = []
-    for line in lines:
-        if not line.startswith('    .{ .name = "'):
-            continue
-        fields = {}
-        for name, text, tag, items, flag in RULE_FIELD.findall(line):
-            fields.setdefault(name, text.replace('\\"', '"') or tag or items.replace('"', "") or flag)
-        rules.append(fields)
-    assert rules, "found no rules in src/rules.zig; is each still written on one line as .{ .name = ... }?"
-    unparsed = [r["name"] for r in rules if not {"severity", "tier", "advice"} <= r.keys()]
-    assert not unparsed, f"read no severity, tier or advice for {unparsed[:3]} in src/rules.zig; check RULE_FIELD"
-    return rules
-
-
-def tiers() -> dict[str, str]:
-    """When a rule in each tier runs, as rule.zig's tier_descriptions says it."""
-    text = (REPO / "src" / "rule.zig").read_text()
-    block = text[text.index("pub const tier_descriptions") :].partition("});")[0]
-    found = dict(re.findall(r'\.(\w+) = "([^"]+)"', block))
-    assert found, "found no tier_descriptions in src/rule.zig; check the pattern in tiers()"
-    assert "default" in found, f"tier_descriptions in src/rule.zig has {list(found)} but no default; check the pattern in tiers()"
-    return found
-
-
 def checks_of_tests() -> list[str]:
     """The test checks page: the rules that check tests, in found and asked tables."""
     when = tiers()
@@ -145,7 +78,7 @@ def checks_of_tests() -> list[str]:
     assert found and asked, "src/rules.zig marks no test rules; mark them .tests = true"
     untiered = [r["name"] for r in rules if r["tier"] not in when]
     assert not untiered, f"{untiered[:3]} in src/rules.zig have a tier tier_descriptions doesn't describe; describe it there"
-    rows = [f"| `{rule['name']}` | {rule['severity']}, {when[rule['tier']]} | {rule['advice']} |" for rule in found]
+    rows = [f"| `{rule['name']}` | {rule['severity']}, {when[rule['tier']]} | {rule['description']} | {rule['advice']} |" for rule in found]
     questions = []
     for rule in asked:
         settled = ", ".join(f"`{name.strip()}`" for name in rule.get("settled_by", "").split(",") if name.strip())
@@ -159,8 +92,8 @@ def checks_of_tests() -> list[str]:
         "",
         f"These {len(found)} use syntax trees or measured test durations, with no model.",
         "",
-        "| Rule | Severity | Fix |",
-        "|---|---|---|",
+        "| Rule | Severity | Flags | Fix |",
+        "|---|---|---|---|",
         *rows,
         "",
         "# [Asked with --infer]($heading.id('asked-with-infer'))",
@@ -182,16 +115,18 @@ def main() -> None:
         body = section(readme, start, end)
         if name == "guide.smd":
             body = intro(readme) + body
-        if name == "rules.smd":
-            body += undescribed("\n".join(body)) + catalogue_questions()
         written[name] = page((title, description, layout), body, order)
+    written["rules.smd"] = page(("Rules", "Every rule, what it detects, and how to fix it.", "rules.shtml"), rule_reference.render_rule_reference(), 1)
     written["test-checks.smd"] = page(("Test checks", "Every check zanity makes of tests, fixtures and test helpers.", "page.shtml"), checks_of_tests(), 3)
+    written["coverage.smd"] = page(("Language coverage", "What each language can check, the tests that prove it, and the gaps still to close.", "coverage.shtml"), rule_coverage.render_coverage(zig_rules()), 4)
     pages = {CONTENT / name: text for name, text in written.items()}
+    first, last = readme.index("## Rules"), readme.index("## Contributing")
+    pages[REPO / "README.md"] = "\n".join(readme[:first + 1] + [""] + rule_reference.readme_rule_reference() + readme[last:]) + "\n"
     if sys.argv[1:] == ["--check"]:
-        stale = [path for path, text in pages.items() if path.read_text() != text]
+        stale = [path for path, text in pages.items() if not path.exists() or path.read_text() != text]
         for path in stale:
-            source = "src/rules.zig" if path.name == "test-checks.smd" else "README.md"
-            print(f"docs/content/{path.name} differs from what {source} writes; edit {source}, not the page, then run: python3 docs/sync.py", file=sys.stderr)
+            source = {"README.md": "the Rule definitions in src/rules.zig and src/catalogue_questions.zig", "rules.smd": "the Rule definitions in src/rules.zig and src/catalogue_questions.zig", "test-checks.smd": "src/rules.zig", "coverage.smd": "the rules, language manifest and golden cases"}.get(path.name, "README.md")
+            print(f"{path.relative_to(REPO)} differs from its source ({source}); edit the source, then run: python3 docs/sync.py", file=sys.stderr)
         sys.exit(1 if stale else 0)
     assert not sys.argv[1:], f"unknown arguments {sys.argv[1:]}; pass nothing to write the pages or --check to compare them"
     for path, text in pages.items():

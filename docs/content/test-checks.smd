@@ -13,32 +13,32 @@ A test file is one named as the language's tests are, such as `test_*.py`, `*_te
 
 These 24 use syntax trees or measured test durations, with no model.
 
-| Rule | Severity | Fix |
-|---|---|---|
-| `eager-test` | warning, on by default | Split it into tests that each check one behaviour, named for that behaviour. |
-| `long-test` | warning, on by default | Split it into tests that each check one behaviour, or move the setup into a helper. |
-| `undocumented-test` | warning, on by default | Say which behaviour it checks and why it needs this many steps, in a docstring or a comment above it. |
-| `sleep-in-test` | warning, on by default | Wait for the event itself, or use a fake clock. |
-| `polling-loop` | warning, on by default | Wait on an event or callback, or inject a clock. |
-| `shared-state-in-test` | warning, on by default | Set it for this test only and restore it after, with the framework's fixture (monkeypatch, t.Setenv, a try/finally), or pass the value in. |
-| `filesystem-in-test` | warning, on by default | Work in the test framework's temporary directory, or pass the code a reader and writer instead of a path. |
-| `network-in-test` | warning, on by default | Stub the service at its boundary with a fake that answers like it, or move this to an integration suite. |
-| `database-in-test` | warning, on by default | Use an in-memory database or a fake repository, or move this to an integration suite. |
-| `unmanaged-temp-in-test` | warning, on by default | Use the framework's temporary directory (tmp_path, t.TempDir(), @TempDir, std.testing.tmpDir), which it cleans up. |
-| `stdin-in-test` | warning, on by default | Pass the input in as a value, or as a reader the test controls. |
-| `process-in-test` | warning, on by default | Call the code the process would run directly, or move this to an end-to-end suite. |
-| `nondeterministic-test` | warning, on by default | Inject a seeded generator or a fixed value. |
-| `test-double` | warning, on by default | Use the real object, or a fake that behaves like it. |
-| `call-verification` | warning, on by default | Assert on the result, or the state the code leaves behind; check a call only where the call is the behaviour, such as a message sent to another system. |
-| `branching-double` | warning, on by default | Give each operation the code makes its own fake that returns one answer, such as a port with one method per call, instead of one function that routes on its arguments. |
-| `storage-read-in-test` | warning, on by default | Check the outcome through the code's own interface, such as the query or endpoint that reads it back; read storage directly only to test the storage layer itself. |
-| `broad-expected-error` | warning, on by default | Expect the specific error type, and match its message where the type is shared, such as pytest.raises(ValueError, match=...) or #[should_panic(expected = "...")]. |
-| `opaque-check` | warning, on by default | Use the framework's specific check for the comparison, which shows both values when it fails. |
-| `skipped-test` | warning, on by default | Fix the test and turn it back on, or delete it; to skip only where it can't run, put the skip under a condition (skipif, an if around t.Skip), or use xfail(strict=True). |
-| `vague-test-name` | warning, on by default | Name the behaviour it expects, such as test_rejects_expired_token or it("returns 404 for an unknown id"). |
-| `misplaced-test` | warning, on by default | Move the test next to the code it tests, or move the code to the domain the test is in. |
-| `slow-test` | warning, on by default | Profile this test, reduce unnecessary work, or move it to a suite with an appropriate time budget. |
-| `constant-test-assertion` | warning, on by default | Assert on a result produced by the code under test. |
+| Rule | Severity | Flags | Fix |
+|---|---|---|---|
+| `eager-test` | warning, on by default | A test exercises too many distinct behaviours instead of checking one outcome. | Split it into tests that each check one behaviour, named for that behaviour. |
+| `long-test` | warning, on by default | A test exceeds the configured limit on lines of code. | Split it into tests that each check one behaviour, or move the setup into a helper. |
+| `undocumented-test` | warning, on by default | A long test has no attached documentation or descriptive sentence explaining the behaviour it checks. | Say which behaviour it checks and why it needs this many steps, in a docstring or a comment above it. |
+| `sleep-in-test` | warning, on by default | A test or test helper waits for a fixed amount of real time. | Wait for the event itself, or use a fake clock. |
+| `polling-loop` | warning, on by default | A test or test helper repeatedly polls a condition with a sleep between attempts. | Wait on an event or callback, or inject a clock. |
+| `shared-state-in-test` | warning, on by default | A test changes process-wide state, such as environment variables, the working directory or global defaults. | Set it for this test only and restore it after, with the framework's fixture (monkeypatch, t.Setenv, a try/finally), or pass the value in. |
+| `filesystem-in-test` | warning, on by default | A test reads or changes real files outside its own isolated temporary directory. | Work in the test framework's temporary directory, or pass the code a reader and writer instead of a path. |
+| `network-in-test` | warning, on by default | A test makes a real network request or connection. | Stub the service at its boundary with a fake that answers like it, or move this to an integration suite. |
+| `database-in-test` | warning, on by default | A test connects to a real database rather than an in-memory database. | Use an in-memory database or a fake repository, or move this to an integration suite. |
+| `unmanaged-temp-in-test` | warning, on by default | A test creates temporary files or directories that its test framework does not clean up. | Use the framework's temporary directory (tmp_path, t.TempDir(), @TempDir, std.testing.tmpDir), which it cleans up. |
+| `stdin-in-test` | warning, on by default | A test reads interactive input and can wait indefinitely for a person to answer. | Pass the input in as a value, or as a reader the test controls. |
+| `process-in-test` | warning, on by default | A test starts a real external process. | Call the code the process would run directly, or move this to an end-to-end suite. |
+| `nondeterministic-test` | warning, on by default | A test reads randomness or the current time without a controlled source. | Inject a seeded generator or a fixed value. |
+| `test-double` | warning, on by default | Test code replaces behaviour with a mock, stub or other test double. | Use the real object, or a fake that behaves like it. |
+| `call-verification` | warning, on by default | A test checks which calls were made instead of the resulting behaviour or state. | Assert on the result, or the state the code leaves behind; check a call only where the call is the behaviour, such as a message sent to another system. |
+| `branching-double` | warning, on by default | A test double branches on its arguments to choose its response, reimplementing the behaviour it replaces. | Give each operation the code makes its own fake that returns one answer, such as a port with one method per call, instead of one function that routes on its arguments. |
+| `storage-read-in-test` | warning, on by default | A test or helper reads storage directly to check an outcome instead of using the code's own interface. | Check the outcome through the code's own interface, such as the query or endpoint that reads it back; read storage directly only to test the storage layer itself. |
+| `broad-expected-error` | warning, on by default | A test accepts any error, so an unexpected failure can make it pass. | Expect the specific error type, and match its message where the type is shared, such as pytest.raises(ValueError, match=...) or #[should_panic(expected = "...")]. |
+| `opaque-check` | warning, on by default | A test checks a comparison as a boolean, hiding the compared values when it fails. | Use the framework's specific check for the comparison, which shows both values when it fails. |
+| `skipped-test` | warning, on by default | A test is disabled unconditionally, or an expected failure is not required to fail. | Fix the test and turn it back on, or delete it; to skip only where it can't run, put the skip under a condition (skipif, an if around t.Skip), or use xfail(strict=True). |
+| `vague-test-name` | warning, on by default | A test's name does not describe the behaviour it expects. | Name the behaviour it expects, such as test_rejects_expired_token or it("returns 404 for an unknown id"). |
+| `misplaced-test` | warning, on by default | A test lives in a different domain or bounded context from its uniquely identified subject. | Move the test next to the code it tests, or move the code to the domain the test is in. |
+| `slow-test` | warning, on by default | A test's measured duration in a supplied test report exceeds the configured time budget. | Profile this test, reduce unnecessary work, or move it to a suite with an appropriate time budget. |
+| `constant-test-assertion` | warning, on by default | A test assertion's result is fixed by literals, types or local assignments rather than the code under test. | Assert on a result produced by the code under test. |
 
 # [Asked with --infer]($heading.id('asked-with-infer'))
 

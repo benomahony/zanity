@@ -25,6 +25,8 @@ pub const tier_descriptions = std.enums.EnumArray(Tier, []const u8).init(.{
 
 pub const Rule = struct {
     name: []const u8,
+    /// What the rule detects, used to generate its documentation from the same definition.
+    description: []const u8,
     alias: []const u8 = "",
     advice: []const u8,
     severity: Severity,

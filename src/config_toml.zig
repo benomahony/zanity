@@ -330,7 +330,7 @@ pub const TomlReader = struct {
         if (config.questions_len == max_questions) return self.cursor.fail("there are more than {d} [questions] tables; keep the ones that matter most.", .{max_questions});
         const builtin = if (rules.ruleIndex(name)) |i| rules.all[i] else null;
         if (builtin) |b| if (b.question.len == 0) return self.cursor.fail("'{s}' is a deterministic rule, not a question, so there is nothing to retune; give your question a name of its own.", .{name});
-        config.questions[config.questions_len] = builtin orelse .{ .name = name, .advice = "", .severity = .warning, .tier = .default, .question = "", .judgement = "", .asks = .function };
+        config.questions[config.questions_len] = builtin orelse .{ .name = name, .description = "A project-defined inference question.", .advice = "", .severity = .warning, .tier = .default, .question = "", .judgement = "", .asks = .function };
         config.questions[config.questions_len].name = name;
         config.questions_len += 1;
         self.table = .questions;

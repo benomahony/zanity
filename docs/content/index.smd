@@ -139,6 +139,8 @@ Keep your formatter, your linter and your type checker. They check that code is 
 
 It checks Python, TypeScript, JavaScript, Go, Rust, Java, C#, Swift, Lua and Zig, with every rule running on every language where it means something. It is a single binary with no runtime to install, and without `--infer` it never touches the network.
 
+See [coverage by language]($link.page('coverage')) for the rules backed by golden tests, the tests still missing, and the rules each language does not support yet.
+
 # [Try it]($heading.id('try-it'))
 
 ```sh

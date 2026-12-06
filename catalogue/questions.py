@@ -41,6 +41,7 @@ def entry(q: dict) -> str:
     summary, fix = split_message(q["message"])
     fields = [
         f".name = {zig_string(q['id'].lower())}",
+        f".description = {zig_string(summary + '.')}",
         f".alias = {zig_string(q['id'])}",
         f".advice = {zig_string(fix)}",
         f".severity = .{SEVERITY[q['severity']]}",

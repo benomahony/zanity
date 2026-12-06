@@ -1,9 +1,26 @@
 //! Keeps docs/content/test-checks.smd listing exactly the rules that check tests, as
 //! src/rules.zig defines them: every rule marked .tests or asked of tests and fixtures has one
-//! row with its severity, and no other rule has a row.
+//! row with its severity, and no other rule has a row. The complete reference must also include
+//! every compiled-in rule exactly once, and every rule must describe what it detects.
 const std = @import("std");
 const assert = @import("assert.zig");
 const rules = @import("rules.zig");
+
+test "every built-in rule has a description and exactly one entry in the generated reference" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const page = try std.Io.Dir.cwd().readFileAlloc(std.testing.io, "docs/content/rules.smd", arena, .unlimited);
+    try std.testing.expectEqual(rules.all.len, std.mem.count(u8, page, "<details class=\"rule-entry\""));
+    for (rules.all) |rule| {
+        if (rule.description.len == 0) std.debug.print("\n{s} has no description; say what it detects in its Rule definition\n", .{rule.name});
+        try std.testing.expect(rule.description.len > 0);
+        const anchor = try std.fmt.allocPrint(arena, "id=\"{s}\"", .{rule.name});
+        const count = std.mem.count(u8, page, anchor);
+        if (count != 1) std.debug.print("\n{s} has {d} reference entries; run python3 docs/sync.py\n", .{ rule.name, count });
+        try std.testing.expectEqual(@as(usize, 1), count);
+    }
+}
 
 fn checksTests(rule: rules.Rule) bool {
     if (rule.name.len == 0) assert.panic("a rule in rules.all has no name (advice: '{s}'); give every entry in rules.all a .name", .{rule.advice});
