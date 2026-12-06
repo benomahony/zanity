@@ -57,6 +57,8 @@ pub const looked_up = [_][]const u8{
     "expression.repeatable",
     "expression.returned",
     "flow.exit",
+    "http-timeout.import",
+    "http-timeout.receiver",
     "implementation.base",
     "builtin.terminator",
     "literal.collection",

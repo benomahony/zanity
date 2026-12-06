@@ -1,0 +1,4 @@
+rules: http-timeout-disabled
+exit: 0
+explicit.py:4:19: warning [http-timeout-disabled]
+explicit.py:5:16: warning [http-timeout-disabled]

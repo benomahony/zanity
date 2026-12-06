@@ -318,12 +318,35 @@ fn followsLocalTerminator(self: *File, node: ts.Node) !bool {
     return false;
 }
 
+/// Require a preceding direct package import and decline any ambiguous binding. A package name
+/// used without that import, or shadowed by a parameter or assignment, does not identify an API.
+fn resolvedTimeoutReceiver(self: *File, node: ts.Node) bool {
+    const args = self.parentOf(node) orelse assert.panic("A timeout finding at {f} must be in an argument list; capture the keyword inside the call", .{node.where()});
+    const call = self.parentOf(args) orelse assert.panic("A timeout argument list at {f} must belong to a call; keep the finding inside its call pattern", .{args.where()});
+    if (!std.mem.eql(u8, std.mem.span(ts.ts_node_type(args)), "argument_list")) assert.panic("A timeout finding at {f} has a parent {f} that is not an argument list; capture the keyword inside a call", .{ node.where(), args.where() });
+    if (!std.mem.eql(u8, std.mem.span(ts.ts_node_type(call)), "call")) assert.panic("A timeout argument list at {f} is inside {f}, not a call; keep the finding inside its call pattern", .{ args.where(), call.where() });
+    const compiled = self.checker.compiled;
+    const receiver = self.index.within(call, compiled.id("http-timeout.receiver")) orelse return false;
+    const name = receiver.text(self.source);
+    const imported = compiled.id("http-timeout.import");
+    var found = false;
+    for (self.index.triples) |t| {
+        if (t.id == imported) {
+            if (t.key.start < ts.ts_node_start_byte(receiver) and std.mem.eql(u8, t.node.text(self.source), name)) found = true;
+        } else if (std.mem.eql(u8, compiled.names[t.id].family, "local.definition") and
+            std.mem.eql(u8, t.node.text(self.source), name) and !self.index.marks(t.node, imported)) return false;
+    }
+    return found;
+}
+
 /// Reports a node the language's queries name `@finding.<rule>`: the capture's name, not the
 /// grammar's node kind, says which rule's message to write about the node's code.
 pub fn reportPatternCapture(self: *File, node: ts.Node, rule_name: []const u8) !void {
     const rule = rules.find(rule_name) orelse assert.panic("expected @finding.{s} to name a rule, got no such rule; add the rule to rules.all, or fix the capture's name in the language's zanity.scm", .{rule_name});
     if (rule.pattern.len == 0) assert.panic("expected rule {s} to have a pattern message for @finding captures, got none; give it a .pattern in rules.all, with $code where the code goes", .{rule.name});
     if (self.index.marks(node, self.v.comment)) return;
+    if (std.mem.eql(u8, rule.name, "http-timeout-disabled") and
+        (!self.checker.enabled.enabled(rule.name) or !resolvedTimeoutReceiver(self, node))) return;
     if (try cancelled(self, node, rule.name)) return;
     if (std.mem.eql(u8, rule.name, "unreachable-code") and try followsLocalTerminator(self, node)) return;
     const specific = if (std.mem.eql(u8, rule.name, "opaque-check")) (try specificCheck(self, node)) orelse return else null;

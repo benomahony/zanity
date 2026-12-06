@@ -130,6 +130,8 @@ Rules marked *production* hold code to what safety-critical software needs and m
 
 `constant-condition`, `float-equality`, `discarded-comparison`, `unreachable-code`, `generic-catch`, `generic-throw`, `debug-leftover`, `hardcoded-secret`, `return-in-finally`, `identity-comparison`, `precedence-trap`, `switch-fallthrough`, `missing-default`, `no-effect-statement`, `tls-verification-disabled`, `weak-hash`, `unsafe-deserialization`, `shell-command`, `sql-built-from-strings`, `secret-in-log`, `wall-clock-duration` and `unawaited-call`.
 
+`http-timeout-disabled` covers the explicit opt-out case of [CWE-1088](https://cwe.mitre.org/data/definitions/1088.html): it flags literal `timeout=None` on module-level request functions reached through a direct, unshadowed Python import of [Requests](https://requests.readthedocs.io/en/latest/_modules/requests/adapters/) or [HTTPX](https://www.python-httpx.org/advanced/timeouts/). It does not infer client configuration, and an omitted timeout on HTTPX retains its finite default. Select it explicitly with `--rules http-timeout-disabled` or use `--production`; it is off in an ordinary check.
+
 **Tracing** (OpenTelemetry's API in Python, Go, TypeScript and JavaScript, Honeycomb's Go Beeline, Swift's `swift-distributed-tracing`, opentelemetry-lua's `tracer:start` and a Zig tracer's `startSpan`; other tracing libraries are entries in `languages/tables.zon`)
 
 | Rule | Severity | Flags |
