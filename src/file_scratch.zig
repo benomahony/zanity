@@ -39,7 +39,7 @@ pub const FileScratch = struct {
     statement_calls: memory.Bounded(ts.Node),
     repeats: memory.Bounded(constructs.Repeat),
     writes: memory.Bounded(constructs.Write),
-    module_writers: memory.Bounded(Owned),
+    module_writers: memory.Bounded(constructs.ModuleWriter),
     names: NameCounts,
     imports: ImportNotes,
     /// The nodes the walk is inside, outermost first, so their parents need no search.

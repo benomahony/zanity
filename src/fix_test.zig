@@ -217,3 +217,21 @@ test "--fix takes a leaked name from the context's exported module only when tha
         try std.testing.expectEqualStrings(expected, try tmp.dir.readFileAlloc(io, f[0], arena, .unlimited));
     }
 }
+
+test "module-state fixes explain the writes and who could own the collection" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const io = std.testing.io;
+    const zanity = try Io.Dir.cwd().realPathFileAlloc(io, paths.zanity, arena);
+    const checked = try std.process.run(arena, io, .{ .argv = &.{
+        zanity,                                                      "check",                                            "--rules", "module-level-mutable-state", "--plain",
+        "tests/golden/languages/shared_module_state_callback_ts.ts", "tests/golden/languages/shared_module_state_ts.ts",
+    } });
+    try expectOutput(checked.stdout, &.{
+        "callback in 'tracker' (add, line 5); 'stop' (delete, line 8)",
+        "Create 'active' inside 'tracker' and let its callbacks capture that collection, including the write at line 5.",
+        "'remember' (set, line 6); 'discard' (delete, line 7)",
+        "Create 'seen' at the start of the operation and pass that collection to the writer at line 6.",
+    }, &.{ "Pass the state in explicitly", "shadowed' (add" });
+}

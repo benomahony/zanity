@@ -7,7 +7,7 @@ const ts = @import("ts.zig");
 const captures = @import("captures.zig");
 const check = @import("check.zig");
 const File = check.File;
-const Owned = check.Owned;
+const ModuleWriter = @import("constructs.zig").ModuleWriter;
 
 const rule = "module-level-mutable-state";
 
@@ -63,15 +63,29 @@ pub fn checkState(file: *File) !void {
         if (std.mem.eql(u8, name, "__all__")) continue;
         const writers = try recordWriters(file, k, entry.node, name);
         if (writers.len == 0) continue;
-        const message = try file.say("'{s}' is shared module state written by {f}.", .{ name, WriterNames{ .items = writers } });
-        if (try file.report(entry.node, rule, message)) {
-            const diagnostics = &file.s.diagnostics;
-            diagnostics.last().?.fix = "Pass the state in explicitly or keep it in an object the caller owns.";
-        }
+        try reportSharedCollection(file, entry.node, name, writers);
     }
 }
 
-fn recordWriters(file: *File, k: Kinds, declaration: ts.Node, name: []const u8) ![]const Owned {
+fn reportSharedCollection(file: *File, declaration: ts.Node, name: []const u8, writers: []const ModuleWriter) !void {
+    if (name.len == 0) assert.panic("module binding {f} needs its collection name", .{declaration.where()});
+    if (writers.len == 0) assert.panic("cannot explain how '{s}' is shared without a proven write", .{name});
+    const message = try file.say("'{s}' is shared across calls: {f}. That can carry state from one call or test into the next.", .{ name, WriterNames{ .items = writers } });
+    if (!try file.report(declaration, rule, message)) return;
+    const diagnostics = &file.s.diagnostics;
+    const callback: ?ModuleWriter = for (writers) |writer| {
+        if (writer.callback) break writer;
+    } else null;
+    diagnostics.last().?.fix = if (callback) |writer|
+        if (writer.name.len != 0)
+            try file.say("Create '{s}' inside '{s}' and let its callbacks capture that collection, including the write at line {d}. Pass that same instance to any other writers above. Each registration can then start with its own state. If it must be process-wide, keep one named owner with an explicit lifetime.", .{ name, writer.name, writer.line })
+        else
+            try file.say("Create '{s}' where you register the callback that writes it at line {d}, then close over that collection. Pass it to any other writers above. Each registration can then start with its own state. If it must be process-wide, keep one named owner with an explicit lifetime.", .{ name, writer.line })
+    else
+        try file.say("Create '{s}' at the start of the operation and pass that collection to the writer at line {d}. If it must persist between calls, give it an instance field on the component that owns it. A new instance or test can then start fresh; a deliberate process-wide cache should have an explicit owner and reset policy.", .{ name, writers[0].line });
+}
+
+fn recordWriters(file: *File, k: Kinds, declaration: ts.Node, name: []const u8) ![]const ModuleWriter {
     if (name.len == 0) assert.panic("module binding {f} has no name to match to writes", .{declaration.where()});
     const writers = &file.s.module_writers;
     writers.clear();
@@ -83,34 +97,50 @@ fn recordWriters(file: *File, k: Kinds, declaration: ts.Node, name: []const u8) 
         if (file.index.marks(entry.node, k.ordered_shadow)) continue;
         const writer = nearest(file, entry.node, k.function_outer) orelse continue;
         if (!sameOwner(owner, nearest(file, writer, k.owner))) continue;
-        if (entry.id == k.receiver and !mutatingMethod(file, k, entry.node)) continue;
+        const operation = if (entry.id == k.receiver) mutatingMethod(file, k, entry.node) orelse continue else if (entry.id == k.rebind) "rebinds" else "writes";
         if (!resolves(file, k, entry.node, entry.id == k.rebind)) continue;
         const at = ts.ts_node_start_byte(writer);
         for (writers.items()) |seen| {
             if (seen.owner == at) break;
         } else {
-            const label = file.index.within(writer, k.function_name) orelse continue;
-            if (label.eql(entry.node)) continue;
-            try writers.add(.{ .owner = at, .text = label.text(file.source) });
+            const label = writerLabel(file, k, writer, entry.node);
+            try writers.add(.{ .owner = at, .line = entry.node.where().line, .name = label.name, .operation = operation, .callback = label.callback });
         }
     }
     if (writers.len > triples.len) assert.panic("{d} writers from {d} captures; each write needs one capture", .{ writers.len, triples.len });
     return writers.items();
 }
 
-fn mutatingMethod(file: *const File, k: Kinds, receiver: ts.Node) bool {
+const WriterLabel = struct { name: []const u8 = "", callback: bool = true };
+
+fn writerLabel(file: *const File, k: Kinds, writer: ts.Node, write: ts.Node) WriterLabel {
+    const start = ts.ts_node_start_byte(write);
+    if (ts.ts_node_start_byte(writer) > start) assert.panic("writer {f} starts after mutation {f}", .{ writer.where(), write.where() });
+    if (ts.ts_node_end_byte(writer) < ts.ts_node_end_byte(write)) assert.panic("writer {f} ends before mutation {f}", .{ writer.where(), write.where() });
+    if (file.index.within(writer, k.function_name)) |label| {
+        if (ts.ts_node_end_byte(label) <= start and sameOwner(writer, nearest(file, label, k.function_outer)))
+            return .{ .name = label.text(file.source), .callback = false };
+    }
+    const outer = nearest(file, writer, k.function_outer) orelse return .{};
+    const label = file.index.within(outer, k.function_name) orelse return .{};
+    if (ts.ts_node_end_byte(label) > ts.ts_node_start_byte(writer) or !sameOwner(outer, nearest(file, label, k.function_outer))) return .{};
+    return .{ .name = label.text(file.source) };
+}
+
+/// Name only a method explicitly configured as a mutator by this adapter.
+fn mutatingMethod(file: *const File, k: Kinds, receiver: ts.Node) ?[]const u8 {
     if (ts.ts_node_is_null(receiver)) assert.panic("looking up the mutation receiver with a missing node ID flag of {d}; pass a captured node", .{@intFromBool(receiver.id == null)});
-    const parent = file.parentOf(receiver) orelse return false;
+    const parent = file.parentOf(receiver) orelse return null;
     const method = file.index.within(parent, k.method) orelse blk: {
-        const call = file.parentOf(parent) orelse return false;
-        break :blk file.index.within(call, k.method) orelse return false;
+        const call = file.parentOf(parent) orelse return null;
+        break :blk file.index.within(call, k.method) orelse return null;
     };
     if (ts.ts_node_start_byte(method) < ts.ts_node_end_byte(receiver)) assert.panic("mutation selector {f} does not follow its receiver {f}", .{ method.where(), receiver.where() });
     const name = method.text(file.source);
     for (file.tables.mutating_calls) |call| {
-        if (std.mem.eql(u8, call, name)) return true;
+        if (std.mem.eql(u8, call, name)) return name;
     }
-    return false;
+    return null;
 }
 
 /// Search enclosing lexical scopes outward. An explicit global declaration overrides other
@@ -185,14 +215,18 @@ fn sameOwner(a: ?ts.Node, b: ?ts.Node) bool {
 }
 
 const WriterNames = struct {
-    items: []const Owned,
+    items: []const ModuleWriter,
 
     pub fn format(self: WriterNames, writer: *std.Io.Writer) std.Io.Writer.Error!void {
         if (self.items.len == 0) assert.panic("formatting module writers with no writers", .{});
         for (self.items, 0..) |item, i| {
-            if (item.text.len == 0) assert.panic("formatting writer {d} with no function name", .{i});
-            if (i != 0) try writer.writeAll(", ");
-            try writer.print("'{s}'", .{item.text});
+            if (item.line == 0) assert.panic("writer {d} has no source line", .{i});
+            if (item.operation.len == 0) assert.panic("writer {d} has no captured operation", .{i});
+            if (i != 0) try writer.writeAll("; ");
+            if (item.callback) {
+                if (item.name.len == 0) try writer.writeAll("callback") else try writer.print("callback in '{s}'", .{item.name});
+            } else try writer.print("'{s}'", .{item.name});
+            try writer.print(" ({s}, line {d})", .{ item.operation, item.line });
         }
     }
 };
