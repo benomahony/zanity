@@ -334,12 +334,24 @@ fn followsLocalTerminator(self: *File, node: ts.Node) !bool {
     return false;
 }
 
+/// Structural exceptions and additional scope evidence can disqualify a query finding.
+fn excludedPattern(self: *File, node: ts.Node, spec: rules.Rule) !bool {
+    const rule = spec.name;
+    if (rule.len == 0) assert.panic("checked an unnamed rule; pass the finding's registered rule ID", .{});
+    if (ts.ts_node_is_null(node)) assert.panic("checked a null pattern finding for {s}; pass a captured node", .{rule});
+    if (self.index.marks(node, self.v.comment)) return true;
+    if (spec.requires_failure_policy and !failure_values.matchesFallback(self, node, rule)) return true;
+    if (try cancelled(self, node, rule)) return true;
+    if (!std.mem.eql(u8, rule, "lost-request-context")) return false;
+    return !self.checker.enabled.enabled(rule) or !try concurrency.hasForwardingOrigin(self, node);
+}
+
 /// Reports a node the language's queries name `@finding.<rule>`: the capture's name, not the
 /// grammar's node kind, says which rule's message to write about the node's code.
 pub fn reportPatternCapture(self: *File, node: ts.Node, rule_name: []const u8) !void {
     const rule = rules.find(rule_name) orelse assert.panic("expected @finding.{s} to name a rule, got no such rule; add the rule to rules.all, or fix the capture's name in the language's zanity.scm", .{rule_name});
     if (rule.pattern.len == 0) assert.panic("expected rule {s} to have a pattern message for @finding captures, got none; give it a .pattern in rules.all, with $code where the code goes", .{rule.name});
-    if (try skipsPattern(self, node, rule)) return;
+    if (try excludedPattern(self, node, rule)) return;
     if (self.tables.lock_acquires.len != 0 and std.mem.eql(u8, rule.name, "empty-synchronized")) return;
     if (std.mem.eql(u8, rule.name, "public-static-array") and !array_exposure.permitsElementWrites(self, node)) return;
     if (std.mem.eql(u8, rule.name, "unreachable-code") and try followsLocalTerminator(self, node)) return;
@@ -360,14 +372,6 @@ pub fn reportPatternCapture(self: *File, node: ts.Node, rule_name: []const u8) !
     if (reported) if (specific) |fix| {
         self.s.diagnostics.last().?.fix = fix;
     };
-}
-
-fn skipsPattern(self: *File, node: ts.Node, rule: rules.Rule) !bool {
-    if (rule.name.len == 0) assert.panic("skipping a pattern at {f} with no rule name", .{node.where()});
-    if (ts.ts_node_end_byte(node) > self.source.len) assert.panic("pattern {f} is outside its {d}-byte file", .{ node.where(), self.source.len });
-    if (self.index.marks(node, self.v.comment)) return true;
-    if (rule.requires_failure_policy and !failure_values.matchesFallback(self, node, rule.name)) return true;
-    return cancelled(self, node, rule.name);
 }
 
 /// The specific check the language offers for a yes/no check of a comparison or method, written
