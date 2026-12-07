@@ -78,6 +78,12 @@
   (tuple)
 ] @literal.collection
 
+; Only a direct literal in the executable position can name a fixture process.
+[
+  (list . (string) @test.fixture_executable)
+  (tuple . (string) @test.fixture_executable)
+] @test.fixture_argv
+
 ((string
   (string_start) @_start) @string.format
   (#any-of? @_start "f\"" "f'" "f\"\"\"" "f'''" "F\"" "F'" "F\"\"\"" "F'''" "rf\"" "rf'" "rf\"\"\"" "rf'''" "rF\"" "rF'" "rF\"\"\"" "rF'''" "Rf\"" "Rf'" "Rf\"\"\"" "Rf'''" "RF\"" "RF'" "RF\"\"\"" "RF'''" "fr\"" "fr'" "fr\"\"\"" "fr'''" "fR\"" "fR'" "fR\"\"\"" "fR'''" "Fr\"" "Fr'" "Fr\"\"\"" "Fr'''" "FR\"" "FR'" "FR\"\"\"" "FR'''"))

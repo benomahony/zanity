@@ -237,6 +237,10 @@
 
 (table_constructor) @literal.collection
 
+; Only the first positional argv entry can name a fixture executable.
+(table_constructor
+  . (field !name value: (string) @test.fixture_executable)) @test.fixture_argv
+
 ; A string formatted from values, `string.format(...)` or `("..."):format(...)`.
 ((function_call
   name: (dot_index_expression

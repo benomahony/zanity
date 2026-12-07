@@ -3,6 +3,8 @@
 const std = @import("std");
 const assert = @import("assert.zig");
 const rules = @import("rules.zig");
+const catalogue_bytes = @embedFile("catalogue/catalogue.json");
+const question_bytes = @embedFile("catalogue/questions.json");
 
 const CatalogueEntry = struct {
     id: []const u8,
@@ -36,9 +38,7 @@ test "the catalogue and the rules agree on which rule detects which entry" {
     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
-    const io = std.testing.io;
-    const bytes = try std.Io.Dir.cwd().readFileAlloc(io, "catalogue/catalogue.json", arena, .unlimited);
-    const catalogue = try std.json.parseFromSliceLeaky(Catalogue, arena, bytes, .{ .ignore_unknown_fields = true });
+    const catalogue = try std.json.parseFromSliceLeaky(Catalogue, arena, catalogue_bytes, .{ .ignore_unknown_fields = true });
     var problems: usize = 0;
     for (rules.all) |rule| for (rule.catalogue) |id| {
         const entry = entryById(catalogue.entries, id) orelse {
@@ -75,9 +75,8 @@ test "each catalogue question asks about a family no rule detects, as catalogue/
     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
-    const io = std.testing.io;
-    const catalogue = try std.json.parseFromSliceLeaky(Catalogue, arena, try std.Io.Dir.cwd().readFileAlloc(io, "catalogue/catalogue.json", arena, .unlimited), .{ .ignore_unknown_fields = true });
-    const listed = try std.json.parseFromSliceLeaky([]const Question, arena, try std.Io.Dir.cwd().readFileAlloc(io, "catalogue/questions.json", arena, .unlimited), .{ .ignore_unknown_fields = true });
+    const catalogue = try std.json.parseFromSliceLeaky(Catalogue, arena, catalogue_bytes, .{ .ignore_unknown_fields = true });
+    const listed = try std.json.parseFromSliceLeaky([]const Question, arena, question_bytes, .{ .ignore_unknown_fields = true });
     var problems: usize = 0;
     if (listed.len != rules.catalogue.questions.len) {
         std.debug.print("\ncatalogue/questions.json lists {d} questions but src/catalogue_questions.zig has {d}; run python3 catalogue/questions.py", .{ listed.len, rules.catalogue.questions.len });

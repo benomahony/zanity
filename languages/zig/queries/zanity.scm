@@ -17,6 +17,14 @@
   arguments: (arguments
     (_) @call.argument))
 
+; A current-directory handle used immediately by a read with a literal path.
+((call_expression
+  function: (field_expression
+    object: (call_expression) @test.fixture_directory
+    member: (identifier) @_fixture_read)
+  arguments: (arguments . (_) . (string) @test.fixture_path))
+ (#any-of? @_fixture_read "openDir" "readFileAlloc" "realPathFileAlloc"))
+
 (while_statement
   condition: (_) @loop.condition)
 
@@ -494,6 +502,21 @@
   (builtin_function)
   (assignment_expression)
 ] @declaration.effect
+
+; A literal executable leading argv with no options that can change its working directory.
+((call_expression
+  arguments: (arguments
+    (_)
+    . (anonymous_struct_initializer
+      (initializer_list
+        . (assignment_expression
+          left: (field_expression member: (identifier) @_fixture_argv)
+          right: (unary_expression operator: "&"
+            argument: (anonymous_struct_initializer
+              (initializer_list . (string) @test.fixture_executable))))
+        .))
+    .)) @test.fixture_process_options
+ (#eq? @_fixture_argv "argv"))
 
 ; A check a test makes through std.testing, so a test's checks can be counted.
 ((call_expression

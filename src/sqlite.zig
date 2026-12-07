@@ -61,14 +61,17 @@ pub fn initializeSqliteHeap(gpa: Allocator, io: Io, heap_bytes: usize) !void {
     owner.mutex.lockUncancelable(io);
     defer owner.mutex.unlock(io);
     if (!owner.configured) {
-        const heap = gpa.alignedAlloc(u8, .@"64", heap_bytes) catch {
+        // SQLite initializes the storage it uses. Do not touch the rest of the fixed heap.
+        const alignment = std.mem.Alignment.fromByteUnits(sqlite_heap_alignment);
+        const raw = gpa.rawAlloc(heap_bytes, alignment, @returnAddress()) orelse {
             store_failure.describeStoreFailure("Could not allocate SQLite's {d}-byte heap; free memory or reduce memory.Limits.store_bytes", .{heap_bytes});
             return error.StoreUnavailable;
         };
-        if (@intFromPtr(heap.ptr) % sqlite_heap_alignment != 0) assert.panic("SQLite's heap is not {d}-byte aligned; alignedAlloc() must honor its requested alignment", .{sqlite_heap_alignment});
+        const heap = raw[0..heap_bytes];
+        if (@intFromPtr(heap.ptr) % sqlite_heap_alignment != 0) assert.panic("SQLite's heap is not {d}-byte aligned; rawAlloc() must honor its requested alignment", .{sqlite_heap_alignment});
         const configured = sqlite3_config(config_heap, heap.ptr, @as(c_int, @intCast(heap.len)), @as(c_int, sqlite_heap_alignment));
         if (configured != ok) {
-            gpa.free(heap);
+            gpa.rawFree(heap, alignment, @returnAddress());
             store_failure.describeStoreFailure("SQLite rejected its fixed heap with status {d}; initialize zanity's cache before any other SQLite user", .{configured});
             return error.StoreUnavailable;
         }

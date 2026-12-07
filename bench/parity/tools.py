@@ -82,6 +82,8 @@ TOOLS = [
         },
         notes={
             "NASA01-A": "zanity reports getattr and setattr only when the attribute name is not a literal",
+            "NASA01-B": "[nasa-lsp matches a bare call by spelling](https://github.com/benomahony/nasa-lsp/blob/e8a1fd3bcc29414ed6773faed7d5234bfe31dbed/src/nasa_lsp/analyzer.py#L504-L517); in Rich, Console.input calls the builtin and Text.cell_len calls an imported helper, not themselves",
+            "NASA04": "[nasa-lsp counts physical lines](https://github.com/benomahony/nasa-lsp/blob/e8a1fd3bcc29414ed6773faed7d5234bfe31dbed/src/nasa_lsp/analyzer.py#L532-L565), including blank and comment lines. zanity counts code lines and measures tests separately with long-test",
             "NASA05": "zanity doesn't count assertions that restate a type or can never fail",
         },
     ),
@@ -173,6 +175,7 @@ TOOLS = [
             "context-outlier": "it comes from an embedding model in `dddlint map`, not from lint",
         },
         notes={
+            "drift": "[dddlint groups sorted name tokens](https://github.com/benomahony/dddlint/blob/c636e7a4dbb95d94b6eb312e191aae98c0d79e70/src/dddlint/check.py#L198-L229); zanity leaves privacy prefixes and kind-specific naming conventions alone. Both find cursor_position/position_cursor in Rich but anchor it on different definitions, so line scoring misses that match",
             "near-synonym": "zanity's own needs `check --semantic` and an embeddings server, which the parity run doesn't start; its tests port dddlint's",
             "context-outlier": "zanity's own needs `check --semantic` and an embeddings server, which the parity run doesn't start; its tests port dddlint's",
             "duplicate": "zanity reports only names another file can use, and not methods of different classes",
@@ -222,6 +225,7 @@ TOOLS = [
         unfixtured={"nloc": "its default limit is a million lines of code"},
         notes={
             "cognitive_complexity": "zanity has no cognitive complexity; it reports the nesting that drives the score",
+            "max_nesting_depth": "[Lizard's ND extension counts tokens](https://github.com/terryyin/lizard/blob/bec8cf92d2e4f43de847797b623030035d25d1d9/lizard_ext/lizardnd.py#L29-L103), including inline conditional expressions. In the Python comparison it can count successive branches as nesting; zanity counts enclosing syntax-tree control blocks and reports depths above four",
             "max_nested_structures": "Lizard warns at four nested structures and counts each elif as one more; zanity flags code nested deeper than four",
             "length": "Lizard warns past 1,000 lines; zanity flags 60 lines of code, as Power of Ten says",
             "parameter_count": "Lizard warns past 100 parameters; zanity flags more than four",

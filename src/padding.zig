@@ -47,12 +47,15 @@ fn fields(self: *File, structure: ts.Node, slots: *[max_layout_fields]Slot) ?usi
     if (end <= start) assert.panic("{s}: the struct {f} covers no text; capture the whole struct as @layout.struct", .{ self.work.facts.path, structure.where() });
     var count: usize = 0;
     const first = std.sort.lowerBound(captures.Triple, self.index.triples, start, captures.startsBefore);
-    for (self.index.triples[first..]) |t| {
+    const captured = self.index.triples[first..];
+    var types: FieldCursor = .{ .remaining = captured, .field = field, .end = end };
+    for (captured) |t| {
         if (t.key.start >= end) break;
         if (unknown != null and t.id == unknown.? and ownedBy(self, t.node, structure)) return null;
         if (t.id != member or !ownedBy(self, t.node, structure)) continue;
         if (skip != null and self.index.marks(t.node, skip.?)) continue;
-        const slot = sizeOf(self, t.node, field) orelse return null;
+        const found = types.inMember(t.key.start, ts.ts_node_end_byte(t.node)) orelse return null;
+        const slot = sizeOf(self, found.node) orelse return null;
         if (count == slots.len) return null;
         slots[count] = slot;
         count += 1;
@@ -75,21 +78,50 @@ fn ownedBy(self: *File, node: ts.Node, structure: ts.Node) bool {
     return false;
 }
 
-/// The size and alignment of the one type `member` declares, from the language's tables.
-fn sizeOf(self: *File, member: ts.Node, field: captures.Id) ?Slot {
-    const start = ts.ts_node_start_byte(member);
-    const end = ts.ts_node_end_byte(member);
-    if (end <= start) assert.panic("{s}: the member {f} covers no text; capture the whole declaration as @layout.member", .{ self.work.facts.path, member.where() });
-    var found: ?ts.Node = null;
-    const first = std.sort.lowerBound(captures.Triple, self.index.triples, start, captures.startsBefore);
-    for (self.index.triples[first..]) |t| {
-        if (t.key.start >= end) break;
-        if (t.id != field) continue;
-        if (found != null) return null;
-        found = t.node;
+/// The next two field captures in byte order. Members start in the same order, and only need
+/// to know whether exactly one type starts within their range. Keeping one capture of lookahead
+/// handles adjacent, nested or same-start ranges without looking up or rescanning a prefix.
+const FieldCursor = struct {
+    remaining: []const captures.Triple,
+    field: captures.Id,
+    end: u32,
+    one: ?captures.Triple = null,
+    two: ?captures.Triple = null,
+
+    fn inMember(cursor: *FieldCursor, start: u32, end: u32) ?captures.Triple {
+        if (start >= end) assert.panic("a member spans bytes {d}..{d}; capture a nonempty declaration", .{ start, end });
+        if (end > cursor.end) assert.panic("a member ends at {d} beyond its struct at {d}; capture a member of the current struct", .{ end, cursor.end });
+        while (cursor.one == null or cursor.one.?.key.start < start) {
+            cursor.one = cursor.two orelse cursor.next();
+            cursor.two = null;
+            if (cursor.one == null) return null;
+        }
+        const found = cursor.one.?;
+        if (found.key.start >= end) return null;
+        if (cursor.two == null) cursor.two = cursor.next();
+        if (cursor.two) |second| if (second.key.start < end) return null;
+        return found;
     }
-    const written = std.mem.trim(u8, (found orelse return null).text(self.source), " \t\r\n");
-    if (written.len == 0) assert.panic("{s}: the field type in {f} has no text; capture the type itself as @layout.field", .{ self.work.facts.path, member.where() });
+
+    fn next(cursor: *FieldCursor) ?captures.Triple {
+        for (cursor.remaining, 0..) |capture, index| {
+            if (capture.key.start >= cursor.end) break;
+            if (capture.id != cursor.field) continue;
+            if (capture.key.id == 0) assert.panic("a field at byte {d} has a null capture; index only syntax nodes", .{capture.key.start});
+            cursor.remaining = cursor.remaining[index + 1 ..];
+            if (cursor.remaining.len > 0 and cursor.remaining[0].key.start < capture.key.start) assert.panic("captures go backwards after field at byte {d}; sort by start before looking up field types", .{capture.key.start});
+            return capture;
+        }
+        cursor.remaining = &.{};
+        return null;
+    }
+};
+
+/// The size and alignment of a captured field type, when the language tables know its layout.
+fn sizeOf(self: *File, field: ts.Node) ?Slot {
+    if (field.id == null) assert.panic("{s}: sizing a null field type; use a field from the capture index", .{self.work.facts.path});
+    const written = std.mem.trim(u8, field.text(self.source), " \t\r\n");
+    if (written.len == 0) assert.panic("{s}: the field type {f} has no text; capture the type itself as @layout.field", .{ self.work.facts.path, field.where() });
     for (self.tables.field_sizes) |entry| {
         const matches = if (entry.prefix) std.mem.startsWith(u8, written, entry.type) else std.mem.eql(u8, written, entry.type);
         if (matches) return .{ .size = entry.size, .alignment = entry.alignment };
@@ -115,4 +147,22 @@ fn widerFirst(_: void, a: Slot, b: Slot) bool {
     if (a.alignment == 0 or b.alignment == 0) assert.panic("sorting a field aligned to 0 bytes; give each languages/tables.zon field size an alignment", .{});
     if (a.size == 0 and b.size == 0) assert.panic("sorting two fields of no size; give each languages/tables.zon field size its bytes", .{});
     return a.alignment > b.alignment;
+}
+
+test "field lookahead preserves ambiguous ranges, same starts and next members" {
+    const field = 5;
+    const items = [_]captures.Triple{
+        .{ .key = .{ .start = 2, .id = 1 }, .node = undefined, .id = 4 },
+        .{ .key = .{ .start = 4, .id = 2 }, .node = undefined, .id = field },
+        .{ .key = .{ .start = 7, .id = 3 }, .node = undefined, .id = field },
+        .{ .key = .{ .start = 20, .id = 4 }, .node = undefined, .id = field },
+        .{ .key = .{ .start = 90, .id = 5 }, .node = undefined, .id = field },
+    };
+    var cursor: FieldCursor = .{ .remaining = &items, .field = field, .end = 90 };
+    try std.testing.expectEqual(@as(?u32, null), if (cursor.inMember(2, 8)) |hit| hit.key.start else null);
+    try std.testing.expectEqual(4, cursor.inMember(2, 7).?.key.start);
+    try std.testing.expectEqual(7, cursor.inMember(7, 8).?.key.start);
+    try std.testing.expectEqual(@as(?u32, null), if (cursor.inMember(8, 20)) |hit| hit.key.start else null);
+    try std.testing.expectEqual(20, cursor.inMember(20, 21).?.key.start);
+    try std.testing.expectEqual(@as(?u32, null), if (cursor.inMember(21, 90)) |hit| hit.key.start else null);
 }
