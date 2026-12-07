@@ -28,6 +28,7 @@
             .{ .rule = "discarded-span-context", .reason = "Starting a span in Python returns only the span; its context travels implicitly, so there is no returned context to discard." },
         },
         .unsupported = .{
+            .{ .rule = "retry-without-bound", .reason = "Tenacity changes retry and stop defaults by policy; API identity and stop-policy settings are not recognized yet." },
             .{ .rule = "guarded-assertion", .reason = "The query doesn't capture guards (@guard.outer) or the logic of conditions (@logic.not, @logic.or, @logic.relation) in Python yet." },
             .{ .rule = "parameter-expression-language", .reason = "No Python expression-language API is configured as a sink for this rule yet." },
             .{ .rule = "parameter-window-opener", .reason = "Browser-hosted Python can open windows through JavaScript interop, but this rule does not recognise those calls yet." },
@@ -98,7 +99,9 @@
             .{ .rule = "goto-statement", .reason = "Zig has no goto." },
             .{ .rule = "discarded-span-context", .reason = "Starting a span in Zig returns only the span; its context travels implicitly, so there is no returned context to discard." },
         },
-        .unsupported = .{},
+        .unsupported = .{
+            .{ .rule = "retry-without-bound", .reason = "The adapter does not identify retry combinators or their stop conditions." },
+        },
     },
     .{
         .name = "go",
@@ -137,6 +140,7 @@
             .{ .rule = "cyclic-import", .reason = "The Go compiler rejects an import cycle." },
         },
         .unsupported = .{
+            .{ .rule = "retry-without-bound", .reason = "Backoff libraries can bound retries by attempt count, elapsed time, or context; this adapter does not prove the effective bound." },
             .{ .rule = "guarded-assertion", .reason = "The query doesn't capture guards (@guard.outer) or the logic of conditions (@logic.not, @logic.or, @logic.relation) in Go yet." },
             .{ .rule = "field-chain-in-loop", .reason = "The query doesn't capture field chains (@chain.link) in Go yet." },
             .{ .rule = "branching-double", .reason = "zanity doesn't know where Go's test doubles take their behaviour yet, so a double that routes calls through branches isn't recognised." },
@@ -191,6 +195,7 @@
             .{ .rule = "discarded-span-context", .reason = "Starting a span in TypeScript returns only the span; its context travels implicitly, so there is no returned context to discard." },
         },
         .unsupported = .{
+            .{ .rule = "retry-without-bound", .reason = "The adapter does not identify retry-library policy objects or their attempt and duration settings." },
             .{ .rule = "guarded-assertion", .reason = "The query doesn't capture guards (@guard.outer) or the logic of conditions (@logic.not, @logic.or, @logic.relation) in TypeScript yet." },
             .{ .rule = "restated-type", .reason = "TypeScript code can check typeof against a declared parameter type, which the compiler then ignores, but the query doesn't capture parameter types for this yet." },
             .{ .rule = "redundant-null-check", .reason = "The query doesn't capture comparisons with null (@compare.not_null) in TypeScript yet." },
@@ -240,6 +245,7 @@
             .{ .rule = "discarded-span-context", .reason = "Starting a span in JavaScript returns only the span; its context travels implicitly, so there is no returned context to discard." },
         },
         .unsupported = .{
+            .{ .rule = "retry-without-bound", .reason = "The adapter does not identify retry-library policy objects or their attempt and duration settings." },
             .{ .rule = "identity-comparison", .reason = "=== compares objects by identity, as Java's == does, but telling objects from primitives needs type information zanity doesn't have." },
             .{ .rule = "parameter-ldap-filter", .reason = "LDAP clients such as ldapts carry the filter in a search options object; this rule does not recognise that sink yet." },
             .{ .rule = "parameter-expression-language", .reason = "No JavaScript expression-language API is configured as a sink for this rule yet." },
@@ -293,6 +299,7 @@
             .{ .rule = "discarded-span-context", .reason = "Starting a span in Rust returns only the span; its context travels implicitly, so there is no returned context to discard." },
         },
         .unsupported = .{
+            .{ .rule = "retry-without-bound", .reason = "The adapter does not prove that a known retry strategy or runtime deadline supplies a stopping condition." },
             .{ .rule = "guarded-assertion", .reason = "The query doesn't capture guards (@guard.outer) or the logic of conditions (@logic.not, @logic.or, @logic.relation) in Rust yet." },
             .{ .rule = "field-chain-in-loop", .reason = "The query doesn't capture field chains (@chain.link) in Rust yet." },
             .{ .rule = "branching-double", .reason = "zanity doesn't know where Rust's test doubles take their behaviour yet, so a double that routes calls through branches isn't recognised." },
@@ -426,6 +433,7 @@
             .{ .rule = "context-leak", .reason = "Swift imports name a namespace or module, not a file, so no import reaches inside another context's files." },
         },
         .unsupported = .{
+            .{ .rule = "retry-without-bound", .reason = "The adapter does not identify retry policy builders or surrounding task cancellation in supported libraries." },
             .{ .rule = "guarded-assertion", .reason = "The query doesn't capture guards (@guard.outer) or the logic of conditions (@logic.not, @logic.or, @logic.relation) in Swift yet." },
             .{ .rule = "missing-super-clone", .reason = "An NSCopying subclass must start from super.copy(with:), which is this mistake, but nothing checks it yet." },
             .{ .rule = "thread-run", .reason = "Foundation's Thread has main() as well as start(), and calling main() runs the work on the caller's thread, but no pattern detects it yet." },
@@ -491,6 +499,7 @@
             .{ .rule = "cwe-567", .reason = "The catalogue asks this question of Java and C# request handlers only." },
         },
         .unsupported = .{
+            .{ .rule = "retry-without-bound", .reason = "Hosted retry libraries use different stopping policies, which are not recognized yet." },
             .{ .rule = "guarded-assertion", .reason = "The query doesn't capture guards (@guard.outer) or the logic of conditions (@logic.not, @logic.or, @logic.relation) in Lua yet." },
             .{ .rule = "unsafe-jni", .reason = "LuaJIT declares native functions with ffi.cdef, the counterpart of a native method, but it isn't recognised yet." },
             .{ .rule = "branching-double", .reason = "zanity doesn't know where Lua's test doubles take their behaviour yet, so a double that routes calls through branches isn't recognised." },

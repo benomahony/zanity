@@ -1,0 +1,4 @@
+rules: retry-without-bound
+exit: 0
+RetryBudget.cs:5:9: warning [retry-without-bound]
+RetryBudget.cs:9:9: warning [retry-without-bound]

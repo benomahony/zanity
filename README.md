@@ -547,10 +547,10 @@ Every rule runs on every language where it means something; `dynamic-allocation`
 
 <!-- Generated from the Rule definitions by docs/sync.py; edit the code, not this section. -->
 
-All 530 built-in rules are described below. The [rule reference](https://benomahony.github.io/zanity/rules/) also includes each rule's fix, selection tier, aliases and inference question. [Coverage by language](https://benomahony.github.io/zanity/coverage/) shows which rules are tested, unsupported or not applicable.
+All 531 built-in rules are described below. The [rule reference](https://benomahony.github.io/zanity/rules/) also includes each rule's fix, selection tier, aliases and inference question. [Coverage by language](https://benomahony.github.io/zanity/coverage/) shows which rules are tested, unsupported or not applicable.
 
 <details>
-<summary>Core rules (205)</summary>
+<summary>Core rules (206)</summary>
 
 | Rule | Severity | Description |
 |---|---|---|
@@ -699,6 +699,7 @@ All 530 built-in rules are described below. The [rule reference](https://benomah
 | [`relaxed-check`](https://benomahony.github.io/zanity/rules/#relaxed-check) | warning | A setting, annotation or suppression turns off a compiler, test or analysis check or lets its failure pass. |
 | [`repeated-mechanics`](https://benomahony.github.io/zanity/rules/#repeated-mechanics) | information | Functions or tests repeat the same mechanics with different names and values, where a shared helper or table of cases could express the differences. |
 | [`restated-type`](https://benomahony.github.io/zanity/rules/#restated-type) | warning | An assertion checks a type property already guaranteed by the parameter's declared type. |
+| [`retry-without-bound`](https://benomahony.github.io/zanity/rules/#retry-without-bound) | warning | A known retry policy is executed without a configured attempt or duration limit. |
 | [`return-in-finally`](https://benomahony.github.io/zanity/rules/#return-in-finally) | error | A return in a finally block replaces a return or exception already in progress. |
 | [`rsa-without-oaep`](https://benomahony.github.io/zanity/rules/#rsa-without-oaep) | error | RSA encryption selects PKCS#1 v1.5 padding instead of OAEP. |
 | [`secret-in-log`](https://benomahony.github.io/zanity/rules/#secret-in-log) | error | A logging call includes a value whose name identifies it as a secret. |

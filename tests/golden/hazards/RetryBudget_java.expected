@@ -1,0 +1,3 @@
+rules: retry-without-bound
+exit: 0
+RetryBudget_java.java:3:16: warning [retry-without-bound]

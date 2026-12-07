@@ -35,6 +35,32 @@
   condition: (parenthesized_expression
     (_) @loop.condition))
 
+; Failsafe's -1 removes the attempt limit. Recognize only a sole inline policy
+; executed without a configured duration, not a policy combined with a timeout.
+; https://failsafe.dev/retry/
+((method_invocation
+  object: (method_invocation
+    object: (field_access) @_failsafe
+    name: (identifier) @_with
+    arguments: (argument_list .
+      (method_invocation
+        object: (method_invocation
+          object: (method_invocation
+            object: (field_access) @_type
+            name: (identifier) @_builder)
+          name: (identifier) @_attempts
+          arguments: (argument_list . (unary_expression) @_max .))
+        name: (identifier) @_build) .))
+  name: (identifier) @_get) @finding.retry-without-bound
+  (#eq? @_failsafe "dev.failsafe.Failsafe")
+  (#eq? @_with "with")
+  (#eq? @_type "dev.failsafe.RetryPolicy")
+  (#eq? @_builder "builder")
+  (#eq? @_attempts "withMaxAttempts")
+  (#eq? @_max "-1")
+  (#eq? @_build "build")
+  (#eq? @_get "get"))
+
 (do_statement
   condition: (parenthesized_expression
     (_) @loop.condition))

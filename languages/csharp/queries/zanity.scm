@@ -653,6 +653,25 @@
   right: [(integer_literal) (real_literal)] @_zero_divisor) @finding.divide-by-zero
   (#any-of? @_zero_divisor "0" "00" "0.0" "0." ".0" "0L" "0u" "0U" "0UL" "0ul"))
 
+; Polly's v7 forever retry methods have no configured cap. A single-argument
+; Execute uses the default cancellation token; omit executions with an explicit token.
+; https://github.com/App-vNext/Polly/blob/main/src/Polly/Retry/RetrySyntax.cs
+((invocation_expression
+  function: (member_access_expression
+    expression: (invocation_expression
+      function: (member_access_expression
+        expression: (invocation_expression
+          function: (member_access_expression
+            expression: (_) @_type
+            name: (generic_name (identifier) @_handle)))
+        name: (identifier) @_retry))
+    name: (identifier) @_execute)
+  arguments: (argument_list . (argument) .)) @finding.retry-without-bound
+  (#eq? @_type "global::Polly.Policy")
+  (#eq? @_handle "Handle")
+  (#any-of? @_retry "RetryForever" "WaitAndRetryForever")
+  (#eq? @_execute "Execute"))
+
 ; CWE-481: assignment used as a condition instead of an equality comparison. Only a bool can be
 ; assigned there, so `if (done = true)` compiles and always runs.
 (if_statement
