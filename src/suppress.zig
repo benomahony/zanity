@@ -14,7 +14,15 @@ pub fn collectSuppressions(self: *File) !void {
         if (t.id != comment) continue;
         const start = self.s.codes.len;
         if (!try parseIgnore(&self.s.codes, t.node.text(self.source))) continue;
-        const suppression: Suppression = .{ .line = ts.ts_node_start_point(t.node).row, .start = start, .len = self.s.codes.len - start };
+        const point = ts.ts_node_start_point(t.node);
+        // Report the directive before it can suppress diagnostics on its own line.
+        if (self.checker.enabled.enabled("relaxed-check")) try self.s.diagnostics.add(.{
+            .line = point.row,
+            .column = point.column,
+            .rule = "relaxed-check",
+            .message = "This comment turns off Zanity checks here; fix the underlying findings instead.",
+        });
+        const suppression: Suppression = .{ .line = point.row, .start = start, .len = self.s.codes.len - start };
         try self.s.suppressions.add(suppression);
     }
     if (self.s.suppressions.len > self.index.triples.len) assert.panic("{s}: {d} suppressions from {d} captured nodes; each needs its own comment", .{ self.work.facts.path, self.s.suppressions.len, self.index.triples.len });
@@ -45,6 +53,8 @@ fn ignoreMarkerEnd(comment: []const u8, i: usize) ?usize {
     if (i >= comment.len) assert.panic("looked for a suppression at byte {d} of the {d}-byte comment '{s}'; parseIgnore() must call ignoreMarkerEnd() with a byte inside the comment", .{ i, comment.len, comment });
     if (!std.ascii.startsWithIgnoreCase(comment[i..], marker)) return null;
     const before = std.mem.trimEnd(u8, comment[0..i], " \t");
+    // Quoted spellings in documentation describe a directive, they do not turn it on.
+    if (std.mem.countScalar(u8, before, '`') % 2 != 0) return null;
     if (before.len > 0 and std.ascii.isAlphanumeric(before[before.len - 1])) return null;
     var j = i + marker.len;
     while (j < comment.len and std.ascii.isWhitespace(comment[j])) j += 1;

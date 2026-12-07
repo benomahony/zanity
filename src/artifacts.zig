@@ -297,7 +297,7 @@ fn secretSettingName(name: []const u8) bool {
     return secrets.secretWordAtEnd(name) != null;
 }
 
-fn mutableArtifact(path: []const u8, line: []const u8, lower: []const u8) ?[]const u8 { // zanity: ignore[complex-function]
+fn mutableArtifact(path: []const u8, line: []const u8, lower: []const u8) ?[]const u8 {
     if (path.len == 0) assert.panic("checking a mutable artifact with no path; checkProjectFile always has one", .{});
     if (lower.len > line.len) assert.panic("{s}: lowercasing grew a {d}-byte line to {d}; lowerString cannot add bytes", .{ path, line.len, lower.len });
     const trimmed = std.mem.trim(u8, line, " \t\r\"'");
@@ -307,22 +307,57 @@ fn mutableArtifact(path: []const u8, line: []const u8, lower: []const u8) ?[]con
         const comment = std.mem.indexOf(u8, after, " #") orelse after.len;
         const value = std.mem.trim(u8, after[0..comment], " \t\r\"'");
         if (std.mem.startsWith(u8, value, "./")) return null;
-        const mark = std.mem.lastIndexOfScalar(u8, value, '@') orelse return "does not pin the action to a commit";
-        if (!isHexDigest(value[mark + 1 ..], 40)) return "pins the action to a mutable tag or branch rather than a commit";
+        if (actionPinProblem(value)) |reason| return reason;
     };
     const base = std.fs.path.basename(path);
     if (std.mem.startsWith(u8, base, "Dockerfile") and std.mem.startsWith(u8, lowered, "from ")) {
-        var words = std.mem.tokenizeAny(u8, trimmed["from ".len..], " \t");
-        var container = words.next() orelse return null;
-        if (std.mem.startsWith(u8, container, "--platform=")) container = words.next() orelse return null;
-        if (!std.ascii.eqlIgnoreCase(container, "scratch") and std.mem.indexOf(u8, container, "@sha256:") == null and std.mem.indexOfScalar(u8, container, '$') == null) return "uses a container image without an immutable digest";
+        return dockerImageProblem(trimmed["from ".len..]);
     }
     if ((std.mem.startsWith(u8, base, "compose") or std.mem.startsWith(u8, base, "docker-compose")) and std.mem.startsWith(u8, lowered, "image:")) {
         const container = std.mem.trim(u8, trimmed["image:".len..], " \t\r\"'");
         if (container.len > 0 and std.mem.indexOf(u8, container, "@sha256:") == null and std.mem.indexOfScalar(u8, container, '$') == null) return "uses a container image without an immutable digest";
     }
-    if (std.mem.startsWith(u8, base, "requirements") and std.mem.endsWith(u8, base, ".txt") and lowered.len > 0 and lowered[0] != '-' and std.mem.indexOf(u8, lowered, "==") == null and std.mem.indexOf(u8, lowered, " @ ") == null) return "allows dependency resolution to choose a different version";
+    if (std.mem.startsWith(u8, base, "requirements") and std.mem.endsWith(u8, base, ".txt")) return requirementPinProblem(lowered);
     return null;
+}
+
+/// Reports workflow actions that don't use a full commit hash. Local actions are exempt at the caller.
+fn actionPinProblem(value: []const u8) ?[]const u8 {
+    if (value.len > line_window_bytes) assert.panic("checking a {d}-byte action beyond the project line inspection window", .{value.len});
+    if (std.mem.indexOfAny(u8, value, "\r\n") != null) assert.panic("checking a multiline action value; pass one workflow line", .{});
+    const mark = std.mem.lastIndexOfScalar(u8, value, '@') orelse return "does not pin the action to a commit";
+    if (!isHexDigest(value[mark + 1 ..], 40)) return "pins the action to a mutable tag or branch rather than a commit";
+    return null;
+}
+
+/// The Dockerfile FROM operand follows a possible --platform override.
+fn dockerImageProblem(operand: []const u8) ?[]const u8 {
+    if (operand.len > line_window_bytes) assert.panic("checking a {d}-byte FROM operand beyond the project line inspection window", .{operand.len});
+    if (std.mem.indexOfAny(u8, operand, "\r\n") != null) assert.panic("checking a multiline FROM operand; pass one Dockerfile line", .{});
+    var words = std.mem.tokenizeAny(u8, operand, " \t");
+    var container = words.next() orelse return null;
+    if (std.mem.startsWith(u8, container, "--platform=")) container = words.next() orelse return null;
+    if (std.ascii.eqlIgnoreCase(container, "scratch")) return null;
+    if (std.mem.indexOf(u8, container, "@sha256:") != null or std.mem.indexOfScalar(u8, container, '$') != null) return null;
+    return "uses a container image without an immutable digest";
+}
+
+fn requirementPinProblem(lowered: []const u8) ?[]const u8 {
+    if (lowered.len > line_window_bytes) assert.panic("checking a {d}-byte dependency beyond the project line inspection window", .{lowered.len});
+    if (std.mem.indexOfAny(u8, lowered, "\r\n") != null) assert.panic("checking a multiline dependency; pass one requirements line", .{});
+    if (lowered.len == 0 or lowered[0] == '-') return null;
+    if (std.mem.indexOf(u8, lowered, "==") != null or std.mem.indexOf(u8, lowered, " @ ") != null) return null;
+    return "allows dependency resolution to choose a different version";
+}
+
+test "artifact pin checks preserve local actions and empty, scratch, or digest-backed images" {
+    const path = ".github/workflows/ci.yml";
+    try std.testing.expect(mutableArtifact(path, "uses: vendor/action@v1", "uses: vendor/action@v1") != null);
+    try std.testing.expectEqual(null, mutableArtifact(path, "uses: ./.github/local", "uses: ./.github/local"));
+    try std.testing.expectEqual(null, mutableArtifact("Dockerfile", "FROM scratch", "from scratch"));
+    try std.testing.expectEqual(null, mutableArtifact("Dockerfile", "FROM --platform=$PLATFORM ", "from --platform=$platform "));
+    try std.testing.expectEqual(null, mutableArtifact("Dockerfile", "FROM base@sha256:abc", "from base@sha256:abc"));
+    try std.testing.expect(mutableArtifact("Dockerfile", "FROM --platform=linux/arm64 base", "from --platform=linux/arm64 base") != null);
 }
 
 fn isHexDigest(text: []const u8, length: usize) bool {

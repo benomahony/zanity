@@ -157,7 +157,7 @@ description = "One thread's buffers, cleared for each file it checks."
 type = "Worker"
 
 [vocabulary.terms.suppression]
-description = "A zanity: ignore comment, such as # zanity: ignore[long-function], which silences the rules it names on its line."
+description = "A zanity: ignore comment, such as `# zanity: ignore[long-function]`, which silences the rules it names on its line."
 type = "Suppression"
 
 # Words with two meanings in zanity today, left undescribed until one meaning wins: scope (a
