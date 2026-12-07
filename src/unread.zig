@@ -146,14 +146,26 @@ pub fn reads(name: captures.Name) bool {
     return false;
 }
 
+/// Only padding owns these captures. Other layout captures, notably Zig's sequence and
+/// loop-binding facts, still feed field-chain-in-loop with padding switched off.
+fn readsWithPadding(name: captures.Name, padding: bool) bool {
+    if (name.full.len == 0) assert.panic("a query gave its capture no name; use the compiled capture table", .{});
+    if (name.family.len > name.full.len) assert.panic("capture family {s} exceeds the full name {s}", .{ name.family, name.full });
+    if (!padding and std.mem.eql(u8, name.family, "layout")) {
+        const padding_parts = [_][]const u8{ "struct", "member", "field", "unknown", "skip" };
+        for (padding_parts) |part| if (std.mem.eql(u8, name.part, part)) return false;
+    }
+    return reads(name);
+}
+
 /// Turns off the patterns that capture nothing a check reads, such as the textobject queries'
 /// `@block.inner`, which editors use and zanity doesn't: the query engine then never tracks them.
-pub fn disableUnread(query: *ts.Query, compiled: captures.Compiled) u32 {
+pub fn disableUnread(query: *ts.Query, compiled: captures.Compiled, padding: bool) u32 {
     const patterns = ts.ts_query_pattern_count(query);
     var disabled: u32 = 0;
     for (0..patterns) |pattern| {
         const read = for (compiled.names, 0..) |name, capture| {
-            if (ts.ts_query_capture_quantifier_for_id(query, @intCast(pattern), @intCast(capture)) != .zero and reads(name)) break true;
+            if (ts.ts_query_capture_quantifier_for_id(query, @intCast(pattern), @intCast(capture)) != .zero and readsWithPadding(name, padding)) break true;
         } else false;
         if (read) continue;
         ts.ts_query_disable_pattern(query, @intCast(pattern));

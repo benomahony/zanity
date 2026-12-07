@@ -101,7 +101,7 @@ pub const Workspace = struct {
         if (selected.len == 0) assert.panic("compiling checkers with no rules selected; runCheck always selects at least one", .{});
         if (!ws.checker_rules.same(selected)) {
             for (&ws.checkers) |*slot| {
-                if (slot.*) |*checker| checker.selectRules(selected);
+                if (slot.*) |*checker| try checker.selectRules(selected);
             }
             ws.checker_rules = selected;
         }

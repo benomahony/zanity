@@ -94,8 +94,7 @@ pub fn closeCall(self: *File, ctx: Context) !void {
         try test_quality.checkBranchingDouble(self, ctx, name);
         try test_quality.checkStorageRead(self, ctx, name);
     }
-    const allocating = self.calleeIn(ctx, name, self.tables.allocating_calls) orelse (if (contains(self.tables.allocating_calls, name)) name else null);
-    if (allocating) |matched| try checkAllocation(self, ctx, matched);
+    try checkKnownAllocation(self, ctx, name);
     try repeats.noteCallWrites(self, ctx, name);
     if (contains(self.tables.mutating_calls, name) and inAssertionCondition(self, ctx.node)) {
         _ = try self.report(ctx.node, "assertion-side-effect", try self.say("This assertion calls '{s}', which changes state, so the program behaves differently when assertions are disabled.", .{name}));
@@ -118,6 +117,15 @@ pub fn inAssertionCondition(self: *File, node: ts.Node) bool {
     return ts.ts_node_start_byte(node) >= ts.ts_node_start_byte(condition) and ts.ts_node_end_byte(node) <= ts.ts_node_end_byte(condition);
 }
 
+fn checkKnownAllocation(self: *File, ctx: Context, name: []const u8) !void {
+    const enabled = &self.checker.enabled;
+    if (!enabled.enabled("dynamic-allocation") and !enabled.enabled("allocation-in-loop")) return;
+    if (ctx.family != .call) assert.panic("{s}: matching allocation for {f} outside a call; run after the call closes", .{ self.work.facts.path, ctx.node.where() });
+    if (name.len == 0) assert.panic("{s}: matching an empty call name at {f}; capture the callee's identifier", .{ self.work.facts.path, ctx.node.where() });
+    const allocating = self.calleeIn(ctx, name, self.tables.allocating_calls) orelse (if (contains(self.tables.allocating_calls, name)) name else null);
+    if (allocating) |matched| try checkAllocation(self, ctx, matched);
+}
+
 pub fn checkAllocation(self: *File, ctx: Context, callee: []const u8) !void {
     if (ctx.family != .call) assert.panic("{s}: checking the allocation in {f}, which is a {t}, not a call; call checkAllocation() only from closeCall()", .{ self.work.facts.path, ctx.node.where(), ctx.family });
     if (callee.len == 0) assert.panic("{s}: the allocating call {f} has an empty callee; capture the callee as @call.name in the language's zanity.scm", .{ self.work.facts.path, ctx.node.where() });
@@ -126,7 +134,11 @@ pub fn checkAllocation(self: *File, ctx: Context, callee: []const u8) !void {
     const owner = function.name.?.text(self.source);
     for (self.tables.initializer_prefixes) |prefix| if (std.mem.startsWith(u8, owner, prefix)) return;
     const shown = if (ctx.callee) |c| c.text(self.source) else callee;
-    _ = try self.report(ctx.node, "dynamic-allocation", try self.say("'{s}' allocates memory after initialization in '{s}', so memory use depends on input and can fail at any point.", .{ shown, owner }));
+    const enabled = &self.checker.enabled;
+    if (enabled.enabled("dynamic-allocation")) {
+        _ = try self.report(ctx.node, "dynamic-allocation", try self.say("'{s}' allocates memory after initialization in '{s}', so memory use depends on input and can fail at any point.", .{ shown, owner }));
+    }
+    if (!enabled.enabled("allocation-in-loop")) return;
     const reserves = contains(self.tables.reserve_calls, callee) and if (ctx.receiver) |r| !std.ascii.isUpper(r.text(self.source)[0]) else false;
     if (!contains(self.tables.growth_calls, callee) and !reserves) try data_layout.checkAllocationInLoop(self, ctx, function, shown);
 }

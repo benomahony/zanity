@@ -279,7 +279,7 @@ const assignments = [_][]const u8{ "+=", "-=", "*=", "/=", "%=", "|=", "&=", "^=
 pub fn checkFieldChain(self: *File, node: ts.Node, links: u32, root: []const u8) !void {
     if (root.len == 0) assert.panic("{s}: the chain {f} starts from no name; checkChain() skips those", .{ self.work.facts.path, node.where() });
     if (!std.mem.startsWith(u8, node.text(self.source), root)) assert.panic("{s}: the chain {f} doesn't start with its root '{s}'; checkChain() passes the text of the chain's first object", .{ self.work.facts.path, node.where(), root });
-    if (links + 1 != rules.min_chain_links or !self.checker.enabled.enabled("field-chain-in-loop")) return;
+    if (links + 1 != rules.min_chain_links) return;
     if (check.contains(self.tables.self_receivers, root)) return;
     const function = self.enclosingFunction() orelse return;
     const loop = passLoop(self, node, function) orelse return;

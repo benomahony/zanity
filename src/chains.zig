@@ -18,12 +18,10 @@ const header = check.header;
 /// `xml.etree.ElementTree` or `std.mem`, is a module path. Tests are left out: configuring a mock
 /// or checking a result reaches into objects by design.
 pub fn checkChain(self: *File, node: ts.Node) !void {
-    const link = self.v.chain_link orelse assert.panic("{s}: {f} was entered as a chain link, but the query has no @chain.link; checkChain() runs only for that capture", .{ self.work.facts.path, node.where() });
-    if (ts.ts_node_end_byte(node) <= ts.ts_node_start_byte(node)) assert.panic("{s}: the member access {f} covers no text; put @chain.link on the whole access in the language's zanity.scm", .{ self.work.facts.path, node.where() });
-    if (self.parentOf(node)) |parent| {
-        if (self.index.marks(parent, link) and objectOf(parent).eql(node)) return;
-    }
-    if (self.inTest() or self.inTestFile()) return;
+    const enabled = &self.checker.enabled;
+    if (!enabled.enabled("field-chain-in-loop") and !enabled.enabled("message-chain")) return;
+    const link = outerChain(self, node) orelse return;
+    if (ts.ts_node_end_byte(node) > self.source.len) assert.panic("{s}: the member access {f} ends outside the {d}-byte file; pass a capture from its tree", .{ self.work.facts.path, node.where(), self.source.len });
     var links: u32 = 1;
     var root = objectOf(node);
     for (0..max_chain_links) |_| {
@@ -36,11 +34,23 @@ pub fn checkChain(self: *File, node: ts.Node) !void {
     // An object's own fields are its to use, so a chain from `self` starts at `self.field`.
     const own = contains(self.tables.self_receivers, start);
     if (own) links -|= 1;
-    try data_layout.checkFieldChain(self, node, links, start);
-    if (links < rules.min_chain_links) return;
+    if (enabled.enabled("field-chain-in-loop")) try data_layout.checkFieldChain(self, node, links, start);
+    if (!enabled.enabled("message-chain") or links < rules.min_chain_links) return;
     if (!own and !ownName(self, start)) return;
     if (links > max_chain_links) assert.panic("{s}: counted {d} links in the chain at {f}, past the max_chain_links the loop allows; checkChain() must stop counting at its loop bound", .{ self.work.facts.path, links, node.where() });
     try reportChain(self, node, links, if (own) ownField(header(node.text(self.source)), start) else start);
+}
+
+/// Outermost member accesses outside tests, common to both chain rules.
+fn outerChain(self: *File, node: ts.Node) ?@import("captures.zig").Id {
+    if (node.id == null) assert.panic("{s}: finding the outer chain of a null capture; pass a matched member access", .{self.work.facts.path});
+    const link = self.v.chain_link orelse assert.panic("{s}: {f} was entered as a chain link, but the query has no @chain.link; checkChain() runs only for that capture", .{ self.work.facts.path, node.where() });
+    if (ts.ts_node_end_byte(node) <= ts.ts_node_start_byte(node)) assert.panic("{s}: the member access {f} covers no text; put @chain.link on the whole access in the language's zanity.scm", .{ self.work.facts.path, node.where() });
+    if (self.parentOf(node)) |parent| {
+        if (self.index.marks(parent, link) and objectOf(parent).eql(node)) return null;
+    }
+    if (self.inTest() or self.inTestFile()) return null;
+    return link;
 }
 
 /// Reports the chain at `node`, of `links` links from `first`, with what to ask `first` for.
