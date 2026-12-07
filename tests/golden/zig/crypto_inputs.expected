@@ -1,0 +1,5 @@
+rules: constant-aead-nonce,constant-password-salt
+exit: 1
+crypto_inputs.zig:6:71: error [constant-aead-nonce]
+crypto_inputs.zig:14:52: error [constant-password-salt]
+crypto_inputs.zig:22:67: error [constant-password-salt]

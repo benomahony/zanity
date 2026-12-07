@@ -15,8 +15,10 @@ const max_option_bytes = 512;
 pub fn checkConstantSeed(self: *File, ctx: Context, name: []const u8, first: ts.Node) !void {
     if (ctx.family != .call) assert.panic("{s}: checking a fixed seed in {f}, which is a {t}; call only from checkRiskyArgument", .{ self.work.facts.path, ctx.node.where(), ctx.family });
     if (name.len == 0) assert.panic("{s}: checking a fixed seed for an unnamed call; capture @call.name in the language query", .{self.work.facts.path});
-    if (self.inTest() or self.inTestFile() or !self.index.marks(first, self.v.literal_constant)) return;
+    if (self.inTest() or self.inTestFile()) return;
     const matched = self.calleeIn(ctx, name, self.tables.seed_calls) orelse return;
+    const fixed_bytes = self.checker.compiled.id("literal.fixed_bytes");
+    if (!self.index.marks(first, self.v.literal_constant) and !self.index.marks(first, fixed_bytes)) return;
     _ = try self.report(first, "constant-random-seed", try self.say("'{s}' uses the fixed seed '{s}', so it produces the same predictable sequence whenever it starts.", .{ matched, header(first.text(self.source)) }));
 }
 
@@ -40,22 +42,51 @@ pub fn checkConstantCbcIv(self: *File, ctx: Context, name: []const u8) !void {
 pub fn checkConstantAeadNonce(self: *File, ctx: Context, name: []const u8) !void {
     if (ctx.family != .call) assert.panic("{s}: checking an AEAD nonce in {f}, which is a {t}; call only from checkRiskyCall", .{ self.work.facts.path, ctx.node.where(), ctx.family });
     if (name.len == 0) assert.panic("{s}: checking an AEAD nonce for an unnamed call; capture @call.name in the language query", .{self.work.facts.path});
-    var nonce: ?ts.Node = null;
-    if (self.calleeIn(ctx, name, self.tables.iv_third_calls) != null and (callAlgorithmContains(self, ctx, "gcm") or callAlgorithmContains(self, ctx, "chacha"))) {
-        if (ctx.arguments[2]) |argument| {
-            if (fixedByteValue(self, argument)) nonce = argument;
-        }
-    } else if (self.calleeIn(ctx, name, self.tables.aead_nonce_calls) != null) {
-        for (ctx.arguments) |argument| if (argument) |node| {
-            if (fixedNonceOption(node.text(self.source))) nonce = node;
-        };
-    } else if (self.calleeIn(ctx, name, self.tables.aead_nonce_first_calls) != null) {
-        if (ctx.arguments[0]) |argument| {
-            if (fixedByteValue(self, argument)) nonce = argument;
-        }
-    }
-    const fixed = nonce orelse return;
+    const fixed = fixedAeadNonce(self, ctx, name) orelse return;
     _ = try self.report(fixed, "constant-aead-nonce", try self.say("This authenticated-encryption nonce is fixed in source, so reuse under the same key breaks confidentiality or authenticity: '{s}'.", .{header(fixed.text(self.source))}));
+}
+
+/// Finds a literal in the nonce position of a known encryption call, or its named nonce option.
+fn fixedAeadNonce(self: *File, ctx: Context, name: []const u8) ?ts.Node {
+    if (ctx.family != .call) assert.panic("{s}: nonce lookup received {f}, which is a {t}, not a call", .{ self.work.facts.path, ctx.node.where(), ctx.family });
+    if (name.len == 0) assert.panic("{s}: nonce call {f} has no name; capture its callee", .{ self.work.facts.path, ctx.node.where() });
+    const tables = self.tables;
+    if (self.calleeIn(ctx, name, tables.aead_nonce_calls) != null) {
+        for (ctx.arguments) |argument| if (argument) |node| {
+            if (fixedNonceOption(node.text(self.source))) return node;
+        };
+        return null;
+    }
+    const positional = if (self.calleeIn(ctx, name, tables.aead_nonce_first_calls) != null)
+        ctx.arguments[0]
+    else if (self.calleeIn(ctx, name, tables.aead_nonce_fifth_calls) != null)
+        nextCapturedArgument(self, ctx)
+    else if (self.calleeIn(ctx, name, tables.iv_third_calls) != null and
+        (callAlgorithmContains(self, ctx, "gcm") or callAlgorithmContains(self, ctx, "chacha")))
+        ctx.arguments[2]
+    else
+        null;
+    const argument = positional orelse return null;
+    return if (fixedByteValue(self, argument)) argument else null;
+}
+
+/// Reads the next direct argument beyond the four cached by the call walk. A later argument
+/// from a nested call is not an argument of the outer call.
+fn nextCapturedArgument(self: *File, ctx: Context) ?ts.Node {
+    if (ctx.argument_count <= ctx.arguments.len) return null;
+    const first = ctx.arguments[0] orelse assert.panic("{s}: {f} counted {d} arguments but cached no first argument", .{ self.work.facts.path, ctx.node.where(), ctx.argument_count });
+    const fourth = ctx.arguments[ctx.arguments.len - 1] orelse assert.panic("{s}: {f} counted {d} arguments but cached no fourth argument", .{ self.work.facts.path, ctx.node.where(), ctx.argument_count });
+    const list = first.parent() orelse return null;
+    const capture = self.checker.compiled.id("call.argument") orelse return null;
+    const after = ts.ts_node_end_byte(fourth);
+    if (ts.ts_node_start_byte(list) > ts.ts_node_start_byte(first)) assert.panic("{s}: the list starts after its first argument {f}; use that call's argument list", .{ self.work.facts.path, first.where() });
+    if (after > ts.ts_node_end_byte(list)) assert.panic("{s}: argument {f} ends outside list {f}; use the fourth argument from this call", .{ self.work.facts.path, fourth.where(), list.where() });
+    for (self.index.capturesWithin(list)) |candidate| {
+        if (candidate.id != capture or candidate.key.start < after) continue;
+        const parent = candidate.node.parent() orelse continue;
+        if (list.eql(parent)) return candidate.node;
+    }
+    return null;
 }
 
 pub fn checkConstantPasswordSalt(self: *File, ctx: Context, name: []const u8) !void {
@@ -65,6 +96,8 @@ pub fn checkConstantPasswordSalt(self: *File, ctx: Context, name: []const u8) !v
         1
     else if (self.calleeIn(ctx, name, self.tables.password_salt_third_calls) != null)
         2
+    else if (self.calleeIn(ctx, name, self.tables.password_salt_fourth_calls) != null)
+        3
     else
         return;
     const salt = ctx.arguments[position] orelse return;
@@ -304,6 +337,7 @@ fn fixedByteValue(self: *File, node: ts.Node) bool {
     if (ts.ts_node_start_byte(node) > ts.ts_node_end_byte(node)) assert.panic("{s}: fixed-byte candidate {f} runs backwards; pass a node from the live tree", .{ self.work.facts.path, node.where() });
     if (ts.ts_node_end_byte(node) > self.source.len) assert.panic("{s}: fixed-byte candidate {f} ends past the {d}-byte source", .{ self.work.facts.path, node.where(), self.source.len });
     if (self.index.marks(node, self.v.literal_string) and !self.index.marks(node, self.v.string_format)) return true;
+    if (self.index.marks(node, self.checker.compiled.id("literal.fixed_bytes"))) return true;
     const value = std.mem.trim(u8, node.text(self.source), " \t\r\n");
     if (quotedByteConversion(value) or literalDerived(self, node)) return true;
     return fixedNumericByteArray(value);

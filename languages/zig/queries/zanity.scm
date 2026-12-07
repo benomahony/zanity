@@ -999,3 +999,9 @@
   (#eq? @_lock_io @_release_io)
   (#any-of? @_lock_take "lockShared" "lockSharedUncancelable")
   (#eq? @_lock_release "unlockShared"))
+
+; A Zig byte seed written as a fixed broadcast, for example @splat(0).
+((builtin_function
+  (builtin_identifier) @_seed_bytes
+  (arguments . (integer) .)) @literal.fixed_bytes
+  (#eq? @_seed_bytes "@splat"))

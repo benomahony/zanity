@@ -153,9 +153,12 @@ pub const Tables = struct {
     /// `Nonce::from_slice`, whose own documentation shows it with a literal, so a fixed value there
     /// is a fixed nonce.
     aead_nonce_first_calls: []const []const u8 = &.{},
-    /// Password derivation calls whose second or third argument is the salt.
+    /// Encryption APIs whose fifth argument is the nonce.
+    aead_nonce_fifth_calls: []const []const u8 = &.{},
+    /// Password derivation calls whose second, third or fourth argument is the salt.
     password_salt_second_calls: []const []const u8 = &.{},
     password_salt_third_calls: []const []const u8 = &.{},
+    password_salt_fourth_calls: []const []const u8 = &.{},
     /// RSA encryption/decryption APIs that select PKCS#1 v1.5 directly or by transformation text.
     rsa_pkcs1_calls: []const []const u8 = &.{},
     rsa_transformation_calls: []const []const u8 = &.{},

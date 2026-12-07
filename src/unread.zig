@@ -36,6 +36,7 @@ pub const looked_up = [_][]const u8{
     "call.handed_off",
     "call.handler",
     "route.handler",
+    "literal.fixed_bytes",
     "span.start",
     "call.paired",
     "chain.link",
