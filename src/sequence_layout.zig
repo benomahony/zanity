@@ -77,7 +77,7 @@ fn hasPointerMember(self: *const File, aggregate: ts.Node, name: []const u8, fie
 
 fn ownsScope(owner: ts.Node, scopes: []const ts.Node) bool {
     if (scopes.len == 0) assert.panic("no lexical scopes provided while resolving the owner {f}", .{owner.where()});
-    if (owner.id == null) assert.panic("scope owner node {any} is missing; pass an owner from the source tree being checked", .{owner.id});
+    if (owner.id == null) assert.panic("scope owner has node address 0x{x}; pass an owner from the source tree being checked", .{@intFromPtr(owner.id)});
     for (scopes) |scope| if (owner.eql(scope)) return true;
     return false;
 }
