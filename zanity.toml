@@ -46,22 +46,11 @@ intent-mismatch = 0.10    # margin for the odd one out of name, doc and body
 # End-to-end tests: they run the built zanity and read the fixtures and catalogue in the repo,
 # which is what they test.
 [paths."src/golden_test.zig"]
-disable = ["filesystem-in-test", "process-in-test"]
-
-[paths."src/infer_test.zig"]
-disable = ["filesystem-in-test", "process-in-test"]
-
-[paths."src/embed_test.zig"]
-disable = ["filesystem-in-test", "process-in-test"]
-
-[paths."src/lsp_test.zig"]
-disable = ["filesystem-in-test", "process-in-test"]
+disable = ["filesystem-in-test"]
 
 [paths."src/fix_test.zig"]
 disable = ["filesystem-in-test", "process-in-test"]
 
-[paths."src/agent_test.zig"]
-disable = ["filesystem-in-test", "process-in-test"]
 
 [paths."src/architecture_test.zig"]
 disable = ["filesystem-in-test"]

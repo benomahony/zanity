@@ -5,7 +5,7 @@ const assert = @import("assert.zig");
 const golden = @import("golden_test.zig");
 const expectOutput = golden.expectOutput;
 const exited = golden.exited;
-const paths = @import("paths");
+const zanity_cli = @import("integration_zanity.zig");
 
 const Io = std.Io;
 
@@ -58,7 +58,6 @@ pub const InferRun = struct {
     tmp: std.testing.TmpDir,
     mock: MockTypeSafe,
     work: []const u8,
-    zanity: []const u8,
 
     pub fn initInferRun(arena: std.mem.Allocator, io: Io) !InferRun {
         var tmp = std.testing.tmpDir(.{});
@@ -66,16 +65,13 @@ pub const InferRun = struct {
         try writeInferProject(arena, io, tmp.dir);
         const mock = try startMock(arena, io, try Io.Dir.cwd().realPathFileAlloc(io, work, arena));
         if (work.len == 0) assert.panic("the --infer project has no directory; tmpDir() names one under .zig-cache/tmp", .{});
-        const zanity = try Io.Dir.cwd().realPathFileAlloc(io, paths.zanity, arena);
-        if (!std.fs.path.isAbsolute(zanity)) assert.panic("zanity resolved to the relative path '{s}'; the project runs it from another directory, so it needs an absolute one", .{zanity});
-        return .{ .tmp = tmp, .mock = mock, .work = work, .zanity = zanity };
+        return .{ .tmp = tmp, .mock = mock, .work = work };
     }
 
     /// Runs zanity check --infer --plain on the project.
     pub fn checkInferring(self: *InferRun, arena: std.mem.Allocator, io: Io) !std.process.RunResult {
-        const run = try std.process.run(arena, io, .{ .argv = &.{ self.zanity, "check", ".", "--infer", "--plain" }, .cwd = .{ .path = self.work }, .environ_map = &self.mock.env });
+        const run = try zanity_cli.run(arena, io, .{ .argv = &.{ "check", ".", "--infer", "--plain" }, .cwd = .{ .path = self.work }, .environ_map = &self.mock.env });
         if (self.work.len == 0) assert.panic("running --infer on a project with no directory; initInferRun() sets it", .{});
-        if (!std.fs.path.isAbsolute(self.zanity)) assert.panic("running zanity at the relative path '{s}' from {s}; initInferRun() resolves it", .{ self.zanity, self.work });
         return exited(run, "zanity check --infer");
     }
 };
@@ -201,7 +197,7 @@ test "--infer keeps each answer as it arrives, so a run stopped mid-way never as
     // One request at a time, so every answer sent before the hanging request is already stored.
     try project.tmp.dir.writeFile(io, .{ .sub_path = "zanity.toml", .data = "[infer]\nconcurrency = 1\n" });
     try project.tmp.dir.writeFile(io, .{ .sub_path = "hang", .data = std.fmt.comptimePrint("{d}", .{answered_before_hang + 1}) });
-    var stopped = try std.process.spawn(io, .{ .argv = &.{ project.zanity, "check", ".", "--infer", "--plain" }, .cwd = .{ .path = project.work }, .environ_map = &project.mock.env, .stdout = .ignore, .stderr = .ignore });
+    var stopped = try zanity_cli.spawn(arena, io, .{ .argv = &.{ "check", ".", "--infer", "--plain" }, .cwd = .{ .path = project.work }, .environ_map = &project.mock.env, .stdout = .ignore, .stderr = .ignore });
     defer stopped.kill(io);
     var before: []const u8 = "";
     for (0..max_hang_polls) |_| {
@@ -296,12 +292,12 @@ test "zanity mark --not-a-problem stops --infer reporting that finding for that 
     const path = between(record, "path=\"", "\"") orelse return error.TestExpectedPath;
     const line = between(record, "line=", "\t") orelse return error.TestExpectedLine;
     const place = try std.fmt.allocPrint(arena, "{s}:{s}", .{ path, line });
-    const marked = try std.process.run(arena, io, .{ .argv = &.{ project.zanity, "mark", place, "misleading-error", "--not-a-problem", "--plain" }, .cwd = .{ .path = project.work }, .environ_map = &project.mock.env });
+    const marked = try zanity_cli.run(arena, io, .{ .argv = &.{ "mark", place, "misleading-error", "--not-a-problem", "--plain" }, .cwd = .{ .path = project.work }, .environ_map = &project.mock.env });
     try std.testing.expectEqual(std.process.Child.Term{ .exited = 0 }, marked.term);
     try expectOutput(marked.stdout, &.{"real=false"}, &.{});
     const second = try project.checkInferring(arena, io);
     try expectOutput(second.stdout, &.{}, &.{"rule=\"misleading-error\""});
-    const stats = try std.process.run(arena, io, .{ .argv = &.{ project.zanity, "stats", "--rule", "misleading-error", "--plain" }, .cwd = .{ .path = project.work }, .environ_map = &project.mock.env });
+    const stats = try zanity_cli.run(arena, io, .{ .argv = &.{ "stats", "--rule", "misleading-error", "--plain" }, .cwd = .{ .path = project.work }, .environ_map = &project.mock.env });
     try expectOutput(stats.stdout, &.{"not_a_problem=1"}, &.{});
 }
 

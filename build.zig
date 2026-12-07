@@ -67,11 +67,10 @@ pub fn build(b: *std.Build) void {
     // zanity checking its own source, which must pass every rule.
     const integration_module = module(b, "src/integration.zig", target, test_optimize);
     const options = b.addOptions();
-    options.addOptionPathUntracked("zanity", .{ .relative = .{ .base = .install_bin, .sub_path = b.fmt("zanity{s}", .{target.result.exeFileExt()}) } });
+    options.addOptionPath("zanity", exe.getEmittedBin());
     integration_module.addOptions("paths", options);
     // Its runner prints each test's time and the slowest tests, so a slow CI run shows its cause.
     const integration = b.addRunArtifact(b.addTest(.{ .root_module = integration_module, .test_runner = .{ .path = b.path("src/test_runner.zig"), .mode = .simple } }));
-    integration.step.dependOn(b.getInstallStep());
     integration.setCwd(repo_root);
     integration.has_side_effects = true;
     // Under a coding agent, check would speak to it; the tests expect the output anyone else gets.

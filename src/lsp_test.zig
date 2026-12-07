@@ -1,7 +1,7 @@
 //! End-to-end test of `zanity lsp`: the diagnostics it publishes and the code actions it offers.
 const std = @import("std");
 const assert = @import("assert.zig");
-const paths = @import("paths");
+const zanity_cli = @import("integration_zanity.zig");
 const golden = @import("golden_test.zig");
 const expectOutput = golden.expectOutput;
 
@@ -22,7 +22,7 @@ fn serve(arena: std.mem.Allocator, io: Io, argv: []const []const u8, messages: [
     for (messages) |m| try input.appendSlice(arena, try frame(arena, m));
     var environ = std.process.Environ.Map.init(arena);
     try environ.put("OTEL_SDK_DISABLED", "true");
-    var child = try std.process.spawn(io, .{ .argv = argv, .stdin = .pipe, .stdout = .pipe, .stderr = .ignore, .environ_map = &environ });
+    var child = try zanity_cli.spawn(arena, io, .{ .argv = argv, .stdin = .pipe, .stdout = .pipe, .stderr = .ignore, .environ_map = &environ });
     try child.stdin.?.writeStreamingAll(io, input.items);
     child.stdin.?.close(io);
     child.stdin = null;
@@ -39,7 +39,6 @@ test "zanity lsp publishes findings and offers their fixes and a false-positive 
     defer arena_state.deinit();
     const arena = arena_state.allocator();
     const io = std.testing.io;
-    const zanity = try Io.Dir.cwd().realPathFileAlloc(io, paths.zanity, arena);
     var tmp = std.testing.tmpDir(.{});
     defer tmp.cleanup();
     try tmp.dir.writeFile(io, .{ .sub_path = "checks.py", .data = "def f(x):\n    assert x is not None\n    assert isinstance(x, int)\n    return x\n" });
@@ -52,7 +51,7 @@ test "zanity lsp publishes findings and offers their fixes and a false-positive 
         "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"shutdown\"}",
         "{\"jsonrpc\":\"2.0\",\"method\":\"exit\"}",
     };
-    const output = try serve(arena, io, &.{ zanity, "lsp" }, &messages);
+    const output = try serve(arena, io, &.{"lsp"}, &messages);
     try expectOutput(output, &.{ "\"method\":\"textDocument/publishDiagnostics\"", "\"code\":\"redundant-null-check\"", "\"title\":\"zanity: fix redundant-null-check\"", "\"command\":\"zanity.flagFalsePositive\"", "\"id\":3,\"result\":null" }, &.{});
 }
 
@@ -61,7 +60,6 @@ test "zanity lsp --production publishes the findings of every rule, as zanity ch
     defer arena_state.deinit();
     const arena = arena_state.allocator();
     const io = std.testing.io;
-    const zanity = try Io.Dir.cwd().realPathFileAlloc(io, paths.zanity, arena);
     var tmp = std.testing.tmpDir(.{});
     defer tmp.cleanup();
     try tmp.dir.writeFile(io, .{ .sub_path = "checks.py", .data = "def f(x):\n    assert x is not None\n    return x\n" });
@@ -74,8 +72,8 @@ test "zanity lsp --production publishes the findings of every rule, as zanity ch
         "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"shutdown\"}",
         "{\"jsonrpc\":\"2.0\",\"method\":\"exit\"}",
     };
-    try expectOutput(try serve(arena, io, &.{ zanity, "lsp" }, &messages), &.{"\"method\":\"textDocument/publishDiagnostics\""}, &.{"\"code\":\"assertion-message\""});
-    try expectOutput(try serve(arena, io, &.{ zanity, "lsp", "--production" }, &messages), &.{"\"code\":\"assertion-message\""}, &.{});
+    try expectOutput(try serve(arena, io, &.{"lsp"}, &messages), &.{"\"method\":\"textDocument/publishDiagnostics\""}, &.{"\"code\":\"assertion-message\""});
+    try expectOutput(try serve(arena, io, &.{ "lsp", "--production" }, &messages), &.{"\"code\":\"assertion-message\""}, &.{});
 }
 
 test "zanity lsp asks the model when zanity.toml turns on [infer], as zanity check does" {
@@ -83,7 +81,6 @@ test "zanity lsp asks the model when zanity.toml turns on [infer], as zanity che
     defer arena_state.deinit();
     const arena = arena_state.allocator();
     const io = std.testing.io;
-    const zanity = try Io.Dir.cwd().realPathFileAlloc(io, paths.zanity, arena);
     var tmp = std.testing.tmpDir(.{});
     defer tmp.cleanup();
     try tmp.dir.writeFile(io, .{ .sub_path = "checks.py", .data = "def f(x):\n    assert x is not None\n    return x\n" });
@@ -96,7 +93,7 @@ test "zanity lsp asks the model when zanity.toml turns on [infer], as zanity che
         "{\"jsonrpc\":\"2.0\",\"method\":\"exit\"}",
     };
     // serve() gives the server no API key, so a check that asks the model must say it can't.
-    try expectOutput(try serve(arena, io, &.{ zanity, "lsp" }, &messages), &.{ "\"method\":\"window/showMessage\"", "API key" }, &.{"\"method\":\"textDocument/publishDiagnostics\""});
+    try expectOutput(try serve(arena, io, &.{"lsp"}, &messages), &.{ "\"method\":\"window/showMessage\"", "API key" }, &.{"\"method\":\"textDocument/publishDiagnostics\""});
 }
 
 test "zanity lsp compares meanings when zanity.toml turns on [semantic], as zanity check does" {
@@ -104,7 +101,6 @@ test "zanity lsp compares meanings when zanity.toml turns on [semantic], as zani
     defer arena_state.deinit();
     const arena = arena_state.allocator();
     const io = std.testing.io;
-    const zanity = try Io.Dir.cwd().realPathFileAlloc(io, paths.zanity, arena);
     var tmp = std.testing.tmpDir(.{});
     defer tmp.cleanup();
     try tmp.dir.writeFile(io, .{ .sub_path = "checks.py", .data = "def f(x):\n    \"\"\"Return x.\"\"\"\n    return x\n" });
@@ -117,7 +113,7 @@ test "zanity lsp compares meanings when zanity.toml turns on [semantic], as zani
         "{\"jsonrpc\":\"2.0\",\"method\":\"exit\"}",
     };
     // serve() gives the server no cache directory, so a check that embeds must say it has no vector store.
-    try expectOutput(try serve(arena, io, &.{ zanity, "lsp" }, &messages), &.{ "\"method\":\"window/showMessage\"", "--semantic could not use its vector store" }, &.{ "\"method\":\"textDocument/publishDiagnostics\"", "--infer" });
+    try expectOutput(try serve(arena, io, &.{"lsp"}, &messages), &.{ "\"method\":\"window/showMessage\"", "--semantic could not use its vector store" }, &.{ "\"method\":\"textDocument/publishDiagnostics\"", "--infer" });
 }
 
 test "zanity lsp initializes with no workspace root, as editors send for files outside any project" {
@@ -125,7 +121,6 @@ test "zanity lsp initializes with no workspace root, as editors send for files o
     defer arena_state.deinit();
     const arena = arena_state.allocator();
     const io = std.testing.io;
-    const zanity = try Io.Dir.cwd().realPathFileAlloc(io, paths.zanity, arena);
     const messages = [_][]const u8{
         "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"processId\":null,\"rootUri\":null,\"workspaceFolders\":null,\"capabilities\":{}}}",
         "{\"jsonrpc\":\"2.0\",\"method\":\"initialized\",\"params\":{}}",
@@ -133,7 +128,7 @@ test "zanity lsp initializes with no workspace root, as editors send for files o
         "{\"jsonrpc\":\"2.0\",\"method\":\"exit\"}",
     };
     // Without a root, the working directory is the workspace.
-    try expectOutput(try serve(arena, io, &.{ zanity, "lsp" }, &messages), &.{ "\"id\":1,\"result\":{\"capabilities\"", "\"id\":2,\"result\":null" }, &.{"could not handle initialize"});
+    try expectOutput(try serve(arena, io, &.{"lsp"}, &messages), &.{ "\"id\":1,\"result\":{\"capabilities\"", "\"id\":2,\"result\":null" }, &.{"could not handle initialize"});
 }
 
 test "zanity lsp checks the workspace again in-process on every save and publishes each check's findings" {
@@ -141,7 +136,6 @@ test "zanity lsp checks the workspace again in-process on every save and publish
     defer arena_state.deinit();
     const arena = arena_state.allocator();
     const io = std.testing.io;
-    const zanity = try Io.Dir.cwd().realPathFileAlloc(io, paths.zanity, arena);
     var tmp = std.testing.tmpDir(.{});
     defer tmp.cleanup();
     try tmp.dir.writeFile(io, .{ .sub_path = "checks.py", .data = "def f(x):\n    assert x is not None\n    assert isinstance(x, int)\n    return x\n" });
@@ -155,7 +149,7 @@ test "zanity lsp checks the workspace again in-process on every save and publish
         "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"shutdown\"}",
         "{\"jsonrpc\":\"2.0\",\"method\":\"exit\"}",
     };
-    const output = try serve(arena, io, &.{ zanity, "lsp" }, &messages);
+    const output = try serve(arena, io, &.{"lsp"}, &messages);
     try expectOutput(output, &.{ "\"code\":\"redundant-null-check\"", "\"id\":2,\"result\":null" }, &.{"\"method\":\"window/showMessage\""});
     // One publish of checks.py for the check on initialized and one for each save.
     try std.testing.expectEqual(@as(usize, 3), std.mem.count(u8, output, "\"code\":\"redundant-null-check\""));
