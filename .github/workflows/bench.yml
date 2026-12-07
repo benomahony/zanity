@@ -51,6 +51,12 @@ jobs:
             repository: https://github.com/neovim/neovim
           - language: Zig
             repository: https://codeberg.org/ziglang/zig
+          - language: Python (lexguard)
+            repository: https://github.com/benomahony/lexguard
+          - language: Lua (uv.nvim)
+            repository: https://github.com/benomahony/uv.nvim
+          - language: Zig (zig-typesafe-ai)
+            repository: https://github.com/benomahony/zig-typesafe-ai
     name: ${{ matrix.language }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
