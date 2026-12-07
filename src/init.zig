@@ -49,7 +49,7 @@ pub fn renderConfig(w: *std.Io.Writer, project: Project) !void {
     try w.writeAll(
         \\
         \\[rules]
-        \\# Which rules run. "all" includes every rule, even opt-in checks; leave `select` out
+        \\# Which rules run. "all" leaves opt-in checks off; name them to enable them. Leave `select` out
         \\# to run only the defaults. `zanity check --rules a,b` overrides it for one run.
         \\select = ["all"]
         \\
@@ -62,7 +62,7 @@ pub fn renderConfig(w: *std.Io.Writer, project: Project) !void {
     try w.writeAll("]\n");
 }
 
-/// Only the settings init chooses: the schema line, the excludes it found, and every rule.
+/// Only the settings init chooses: the schema line, the excludes it found, and the broad selection.
 fn renderMinimal(w: *std.Io.Writer, present: []const []const u8) !void {
     if (present.len > usual_excludes.len) assert.panic("{d} excludes found of {d} candidates; pass only entries of init.usual_excludes", .{ present.len, usual_excludes.len });
     const before = w.end;

@@ -52,7 +52,7 @@ pub fn loadSettings(ctx: *zclig.Context, ws: *Workspace, gpa: Allocator) !config
     const after = ws.ignore.mark();
     if (after.patterns < before.patterns + settings.excludes().len) assert.panic("{d} excludes in zanity.toml added {d} ignore patterns; exclude() adds one per pattern", .{ settings.excludes().len, after.patterns - before.patterns });
     if (settings.rules) |chosen| if (chosen.len == 0) assert.panic("zanity.toml selected no rules; the reader must reject an empty select", .{});
-    if (settings.strict_line > 0) try deprecated(ctx, try ws.text.format("{s}:{d}: 'strict' is deprecated and runs every rule, as \"all\" does; write \"all\" instead.", .{ config.file_name, settings.strict_line }));
+    if (settings.strict_line > 0) try deprecated(ctx, try ws.text.format("{s}:{d}: 'strict' is deprecated and uses the same selection as \"all\" does; write \"all\" instead.", .{ config.file_name, settings.strict_line }));
     return settings;
 }
 

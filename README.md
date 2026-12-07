@@ -178,8 +178,9 @@ zanity lsp                                    # serve findings and fixes to an e
 zanity help check                             # every option
 ```
 
-Opt-in checks are off in both normal and production mode. Select one by name, for example
-`--rules eval-without-assertion`, or use `--rules all` to include all opt-in checks as well.
+Opt-in checks are off in normal and production mode, including with the generated `select = ["all"]`.
+Add the rule name to `select` or pass it on the command line, for example `--rules eval-without-assertion`.
+An explicit command-line `--rules all` includes opt-in checks for that run.
 
 `check` exits 0 when nothing fired, 1 when an error-level rule fired (or any rule, with `--fail-on warning`), and 2 on a usage error such as a mistake in `zanity.toml`. Findings go to stdout and the one-line summary to stderr, so output can be piped cleanly. On a terminal the report reads like a coverage report: the first ten findings, errors first, one line each, then a table of the files with the most errors and warnings and the rule that fired most in each, the rest of the files on one row, and a total. How to fix each finding is in `--agent`, `--plain` and `--json`; when zanity can make the fix itself, `--json` and `--plain` also give the edit, as `edit_start` and `edit_end` (byte offsets into the file) and `edit_text`, its replacement. A progress line shows how far a long run has got; `-q` hides it, and it never appears in piped output. `--no-color` or `NO_COLOR` turns colour off. `--watch` checks again whenever a file it checks, or `zanity.toml`, is saved, added or removed: the operating system reports the change (FSEvents on macOS, inotify on Linux, directory change notifications on Windows), so nothing is polled, and writes to ignored files such as build output don't start a check. The checker and its workers stay resident between saves, while the cache means only changed files are parsed again; whole-project rules are recomputed from all cached facts. Each check prints the `--agent` report, each finding's line, column and fix, unless `--json` or `--plain` is given. Each check reads `zanity.toml` afresh, but which files are watched is settled when `--watch` starts, so restart it after changing `exclude`. `--infer` and `--fix` use isolated reruns because they have external or mutating state.
 
@@ -512,7 +513,7 @@ forbidden = ["discount"]
 invoice = ["bill", "statement"]
 
 [rules]
-# Run only these rules; "all" is every rule, including opt-in checks. Leave it out to run the
+# Run only these rules; "all" skips opt-in checks unless named. Leave it out to run the
 # defaults.
 select = ["recursion", "unbounded-loop", "long-function"]
 # Rules to switch off, from the selection or the defaults.

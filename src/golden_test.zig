@@ -322,7 +322,7 @@ test "--production and its aliases add the production tier" {
     try tmp.dir.writeFile(io, .{ .sub_path = "zanity.toml", .data = "[rules]\nselect = [\"strict\"]\n" });
     const selected = try zanity_cli.runBuiltZanityFixture(arena, io, .{ .argv = &.{ "check", "-q", "--plain", "." }, .cwd = .{ .path = work } });
     try std.testing.expectEqual(@as(usize, 1), std.mem.count(u8, selected.stdout, "rule=\"unbounded-loop\""));
-    try expectOutput(selected.stderr, &.{"zanity.toml:2: 'strict' is deprecated and runs every rule, as \"all\" does; write \"all\" instead."}, &.{});
+    try expectOutput(selected.stderr, &.{"zanity.toml:2: 'strict' is deprecated and uses the same selection as \"all\" does; write \"all\" instead."}, &.{});
 }
 
 /// `run`, when zanity exited and reported something; otherwise zanity's output, printed, and a test

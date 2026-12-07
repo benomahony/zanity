@@ -85,16 +85,23 @@ test "a [rules] table at the end selects and disables rules, as zanity init writ
     try expectProblem("[rules]\nselect = []\n", "zanity.toml:2: 'select' is empty, so nothing would run; list at least one rule, or remove it to run the defaults.");
 }
 
-test "an explicit all selection includes opt-in rules" {
+test "a configured all selection does not opt in to framework checks" {
     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena_state.deinit();
     const c = try parsed(arena_state.allocator(), "rules = [\"all\"]\ndisable = [\"long-file\"]\n");
     const chosen = c.selection(false);
     try std.testing.expect(chosen.enabled("restated-type"));
     try std.testing.expect(chosen.enabled("wide-scope"));
-    try std.testing.expect(chosen.enabled("eval-without-assertion"));
+    try std.testing.expect(!chosen.enabled("eval-without-assertion"));
     try std.testing.expect(!chosen.enabled("long-file"));
-    try std.testing.expectEqual(rules.all.len - 1, chosen.len);
+    for (rules.all) |rule| {
+        try std.testing.expectEqual(rule.tier != .opt_in and !c.disable.enabled(rule.name), chosen.enabled(rule.name));
+    }
+    const named = try parsed(arena_state.allocator(), "[rules]\nselect = [\"all\", \"eval-without-assertion\"]\n");
+    try std.testing.expect(named.selection(false).enabled("eval-without-assertion"));
+    try std.testing.expect(named.selection(false).enabled("recursion"));
+    const disabled = try parsed(arena_state.allocator(), "[rules]\nselect = [\"all\", \"eval-without-assertion\"]\ndisable = [\"all\"]\n");
+    try std.testing.expect(!disabled.selection(false).enabled("eval-without-assertion"));
 }
 
 test "disable removes rules from the defaults" {
@@ -125,16 +132,17 @@ test "production adds its tier without enabling opt-in or disabled rules" {
     try std.testing.expect(explicit.selection(false).enabled("eval-without-assertion"));
 }
 
-test "the deprecated select 'strict' still runs every rule, and records its line for the warning" {
+test "the deprecated strict selection is equivalent to setting all" {
     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena_state.deinit();
     const c = try parsed(arena_state.allocator(), "[rules]\nselect = [\"strict\"]\n");
-    try std.testing.expectEqual(rules.all.len, c.selection(false).len);
+    try std.testing.expect(!c.selection(false).enabled("eval-without-assertion"));
+    try std.testing.expect(c.selection(false).enabled("recursion"));
     try std.testing.expectEqual(@as(u32, 2), c.strict_line);
 }
 
 test "mistakes in zanity.toml name the line and what to write" {
-    try expectProblem("rules = [\"recursions\"]\n", "zanity.toml:1: 'recursions' isn't a rule; the rules are listed in the README, 'all' names every rule, and 'zanity check --rules' takes the same names.");
+    try expectProblem("rules = [\"recursions\"]\n", "zanity.toml:1: 'recursions' isn't a rule; see the README for rule names. In select, 'all' skips rules that require a named opt-in.");
     try expectProblem("\ndisabled = []\n", "zanity.toml:2: 'disabled' isn't a setting; the settings are exclude and, under [rules], select and disable, and under [infer], enabled, url, model, api_key_env, concurrency and threshold.");
     try expectProblem("[inference]\n", "zanity.toml:1: '[inference]' isn't a table zanity knows; the tables are [rules], [infer], [semantic], [paths.\"<pattern>\"], [questions.\"<name>\"], [vocabulary], [domains.<name>] and [contexts.<name>].");
     try expectProblem("[contexts]\n", "zanity.toml:1: '[contexts]' needs a name, such as [contexts.billing].");

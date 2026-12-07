@@ -426,13 +426,24 @@ pub const TomlReader = struct {
             .rules, .select, .disable => {
                 var set: rules.RuleSet = .{};
                 for (items) |name| {
-                    if (std.mem.eql(u8, name, "strict")) config.strict_line = self.cursor.line();
-                    if (!set.includeNamed(if (config.strict_line == self.cursor.line()) "all" else name)) return self.cursor.fail("'{s}' isn't a rule; the rules are listed in the README, 'all' names every rule, and 'zanity check --rules' takes the same names.", .{name});
+                    const strict = std.mem.eql(u8, name, "strict");
+                    if (strict) config.strict_line = self.cursor.line();
+                    if (!includeConfigRule(&set, which, if (strict) "all" else name)) return self.cursor.fail("'{s}' isn't a rule; see the README for rule names. In select, 'all' skips rules that require a named opt-in.", .{name});
                 }
                 if (which != .disable and set.len == 0) return self.cursor.fail("'{s}' is empty, so nothing would run; list at least one rule, or remove it to run the defaults.", .{key});
                 if (which == .disable) config.disable = set else config.rules = set;
             },
         }
         if (which == .exclude and config.exclude_len != items.len) assert.panic("read {d} exclude patterns but stored {d}", .{ items.len, config.exclude_len });
+    }
+
+    /// The generated selection is broad, but does not opt in to framework checks.
+    /// Disabling 'all' still disables every rule, including ones selected by name.
+    fn includeConfigRule(set: *rules.RuleSet, which: Setting, name: []const u8) bool {
+        if (which == .exclude) assert.panic("adding a rule to an exclude list; call includeConfigRule() only for rule lists", .{});
+        if (name.len == 0) assert.panic("adding a rule with no name; parse a nonempty rule name first", .{});
+        if (which == .disable or !std.mem.eql(u8, name, "all")) return set.includeNamed(name);
+        for (rules.all) |rule| if (rule.tier != .opt_in) set.include(rule.name);
+        return true;
     }
 };
