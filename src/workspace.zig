@@ -57,6 +57,8 @@ pub const Workspace = struct {
     files: memory.Bounded([]const u8),
     /// Build, lint, type-check and CI configuration, checked as text.
     project_files: memory.Bounded([]const u8),
+    artifact_docs: memory.Bounded([]const u8),
+    collect_artifact_docs: bool = false,
     /// The absolute path of each directory the walk entered, which --watch watches on Linux.
     dirs: memory.Bounded([]const u8),
     /// The order checkFiles() hands files to its workers in.
@@ -129,7 +131,7 @@ pub const Workspace = struct {
         ws.text.used = 0;
         ws.facts.reset();
         ws.naming.reset();
-        inline for (.{ "findings", "renames", "files", "project_files", "dirs", "rows" }) |field| @field(ws, field).clear();
+        inline for (.{ "findings", "renames", "files", "project_files", "artifact_docs", "dirs", "rows" }) |field| @field(ws, field).clear();
         ws.ignore.reset();
         ws.settings = null;
         ws.live = null;

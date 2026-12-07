@@ -22,6 +22,7 @@ pub const Adapter = struct {
     tables: *const Tables,
     families: []const QueryFile,
     query: []const u8,
+    artifact_query: []const u8,
     not_applicable: []const manifest.RuleOmission,
     unsupported: []const manifest.RuleOmission,
 };
@@ -49,6 +50,21 @@ fn querySource(comptime entry: manifest.Entry) []const u8 {
     }
 }
 
+const artifact_languages: []const []const u8 = @import("artifact_queries.zon");
+
+fn artifactQuery(comptime name: []const u8) []const u8 {
+    comptime {
+        if (name.len == 0) @compileError("looking up an artifact query for a nameless adapter");
+        for (artifact_languages) |enabled| {
+            if (!std.mem.eql(u8, name, enabled)) continue;
+            const source = @embedFile(name ++ "/queries/artifacts.scm");
+            if (source.len == 0) @compileError(name ++ " registers an empty artifact query");
+            return source;
+        }
+        return "";
+    }
+}
+
 fn tablesFor(comptime ecosystem: []const u8) *const Tables {
     if (ecosystem.len == 0) @compileError("a language in languages/manifest.zon has an empty .ecosystem");
     if (manifest.tables.len == 0) @compileError("languages/tables.zon has no name tables, so ecosystem " ++ ecosystem ++ " has none");
@@ -67,6 +83,7 @@ pub const all: []const Adapter = blk: {
             .grammar = @extern(*const Grammar, .{ .name = "tree_sitter_" ++ if (entry.symbol.len > 0) entry.symbol else entry.name }),
             .families = families(entry),
             .query = querySource(entry),
+            .artifact_query = artifactQuery(entry.name),
             .tables = tablesFor(entry.ecosystem),
             .not_applicable = entry.not_applicable,
             .unsupported = entry.unsupported,

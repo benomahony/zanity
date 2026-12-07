@@ -411,6 +411,12 @@ The first two port [dddlint](https://github.com/benomahony/dddlint)'s embedding 
 
 **Cost and speed:** vectors are kept in the same SQLite store as `--infer`'s answers, as float16 in `embeddings`, keyed by model, kind (`name`, `doc` or `body`) and the text embedded, so unchanged code is never embedded twice. Vectors are stored per model and server, as `--infer`'s answers are. Requests carry `[semantic] batch` texts each (default 32, up to 256), `[semantic] concurrency` at once (default 4, up to 64).
 
+### Finding unreferenced generated files
+
+From the project root, run `zanity check . --rules orphan-artifact`. The check matches literal paths in recognized file-writing APIs against exact paths in code, Markdown links and quoted HTML links. A document link resolves relative to its document, or to the project root if it starts with a slash, so a same-named asset in another directory does not count. A simple same-file Python function that forwards its first argument unchanged to `Path(...).write_text()` or `write_bytes()` is supported too.
+
+Only writers that run from the project root can be interpreted this way. Dynamic paths and unrecognized writers are not inferred, and external consumers are not visible. Treat a finding as a lead, not permission to delete the artifact.
+
 ## Configuration
 
 zanity reads the nearest `zanity.toml` at or above the directory it runs in, stopping at the repository root. For completion, hover docs and errors as you type, make this its first line; editors with a TOML language server, such as VS Code's Even Better TOML, pick it up:
@@ -547,10 +553,10 @@ Every rule runs on every language where it means something; `dynamic-allocation`
 
 <!-- Generated from the Rule definitions by docs/sync.py; edit the code, not this section. -->
 
-All 530 built-in rules are described below. The [rule reference](https://benomahony.github.io/zanity/rules/) also includes each rule's fix, selection tier, aliases and inference question. [Coverage by language](https://benomahony.github.io/zanity/coverage/) shows which rules are tested, unsupported or not applicable.
+All 531 built-in rules are described below. The [rule reference](https://benomahony.github.io/zanity/rules/) also includes each rule's fix, selection tier, aliases and inference question. [Coverage by language](https://benomahony.github.io/zanity/coverage/) shows which rules are tested, unsupported or not applicable.
 
 <details>
-<summary>Core rules (205)</summary>
+<summary>Core rules (206)</summary>
 
 | Rule | Severity | Description |
 |---|---|---|
@@ -661,6 +667,7 @@ All 530 built-in rules are described below. The [rule reference](https://benomah
 | [`obsolete-call`](https://benomahony.github.io/zanity/rules/#obsolete-call) | warning | A call uses an API recognized as obsolete or deprecated. |
 | [`opaque-check`](https://benomahony.github.io/zanity/rules/#opaque-check) | warning | A test checks a comparison as a boolean, hiding the compared values when it fails. |
 | [`order-dependent-test`](https://benomahony.github.io/zanity/rules/#order-dependent-test) | warning | A test can pass or fail depending on which tests ran before it, because it shares state with them. |
+| [`orphan-artifact`](https://benomahony.github.io/zanity/rules/#orphan-artifact) | information | A literal file output has no static reference in the checked project. |
 | [`oversized-file`](https://benomahony.github.io/zanity/rules/#oversized-file) | error | A source file exceeds the byte limit the checker can read and analyze. |
 | [`padded-struct`](https://benomahony.github.io/zanity/rules/#padded-struct) | warning | A struct's field order introduces padding that a different order would avoid. |
 | [`parameter-allocation-size`](https://benomahony.github.io/zanity/rules/#parameter-allocation-size) | warning | A function parameter directly determines an allocation's size. |

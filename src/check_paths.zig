@@ -16,6 +16,7 @@ const graph = @import("graph.zig");
 const parameters = @import("parameters.zig");
 const structure = @import("structure.zig");
 const vocabulary = @import("vocabulary.zig");
+const orphan_artifact = @import("orphan_artifact.zig");
 const project = @import("project.zig");
 const memory = @import("memory.zig");
 const infer = @import("infer.zig");
@@ -112,12 +113,14 @@ pub fn checkPaths(ctx: *zclig.Context, ws: *Workspace, options: CheckOptions, se
     const paths = options.paths;
     if (paths.len == 0) assert.panic("check ran with no paths; zclig supplies '.' when none are given", .{});
     if (selected.len == 0) assert.panic("check ran with no rules selected; runCheck always selects at least one", .{});
+    orphan_artifact.select(ws, selected, paths);
     for (paths) |path| try collect(ctx, ws, path);
     std.mem.sort([]const u8, ws.files.items(), {}, strings.lessThan);
     try ws.initCheckers(std.heap.page_allocator, selected);
     try checkOrReplay(ctx, ws, options, selected);
     std.mem.sort([]const u8, ws.project_files.items(), {}, strings.lessThan);
     try project.checkProjectFiles(.{ .io = ws.io, .buffer = ws.source, .facts = &ws.facts, .enabled = selected, .findings = &ws.findings }, ws.project_files.items());
+    try orphan_artifact.checkProject(ws);
     try checkTimings(ctx, ws, options, selected);
     if (ws.inference) |*inference| if (ws.live) |live| {
         inference.reporter = .{ .state = live, .report = reportInference };

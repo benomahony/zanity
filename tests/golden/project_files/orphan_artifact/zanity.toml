@@ -1,0 +1,2 @@
+# This fixture checks its own project even when the surrounding repository skips fixture files.
+exclude = []

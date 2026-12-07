@@ -8,6 +8,7 @@ const language = @import("language.zig");
 const project = @import("project.zig");
 const memory = @import("memory.zig");
 const watch = @import("watch.zig");
+const orphan_artifact = @import("orphan_artifact.zig");
 const Workspace = @import("workspace.zig").Workspace;
 
 const Entry = Io.Dir.Walker.Entry;
@@ -112,11 +113,12 @@ fn checkable(entry: Entry) bool {
 fn addFile(ws: *Workspace, path: []const u8, entry: Entry) !void {
     if (entry.path.len == 0) assert.panic("the walk under {s} found a file with no path; Walker gives each entry its path", .{path});
     const source = language.forPath(entry.basename) != null;
-    if (!checkable(entry)) return;
+    const document = ws.collect_artifact_docs and orphan_artifact.isDocument(entry.basename);
+    if (!document and !checkable(entry)) return;
     const joined = if (std.mem.eql(u8, path, "."))
         try ws.text.copy(entry.path)
     else
         try ws.text.format("{s}{s}{s}", .{ path, if (std.mem.endsWith(u8, path, "/")) "" else "/", entry.path });
     if (joined.len < entry.path.len) assert.panic("joined '{s}' under '{s}' into the shorter '{s}'; addFile() must keep the whole path", .{ entry.path, path, joined });
-    if (source) try ws.files.add(joined) else try ws.project_files.add(joined);
+    if (document) try ws.artifact_docs.add(joined) else if (source) try ws.files.add(joined) else try ws.project_files.add(joined);
 }

@@ -220,6 +220,7 @@ pub const core = [_]Rule{
     .{ .name = "wide-scope", .description = "A declaration is visible in a broader scope than the code that uses it requires.", .alias = "NASA06", .advice = "Declare it inside that block, where it is used.", .severity = .warning, .tier = .default, .catalogue = &.{"CWE-1126"}, .needs = &.{ "declaration.outer", "declaration.name", "declaration.block", "local.scope", "local.reference", "function.outer", "loop.outer" } },
     .{ .name = "long-file", .description = "A source file exceeds the configured limit on lines of code.", .advice = "Split the file by responsibility into modules of a few hundred lines.", .severity = .warning, .tier = .default, .catalogue = &.{"CWE-1080"} },
     .{ .name = "oversized-file", .description = "A source file exceeds the byte limit the checker can read and analyze.", .advice = "Split it into modules of a few hundred lines, or add it to exclude in zanity.toml if it is generated, vendored or copied.", .severity = .@"error", .tier = .default },
+    .{ .name = "orphan-artifact", .description = "A literal file output has no static reference in the checked project.", .advice = "Check whether another task, repository or user consumes the output. Link to it from this project, correct its destination, or remove the unused writer.", .severity = .information, .tier = .production },
 };
 
 /// Maximum number of project-defined or retuned inference questions.

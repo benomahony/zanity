@@ -43,6 +43,7 @@ pub fn initWorkspace(comptime Workspace: type, gpa: std.mem.Allocator, process_i
         .renames = try .initBounded(gpa, limits.findings, "uses of names to rename"),
         .files = try .initBounded(gpa, limits.files, "files"),
         .project_files = try .initBounded(gpa, project_manifest_capacity, "project files"),
+        .artifact_docs = try .initBounded(gpa, limits.files, "artifact reference documents"),
         .dirs = try .initBounded(gpa, limits.files, "directories"),
         .order = try memory.reserveUninitialized(gpa, batch.Sized, limits.files),
         .finding_order = try memory.reserveUninitialized(gpa, u32, limits.findings),
