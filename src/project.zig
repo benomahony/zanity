@@ -103,12 +103,8 @@ pub fn noteInstrumentation(run: ProjectRun, paths: []const []const u8) !void {
     if (!run.enabled.enabled("untraced-entry-point")) return;
     for (paths) |path| {
         if (path.len == 0) assert.panic("noting instrumentation in a project file with no path; collect() names every file it keeps", .{});
-        const source = try Io.Dir.cwd().readFile(run.io, path, run.buffer);
-        if (source.len == run.buffer.len) {
-            memory.setExceededLimit("bytes in one project file");
-            return error.LimitExceeded;
-        }
-        try tracing.noteInstrumentationMarkers(run.facts, path, source);
+        if (std.mem.eql(u8, std.fs.path.basename(path), config.file_name)) continue;
+        try tracing.noteInstrumentationMarkers(run.facts, path, try readProjectInput(run, path));
     }
 }
 
@@ -117,17 +113,20 @@ pub fn noteInstrumentation(run: ProjectRun, paths: []const []const u8) !void {
 pub fn checkProjectFiles(run: ProjectRun, paths: []const []const u8) !void {
     if (run.buffer.len == 0) assert.panic("reading project files into an empty buffer; size it from memory.Limits.file_bytes", .{});
     const facts = run.facts;
+    // Findings share the text buffer with inference units. Write policy warnings before
+    // marking the start of the build and CI source, so neither enters the other report.
+    if (run.audit_config) for (paths) |path| {
+        if (std.mem.eql(u8, std.fs.path.basename(path), config.file_name)) {
+            try reportConfigDisables(run, path, try readProjectInput(run, path));
+        }
+    };
     const project_start = facts.text.used;
     var first: ?[]const u8 = null;
     for (paths) |path| {
-        const source = try Io.Dir.cwd().readFile(run.io, path, run.buffer);
-        if (source.len == run.buffer.len) {
-            memory.setExceededLimit("bytes in one project file");
-            return error.LimitExceeded;
-        }
+        if (std.mem.eql(u8, std.fs.path.basename(path), config.file_name)) continue;
+        const source = try readProjectInput(run, path);
         if (first == null) first = path;
         try checkProjectFile(run, path, source);
-        if (run.audit_config and std.mem.eql(u8, std.fs.path.basename(path), config.file_name)) try reportConfigDisables(run, path, source);
         if (facts.collect_units) _ = try facts.text.format("=== {s} ===\n{s}\n", .{ path, source });
     }
     const whole = facts.text.buffer[project_start..facts.text.used];
@@ -140,6 +139,18 @@ pub fn checkProjectFiles(run: ProjectRun, paths: []const []const u8) !void {
     const releases = run.enabled.enabled("ungated-release");
     const deploys = run.enabled.enabled("ungated-deployment");
     if (releases or deploys) try release_calls.checkWorkflows(.{ .io = run.io, .buffer = run.buffer }, .{ .findings = run.findings, .text = facts.text, .releases = releases, .deploys = deploys }, paths);
+}
+
+/// Read one complete project input, rejecting a file that reaches the buffer limit.
+fn readProjectInput(run: ProjectRun, path: []const u8) ![]u8 {
+    if (path.len == 0) assert.panic("reading a project input without a path; collect() names every file it keeps", .{});
+    if (run.buffer.len == 0) assert.panic("reading {s} into an empty project buffer", .{path});
+    const source = try Io.Dir.cwd().readFile(run.io, path, run.buffer);
+    if (source.len == run.buffer.len) {
+        memory.setExceededLimit("bytes in one project file");
+        return error.LimitExceeded;
+    }
+    return source;
 }
 
 test "project files must be readable in full before the check succeeds" {
@@ -164,6 +175,44 @@ test "project files must be readable in full before the check succeeds" {
     try std.testing.expectError(error.NotDir, checkProjectFiles(run, &.{invalid}));
     try std.testing.expectError(error.LimitExceeded, checkProjectFiles(run, &.{large}));
     try std.testing.expectEqualStrings("bytes in one project file", memory.exceededLimit());
+}
+
+test "Zanity policy reports waivers without joining the inferred project unit" {
+    const io = std.testing.io;
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    try tmp.dir.writeFile(io, .{ .sub_path = config.file_name, .data = "# Example: opentelemetry-instrument\n[rules]\ndisable = [\"long-file\"]\n" });
+    const root = try tmp.dir.realPathFileAlloc(io, ".", arena);
+    const path = try std.fs.path.join(arena, &.{ root, config.file_name });
+    var text = try memory.Text.initText(arena, 1024);
+    var facts = try Facts.initFacts(arena, .{ .definitions = 4, .functions = 4, .calls = 4, .references = 4 }, &text);
+    facts.collect_units = true;
+    var findings = try memory.Bounded(Finding).initBounded(arena, 4, "project findings");
+    var source: [128]u8 = undefined;
+    var scratch: [128]u8 = undefined;
+    var selected: rules.RuleSet = .{};
+    selected.include("untraced-entry-point");
+    const run: ProjectRun = .{ .io = io, .buffer = &source, .config_scratch = &scratch, .audit_config = true, .facts = &facts, .enabled = selected, .findings = &findings };
+    try noteInstrumentation(run, &.{path});
+    try std.testing.expectEqual(@as(usize, 0), facts.tracing.len);
+    try checkProjectFiles(run, &.{path});
+    try std.testing.expectEqual(@as(usize, 1), findings.len);
+    try std.testing.expectEqualStrings("relaxed-check", findings.items()[0].rule);
+    try std.testing.expectEqual(@as(usize, 0), facts.units.len);
+
+    try tmp.dir.writeFile(io, .{ .sub_path = "ruff.toml", .data = "line-length = 100\n" });
+    const lint = try std.fs.path.join(arena, &.{ root, "ruff.toml" });
+    try checkProjectFiles(run, &.{ path, lint });
+    try std.testing.expectEqual(@as(usize, 2), findings.len);
+    try std.testing.expectEqual(@as(usize, 2), facts.units.len);
+    const inferred = facts.units.items()[1];
+    try std.testing.expectEqual(facts_module.UnitKind.project, inferred.kind);
+    try std.testing.expectEqualStrings(lint, inferred.path);
+    try std.testing.expect(std.mem.indexOf(u8, inferred.source, "line-length = 100") != null);
+    try std.testing.expectEqual(@as(?usize, null), std.mem.indexOf(u8, inferred.source, "long-file"));
 }
 
 /// Parse the active disable lists and return each decoded name's offset in the input.
