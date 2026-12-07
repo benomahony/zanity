@@ -441,6 +441,21 @@
   (assignment_expression)
 ] @declaration.effect
 
+; A literal executable leading argv with no options that can change its working directory.
+((call_expression
+  arguments: (arguments
+    (_)
+    . (anonymous_struct_initializer
+      (initializer_list
+        . (assignment_expression
+          left: (field_expression member: (identifier) @_fixture_argv)
+          right: (unary_expression operator: "&"
+            argument: (anonymous_struct_initializer
+              (initializer_list . (string) @test.fixture_executable))))
+        .))
+    .)) @test.fixture_process_options
+ (#eq? @_fixture_argv "argv"))
+
 ; A check a test makes through std.testing, so a test's checks can be counted.
 ((call_expression
   function: (field_expression

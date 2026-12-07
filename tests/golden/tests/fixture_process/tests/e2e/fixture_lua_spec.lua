@@ -1,0 +1,6 @@
+it("runs fixture processes", function()
+    vim.system({ "./fixtures/helper" })
+    vim.system({ "ls" })
+    vim.system({ "./fixtures/../helper" })
+    vim.system({ "./fixtures/helper" }, options)
+end)

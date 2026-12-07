@@ -526,6 +526,8 @@ value = eval(text)  # zanity: ignore[forbidden-call]
 
 `zanity: ignore` with no list silences every rule on that line. A rule can be named by its name or by its code, such as `NASA01-A`.
 
+Recognised calls in `tests/e2e/` and `tests/integration/` may launch an explicit executable under `./tests/fixtures/`, `./fixtures/`, or `./testdata/` without a `process-in-test` finding. Unit-test paths, ambient programs, dynamic paths, and ambiguous spawn options are not exempt.
+
 ## Languages
 
 | Language | Extensions |

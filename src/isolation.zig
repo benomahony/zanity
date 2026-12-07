@@ -5,6 +5,7 @@ const assert = @import("assert.zig");
 const ts = @import("ts.zig");
 const check = @import("check.zig");
 const scope = @import("scope.zig");
+const test_process = @import("test_process.zig");
 /// The longest text inspected for a leading name.
 const max_name_text_bytes = 1 << 20;
 /// Assignments followed to find a temporary directory.
@@ -40,9 +41,9 @@ pub fn checkIsolation(self: *File, ctx: Context, name: []const u8) !void {
     if (self.calleeIn(ctx, name, t.stdin_reads)) |m| {
         _ = try self.report(at, "stdin-in-test", try self.say("'{s}' waits for someone to type, so the test hangs wherever nobody is at the keyboard, such as CI.", .{m}));
     }
-    if (self.calleeIn(ctx, name, t.process_calls)) |m| {
+    if (self.calleeIn(ctx, name, t.process_calls)) |m| if (!test_process.launchesFixture(self, ctx, m)) {
         _ = try self.report(at, "process-in-test", try self.say("'{s}' starts a real process, so the test depends on what the machine has installed and how fast it runs.", .{m}));
-    }
+    };
 }
 
 /// A statement captured as `@test.shared_state`, such as `global counter` or an assignment to
