@@ -230,7 +230,7 @@
         .span_start_methods = .{ "Start", "StartSpan" },
         .route_methods = .{ "HandleFunc", "Handle", "Get", "Post", "Put", "Patch", "Delete", "GET", "POST", "PUT", "PATCH", "DELETE" },
         .tracer_methods = .{"Tracer"},
-        .instrumentation_calls = .{ "otelhttp.NewHandler", "otelhttp.WithRouteTag", "otelgin.Middleware", "otelmux.Middleware", "otelecho.Middleware", "otelchi.Middleware", "otelfiber.Middleware" },
+        .instrumentation_calls = .{ "otelhttp.NewHandler", "otelgin.Middleware", "otelmux.Middleware", "otelecho.Middleware", "otelchi.Middleware", "otelfiber.Middleware" },
         .span_end_methods = .{ "End", "Send" },
         .span_name_second_methods = .{ "Start", "StartSpan" },
         .span_start_pairs = true,
