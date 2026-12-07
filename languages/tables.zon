@@ -117,6 +117,8 @@
         .integer_auto_radix_third_calls = .{"std.fmt.parseInt"},
         .obsolete_calls = .{ "std.unicode.utf8Decode", "std.unicode.wtf8Decode", "std.mem.byteSwapAllFields", "std.mem.byteSwapAllFieldsAligned" },
         .typed_allocation_size_second_calls = .{"std.mem.Allocator.alloc"},
+        .future_calls = .{ "std.Io.async", "std.Io.concurrent", "std.testing.io.async", "std.testing.io.concurrent" },
+        .lock_acquires = .{ "std.Io.Mutex.lock", "std.Io.Mutex.lockUncancelable", "std.Io.RwLock.lock", "std.Io.RwLock.lockUncancelable", "std.Io.RwLock.lockShared", "std.Io.RwLock.lockSharedUncancelable" },
         .http_options_calls = .{"std.http.Client.fetch"},
         .window_open_calls = .{"windowOpen"},
         .raw_html_response_calls = .{ "std.http.Server.Request.respond", "std.http.Server.Request.respondUnflushed" },

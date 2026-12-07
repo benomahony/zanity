@@ -220,6 +220,10 @@ pub const Tables = struct {
     wall_clocks: []const []const u8 = &.{},
     /// Calls that return something to await, which does nothing unless awaited.
     async_calls: []const []const u8 = &.{},
+    /// Explicitly discarded call results that are future handles, not asynchronous functions.
+    future_calls: []const []const u8 = &.{},
+    /// Typed lock acquisition methods for a matched empty critical section.
+    lock_acquires: []const []const u8 = &.{},
     /// Tracing calls and methods that start a span the caller must end, such as OpenTelemetry's
     /// `tracer.start_span`, and the methods that end one; a span started in a `with` block or a
     /// closure the library runs ends itself, so its calls are not listed.

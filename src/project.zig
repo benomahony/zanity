@@ -102,7 +102,7 @@ pub fn noteInstrumentation(run: ProjectRun, paths: []const []const u8) !void {
         if (path.len == 0) assert.panic("noting instrumentation in a project file with no path; collect() names every file it keeps", .{});
         const source = try Io.Dir.cwd().readFile(run.io, path, run.buffer);
         if (source.len == run.buffer.len) {
-            memory.recordExceededLimit("bytes in one project file");
+            memory.setExceededLimit("bytes in one project file");
             return error.LimitExceeded;
         }
         try tracing.noteInstrumentationMarkers(run.facts, path, source);
@@ -119,7 +119,7 @@ pub fn checkProjectFiles(run: ProjectRun, paths: []const []const u8) !void {
     for (paths) |path| {
         const source = try Io.Dir.cwd().readFile(run.io, path, run.buffer);
         if (source.len == run.buffer.len) {
-            memory.recordExceededLimit("bytes in one project file");
+            memory.setExceededLimit("bytes in one project file");
             return error.LimitExceeded;
         }
         if (first == null) first = path;

@@ -182,7 +182,7 @@ fn failBatch(ctx: *zclig.Context, ws: *Workspace, cache: ?*const store.Store, fa
         const used = cache orelse assert.panic("{s} failed on the analysis cache, but the run had none; only a store call returns error.StoreUnavailable", .{path});
         return ctx.fail(.io, try ws.text.format("Could not use the analysis cache for {s} in {s}: {s}.", .{ path, used.path, failure.reason }), "Check the disk is not full and the store is writable, or set ZANITY_STORE to a file zanity can write.");
     }
-    if (failure.err == error.LimitExceeded) memory.recordExceededLimit(failure.exceeded);
+    if (failure.err == error.LimitExceeded) memory.setExceededLimit(failure.exceeded);
     return failure.err;
 }
 

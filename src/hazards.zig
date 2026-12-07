@@ -3,6 +3,7 @@
 //! parser_hazards.zig, parameter_sinks.zig and secrets.zig, and comments, nesting, unawaited
 //! calls and file length.
 const std = @import("std");
+const concurrency = @import("concurrency.zig");
 const array_exposure = @import("array_exposure.zig");
 const secrets = @import("secrets.zig");
 const scope = @import("scope.zig");
@@ -151,6 +152,7 @@ pub fn checkRiskyCall(self: *File, ctx: Context, name: []const u8) !void {
         _ = try self.report(at, "insecure-temp-file", try self.say("'{s}' chooses a temporary name before opening it, so another process can create or replace the path first.", .{m}));
     }
     try checkProcessExit(self, ctx, name, at);
+    try concurrency.checkCall(self, ctx, name, at);
     if (self.calleeIn(ctx, name, t.obsolete_calls)) |m| {
         _ = try self.report(at, "obsolete-call", try self.say("'{s}' is an obsolete API retained only for compatibility and can disappear or preserve outdated behaviour.", .{m}));
     }
@@ -335,6 +337,7 @@ pub fn reportPatternCapture(self: *File, node: ts.Node, rule_name: []const u8) !
     if (rule.pattern.len == 0) assert.panic("expected rule {s} to have a pattern message for @finding captures, got none; give it a .pattern in rules.all, with $code where the code goes", .{rule.name});
     if (self.index.marks(node, self.v.comment)) return;
     if (try cancelled(self, node, rule.name)) return;
+    if (self.tables.lock_acquires.len != 0 and std.mem.eql(u8, rule.name, "empty-synchronized")) return;
     if (std.mem.eql(u8, rule.name, "public-static-array") and !array_exposure.permitsElementWrites(self, node)) return;
     if (std.mem.eql(u8, rule.name, "unreachable-code") and try followsLocalTerminator(self, node)) return;
     const specific = if (std.mem.eql(u8, rule.name, "opaque-check")) (try specificCheck(self, node)) orelse return else null;

@@ -176,7 +176,7 @@ pub const Embedding = struct {
         const hash = store.digest(&.{ @tagName(kind), text });
         if (self.lookup.get(hash)) |found| return found;
         if (self.lookup.count() >= self.entries.capacity()) {
-            memory.recordExceededLimit("texts to embed");
+            memory.setExceededLimit("texts to embed");
             return error.LimitExceeded;
         }
         const index: u32 = @intCast(self.entries.len);
@@ -223,7 +223,7 @@ pub const Embedding = struct {
             const found = try store_vectors.cachedVector(&self.store, .{ .model = self.model, .kind = @tagName(entry.kind), .text = entry.hash }, &scratch);
             if (found) |n| if (self.dimensions == 0 or n == self.dimensions) {
                 if ((i + 1) * n > self.values.len) {
-                    memory.recordExceededLimit("vector values; raise memory.Limits.embedding_values");
+                    memory.setExceededLimit("vector values; raise memory.Limits.embedding_values");
                     return error.LimitExceeded;
                 }
                 self.dimensions = n;
@@ -281,7 +281,7 @@ pub const Embedding = struct {
             if (item.embedding.len != self.dimensions) return error.WrongDimensions;
             const entry = batch[item.index];
             if ((entry + 1) * self.dimensions > self.values.len) {
-                memory.recordExceededLimit("vector values; raise memory.Limits.embedding_values");
+                memory.setExceededLimit("vector values; raise memory.Limits.embedding_values");
                 return error.LimitExceeded;
             }
             const out = self.values[entry * self.dimensions ..][0..self.dimensions];

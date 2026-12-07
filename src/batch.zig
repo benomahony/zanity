@@ -184,7 +184,7 @@ pub const Batch = struct {
         const checker = &(self.checkers[language.indexOf(adapter)] orelse unreachable);
         if (checker.enabled.len == 0) return;
         if (source.len > self.file_bytes) {
-            memory.recordExceededLimit("bytes in one file");
+            memory.setExceededLimit("bytes in one file");
             return self.commitOversized(worker, path, checker);
         }
         const cache_context: cache_module.AnalysisContext = .{ .language = adapter.name, .query = adapter.query, .revision = adapter.revision, .enabled = checker.enabled, .collect_units = self.facts.collect_units };
@@ -198,7 +198,7 @@ pub const Batch = struct {
         };
         const encoded: ?[]const u8 = if (self.caching) cache_module.encode(worker.analysis, cache_context, &worker.facts, result.diagnostics) catch |err| switch (err) {
             error.WriteFailed => {
-                memory.recordExceededLimit(analysis_room);
+                memory.setExceededLimit(analysis_room);
                 return error.LimitExceeded;
             },
         } else null;
@@ -234,7 +234,7 @@ pub const Batch = struct {
         cache_module.fillFromCache(.{ .payload = json, .scratch = worker.analysis[middle..], .path = file.path, .language = file.language, .text = &worker.text, .facts = &worker.facts, .diagnostics = diagnostics }) catch |err| switch (err) {
             error.InvalidCache => return false,
             error.OutOfMemory => {
-                memory.recordExceededLimit(analysis_room);
+                memory.setExceededLimit(analysis_room);
                 return error.LimitExceeded;
             },
             error.LimitExceeded => return error.LimitExceeded,

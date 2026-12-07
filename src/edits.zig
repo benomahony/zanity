@@ -27,7 +27,7 @@ pub fn applyEdits(source: []const u8, findings: []Finding, out: []u8) error{Limi
     }
     const rest = source[cursor..];
     if (used + rest.len > out.len) {
-        memory.recordExceededLimit("bytes in one fixed file");
+        memory.setExceededLimit("bytes in one fixed file");
         return error.LimitExceeded;
     }
     @memcpy(out[used..][0..rest.len], rest);

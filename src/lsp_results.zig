@@ -125,7 +125,7 @@ pub const Results = struct {
         if (self.entries.len != 0) assert.panic("starting a check with {d} old findings; clear the destination results first", .{self.entries.len});
         if (self.files.len != 0) assert.panic("starting a check with {d} old files; clear the destination results first", .{self.files.len});
         self.generation = std.math.add(u64, previous.generation, 1) catch {
-            memory.recordExceededLimit("language-server check generations");
+            memory.setExceededLimit("language-server check generations");
             return error.LimitExceeded;
         };
     }

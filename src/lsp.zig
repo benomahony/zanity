@@ -303,7 +303,7 @@ pub const LanguageServer = struct {
     fn send(self: *LanguageServer, value: anytype) !void {
         var body: Io.Writer = .fixed(self.outbox);
         json.Stringify.value(value, .{ .emit_null_optional_fields = false }, &body) catch {
-            memory.recordExceededLimit("bytes in one message to the editor");
+            memory.setExceededLimit("bytes in one message to the editor");
             return error.LimitExceeded;
         };
         const bytes = body.buffered();

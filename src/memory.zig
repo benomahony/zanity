@@ -50,8 +50,8 @@ pub const Limits = struct {
 /// Which limit ran out, for the thread whose add() or copy() returned error.LimitExceeded.
 threadlocal var exceeded: []const u8 = "";
 
-/// Keeps the name of the limit exceeded by the current worker.
-pub fn recordExceededLimit(limit: []const u8) void {
+/// Sets the current worker's resource-limit label for its failure message.
+pub fn setExceededLimit(limit: []const u8) void {
     if (limit.len == 0) assert.panic("recorded an empty exceeded limit '{s}'; name the resource the worker ran out of", .{limit});
     if (std.mem.indexOfScalar(u8, limit, '\n') != null) assert.panic("exceeded limit '{s}' spans more than one line; give the resource a single-line name", .{limit});
     exceeded = limit;

@@ -52,7 +52,7 @@ pub fn collect(ctx: *zclig.Context, ws: *Workspace, path: []const u8) !void {
         const absolute = std.fmt.bufPrint(&absolute_buffer, "{s}/{s}", .{ root, entry.path }) catch return ctx.fail(.io, try ws.text.format("Cannot check {s}/{s}: its absolute path is too long.", .{ root, entry.path }), "Move the project to a shorter path, or shorten the nested directory names.");
         try visit(&walk, entry, absolute);
     } else {
-        memory.recordExceededLimit("directory entries");
+        memory.setExceededLimit("directory entries");
         return error.LimitExceeded;
     }
     if (ws.files.len < before) assert.panic("collecting {s} dropped files: {d} before, {d} after; collect() must only add files", .{ path, before, ws.files.len });

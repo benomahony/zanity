@@ -254,7 +254,7 @@ const Tally = struct {
         if (self.count > max_rows) assert.panic("tallied {d} questions in room for {d}; size the tally for every rule", .{ self.count, max_rows });
         for (self.rules[0..self.count]) |*r| if (std.mem.eql(u8, r.row.rule, rule)) return r;
         if (self.count == max_rows) {
-            memory.recordExceededLimit("questions in the store");
+            memory.setExceededLimit("questions in the store");
             return error.LimitExceeded;
         }
         self.rules[self.count] = .{ .row = .{ .rule = try self.text.copy(rule), .answers = 0, .fired = 0, .unsure = 0, .confirmed = 0, .not_a_problem = 0 } };

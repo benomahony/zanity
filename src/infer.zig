@@ -403,7 +403,7 @@ pub const Inference = struct {
             .cluster => json.write(.{ .language = unit.language, .repeated = unit.source }),
         };
         written catch {
-            memory.recordExceededLimit("bytes of --infer requests; raise memory.Limits.judgement_bytes");
+            memory.setExceededLimit("bytes of --infer requests; raise memory.Limits.judgement_bytes");
             return error.LimitExceeded;
         };
         self.json.used += writer.end;

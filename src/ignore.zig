@@ -89,7 +89,7 @@ pub const Ignore = struct {
             else => return e,
         };
         if (bytes.len == self.file.len) {
-            memory.recordExceededLimit("bytes in one ignore file");
+            memory.setExceededLimit("bytes in one ignore file");
             return error.LimitExceeded;
         }
         try self.parse(try self.text.copy(base), bytes, false);

@@ -1,0 +1,5 @@
+rules: unawaited-call
+exit: 1
+future_discard.zig:8:9: error [unawaited-call]
+future_discard.zig:12:9: error [unawaited-call]
+future_discard.zig:16:13: error [unawaited-call]

@@ -898,3 +898,104 @@
   "="
   .
   (struct_initializer (array_type)))
+
+; Zig requires a non-void result to be explicitly assigned to the discard target.
+((variable_declaration
+  (identifier) @_future_discard
+  "="
+  .
+  [
+    (call_expression function: (_) @statement.call) @call.discarded
+    (try_expression (call_expression function: (_) @statement.call) @call.discarded)
+  ])
+  (#eq? @_future_discard "_"))
+
+; An empty critical section takes and immediately releases the same lock with the same Io.
+; A deferred release qualifies only at the end of the block. The caller checks the receiver type.
+((block
+  (expression_statement [
+    (call_expression
+      function: (field_expression object: (identifier) @_lock_receiver member: (identifier) @_lock_take)
+      arguments: (arguments . (identifier) @_lock_io .)) @finding.empty-synchronized
+    (try_expression
+     (call_expression
+      function: (field_expression object: (identifier) @_lock_receiver member: (identifier) @_lock_take)
+      arguments: (arguments . (identifier) @_lock_io .)) @finding.empty-synchronized)
+  ])
+  .
+  (comment)*
+  .
+  (expression_statement (call_expression
+      function: (field_expression object: (identifier) @_release_receiver member: (identifier) @_lock_release)
+      arguments: (arguments . (identifier) @_release_io .))))
+  (#eq? @_lock_receiver @_release_receiver)
+  (#eq? @_lock_io @_release_io)
+  (#any-of? @_lock_take "lock" "lockUncancelable")
+  (#eq? @_lock_release "unlock"))
+
+((block
+  (expression_statement [
+    (call_expression
+      function: (field_expression object: (identifier) @_lock_receiver member: (identifier) @_lock_take)
+      arguments: (arguments . (identifier) @_lock_io .)) @finding.empty-synchronized
+    (try_expression
+     (call_expression
+      function: (field_expression object: (identifier) @_lock_receiver member: (identifier) @_lock_take)
+      arguments: (arguments . (identifier) @_lock_io .)) @finding.empty-synchronized)
+  ])
+  .
+  (comment)*
+  .
+  (defer_statement
+    (expression_statement (call_expression
+      function: (field_expression object: (identifier) @_release_receiver member: (identifier) @_lock_release)
+      arguments: (arguments . (identifier) @_release_io .))))
+  .)
+  (#eq? @_lock_receiver @_release_receiver)
+  (#eq? @_lock_io @_release_io)
+  (#any-of? @_lock_take "lock" "lockUncancelable")
+  (#eq? @_lock_release "unlock"))
+
+((block
+  (expression_statement [
+    (call_expression
+      function: (field_expression object: (identifier) @_lock_receiver member: (identifier) @_lock_take)
+      arguments: (arguments . (identifier) @_lock_io .)) @finding.empty-synchronized
+    (try_expression
+     (call_expression
+      function: (field_expression object: (identifier) @_lock_receiver member: (identifier) @_lock_take)
+      arguments: (arguments . (identifier) @_lock_io .)) @finding.empty-synchronized)
+  ])
+  .
+  (comment)*
+  .
+  (expression_statement (call_expression
+      function: (field_expression object: (identifier) @_release_receiver member: (identifier) @_lock_release)
+      arguments: (arguments . (identifier) @_release_io .))))
+  (#eq? @_lock_receiver @_release_receiver)
+  (#eq? @_lock_io @_release_io)
+  (#any-of? @_lock_take "lockShared" "lockSharedUncancelable")
+  (#eq? @_lock_release "unlockShared"))
+
+((block
+  (expression_statement [
+    (call_expression
+      function: (field_expression object: (identifier) @_lock_receiver member: (identifier) @_lock_take)
+      arguments: (arguments . (identifier) @_lock_io .)) @finding.empty-synchronized
+    (try_expression
+     (call_expression
+      function: (field_expression object: (identifier) @_lock_receiver member: (identifier) @_lock_take)
+      arguments: (arguments . (identifier) @_lock_io .)) @finding.empty-synchronized)
+  ])
+  .
+  (comment)*
+  .
+  (defer_statement
+    (expression_statement (call_expression
+      function: (field_expression object: (identifier) @_release_receiver member: (identifier) @_lock_release)
+      arguments: (arguments . (identifier) @_release_io .))))
+  .)
+  (#eq? @_lock_receiver @_release_receiver)
+  (#eq? @_lock_io @_release_io)
+  (#any-of? @_lock_take "lockShared" "lockSharedUncancelable")
+  (#eq? @_lock_release "unlockShared"))
