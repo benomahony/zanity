@@ -16,8 +16,8 @@ fn expectProblem(text: []const u8, expected: []const u8) !void {
     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena_state.deinit();
     try std.testing.expectError(error.InvalidConfig, parsed(arena_state.allocator(), text));
-    try std.testing.expectEqualStrings(expected, config.problem[0..config.problem_len]);
-    if (config.problem_len == 0) assert.panic("the problem for '{s}' is empty; fail() must record a description of the problem", .{text});
+    try std.testing.expectEqualStrings(expected, config.lastConfigProblem());
+    if (config.lastConfigProblem().len == 0) assert.panic("the problem for '{s}' is empty; fail() must record a description of the problem", .{text});
 }
 
 test "a zanity.toml chooses rules, excludes paths and sets concurrency" {

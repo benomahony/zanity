@@ -45,7 +45,10 @@ pub fn runSearch(ctx: *zclig.Context, options: SearchOptions) ![]const SearchRow
     const query = try embed.promptedText(&e.text, if (kind == .body) embed.search_prompt else embed.similarity_prompt, ws.text.buffer[start..ws.text.used]);
     var wanted: [store_vectors.max_vector]f32 = undefined;
     e.embedQuery(query, wanted[0..e.dimensions]) catch |err| switch (err) {
-        error.EmbedFailed => return ctx.fail(.io, embed.failure, embed.advice),
+        error.EmbedFailed => {
+            const diagnostic = embed.failureMessage();
+            return ctx.fail(.io, diagnostic.detail, diagnostic.recovery);
+        },
         else => return err,
     };
     const found = try rank(ws, e, .{ .kind = kind, .wanted = wanted[0..e.dimensions], .limit = options.limit });

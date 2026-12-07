@@ -24,7 +24,7 @@ pub const WorkflowFiles = struct {
         if (path.len == 0) assert.panic("reading a workflow with an empty path; checkWorkflows() keeps only workflow paths", .{});
         const source = try Io.Dir.cwd().readFile(self.io, path, self.buffer);
         if (source.len == self.buffer.len) {
-            memory.exceeded = "bytes in one project file";
+            memory.recordExceededLimit("bytes in one project file");
             return error.LimitExceeded;
         }
         if (source.len > self.buffer.len) assert.panic("read {d} bytes of {s} into a {d}-byte buffer", .{ source.len, path, self.buffer.len });
@@ -40,7 +40,7 @@ pub fn checkWorkflows(files: WorkflowFiles, report: release.Report, paths: []con
     var calls: Calls = .{};
     for (paths) |path| if (release.isWorkflow(path)) {
         if (calls.len == max_workflows) {
-            memory.exceeded = "GitHub Actions workflows in one project";
+            memory.recordExceededLimit("GitHub Actions workflows in one project");
             return error.LimitExceeded;
         }
         calls.paths[calls.len] = path;

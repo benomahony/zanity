@@ -23,9 +23,8 @@ pub const Cursor = struct {
 
     pub fn fail(self: *const Cursor, comptime fmt: []const u8, args: anytype) Error {
         if (self.at > self.bytes.len) assert.panic("reporting a problem at byte {d} of a {d}-byte file; fail() must be called with the reader inside the file", .{ self.at, self.bytes.len });
-        const written = std.fmt.bufPrint(&config_module.problem, "{s}:{d}: " ++ fmt, .{ file_name, self.line() } ++ args) catch config_module.problem[0..];
-        config_module.problem_len = written.len;
-        if (config_module.problem_len <= file_name.len) assert.panic("described a config problem as '{s}', with no detail; give the fail() call a description of what is wrong", .{config_module.problem[0..config_module.problem_len]});
+        const written = config_module.reportConfigProblem("{s}:{d}: " ++ fmt, .{ file_name, self.line() } ++ args);
+        if (written.len <= file_name.len) assert.panic("described a config problem as '{s}', with no detail; give the fail() call a description of what is wrong", .{written});
         return error.InvalidConfig;
     }
 

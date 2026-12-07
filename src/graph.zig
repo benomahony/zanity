@@ -341,5 +341,5 @@ test "overload expansion respects the edge limit before accumulating offsets" {
     try facts.calls.add(.{ .caller = 0, .callee = "Emit", .reach = .any, .arguments = 3 });
     var scratch = try CycleScratch.initGraphScratch(gpa, .{ .functions = 4, .edges = 1 });
     try std.testing.expectError(error.LimitExceeded, Graph.fromFacts(&scratch, &facts));
-    try std.testing.expectEqualStrings("call edges across all files", memory.exceeded);
+    try std.testing.expectEqualStrings("call edges across all files", memory.exceededLimit());
 }

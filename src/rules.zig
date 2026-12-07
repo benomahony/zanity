@@ -222,9 +222,28 @@ pub const core = [_]Rule{
     .{ .name = "oversized-file", .description = "A source file exceeds the byte limit the checker can read and analyze.", .advice = "Split it into modules of a few hundred lines, or add it to exclude in zanity.toml if it is generated, vendored or copied.", .severity = .@"error", .tier = .default },
 };
 
+/// Maximum number of project-defined or retuned inference questions.
+pub const max_project_questions = 64;
+
 /// The questions zanity.toml defines or retunes under [questions."<name>"], set once the file is
 /// read; a retuned question here takes the place of the one in `all`.
-pub var custom: []const Rule = &.{};
+var custom: []const Rule = &.{};
+
+/// Installs the current project's inference questions, or clears them at command exit.
+pub fn useProjectQuestions(questions: []const Rule) void {
+    if (questions.len > max_project_questions) assert.panic("installing {d} project questions, above the limit of {d}; the settings reader must refuse more", .{ questions.len, max_project_questions });
+    for (questions, 0..) |question, i| {
+        if (question.name.len == 0 or question.question.len == 0) assert.panic("project question {d} has name '{s}' and prompt '{s}'; each configured question needs both", .{ i, question.name, question.question });
+    }
+    custom = questions;
+}
+
+/// Returns the current project's inference questions without exposing the registry binding.
+pub fn projectQuestions() []const Rule {
+    if (custom.len > max_project_questions) assert.panic("found {d} installed project questions, above the limit of {d}; install only a validated list", .{ custom.len, max_project_questions });
+    if (custom.len > 0 and custom[0].question.len == 0) assert.panic("installed project question '{s}' has no prompt; the project must supply one before installation", .{custom[0].name});
+    return custom;
+}
 
 /// The question zanity.toml defines or retunes under `name`, if it does.
 pub fn customNamed(name: []const u8) ?*const Rule {

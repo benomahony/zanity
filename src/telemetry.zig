@@ -159,7 +159,7 @@ pub const Telemetry = struct {
         }} };
         var out: Io.Writer = .fixed(self.body);
         std.json.Stringify.value(request, .{ .emit_null_optional_fields = false }, &out) catch {
-            memory.exceeded = "bytes of one telemetry export";
+            memory.recordExceededLimit("bytes of one telemetry export");
             return error.LimitExceeded;
         };
         if (out.buffered().len < self.spans.len) assert.panic("encoded {d} spans in {d} bytes; fix encode() to serialize every pending span", .{ self.spans.len, out.buffered().len });

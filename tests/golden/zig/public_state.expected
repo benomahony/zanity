@@ -1,0 +1,6 @@
+rules: public-static-field
+exit: 0
+public_state.zig:2:1: warning [public-static-field]
+public_state.zig:3:1: warning [public-static-field]
+public_state.zig:4:1: warning [public-static-field]
+public_state.zig:12:5: warning [public-static-field]

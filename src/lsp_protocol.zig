@@ -116,7 +116,7 @@ pub fn uriOf(text: *memory.Text, path: []const u8) ![]const u8 {
         const c = if (windows and native == '\\') '/' else native;
         const plain = std.ascii.isAlphanumeric(c) or std.mem.indexOfScalar(u8, "-._~/", c) != null;
         (if (plain) out.writeByte(c) else out.print("%{X:0>2}", .{c})) catch {
-            memory.exceeded = "bytes of paths and URIs in one check";
+            memory.recordExceededLimit("bytes of paths and URIs in one check");
             return error.LimitExceeded;
         };
     }

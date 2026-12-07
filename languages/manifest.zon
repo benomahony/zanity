@@ -108,7 +108,6 @@
             .{ .rule = "sql-built-from-strings", .reason = "No Zig SQL library is in its tables yet." },
             .{ .rule = "unawaited-call", .reason = "Zig's std.Io async returns a Future that must be awaited or cancelled, which the query doesn't capture yet." },
             .{ .rule = "empty-synchronized", .reason = "Zig takes locks through library calls, not a synchronized statement, and an empty critical section between lock and unlock isn't recognised yet." },
-            .{ .rule = "public-static-field", .reason = "A Zig pub var can be replaced by any importer, but nothing checks it yet." },
             .{ .rule = "public-static-array", .reason = "A Zig pub var array can be changed by any importer, but nothing checks it yet." },
             .{ .rule = "weak-random", .reason = "Zig's non-cryptographic generators, such as std.Random.DefaultPrng, aren't in its weak_randoms table yet." },
             .{ .rule = "constant-random-seed", .reason = "Zig's seeded generators, such as std.Random.DefaultPrng.init(42), aren't in its seed table yet." },

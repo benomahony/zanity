@@ -94,7 +94,7 @@ pub fn main(init: std.process.Init) !void {
 
     var timer: Timer = .{ .io = io, .started = Io.Timestamp.now(io, .awake) };
     corpus.read(io) catch |e| {
-        if (e == error.LimitExceeded) std.debug.print("bench: the corpus has more {s} than bench can hold\n", .{memory.exceeded});
+        if (e == error.LimitExceeded) std.debug.print("bench: the corpus has more {s} than bench can hold\n", .{memory.exceededLimit()});
         return e;
     };
     const read = timer.lap();

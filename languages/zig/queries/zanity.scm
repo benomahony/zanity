@@ -828,3 +828,9 @@
   left: _ @proof.operand
   operator: ["==" "!="]
   right: _ @proof.operand) @logic.relation
+
+; Zig container-level const and var are namespace declarations. Only pub var gives importers
+; write access to the binding, including a binding that is stored separately for each thread.
+(variable_declaration
+  "pub"
+  "var") @finding.public-static-field

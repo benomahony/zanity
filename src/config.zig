@@ -53,7 +53,7 @@ pub const max_excludes = 256;
 pub const max_concurrency = 64;
 pub const max_embed_batch = 256;
 /// Questions zanity.toml can define or retune.
-pub const max_questions = 64;
+pub const max_questions = rules.max_project_questions;
 pub const max_path_sections = 32;
 pub const max_file_bytes = 1 << 20;
 pub const max_terms = 512;
@@ -303,8 +303,24 @@ fn pathMatches(glob: []const u8, relative: []const u8) bool {
     return ignore.matchPath(whole, relative);
 }
 
-/// What was wrong with the file, for the error message: the line and what to change.
-pub var problem: [512]u8 = undefined;
-pub var problem_len: usize = 0;
+var problem: [512]u8 = undefined;
+var problem_len: usize = 0;
+
+/// Returns the last config problem as read-only text, valid until the next problem is reported.
+pub fn lastConfigProblem() []const u8 {
+    if (problem_len > problem.len) assert.panic("config diagnostic covers {d} bytes but the buffer holds {d}; record only the bytes that were formatted", .{ problem_len, problem.len });
+    const shown = problem[0..problem_len];
+    if (!std.mem.startsWith(u8, shown, file_name)) assert.panic("config diagnostic '{s}' has no {s} prefix; report the file and line before reading the diagnostic", .{ shown, file_name });
+    return shown;
+}
+
+/// Formats the next config problem, retaining as much as fits in the diagnostic buffer.
+pub fn reportConfigProblem(comptime template: []const u8, args: anytype) []const u8 {
+    if (template.len == 0) assert.panic("config diagnostic template '{s}' is empty; name the file, line, and problem", .{template});
+    const written = std.fmt.bufPrint(&problem, template, args) catch problem[0..];
+    if (!std.mem.startsWith(u8, written, file_name)) assert.panic("config diagnostic '{s}' has no {s} prefix; pass the file and line first", .{ written, file_name });
+    problem_len = written.len;
+    return written;
+}
 
 pub const Error = error{InvalidConfig};

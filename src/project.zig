@@ -102,7 +102,7 @@ pub fn noteInstrumentation(run: ProjectRun, paths: []const []const u8) !void {
         if (path.len == 0) assert.panic("noting instrumentation in a project file with no path; collect() names every file it keeps", .{});
         const source = try Io.Dir.cwd().readFile(run.io, path, run.buffer);
         if (source.len == run.buffer.len) {
-            memory.exceeded = "bytes in one project file";
+            memory.recordExceededLimit("bytes in one project file");
             return error.LimitExceeded;
         }
         try tracing.noteInstrumentationMarkers(run.facts, path, source);
@@ -119,7 +119,7 @@ pub fn checkProjectFiles(run: ProjectRun, paths: []const []const u8) !void {
     for (paths) |path| {
         const source = try Io.Dir.cwd().readFile(run.io, path, run.buffer);
         if (source.len == run.buffer.len) {
-            memory.exceeded = "bytes in one project file";
+            memory.recordExceededLimit("bytes in one project file");
             return error.LimitExceeded;
         }
         if (first == null) first = path;
@@ -159,7 +159,7 @@ test "project files must be readable in full before the check succeeds" {
     try std.testing.expectError(error.FileNotFound, checkProjectFiles(run, &.{missing}));
     try std.testing.expectError(error.NotDir, checkProjectFiles(run, &.{invalid}));
     try std.testing.expectError(error.LimitExceeded, checkProjectFiles(run, &.{large}));
-    try std.testing.expectEqualStrings("bytes in one project file", memory.exceeded);
+    try std.testing.expectEqualStrings("bytes in one project file", memory.exceededLimit());
 }
 
 fn checkProjectFile(run: ProjectRun, path: []const u8, source: []const u8) !void {

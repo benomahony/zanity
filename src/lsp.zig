@@ -168,7 +168,7 @@ pub const LanguageServer = struct {
     /// Tells the editor a message could not be handled, and goes on to the next.
     pub fn reportFailure(self: *LanguageServer, method: []const u8, id: ?json.Value, e: anyerror) !void {
         if (method.len == 0) assert.panic("reporting a failure of a message with no method; pass the method from handle()", .{});
-        const message = try self.scratch.text.format("zanity could not handle {s}: {t}{s}{s}.", .{ method, e, if (e == error.LimitExceeded) ", as it ran out of room for " else "", if (e == error.LimitExceeded) memory.exceeded else "" });
+        const message = try self.scratch.text.format("zanity could not handle {s}: {t}{s}{s}.", .{ method, e, if (e == error.LimitExceeded) ", as it ran out of room for " else "", if (e == error.LimitExceeded) memory.exceededLimit() else "" });
         if (id) |request| try self.sendError(request, -32603, message) else try self.show(1, message);
         if (message.len < method.len) assert.panic("the failure of {s} was reported as '{s}'; fix reportFailure() to include the method and error", .{ method, message });
     }
@@ -303,7 +303,7 @@ pub const LanguageServer = struct {
     fn send(self: *LanguageServer, value: anytype) !void {
         var body: Io.Writer = .fixed(self.outbox);
         json.Stringify.value(value, .{ .emit_null_optional_fields = false }, &body) catch {
-            memory.exceeded = "bytes in one message to the editor";
+            memory.recordExceededLimit("bytes in one message to the editor");
             return error.LimitExceeded;
         };
         const bytes = body.buffered();
