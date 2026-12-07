@@ -813,6 +813,51 @@
   (modifier) @_extern) @finding.unsafe-jni
   (#eq? @_extern "extern"))
 
+((field_declaration
+  (modifier) @_static
+  (variable_declaration type: (array_type)
+    (variable_declarator name: (identifier) @state.binding)))
+  (#eq? @_static "static"))
+
+((field_declaration
+  (modifier) @_static
+  (variable_declaration
+    (variable_declarator name: (identifier) @state.binding
+      (object_creation_expression
+        type: [(identifier) @_collection (generic_name (identifier) @_collection)]))))
+  (#eq? @_static "static")
+  (#any-of? @_collection "List" "Dictionary" "HashSet" "SortedSet" "SortedDictionary"
+    "LinkedList" "Queue" "Stack" "ConcurrentDictionary" "ConcurrentQueue"))
+
+(assignment_expression left: [
+  (identifier) @state.write
+  (element_access_expression expression: (identifier) @state.write)
+])
+
+(invocation_expression
+  function: (member_access_expression
+    expression: (identifier) @state.receiver
+    name: (identifier) @state.method))
+
+[(class_declaration) (struct_declaration) (record_declaration) (interface_declaration)] @state.owner
+[(block) (foreach_statement) (for_statement) (catch_clause)] @state.scope
+[
+  (parameter name: (identifier) @state.shadow)
+  (catch_declaration name: (identifier) @state.shadow)
+  (local_declaration_statement
+    (variable_declaration (variable_declarator name: (identifier) @state.ordered-shadow)))
+]
+
+((field_declaration
+  (modifier) @_static
+  (variable_declaration
+    type: (generic_name (identifier) @_collection)
+    (variable_declarator name: (identifier) @state.binding
+      [(implicit_object_creation_expression) (collection_expression)])))
+  (#eq? @_static "static")
+  (#any-of? @_collection "List" "Dictionary" "HashSet" "SortedSet" "SortedDictionary"
+    "LinkedList" "Queue" "Stack" "ConcurrentDictionary" "ConcurrentQueue"))
+
 ; CWE-493, CWE-500: a public static field that any caller can reassign. Modifiers may come in any
 ; order, so each is matched by its text.
 ((field_declaration
@@ -1313,48 +1358,3 @@
 (assignment_expression
   left: (member_access_expression)
   right: (identifier) @binding.handed_off)
-
-((field_declaration
-  (modifier) @_static
-  (variable_declaration type: (array_type)
-    (variable_declarator name: (identifier) @state.binding)))
-  (#eq? @_static "static"))
-
-((field_declaration
-  (modifier) @_static
-  (variable_declaration
-    (variable_declarator name: (identifier) @state.binding
-      (object_creation_expression
-        type: [(identifier) @_collection (generic_name (identifier) @_collection)]))))
-  (#eq? @_static "static")
-  (#any-of? @_collection "List" "Dictionary" "HashSet" "SortedSet" "SortedDictionary"
-    "LinkedList" "Queue" "Stack" "ConcurrentDictionary" "ConcurrentQueue"))
-
-(assignment_expression left: [
-  (identifier) @state.write
-  (element_access_expression expression: (identifier) @state.write)
-])
-
-(invocation_expression
-  function: (member_access_expression
-    expression: (identifier) @state.receiver
-    name: (identifier) @state.method))
-
-[(class_declaration) (struct_declaration) (record_declaration) (interface_declaration)] @state.owner
-[(block) (foreach_statement) (for_statement) (catch_clause)] @state.scope
-[
-  (parameter name: (identifier) @state.shadow)
-  (catch_declaration name: (identifier) @state.shadow)
-  (local_declaration_statement
-    (variable_declaration (variable_declarator name: (identifier) @state.ordered-shadow)))
-]
-
-((field_declaration
-  (modifier) @_static
-  (variable_declaration
-    type: (generic_name (identifier) @_collection)
-    (variable_declarator name: (identifier) @state.binding
-      [(implicit_object_creation_expression) (collection_expression)])))
-  (#eq? @_static "static")
-  (#any-of? @_collection "List" "Dictionary" "HashSet" "SortedSet" "SortedDictionary"
-    "LinkedList" "Queue" "Stack" "ConcurrentDictionary" "ConcurrentQueue"))

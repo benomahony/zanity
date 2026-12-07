@@ -300,6 +300,41 @@
       (boolean)
     ]) @definition.constant)
 
+(source_file
+  (variable_declaration "var"
+    (identifier) @state.binding
+    [
+      (array_type)
+      (slice_type)
+      (struct_initializer (array_type))
+    ]))
+
+[
+  (variable_declaration
+    . [(index_expression object: (identifier) @state.write)]
+    ["=" "+=" "-=" "*=" "/=" "%="])
+  (assignment_expression
+    left: [(identifier) @state.write
+      (index_expression object: (identifier) @state.write)])
+]
+
+(call_expression
+  function: (field_expression
+    object: (identifier) @state.receiver
+    member: (identifier) @state.method))
+
+(block) @state.scope
+(parameter name: (identifier) @state.shadow)
+(variable_declaration ["var" "const"] (identifier) @state.ordered-shadow)
+
+((source_file
+  (variable_declaration "var" (identifier) @state.binding
+    type: (call_expression function: (field_expression
+      object: (identifier) @_std member: (identifier) @_collection))))
+  (#eq? @_std "std")
+  (#any-of? @_collection "ArrayList" "ArrayListUnmanaged" "AutoHashMap" "AutoHashMapUnmanaged"
+    "StringHashMap" "StringHashMapUnmanaged" "HashMap" "HashMapUnmanaged"))
+
 ; A file-level name for another file, `const ts = @import("ts.zig")`, or for a declaration reached
 ; through one, `const Allocator = std.mem.Allocator`.
 (source_file
@@ -1227,38 +1262,3 @@
   (#eq? @_assert_optional "std.debug.assert")
   (#eq? @_optional @_unwrapped)
   (#any-suffix? @_force_unwrap ".?"))
-
-(source_file
-  (variable_declaration "var"
-    (identifier) @state.binding
-    [
-      (array_type)
-      (slice_type)
-      (struct_initializer (array_type))
-    ]))
-
-[
-  (variable_declaration
-    . [(index_expression object: (identifier) @state.write)]
-    ["=" "+=" "-=" "*=" "/=" "%="])
-  (assignment_expression
-    left: [(identifier) @state.write
-      (index_expression object: (identifier) @state.write)])
-]
-
-(call_expression
-  function: (field_expression
-    object: (identifier) @state.receiver
-    member: (identifier) @state.method))
-
-(block) @state.scope
-(parameter name: (identifier) @state.shadow)
-(variable_declaration ["var" "const"] (identifier) @state.ordered-shadow)
-
-((source_file
-  (variable_declaration "var" (identifier) @state.binding
-    type: (call_expression function: (field_expression
-      object: (identifier) @_std member: (identifier) @_collection))))
-  (#eq? @_std "std")
-  (#any-of? @_collection "ArrayList" "ArrayListUnmanaged" "AutoHashMap" "AutoHashMapUnmanaged"
-    "StringHashMap" "StringHashMapUnmanaged" "HashMap" "HashMapUnmanaged"))

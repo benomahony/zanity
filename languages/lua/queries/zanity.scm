@@ -860,6 +860,42 @@
   (#any-of? @_luaunit "lu" "luaunit")
   (#any-of? @_check "assertEquals" "assertNotEquals" "assertItemsEquals" "assertAlmostEquals"))
 
+(chunk
+  [
+    (variable_declaration
+      (assignment_statement
+        (variable_list . name: (identifier) @state.binding .)
+        (expression_list . value: (table_constructor) .)))
+    (assignment_statement
+      (variable_list . name: (identifier) @state.binding .)
+      (expression_list . value: (table_constructor) .))
+  ])
+
+(assignment_statement
+  (variable_list name: [
+    (identifier) @state.write
+    (bracket_index_expression table: (identifier) @state.write)
+    (dot_index_expression table: (identifier) @state.write)
+  ]))
+
+((function_call name: (dot_index_expression
+   table: (identifier) @_table field: (identifier) @_mutator)
+   arguments: (arguments . (identifier) @state.write))
+  (#eq? @_table "table")
+  (#any-of? @_mutator "insert" "remove" "sort"))
+
+((function_call name: (identifier) @_mutator
+   arguments: (arguments . (identifier) @state.write))
+  (#any-of? @_mutator "rawset" "setmetatable"))
+
+[
+  (parameters name: (identifier) @state.shadow)
+  (variable_declaration
+    (assignment_statement (variable_list name: (identifier) @state.ordered-shadow)))
+  (variable_declaration (variable_list name: (identifier) @state.ordered-shadow))
+]
+(block) @state.scope
+
 ; A module's top-level requires, for cyclic-import: the module each names and the name it binds
 ; the whole module, or one of its members, to. A require inside a function runs when it is
 ; called, after every module has loaded, so it makes no cycle; and a bare `require("setup")` runs
@@ -913,39 +949,3 @@
 (method_index_expression
   table: (identifier) @import.via
   method: (identifier) @import.used)
-
-(chunk
-  [
-    (variable_declaration
-      (assignment_statement
-        (variable_list . name: (identifier) @state.binding .)
-        (expression_list . value: (table_constructor) .)))
-    (assignment_statement
-      (variable_list . name: (identifier) @state.binding .)
-      (expression_list . value: (table_constructor) .))
-  ])
-
-(assignment_statement
-  (variable_list name: [
-    (identifier) @state.write
-    (bracket_index_expression table: (identifier) @state.write)
-    (dot_index_expression table: (identifier) @state.write)
-  ]))
-
-((function_call name: (dot_index_expression
-   table: (identifier) @_table field: (identifier) @_mutator)
-   arguments: (arguments . (identifier) @state.write))
-  (#eq? @_table "table")
-  (#any-of? @_mutator "insert" "remove" "sort"))
-
-((function_call name: (identifier) @_mutator
-   arguments: (arguments . (identifier) @state.write))
-  (#any-of? @_mutator "rawset" "setmetatable"))
-
-[
-  (parameters name: (identifier) @state.shadow)
-  (variable_declaration
-    (assignment_statement (variable_list name: (identifier) @state.ordered-shadow)))
-  (variable_declaration (variable_list name: (identifier) @state.ordered-shadow))
-]
-(block) @state.scope

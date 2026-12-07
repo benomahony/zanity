@@ -418,6 +418,40 @@
       (annotation)
     ])) @visibility.public
 
+(field_declaration
+  (modifiers "static")
+  type: (array_type)
+  declarator: (variable_declarator
+    name: (identifier) @state.binding))
+
+((field_declaration
+  (modifiers "static")
+  declarator: (variable_declarator
+    name: (identifier) @state.binding
+    value: (object_creation_expression
+      type: [(type_identifier) @_collection
+        (generic_type (type_identifier) @_collection)])))
+  (#any-of? @_collection "ArrayList" "LinkedList" "ArrayDeque" "HashMap" "LinkedHashMap"
+    "TreeMap" "HashSet" "LinkedHashSet" "TreeSet" "ConcurrentHashMap"))
+
+(assignment_expression left: [
+  (identifier) @state.write
+  (array_access array: (identifier) @state.write)
+])
+
+(method_invocation
+  object: (identifier) @state.receiver
+  name: (identifier) @state.method)
+
+[(class_declaration) (enum_declaration) (record_declaration) (interface_declaration)] @state.owner
+[(block) (for_statement) (enhanced_for_statement) (catch_clause)] @state.scope
+[
+  (formal_parameter name: (identifier) @state.shadow)
+  (catch_formal_parameter name: (identifier) @state.shadow)
+  (enhanced_for_statement name: (identifier) @state.ordered-shadow)
+  (local_variable_declaration declarator: (variable_declarator name: (identifier) @state.ordered-shadow))
+]
+
 ; Statements that leave the block they are in, so code holding one can't move into a function.
 [
   (return_statement)
@@ -827,37 +861,3 @@
 (object_creation_expression
   arguments: (argument_list
     (_) @call.argument))
-
-(field_declaration
-  (modifiers "static")
-  type: (array_type)
-  declarator: (variable_declarator
-    name: (identifier) @state.binding))
-
-((field_declaration
-  (modifiers "static")
-  declarator: (variable_declarator
-    name: (identifier) @state.binding
-    value: (object_creation_expression
-      type: [(type_identifier) @_collection
-        (generic_type (type_identifier) @_collection)])))
-  (#any-of? @_collection "ArrayList" "LinkedList" "ArrayDeque" "HashMap" "LinkedHashMap"
-    "TreeMap" "HashSet" "LinkedHashSet" "TreeSet" "ConcurrentHashMap"))
-
-(assignment_expression left: [
-  (identifier) @state.write
-  (array_access array: (identifier) @state.write)
-])
-
-(method_invocation
-  object: (identifier) @state.receiver
-  name: (identifier) @state.method)
-
-[(class_declaration) (enum_declaration) (record_declaration) (interface_declaration)] @state.owner
-[(block) (for_statement) (enhanced_for_statement) (catch_clause)] @state.scope
-[
-  (formal_parameter name: (identifier) @state.shadow)
-  (catch_formal_parameter name: (identifier) @state.shadow)
-  (enhanced_for_statement name: (identifier) @state.ordered-shadow)
-  (local_variable_declaration declarator: (variable_declarator name: (identifier) @state.ordered-shadow))
-]

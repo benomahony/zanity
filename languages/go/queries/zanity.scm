@@ -443,63 +443,6 @@
   (type_identifier)
 ] @reference.name
 
-; Statements that leave the block they are in, so code holding one can't move into a function.
-[
-  (return_statement)
-  (break_statement)
-  (continue_statement)
-  (goto_statement)
-] @flow.exit
-
-; CWE-369: a literal zero divisor.
-((binary_expression
-  operator: ["/" "%"]
-  right: [(int_literal) (float_literal)] @_zero_divisor) @finding.divide-by-zero
-  (#any-of? @_zero_divisor "0" "00" "0.0" "0." ".0" "0x0" "0o0" "0b0"))
-
-; CWE-1056: a parameter that takes any number of arguments.
-(variadic_parameter_declaration) @finding.variadic-parameter
-
-; CWE-1075: a goto.
-(goto_statement) @finding.goto-statement
-
-; Values checked by common test frameworks, for deterministic test-quality checks.
-
-((call_expression
-  function: (selector_expression operand: (identifier) @_assert field: (field_identifier) @_check)
-  arguments: (argument_list . (_) (_) @test.value)) @test.constant
-  (#any-of? @_assert "assert" "require")
-  (#any-of? @_check "True" "False" "Nil" "NotNil"))
-((call_expression
-  function: (selector_expression operand: (identifier) @_assert field: (field_identifier) @_check)
-  arguments: (argument_list . (_) (_) @test.value (_) @test.value)) @test.constant
-  (#any-of? @_assert "assert" "require")
-  (#any-of? @_check "Equal" "NotEqual" "EqualValues" "Greater" "Less"))
-
-; Data layout: a slice, array or map of pointers, so walking it follows a pointer per element.
-(slice_type
-  element: (pointer_type)) @finding.pointer-collection
-
-(array_type
-  element: (pointer_type)) @finding.pointer-collection
-
-(map_type
-  value: (pointer_type)) @finding.pointer-collection
-
-; Data layout: a struct whose fields sit in the order they are written, each stored member, the
-; type that sizes it, members that take no room in it, and ones whose size can't be read.
-(struct_type) @layout.struct
-
-(field_declaration
-  type: (_) @layout.field) @layout.member
-
-(field_declaration
-  name: (field_identifier)
-  name: (field_identifier)) @layout.unknown
-
-; A lone type declaration belongs to the type it declares, so its doc comment does too.
-(type_declaration) @unit.prefix
-
 (source_file
   (var_declaration
     [
@@ -556,3 +499,60 @@
       (var_spec_list
         (var_spec name: (identifier) @state.binding type: [(map_type) (array_type) (slice_type)]))
     ]))
+
+; Statements that leave the block they are in, so code holding one can't move into a function.
+[
+  (return_statement)
+  (break_statement)
+  (continue_statement)
+  (goto_statement)
+] @flow.exit
+
+; CWE-369: a literal zero divisor.
+((binary_expression
+  operator: ["/" "%"]
+  right: [(int_literal) (float_literal)] @_zero_divisor) @finding.divide-by-zero
+  (#any-of? @_zero_divisor "0" "00" "0.0" "0." ".0" "0x0" "0o0" "0b0"))
+
+; CWE-1056: a parameter that takes any number of arguments.
+(variadic_parameter_declaration) @finding.variadic-parameter
+
+; CWE-1075: a goto.
+(goto_statement) @finding.goto-statement
+
+; Values checked by common test frameworks, for deterministic test-quality checks.
+
+((call_expression
+  function: (selector_expression operand: (identifier) @_assert field: (field_identifier) @_check)
+  arguments: (argument_list . (_) (_) @test.value)) @test.constant
+  (#any-of? @_assert "assert" "require")
+  (#any-of? @_check "True" "False" "Nil" "NotNil"))
+((call_expression
+  function: (selector_expression operand: (identifier) @_assert field: (field_identifier) @_check)
+  arguments: (argument_list . (_) (_) @test.value (_) @test.value)) @test.constant
+  (#any-of? @_assert "assert" "require")
+  (#any-of? @_check "Equal" "NotEqual" "EqualValues" "Greater" "Less"))
+
+; Data layout: a slice, array or map of pointers, so walking it follows a pointer per element.
+(slice_type
+  element: (pointer_type)) @finding.pointer-collection
+
+(array_type
+  element: (pointer_type)) @finding.pointer-collection
+
+(map_type
+  value: (pointer_type)) @finding.pointer-collection
+
+; Data layout: a struct whose fields sit in the order they are written, each stored member, the
+; type that sizes it, members that take no room in it, and ones whose size can't be read.
+(struct_type) @layout.struct
+
+(field_declaration
+  type: (_) @layout.field) @layout.member
+
+(field_declaration
+  name: (field_identifier)
+  name: (field_identifier)) @layout.unknown
+
+; A lone type declaration belongs to the type it declares, so its doc comment does too.
+(type_declaration) @unit.prefix

@@ -853,6 +853,35 @@
   name: (simple_identifier) @finding.variadic-parameter
   "...")
 
+((source_file
+  (property_declaration
+    (value_binding_pattern) @_mutable
+    name: (pattern bound_identifier: (simple_identifier) @state.binding)
+    value: [(array_literal) (dictionary_literal)]))
+  (#eq? @_mutable "var"))
+
+(assignment
+  target: (directly_assignable_expression
+    [(simple_identifier) @state.write
+     (call_expression . (simple_identifier) @state.write)]))
+
+(call_expression
+  (navigation_expression target: (simple_identifier) @state.receiver
+    suffix: (navigation_suffix suffix: (simple_identifier) @state.method)))
+
+(statements) @state.scope
+(parameter name: (simple_identifier) @state.shadow)
+(property_declaration
+  name: (pattern bound_identifier: (simple_identifier) @state.ordered-shadow))
+
+((source_file
+  (property_declaration
+    (value_binding_pattern) @_mutable
+    name: (pattern bound_identifier: (simple_identifier) @state.binding)
+    value: (constructor_expression constructed_type: (user_type . (type_identifier) @_collection))))
+  (#eq? @_mutable "var")
+  (#any-of? @_collection "Set" "Dictionary" "Array" "ContiguousArray"))
+
 ; CWE-493, CWE-500: a public static `var` that any caller can reassign. A `let` can't be, and a
 ; computed property has no storage to replace.
 ((property_declaration
@@ -1068,32 +1097,3 @@
 
 (property_declaration
   computed_value: (computed_property)) @layout.skip
-
-((source_file
-  (property_declaration
-    (value_binding_pattern) @_mutable
-    name: (pattern bound_identifier: (simple_identifier) @state.binding)
-    value: [(array_literal) (dictionary_literal)]))
-  (#eq? @_mutable "var"))
-
-(assignment
-  target: (directly_assignable_expression
-    [(simple_identifier) @state.write
-     (call_expression . (simple_identifier) @state.write)]))
-
-(call_expression
-  (navigation_expression target: (simple_identifier) @state.receiver
-    suffix: (navigation_suffix suffix: (simple_identifier) @state.method)))
-
-(statements) @state.scope
-(parameter name: (simple_identifier) @state.shadow)
-(property_declaration
-  name: (pattern bound_identifier: (simple_identifier) @state.ordered-shadow))
-
-((source_file
-  (property_declaration
-    (value_binding_pattern) @_mutable
-    name: (pattern bound_identifier: (simple_identifier) @state.binding)
-    value: (constructor_expression constructed_type: (user_type . (type_identifier) @_collection))))
-  (#eq? @_mutable "var")
-  (#any-of? @_collection "Set" "Dictionary" "Array" "ContiguousArray"))

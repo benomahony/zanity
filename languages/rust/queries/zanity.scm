@@ -430,6 +430,64 @@
 ; Attributes are siblings of their declaration and belong in its inference source.
 (attribute_item) @unit.prefix
 
+(source_file
+  (static_item (mutable_specifier)
+    name: (identifier) @state.binding
+    type: (array_type)))
+
+((source_file
+  (static_item (mutable_specifier)
+    name: (identifier) @state.binding
+    type: (generic_type type: (type_identifier) @_collection)))
+  (#any-of? @_collection "Vec" "VecDeque" "HashMap" "BTreeMap" "HashSet" "BTreeSet"))
+
+[
+  (assignment_expression left: [(identifier) @state.write
+    (index_expression . (identifier) @state.write)])
+  (compound_assignment_expr left: [(identifier) @state.write
+    (index_expression . (identifier) @state.write)])
+]
+
+(call_expression
+  function: (field_expression
+    value: (identifier) @state.receiver
+    field: (field_identifier) @state.method))
+
+(block) @state.scope
+(parameter pattern: (identifier) @state.shadow)
+(let_declaration pattern: (identifier) @state.ordered-shadow)
+
+; A static collection remains shared when access goes through the standard lock guard.
+((source_file
+  (static_item
+    name: (identifier) @state.binding
+    type: (generic_type
+      type: (type_identifier) @_lock_type
+      type_arguments: (type_arguments
+        (generic_type type: (type_identifier) @_collection)))))
+  (#any-of? @_lock_type "Mutex" "RwLock")
+  (#any-of? @_collection "Vec" "VecDeque" "HashMap" "BTreeMap" "HashSet" "BTreeSet"))
+
+((call_expression
+  function: (field_expression
+    value: (call_expression
+      function: (field_expression
+        value: (call_expression
+          function: (field_expression
+            value: (identifier) @state.write
+            field: (field_identifier) @_lock))
+        field: (field_identifier) @_unwrap))
+    field: (field_identifier) @_mutation))
+  (#any-of? @_lock "lock" "write")
+  (#any-of? @_unwrap "unwrap" "expect")
+  (#any-of? @_mutation "push" "push_back" "push_front" "pop" "pop_back" "pop_front" "insert"
+    "remove" "clear" "extend" "append" "truncate" "retain" "swap" "swap_remove" "resize"))
+
+; An inline Rust module has its own static state, independent of its enclosing module.
+(mod_item body: (declaration_list
+  (static_item (mutable_specifier) name: (identifier) @state.binding type: (array_type)))) @state.owner
+(mod_item) @state.owner
+
 ; A file's top-level `use` declarations, for cyclic-import, each marked @import.statement: the
 ; module path each names and what it takes from it, written as it is, such as `Order`, `*` or
 ; `ledger::Line` in a list. `mod billing;` only declares a child module, so it makes no edge;
@@ -543,61 +601,3 @@
 ((macro_invocation
   macro: (identifier) @_format) @string.built
   (#eq? @_format "format"))
-
-(source_file
-  (static_item (mutable_specifier)
-    name: (identifier) @state.binding
-    type: (array_type)))
-
-((source_file
-  (static_item (mutable_specifier)
-    name: (identifier) @state.binding
-    type: (generic_type type: (type_identifier) @_collection)))
-  (#any-of? @_collection "Vec" "VecDeque" "HashMap" "BTreeMap" "HashSet" "BTreeSet"))
-
-[
-  (assignment_expression left: [(identifier) @state.write
-    (index_expression . (identifier) @state.write)])
-  (compound_assignment_expr left: [(identifier) @state.write
-    (index_expression . (identifier) @state.write)])
-]
-
-(call_expression
-  function: (field_expression
-    value: (identifier) @state.receiver
-    field: (field_identifier) @state.method))
-
-(block) @state.scope
-(parameter pattern: (identifier) @state.shadow)
-(let_declaration pattern: (identifier) @state.ordered-shadow)
-
-; A static collection remains shared when access goes through the standard lock guard.
-((source_file
-  (static_item
-    name: (identifier) @state.binding
-    type: (generic_type
-      type: (type_identifier) @_lock_type
-      type_arguments: (type_arguments
-        (generic_type type: (type_identifier) @_collection)))))
-  (#any-of? @_lock_type "Mutex" "RwLock")
-  (#any-of? @_collection "Vec" "VecDeque" "HashMap" "BTreeMap" "HashSet" "BTreeSet"))
-
-((call_expression
-  function: (field_expression
-    value: (call_expression
-      function: (field_expression
-        value: (call_expression
-          function: (field_expression
-            value: (identifier) @state.write
-            field: (field_identifier) @_lock))
-        field: (field_identifier) @_unwrap))
-    field: (field_identifier) @_mutation))
-  (#any-of? @_lock "lock" "write")
-  (#any-of? @_unwrap "unwrap" "expect")
-  (#any-of? @_mutation "push" "push_back" "push_front" "pop" "pop_back" "pop_front" "insert"
-    "remove" "clear" "extend" "append" "truncate" "retain" "swap" "swap_remove" "resize"))
-
-; An inline Rust module has its own static state, independent of its enclosing module.
-(mod_item body: (declaration_list
-  (static_item (mutable_specifier) name: (identifier) @state.binding type: (array_type)))) @state.owner
-(mod_item) @state.owner
