@@ -60,6 +60,8 @@ pub const looked_up = [_][]const u8{
     "double.behaviour",
     "double.branch",
     "double.construct",
+    "double.named",
+    "double.reference",
     "browser.opener",
     "http.endpoint",
     "http.destination",

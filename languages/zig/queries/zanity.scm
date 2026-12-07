@@ -1131,3 +1131,30 @@
       right: (_) @_redirect_status))) @http.redirect_options
   (#eq? @_http_status "status")
   (#any-of? @_redirect_status ".moved_permanently" ".found" ".see_other" ".temporary_redirect" ".permanent_redirect"))
+
+; Zig passes callbacks as function names or pointers. Only a branch whose selector reads a
+; declared argument proves the callback is routing by what it was called with.
+((function_declaration
+  name: (identifier) @double.named
+  (parameters (parameter name: (identifier) @_double_input))
+  body: (block
+    [
+      (if_statement condition: [
+        (identifier) @_double_selector
+        (binary_expression left: (identifier) @_double_selector)
+        (binary_expression right: (identifier) @_double_selector)
+      ]) @double.branch
+      (expression_statement
+        (return_expression
+          [
+            (if_expression condition: [
+              (identifier) @_double_selector
+              (binary_expression left: (identifier) @_double_selector)
+              (binary_expression right: (identifier) @_double_selector)
+            ]) @double.branch
+            (switch_expression . (identifier) @_double_selector) @double.branch
+          ]))
+    ])) @double.behaviour
+  (#eq? @_double_input @_double_selector))
+
+(unary_expression operator: "&" argument: (identifier) @double.reference)
