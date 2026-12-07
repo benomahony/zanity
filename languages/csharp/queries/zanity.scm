@@ -391,6 +391,37 @@
 (catch_clause
   (catch_filter_clause) @unless.generic-catch)
 
+; The message-only constructor for these exception types does not set InnerException.
+((catch_clause
+  (catch_declaration name: (identifier))
+  body: (block
+    (throw_statement
+      (object_creation_expression
+        type: (identifier) @_replacement
+        arguments: (argument_list . (argument (string_literal)) .))) @finding.lost-error-cause @error-flow.cause-proof))
+  (#any-of? @_replacement "Exception" "InvalidOperationException" "ArgumentException" "IOException"))
+
+; The predefined C# int type cannot be shadowed. Its TryParse success flag
+; is the only indication that the output holds a successfully parsed value.
+((expression_statement
+  (invocation_expression
+    function: (member_access_expression
+      expression: (predefined_type) @_tryparse_receiver
+      name: (identifier) @_tryparse))) @finding.discarded-error @error-flow.discard-proof
+  (#eq? @_tryparse_receiver "int")
+  (#eq? @_tryparse "TryParse"))
+
+; Results.Ok returns a proven 200 HTTP result. The global qualification
+; disambiguates ASP.NET's type from a same-spelled project Results class.
+((catch_clause
+  body: (block
+    (return_statement
+      (invocation_expression
+        function: (member_access_expression expression: (member_access_expression) @_type name: (identifier) @_ok @error-flow.http-status)))
+        @finding.error-as-success @error-flow.http-proof))
+  (#eq? @_type "global::Microsoft.AspNetCore.Http.Results")
+  (#eq? @_ok "Ok"))
+
 ; The message of a thrown exception, for the error-message rules.
 ([
   (throw_statement

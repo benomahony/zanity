@@ -1,0 +1,3 @@
+rules: discarded-error
+exit: 0
+JavaDiscard.java:7:9: warning [discarded-error]

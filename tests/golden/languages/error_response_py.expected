@@ -1,0 +1,5 @@
+rules: error-as-success
+exit: 0
+error_response_py.py:7:5: warning [error-as-success]
+error_response_py.py:10:5: warning [error-as-success]
+error_response_py.py:17:5: warning [error-as-success]

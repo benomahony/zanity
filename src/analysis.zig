@@ -6,6 +6,8 @@ const assert = @import("assert.zig");
 const ts = @import("ts.zig");
 const captures = @import("captures.zig");
 const hazards = @import("hazards.zig");
+const error_flow = @import("error_flow.zig");
+const error_http = @import("error_http.zig");
 const suppress = @import("suppress.zig");
 const scope = @import("scope.zig");
 const naming = @import("naming.zig");
@@ -49,6 +51,10 @@ pub fn checkFile(self: *const Checker, work: Work, source: []const u8) !Result {
     }
     try walk.walk(&file, root);
     try hazards.checkUnawaited(&file);
+    try error_flow.checkDiscards(&file);
+    try error_http.checkFailureResponseStatus(&file);
+    try error_flow.checkGoCause(&file);
+    try error_flow.checkLuaCause(&file);
     try hazards.checkLength(&file, root);
     try scope.checkWideScope(&file);
     const scratch = work.scratch;

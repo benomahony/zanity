@@ -386,6 +386,48 @@
   (builtin_identifier) @_builtin) @finding.debug-leftover
   (#eq? @_builtin "@breakpoint"))
 
+; catch evaluates the fallback only on failure. When its only work is providing a
+; constant to the discard, the operation's failure is neither propagated nor handled.
+((variable_declaration
+  . (identifier) @_discard "="
+  (catch_expression
+    .
+    (_)
+    .
+    [(boolean) (integer) "null"]
+    .)) @finding.discarded-error @error-flow.discard-proof
+  (#eq? @_discard "_"))
+
+; A real std.http.Server.Request responds from the native error arm.
+((source_file
+  (variable_declaration (identifier) @_std
+    (builtin_function (builtin_identifier) @_import
+      (arguments (string (string_content) @_std_library))))
+  (function_declaration
+    (parameters (parameter name: (identifier) @_request type: (field_expression) @_type))
+    body: (block
+      [(variable_declaration
+         (catch_expression
+           (block
+             (expression_statement
+               (return_expression
+                 (call_expression
+                   function: (field_expression object: (identifier) @_target member: (identifier) @_response)
+                   arguments: (arguments . (_)
+                     . (anonymous_struct_initializer (initializer_list
+                        . (assignment_expression left: (field_expression member: (identifier) @_key)
+                                               right: (field_expression member: (identifier) @_status @error-flow.http-status)) .))
+                     .))) @finding.error-as-success @error-flow.http-proof))))
+       ])))
+  (#eq? @_std "std")
+  (#eq? @_import "@import")
+  (#eq? @_std_library "std")
+  (#eq? @_type "*std.http.Server.Request")
+  (#eq? @_request @_target)
+  (#eq? @_response "respond")
+  (#eq? @_key "status")
+  (#any-of? @_status "ok" "created" "accepted" "no_content" "partial_content"))
+
 ; The message of a panic outside an assertion, for the error-message rules.
 ((builtin_function
   (builtin_identifier) @_builtin

@@ -45,7 +45,7 @@ pub const analyzer_sources = [_][]const u8{
     "test_quality.zig",        "tracing.zig",         "ts.zig",              "types.zig",          "unread.zig",
     "walk.zig",                "weak.zig",            "words.zig",           "array_exposure.zig", "concurrency.zig",
     "query_text.zig",          "test_callbacks.zig",  "sequence_layout.zig", "failure_values.zig",
-};
+} ++ [_][]const u8{ "error_flow.zig", "error_http.zig" };
 
 fn revisionOfAnalyzer() [revision_bytes]u8 {
     @setEvalBranchQuota(analyzer_hash_quota);

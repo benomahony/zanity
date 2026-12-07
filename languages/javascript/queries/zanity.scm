@@ -482,6 +482,92 @@
 
 (debugger_statement) @finding.debug-leftover
 
+; The standard Error constructors take a cause in their second argument. A replacement
+; with no options argument cannot carry the original error's cause through that constructor.
+((catch_clause
+  parameter: (identifier)
+  body: (statement_block
+    (throw_statement
+      (new_expression
+        constructor: (identifier) @_replacement
+        arguments: (arguments . (string) .))) @finding.lost-error-cause @error-flow.cause-proof))
+  (#any-of? @_replacement "Error" "TypeError" "RangeError" "ReferenceError" "SyntaxError" "URIError" "EvalError"))
+
+; Node child_process.spawnSync returns a result that can hold `error` and
+; nonzero exit `status`. A standalone call reads neither. The import
+; capture proves the package/export, not a conventional function name.
+((import_statement
+  (import_clause
+    (named_imports
+      (import_specifier name: (identifier) @_spawn @error-flow.process-call !alias)))
+  source: (string (string_fragment) @_module))
+  (#any-of? @_module "node:child_process" "child_process")
+  (#eq? @_spawn "spawnSync"))
+((import_statement
+  (import_clause
+    (named_imports
+      (import_specifier name: (identifier) @_spawn alias: (identifier) @error-flow.process-call)))
+  source: (string (string_fragment) @_module))
+  (#any-of? @_module "node:child_process" "child_process")
+  (#eq? @_spawn "spawnSync"))
+(expression_statement
+  (call_expression function: (identifier) @error-flow.discard-call)) @error-flow.discarded @error-flow.discard-proof
+
+; Actual bindings, not member reads. Even a shadow in a different scope is
+; conservatively treated as ambiguity rather than assuming this call resolves.
+[
+  (variable_declarator name: (identifier) @error-flow.binding-shadow)
+  (assignment_expression left: (identifier) @error-flow.binding-shadow)
+  (function_declaration name: (identifier) @error-flow.binding-shadow)
+  (import_specifier name: (identifier) @error-flow.binding-shadow !alias)
+  (import_specifier alias: (identifier) @error-flow.binding-shadow)
+  (import_clause (identifier) @error-flow.binding-shadow)
+  (namespace_import (identifier) @error-flow.binding-shadow)
+  (catch_clause parameter: (identifier) @error-flow.binding-shadow)
+]
+
+[
+  (formal_parameters (identifier) @error-flow.binding-shadow)
+  (assignment_pattern left: (identifier) @error-flow.binding-shadow)
+  (class_declaration name: (identifier) @error-flow.binding-shadow)
+]
+
+; Only the standard Response exported by undici establishes this HTTP contract.
+((import_statement
+  (import_clause
+    (named_imports
+      (import_specifier
+        name: (identifier) @_http_response @error-flow.js-response
+        !alias)))
+  source: (string (string_fragment) @_http_module))
+  (#eq? @_http_module "undici")
+  (#eq? @_http_response "Response"))
+
+((import_statement
+  (import_clause
+    (named_imports
+      (import_specifier
+        name: (identifier) @_http_response
+        alias: (identifier) @error-flow.js-response)))
+  source: (string (string_fragment) @_http_module))
+  (#eq? @_http_module "undici")
+  (#eq? @_http_response "Response"))
+
+; The replaced HTTP response is returned directly from a catch. Requiring
+; an exact single status property avoids uncertain spread/duplicate overrides.
+((catch_clause
+  body: (statement_block
+    (return_statement
+      (new_expression
+        constructor: (identifier) @error-flow.js-response-call
+        arguments: (arguments
+          . (_)
+          . (object
+              . (pair key: (property_identifier) @_status_key
+                      value: (number) @error-flow.http-status) .)
+          .))) @error-flow.js-returned))
+  (#eq? @_status_key "status"))
+
 ; The message of a thrown error, for the error-message rules.
 (throw_statement
   (new_expression

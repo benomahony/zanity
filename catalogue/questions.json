@@ -235,7 +235,8 @@
   "question": "Does the function ignore the return value or error of a call that can fail, such as a write, close, allocation, lock or system call, so a failure goes unnoticed?",
   "message": "A call that can fail has its result ignored. Check the return value or error and handle the failure",
   "severity": "warning",
-  "scope": "function"
+  "scope": "function",
+  "settled_by": ["discarded-error"]
  },
  {
   "id": "CWE-253",

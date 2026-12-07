@@ -404,6 +404,85 @@
 (expression_statement
   (call_expression) @call.discarded)
 
+; A sole tuple-returning call assigned to slots, one of which is explicitly discarded.
+([
+  (short_var_declaration
+    left: (expression_list (identifier) @_discarded) @error-flow.targets
+    right: (expression_list
+      . (call_expression function: (_) @error-flow.callee) .))
+  (assignment_statement
+    left: (expression_list (identifier) @_discarded) @error-flow.targets
+    operator: "="
+    right: (expression_list
+      . (call_expression function: (_) @error-flow.callee) .))
+] @error-flow.assignment @error-flow.discard-proof
+  (#eq? @_discarded "_"))
+
+; Only the standard package's resolved import qualifies for a library contract.
+(import_spec
+  name: _? @error-flow.import-name
+  path: (_) @error-flow.import-path) @error-flow.import
+(selector_expression
+  operand: (identifier) @error-flow.receiver
+  field: (field_identifier) @error-flow.member)
+
+(function_declaration
+  name: (identifier) @error-flow.declaration
+  result: (_) @error-flow.result)
+(function_declaration
+  result: (parameter_list
+    (parameter_declaration type: (_) @error-flow.slot-type)) @error-flow.result-list)
+(function_declaration
+  result: (parameter_list
+    (parameter_declaration name: (identifier) @error-flow.slot-name)))
+
+((type_identifier) @error-flow.builtin-error
+  (#eq? @error-flow.builtin-error "error"))
+[
+  (type_spec name: (type_identifier) @error-flow.type-name)
+  (type_alias name: (type_identifier) @error-flow.type-name)
+  (type_parameter_declaration name: (identifier) @error-flow.type-name)
+]
+
+; A declaration is not visible until its own initializer has finished.
+[
+  (short_var_declaration)
+  (var_spec)
+  (const_spec)
+  (range_clause)
+] @error-flow.binding-statement
+
+; Only a resolved net/http.Error is an error-response API. Keep the status's exact
+; literal or qualified constant rather than guessing from names on arbitrary calls.
+((call_expression
+  function: (selector_expression field: (field_identifier) @_error_reply) @error-flow.http-selector
+  arguments: (argument_list
+    . (_)
+    . (_)
+    . [(int_literal) (selector_expression)] @error-flow.http-status
+    .)) @error-flow.http-call
+  (#eq? @_error_reply "Error"))
+
+; A direct nil check on a typed error parameter. If its branch returns a new
+; errors.New value, that constructor cannot retain the original error.
+((function_declaration
+  parameters: (parameter_list
+    (parameter_declaration name: (identifier) @_original type: (type_identifier) @_type))
+  body: (block
+    (statement_list
+      (if_statement
+        condition: (binary_expression
+          left: (identifier) @_tested operator: "!=" right: (nil))
+        consequence: (block
+          (statement_list
+            (return_statement
+              (expression_list
+                . (call_expression function: (selector_expression field: (field_identifier) @_new) @error-flow.go-cause-constructor)
+                .)) @error-flow.go-cause-loss @error-flow.cause-proof))))))
+  (#eq? @_type "error")
+  (#eq? @_original @_tested)
+  (#eq? @_new "New"))
+
 ; A returned value: each early return computes it once, on its own way out.
 (return_statement
   (expression_list

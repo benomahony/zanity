@@ -409,6 +409,123 @@
   (_) @finding.unreachable-code
   (#kind-eq? @finding.unreachable-code "assignment_statement" "function_call" "variable_declaration" "function_declaration" "if_statement" "while_statement" "repeat_statement" "for_statement" "do_statement" "return_statement" "break_statement" "goto_statement"))
 
+; Lua's pcall returns false plus the original error object. A fresh literal
+; error on its immediately tested failure branch omits that object.
+((block
+  (variable_declaration
+    (assignment_statement
+      (variable_list . name: (identifier) @_status . name: (identifier) .)
+      (expression_list . value: (function_call
+        name: (dot_index_expression table: (identifier) @_pcall_env field: (identifier) @_pcall)) .)))
+  .
+  (if_statement
+    condition: (unary_expression operator: "not" operand: (identifier) @_tested)
+    consequence: (block
+      (function_call
+        name: (dot_index_expression table: (identifier) @_error_env field: (identifier) @_error)
+        arguments: (arguments . (string) .)) @error-flow.lua-cause-loss @error-flow.cause-proof)))
+  (#eq? @_pcall_env "_G")
+  (#eq? @_error_env "_G")
+  (#eq? @_pcall "pcall")
+  (#eq? @_error "error")
+  (#eq? @_status @_tested))
+
+; Refuse the standard-library proof when this file replaces the environment
+; or writes one of the two functions, including lexical parameter shadowing.
+([
+  (variable_list name: (identifier) @_lua_env)
+  (parameters (identifier) @_lua_env)
+  (function_declaration name: (identifier) @_lua_env)
+] @error-flow.lua-env-write
+  (#any-of? @_lua_env "_G" "_ENV"))
+
+([
+  (variable_list
+    name: (dot_index_expression table: (identifier) @_lua_env field: (identifier) @_lua_member))
+  (function_declaration
+    name: (dot_index_expression table: (identifier) @_lua_env field: (identifier) @_lua_member))
+] @error-flow.lua-env-write
+  (#eq? @_lua_env "_G")
+  (#any-of? @_lua_member "pcall" "error"))
+
+; io.close returns true on success or nil and an error message otherwise.
+([
+  (block (function_call name: (dot_index_expression
+    table: (dot_index_expression table: (identifier) @_global field: (identifier) @_io)
+    field: (identifier) @_close)) @error-flow.lua-discarded @error-flow.discard-proof)
+  (chunk (function_call name: (dot_index_expression
+    table: (dot_index_expression table: (identifier) @_global field: (identifier) @_io)
+    field: (identifier) @_close)) @error-flow.lua-discarded @error-flow.discard-proof)
+]
+  (#eq? @_global "_G")
+  (#eq? @_io "io")
+  (#eq? @_close "close"))
+
+; Explicit mutation makes this file's io.close contract ambiguous.
+((variable_list
+  name: (dot_index_expression table: (identifier) @_g field: (identifier) @_io))
+  @error-flow.lua-io-write
+  (#eq? @_g "_G")
+  (#eq? @_io "io"))
+((variable_list
+  name: (dot_index_expression
+    table: (dot_index_expression table: (identifier) @_g field: (identifier) @_io)
+    field: (identifier) @_method))
+  @error-flow.lua-io-write
+  (#eq? @_g "_G")
+  (#eq? @_io "io")
+  (#eq? @_method "close"))
+
+; resty.core pins the OpenResty runtime. HTTP_OK is the client-facing HTTP
+; status, not ngx.OK's internal Nginx phase return code.
+((chunk
+  (function_call
+    name: (dot_index_expression table: (identifier) @_env1 field: (identifier) @_require)
+    arguments: (arguments . (string content: (string_content) @_resty) .))
+  (function_declaration body: (block
+    (variable_declaration
+      (assignment_statement
+        (variable_list . name: (identifier) @_status . name: (identifier) .)
+        (expression_list . value: (function_call
+          name: (dot_index_expression table: (identifier) @_env2 field: (identifier) @_pcall)) .)))
+    .
+    (if_statement
+      condition: (unary_expression operator: "not" operand: (identifier) @_tested)
+      consequence: (block
+        (return_statement (expression_list . (function_call
+          name: (dot_index_expression
+            table: (dot_index_expression table: (identifier) @_env3 field: (identifier) @_ngx)
+            field: (identifier) @_exit)
+          arguments: (arguments .
+            (dot_index_expression table: (dot_index_expression table: (identifier) @_env4 field: (identifier) @_ngx_status)
+              field: (identifier) @_ok @error-flow.http-status)
+            .)) .)) @error-flow.lua-http-success)))))
+  (#eq? @_env1 "_G")
+  (#eq? @_env2 "_G")
+  (#eq? @_env3 "_G")
+  (#eq? @_env4 "_G")
+  (#eq? @_require "require")
+  (#eq? @_resty "resty.core")
+  (#eq? @_pcall "pcall")
+  (#eq? @_status @_tested)
+  (#eq? @_ngx "ngx")
+  (#eq? @_ngx_status "ngx")
+  (#eq? @_exit "exit")
+  (#eq? @_ok "HTTP_OK"))
+
+; Refuse one of the runtime bindings if this file explicitly replaces it.
+((variable_list name: (dot_index_expression table: (identifier) @_env field: (identifier) @_api))
+  @error-flow.lua-http-write
+  (#eq? @_env "_G")
+  (#any-of? @_api "require" "ngx"))
+((variable_list name: (dot_index_expression
+  table: (dot_index_expression table: (identifier) @_env field: (identifier) @_ngx)
+  field: (identifier) @_member))
+  @error-flow.lua-http-write
+  (#eq? @_env "_G")
+  (#eq? @_ngx "ngx")
+  (#any-of? @_member "exit" "HTTP_OK"))
+
 ; `error` is marked @builtin.terminator, so code after it is reachable when `error` is a local, such
 ; as a health check's `local error = vim.health.error`, which reports and returns.
 ((block

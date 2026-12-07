@@ -341,6 +341,98 @@
   ]) @finding.generic-catch
   (#any-of? @_type "Exception" "BaseException"))
 
+; Python implicitly preserves the context when "from" is omitted. Only "from None"
+; explicitly hides the caught exception's context here.
+(except_clause
+  (block
+    (raise_statement cause: (none)) @finding.lost-error-cause @error-flow.cause-proof))
+
+; Exact imported FastAPI/Starlette APIs and the status explicitly supplied on an
+; exception path. Same-spelled local functions or response classes are not evidence.
+((module
+  (import_from_statement module_name: (dotted_name) @_module
+    name: [
+      (dotted_name . (identifier) @_name @error-flow.py-exception .)
+      (aliased_import name: (dotted_name . (identifier) @_name .) alias: (identifier) @error-flow.py-exception)
+    ]))
+  (#any-of? @_module "fastapi" "fastapi.exceptions" "starlette.exceptions")
+  (#eq? @_name "HTTPException"))
+
+((module
+  (import_from_statement module_name: (dotted_name) @_module
+    name: [
+      (dotted_name . (identifier) @_name @error-flow.py-factory .)
+      (aliased_import name: (dotted_name . (identifier) @_name .) alias: (identifier) @error-flow.py-factory)
+    ]))
+  (#eq? @_module "fastapi")
+  (#eq? @_name "FastAPI"))
+
+((module
+  (import_from_statement module_name: (dotted_name) @_module
+    name: [
+      (dotted_name . (identifier) @_name @error-flow.py-response .)
+      (aliased_import name: (dotted_name . (identifier) @_name .) alias: (identifier) @error-flow.py-response)
+    ]))
+  (#any-of? @_module "fastapi.responses" "starlette.responses")
+  (#any-of? @_name "JSONResponse" "PlainTextResponse" "Response"))
+
+(module
+  (assignment left: (identifier) @error-flow.py-app
+    right: (call function: (identifier) @error-flow.py-creator)))
+
+[
+  (assignment left: (identifier) @error-flow.binding-shadow)
+  (parameters (identifier) @error-flow.binding-shadow)
+  (default_parameter name: (identifier) @error-flow.binding-shadow)
+  (typed_parameter . (identifier) @error-flow.binding-shadow)
+  (function_definition name: (identifier) @error-flow.binding-shadow)
+  (class_definition name: (identifier) @error-flow.binding-shadow)
+  (aliased_import alias: (identifier) @error-flow.binding-shadow)
+  (import_from_statement name: (dotted_name . (identifier) @error-flow.binding-shadow .))
+]
+
+((raise_statement
+  (call function: (identifier) @error-flow.py-invoked
+    arguments: (argument_list
+      (keyword_argument name: (identifier) @_status value: (integer) @error-flow.http-status)))) @error-flow.py-raised
+  (#eq? @_status "status_code"))
+
+(raise_statement
+  (call function: (identifier) @error-flow.py-invoked
+    arguments: (argument_list . (integer) @error-flow.http-status))) @error-flow.py-raised
+
+((decorated_definition
+  (decorator
+    (call function: (attribute
+      object: (identifier) @error-flow.py-handler-app
+      attribute: (identifier) @_handler)))
+  definition: (function_definition
+    body: (block
+      (return_statement
+        (call function: (identifier) @error-flow.py-response-call
+          arguments: (argument_list
+            (keyword_argument name: (identifier) @_status value: (integer) @error-flow.http-status)))) @error-flow.py-returned))) @error-flow.py-handler
+  (#eq? @_handler "exception_handler")
+  (#eq? @_status "status_code"))
+
+; subprocess.call documents its numeric exit status as its result.
+((module
+  (import_from_statement module_name: (dotted_name) @_module
+    name: [
+      (dotted_name . (identifier) @_name @error-flow.process-call .)
+      (aliased_import name: (dotted_name . (identifier) @_name .) alias: (identifier) @error-flow.process-call)
+    ]))
+  (#eq? @_module "subprocess")
+  (#eq? @_name "call"))
+; Python's grammar inlines a bare expression under its immediate block.
+; A call under return/if/assignment is read by that statement.
+[
+  (module
+    (call function: (identifier) @error-flow.discard-call) @error-flow.discarded @error-flow.discard-proof)
+  (block
+    (call function: (identifier) @error-flow.discard-call) @error-flow.discarded @error-flow.discard-proof)
+]
+
 ; The message of a raised exception, for the error-message rules.
 (raise_statement
   (call

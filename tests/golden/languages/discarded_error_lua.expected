@@ -1,0 +1,3 @@
+rules: discarded-error
+exit: 0
+discarded_error_lua.lua:2:3: warning [discarded-error]

@@ -50,6 +50,11 @@ def entry(q: dict) -> str:
         f".judgement = {zig_string(summary)}",
         f".asks = .{ASKS[q['scope']]}",
     ]
+    settled_by = q.get("settled_by", [])
+    assert all(re.fullmatch(r"[a-z][a-z0-9-]*", rule) for rule in settled_by), \
+        f"{q['id']} uses invalid rule IDs: {settled_by!r}"
+    if settled_by:
+        fields.append(".settled_by = &.{" + ", ".join(zig_string(rule) for rule in settled_by) + "}")
     return "    .{ " + ", ".join(fields) + " },"
 
 

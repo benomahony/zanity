@@ -1,0 +1,3 @@
+rules: error-as-success
+exit: 0
+error_response_java.java:4:9: warning [error-as-success]

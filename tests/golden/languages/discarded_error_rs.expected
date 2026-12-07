@@ -1,0 +1,3 @@
+rules: discarded-error
+exit: 0
+discarded_error_rs.rs:2:5: warning [discarded-error]

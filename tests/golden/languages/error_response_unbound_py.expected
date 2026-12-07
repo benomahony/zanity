@@ -1,0 +1,2 @@
+rules: error-as-success
+exit: 0

@@ -1,0 +1,7 @@
+rules: discarded-error
+exit: 0
+discarded_error_go.go:11:13: warning [discarded-error]
+discarded_error_go.go:12:5: warning [discarded-error]
+discarded_error_go.go:13:2: warning [discarded-error]
+discarded_error_go.go:14:12: warning [discarded-error]
+discarded_error_go.go:52:5: warning [discarded-error]

@@ -218,6 +218,44 @@
   macro: (identifier) @_macro) @finding.debug-leftover
   (#eq? @_macro "dbg"))
 
+; Explicit wildcard assignment suppresses rustc's must-use warning. These qualified
+; standard-library calls return io::Result, unlike an arbitrary wildcard assignment.
+((let_declaration
+  "_"
+  value: (call_expression function: (scoped_identifier) @_call)) @finding.discarded-error @error-flow.discard-proof
+  (#any-of? @_call "std::fs::read" "std::fs::read_to_string" "std::fs::write" "std::fs::File::open"
+    "std::fs::File::create" "std::fs::metadata"))
+
+; A wildcard map_err closure on these Result-producing std calls drops the failure.
+((call_expression
+  function: (field_expression
+    value: (call_expression function: (scoped_identifier) @_fallible)
+    field: (field_identifier) @_map)
+  arguments: (arguments
+    . (closure_expression parameters: (closure_parameters "_") body: (scoped_identifier)) .)) @finding.lost-error-cause @error-flow.cause-proof
+  (#eq? @_map "map_err")
+  (#any-of? @_fallible "std::fs::read" "std::fs::read_to_string" "std::fs::write"
+    "std::fs::File::open" "std::fs::File::create" "std::fs::metadata"))
+
+; Axum converts a tuple prefixed by StatusCode into an HTTP response. The
+; annotation and qualified Err arm resolve both this contract and failure.
+((function_item
+  return_type: (abstract_type trait: (scoped_type_identifier) @_response)
+  body: (block
+    . (expression_statement (match_expression
+      value: (call_expression function: (scoped_identifier) @_fallible)
+      body: (match_block (match_arm
+        pattern: (match_pattern (tuple_struct_pattern type: (scoped_identifier) @_err))
+        value: (tuple_expression . (scoped_identifier) @_success @error-flow.http-status))
+          @finding.error-as-success @error-flow.http-proof)))
+    .))
+  (#eq? @_response "::axum::response::IntoResponse")
+  (#eq? @_err "::std::result::Result::Err")
+  (#any-of? @_fallible "::std::fs::read" "::std::fs::read_to_string")
+  (#any-of? @_success "::axum::http::StatusCode::OK" "::axum::http::StatusCode::CREATED"
+    "::axum::http::StatusCode::ACCEPTED" "::axum::http::StatusCode::NO_CONTENT"
+    "::axum::http::StatusCode::PARTIAL_CONTENT"))
+
 ; The message of a panic and its relatives, for the error-message rules.
 ((macro_invocation
   macro: (identifier) @_macro

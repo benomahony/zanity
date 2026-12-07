@@ -63,6 +63,7 @@
             .{ .rule = "identity-comparison", .reason = "Zig compares slices with std.mem.eql, and == on two slices does not compile, so identity is never compared by mistake." },
             .{ .rule = "precedence-trap", .reason = "Zig binds & and | tighter than ==, so a & b == c groups as it reads." },
             .{ .rule = "generic-throw", .reason = "Zig errors belong to declared error sets, so every error is specific." },
+            .{ .rule = "lost-error-cause", .reason = "A native Zig error is a named error-set value, not an exception object that can hold a chained cause. Error return traces are separate and automatic when enabled." },
             .{ .rule = "switch-fallthrough", .reason = "Zig's switch runs one prong and never falls through." },
             .{ .rule = "missing-default", .reason = "The Zig compiler requires a switch to cover every case." },
             .{ .rule = "no-effect-statement", .reason = "The Zig compiler rejects an expression whose value is unused." },

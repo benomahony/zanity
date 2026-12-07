@@ -5,7 +5,7 @@
 .layout = "rules.shtml",
 ---
 
-All **532 rules** are documented here from their definitions in code: 207 core rules and 325 catalogue questions. Expand a rule for its fix and settings, or see [coverage by language]($link.page('coverage')) for its support and test gaps.
+All **535 rules** are documented here from their definitions in code: 210 core rules and 325 catalogue questions. Expand a rule for its fix and settings, or see [coverage by language]($link.page('coverage')) for its support and test gaps.
 
 Selection describes the rule's default tier. Model questions require `--infer`; embedding comparisons require `--semantic`, as their descriptions specify. A rule with a model question may also have deterministic checks that run without a model.
 
@@ -14,10 +14,10 @@ Selection describes the rule's default tier. Model questions require `--infer`; 
 <label>Find a rule<input type="search" id="rule-search" placeholder="Search names, descriptions or fixes" autocomplete="off" aria-controls="rule-list"></label>
 <label>Severity<select id="rule-severity" aria-controls="rule-list"><option value="all">All severities</option><option value="error">Error</option><option value="warning">Warning</option><option value="information">Information</option></select></label>
 <button type="reset">Reset</button></form>
-<p id="rule-results" class="rule-results" role="status">532 rules</p>
+<p id="rule-results" class="rule-results" role="status">535 rules</p>
 <div id="rule-list">
 <section class="rule-group" id="core-rules">
-<h2>Core rules <span>207</span></h2>
+<h2>Core rules <span>210</span></h2>
 <details class="rule-entry" id="allocation-in-loop" data-severity="warning">
 <summary><span class="rule-heading"><code>allocation-in-loop</code><span class="rule-severity warning">warning</span></span><span class="rule-description">An allocation occurs inside a loop, adding allocation work on every iteration.</span></summary>
 <div class="rule-body"><dl>
@@ -411,6 +411,14 @@ Selection describes the rule's default tier. Model questions require `--infer`; 
 </dl>
 <a href="https://github.com/benomahony/zanity/blob/main/src/rules.zig#L91">Rule definition</a> · <a href="#discarded-comparison">Link to this rule</a>
 </div></details>
+<details class="rule-entry" id="discarded-error" data-severity="warning">
+<summary><span class="rule-heading"><code>discarded-error</code><span class="rule-severity warning">warning</span></span><span class="rule-description">A discarded result is proven to signal a call’s failure.</span></summary>
+<div class="rule-body"><dl>
+<dt>Fix</dt><dd>Keep the result and handle or propagate the failure, or explain why failure is explicitly best effort.</dd>
+<dt>Selection</dt><dd>on by default</dd>
+</dl>
+<a href="https://github.com/benomahony/zanity/blob/main/src/rules.zig#L226">Rule definition</a> · <a href="#discarded-error">Link to this rule</a>
+</div></details>
 <details class="rule-entry" id="discarded-span-context" data-severity="warning">
 <summary><span class="rule-heading"><code>discarded-span-context</code><span class="rule-severity warning">warning</span></span><span class="rule-description">Code starts a span and discards its returned context, preventing later work from inheriting that span.</span></summary>
 <div class="rule-body"><dl>
@@ -504,6 +512,14 @@ Selection describes the rule's default tier. Model questions require `--infer`; 
 <dt>Catalogue families</dt><dd>CWE-581</dd>
 </dl>
 <a href="https://github.com/benomahony/zanity/blob/main/src/rules.zig#L105">Rule definition</a> · <a href="#equals-without-hashcode">Link to this rule</a>
+</div></details>
+<details class="rule-entry" id="error-as-success" data-severity="warning">
+<summary><span class="rule-heading"><code>error-as-success</code><span class="rule-severity warning">warning</span></span><span class="rule-description">A proven HTTP failure response carries a success (2xx) status.</span></summary>
+<div class="rule-body"><dl>
+<dt>Fix</dt><dd>Send an appropriate 4xx or 5xx status for the failure.</dd>
+<dt>Selection</dt><dd>on by default</dd>
+</dl>
+<a href="https://github.com/benomahony/zanity/blob/main/src/rules.zig#L224">Rule definition</a> · <a href="#error-as-success">Link to this rule</a>
 </div></details>
 <details class="rule-entry" id="explicit-finalizer" data-severity="warning">
 <summary><span class="rule-heading"><code>explicit-finalizer</code><span class="rule-severity warning">warning</span></span><span class="rule-description">Code calls a finalizer explicitly instead of using an explicit resource-release operation.</span></summary>
@@ -778,6 +794,14 @@ Selection describes the rule's default tier. Model questions require `--infer`; 
 </dl>
 <a href="https://github.com/benomahony/zanity/blob/main/src/rules.zig#L23">Rule definition</a> · <a href="#long-test">Link to this rule</a>
 </div></details>
+<details class="rule-entry" id="lost-error-cause" data-severity="warning">
+<summary><span class="rule-heading"><code>lost-error-cause</code><span class="rule-severity warning">warning</span></span><span class="rule-description">A replacement error hides the failure it was raised to handle.</span></summary>
+<div class="rule-body"><dl>
+<dt>Fix</dt><dd>Rethrow the original error or attach it as the replacement&#x27;s cause.</dd>
+<dt>Selection</dt><dd>on by default</dd>
+</dl>
+<a href="https://github.com/benomahony/zanity/blob/main/src/rules.zig#L225">Rule definition</a> · <a href="#lost-error-cause">Link to this rule</a>
+</div></details>
 <details class="rule-entry" id="manual-test" data-severity="error">
 <summary><span class="rule-heading"><code>manual-test</code><span class="rule-severity error">error</span></span><span class="rule-description">A test needs a person to run or judge it.</span></summary>
 <div class="rule-body"><dl>
@@ -1001,7 +1025,7 @@ Selection describes the rule's default tier. Model questions require `--infer`; 
 <dt>Fix</dt><dd>Split it into modules of a few hundred lines, or add it to exclude in zanity.toml if it is generated, vendored or copied.</dd>
 <dt>Selection</dt><dd>on by default</dd>
 </dl>
-<a href="https://github.com/benomahony/zanity/blob/main/src/rules.zig#L224">Rule definition</a> · <a href="#oversized-file">Link to this rule</a>
+<a href="https://github.com/benomahony/zanity/blob/main/src/rules.zig#L227">Rule definition</a> · <a href="#oversized-file">Link to this rule</a>
 </div></details>
 <details class="rule-entry" id="padded-struct" data-severity="warning">
 <summary><span class="rule-heading"><code>padded-struct</code><span class="rule-severity warning">warning</span></span><span class="rule-description">A struct&#x27;s field order introduces padding that a different order would avoid.</span></summary>
@@ -3196,6 +3220,7 @@ Selection describes the rule's default tier. Model questions require `--infer`; 
 <dt>Alias</dt><dd>CWE-252</dd>
 <dt>Question with --infer</dt><dd>Does the function ignore the return value or error of a call that can fail, such as a write, close, allocation, lock or system call, so a failure goes unnoticed?</dd>
 <dt>Asked about</dt><dd>function</dd>
+<dt>Question already answered by</dt><dd>discarded-error</dd>
 </dl>
 <a href="https://github.com/benomahony/zanity/blob/main/src/catalogue_questions.zig#L39">Rule definition</a> · <a href="#cwe-252">Link to this rule</a>
 </div></details>

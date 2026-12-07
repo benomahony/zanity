@@ -1,0 +1,3 @@
+rules: lost-error-cause
+exit: 0
+CauseLoss.java:4:46: warning [lost-error-cause]

@@ -1,0 +1,3 @@
+rules: lost-error-cause
+exit: 0
+cause_loss_cs.cs:5:50: warning [lost-error-cause]

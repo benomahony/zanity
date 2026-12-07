@@ -206,6 +206,38 @@
       (type_identifier) @_type))) @finding.generic-catch
   (#any-of? @_type "Exception" "Throwable" "RuntimeException"))
 
+; These standard exception constructors do not retain a cause when given only a message.
+((catch_clause
+  (catch_formal_parameter name: (identifier))
+  body: (block
+    (throw_statement
+      (object_creation_expression
+        type: (type_identifier) @_replacement
+        arguments: (argument_list . (string_literal) .))) @finding.lost-error-cause @error-flow.cause-proof))
+  (#any-of? @_replacement "RuntimeException" "IllegalStateException" "IllegalArgumentException" "IOException"))
+
+; java.io.File.delete returns a success flag. The fully qualified allocation
+; proves both the receiving type and the declaration being invoked.
+((expression_statement
+  (method_invocation
+    object: (object_creation_expression type: (scoped_type_identifier) @_file)
+    name: (identifier) @_delete)) @finding.discarded-error @error-flow.discard-proof
+  (#eq? @_file "java.io.File")
+  (#eq? @_delete "delete"))
+
+; Spring explicitly designates the method an HTTP exception handler. A
+; ResponseEntity.ok from its direct body returns 200 even for that failure.
+((method_declaration
+  (modifiers [(annotation name: (scoped_identifier) @_handler)
+              (marker_annotation name: (scoped_identifier) @_handler)])
+  body: (block
+    (return_statement
+      (method_invocation object: (field_access) @_response name: (identifier) @_ok @error-flow.http-status))
+        @finding.error-as-success @error-flow.http-proof))
+  (#eq? @_handler "org.springframework.web.bind.annotation.ExceptionHandler")
+  (#eq? @_response "org.springframework.http.ResponseEntity")
+  (#eq? @_ok "ok"))
+
 ; The message of a thrown exception, for the error-message rules.
 (throw_statement
   (object_creation_expression

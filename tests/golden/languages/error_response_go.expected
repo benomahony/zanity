@@ -1,0 +1,4 @@
+rules: error-as-success
+exit: 0
+error_response_go.go:6:2: warning [error-as-success]
+error_response_go.go:7:2: warning [error-as-success]

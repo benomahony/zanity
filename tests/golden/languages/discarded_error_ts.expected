@@ -1,0 +1,3 @@
+rules: discarded-error
+exit: 0
+discarded_error_ts.ts:4:5: warning [discarded-error]

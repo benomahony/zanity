@@ -556,10 +556,10 @@ Every rule runs on every language where it means something; `dynamic-allocation`
 
 <!-- Generated from the Rule definitions by docs/sync.py; edit the code, not this section. -->
 
-All 532 built-in rules are described below. The [rule reference](https://benomahony.github.io/zanity/rules/) also includes each rule's fix, selection tier, aliases and inference question. [Coverage by language](https://benomahony.github.io/zanity/coverage/) shows which rules are tested, unsupported or not applicable.
+All 535 built-in rules are described below. The [rule reference](https://benomahony.github.io/zanity/rules/) also includes each rule's fix, selection tier, aliases and inference question. [Coverage by language](https://benomahony.github.io/zanity/coverage/) shows which rules are tested, unsupported or not applicable.
 
 <details>
-<summary>Core rules (207)</summary>
+<summary>Core rules (210)</summary>
 
 | Rule | Severity | Description |
 |---|---|---|
@@ -607,6 +607,7 @@ All 532 built-in rules are described below. The [rule reference](https://benomah
 | [`direct-thread`](https://benomahony.github.io/zanity/rules/#direct-thread) | warning | Code creates a thread directly instead of using the application's managed executor. |
 | [`directory-listing-enabled`](https://benomahony.github.io/zanity/rules/#directory-listing-enabled) | error | A server configuration enables directory indexes, exposing files that were not explicitly routed. |
 | [`discarded-comparison`](https://benomahony.github.io/zanity/rules/#discarded-comparison) | error | A comparison's result is discarded where an assignment or a check may have been intended. |
+| [`discarded-error`](https://benomahony.github.io/zanity/rules/#discarded-error) | warning | A discarded result is proven to signal a call’s failure. |
 | [`discarded-span-context`](https://benomahony.github.io/zanity/rules/#discarded-span-context) | warning | Code starts a span and discards its returned context, preventing later work from inheriting that span. |
 | [`divide-by-zero`](https://benomahony.github.io/zanity/rules/#divide-by-zero) | error | An arithmetic expression divides by literal zero. |
 | [`download-execution`](https://benomahony.github.io/zanity/rules/#download-execution) | error | A script downloads remote content and executes it without verifying the downloaded artifact first. |
@@ -618,6 +619,7 @@ All 532 built-in rules are described below. The [rule reference](https://benomah
 | [`empty-block`](https://benomahony.github.io/zanity/rules/#empty-block) | warning | A block has an empty body, suggesting unfinished work or a missing statement. |
 | [`empty-synchronized`](https://benomahony.github.io/zanity/rules/#empty-synchronized) | warning | A synchronization block acquires a monitor but contains no operation to protect. |
 | [`equals-without-hashcode`](https://benomahony.github.io/zanity/rules/#equals-without-hashcode) | error | A type defines value equality without a corresponding hash code. |
+| [`error-as-success`](https://benomahony.github.io/zanity/rules/#error-as-success) | warning | A proven HTTP failure response carries a success (2xx) status. |
 | [`explicit-finalizer`](https://benomahony.github.io/zanity/rules/#explicit-finalizer) | warning | Code calls a finalizer explicitly instead of using an explicit resource-release operation. |
 | [`extractable-block`](https://benomahony.github.io/zanity/rules/#extractable-block) | information | A contiguous block inside a function has its own inputs and outputs and could become a named helper. |
 | [`fallback-masks-failure`](https://benomahony.github.io/zanity/rules/#fallback-masks-failure) | warning | A failure handler returns fabricated ordinary data where the project requires failures to propagate. |
@@ -648,6 +650,7 @@ All 532 built-in rules are described below. The [rule reference](https://benomah
 | [`long-function`](https://benomahony.github.io/zanity/rules/#long-function) | warning | A function exceeds the configured limit on lines of code. |
 | [`long-parameter-list`](https://benomahony.github.io/zanity/rules/#long-parameter-list) | warning | A function takes more parameters than the configured limit. |
 | [`long-test`](https://benomahony.github.io/zanity/rules/#long-test) | warning | A test exceeds the configured limit on lines of code. |
+| [`lost-error-cause`](https://benomahony.github.io/zanity/rules/#lost-error-cause) | warning | A replacement error hides the failure it was raised to handle. |
 | [`manual-test`](https://benomahony.github.io/zanity/rules/#manual-test) | error | A test needs a person to run or judge it. |
 | [`message-chain`](https://benomahony.github.io/zanity/rules/#message-chain) | warning | An expression follows a chain of fields or methods beyond the configured limit. |
 | [`misleading-error`](https://benomahony.github.io/zanity/rules/#misleading-error) | warning | A function has an error message that describes a different failure from the one that happened. |

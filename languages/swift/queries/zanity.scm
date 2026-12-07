@@ -237,6 +237,66 @@
       (_) @assertion.message)
     .))
 
+; FileManager.createFile reports failure through Bool instead of throwing.
+; A standalone call does not examine that result. A discarded try? is
+; already checked by swallowed-error, so it is deliberately not here.
+((source_file
+  (import_declaration (identifier (simple_identifier) @_foundation))
+  (function_declaration
+    body: (function_body
+      (statements
+        (call_expression
+          . (navigation_expression) @_create
+          . (call_suffix (value_arguments
+            . (value_argument name: (value_argument_label (simple_identifier) @_path))
+            . (value_argument name: (value_argument_label (simple_identifier) @_contents)))))
+          @finding.discarded-error @error-flow.discard-proof))))
+  (#eq? @_foundation "Foundation")
+  (#eq? @_create "Foundation.FileManager.default.createFile")
+  (#eq? @_path "atPath")
+  (#eq? @_contents "contents"))
+
+; With a literal nil userInfo, Foundation's NSError cannot carry an underlying error.
+((source_file
+  (import_declaration (identifier (simple_identifier) @_foundation))
+  (function_declaration
+    body: (function_body
+      (statements
+        (do_statement
+          (catch_block
+            (statements
+              (control_transfer_statement
+                (throw_keyword)
+                (call_expression
+                  . (simple_identifier) @_replacement
+                  (call_suffix
+                    (value_arguments
+                      (value_argument
+                        name: (value_argument_label (simple_identifier) @_info)
+                        value: (nil_literal)))))) @finding.lost-error-cause @error-flow.cause-proof)))))))
+  (#eq? @_foundation "Foundation")
+  (#eq? @_replacement "NSError")
+  (#eq? @_info "userInfo"))
+
+; Vapor sends Abort's status as the outgoing HTTP status.
+((source_file
+  (import_declaration (identifier (simple_identifier) @_vapor))
+  (function_declaration
+    body: (function_body
+      (statements
+        (control_transfer_statement
+          (throw_keyword)
+          (call_expression
+            (navigation_expression target: (simple_identifier) @_module
+              suffix: (navigation_suffix suffix: (simple_identifier) @_abort))
+            (call_suffix (value_arguments
+              . (value_argument value: (prefix_expression target: (simple_identifier) @_status @error-flow.http-status))
+              .)))) @finding.error-as-success @error-flow.http-proof))))
+  (#eq? @_vapor "Vapor")
+  (#eq? @_module "Vapor")
+  (#eq? @_abort "Abort")
+  (#any-of? @_status "ok" "created" "accepted" "noContent" "partialContent"))
+
 ; An empty catch drops the error, and so does `try?` whose optional result nobody reads, except in a
 ; failable initializer, where `try? self.init(...)` turns the error into the initializer's nil.
 (catch_block
