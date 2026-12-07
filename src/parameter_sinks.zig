@@ -121,16 +121,24 @@ fn checkTypedDestination(self: *File, ctx: Context, name: []const u8) !void {
         null;
     const target = destination orelse return;
     if (!directFunctionParameter(self, target)) return;
-    const target_name = target.text(self.source);
-    if (try self.report(target, "parameter-network-target", try self.say("Function parameter '{s}' chooses the network destination. Allow only expected schemes, hosts and ports.", .{target_name}))) {
-        self.s.diagnostics.last().?.fix = try networkDestinationFix(self, target_name, name);
-    }
+    try reportNetworkDestination(self, target, name, .typed_request);
 }
 
-pub fn networkDestinationFix(self: *File, target: []const u8, callee: []const u8) ![]const u8 {
-    if (target.len == 0) assert.panic("{s}: a network destination fix needs the matched parameter name", .{self.work.facts.path});
-    if (callee.len == 0) assert.panic("{s}: a network destination fix for '{s}' needs the matched call name", .{ self.work.facts.path, target });
-    return self.say("Before passing '{s}' as the destination to '{s}', check it against an allowlist of intended schemes, hosts and ports. Apply the same check to redirects if the client follows them.", .{ target, callee });
+pub const DestinationEvidence = enum { direct_argument, typed_request };
+
+/// Report both reviewed sink shapes at the supplied destination, preserving why
+/// each path knows that the parameter can choose where the request is sent.
+pub fn reportNetworkDestination(self: *File, target: ts.Node, callee: []const u8, evidence: DestinationEvidence) !void {
+    if (ts.ts_node_end_byte(target) > self.source.len) assert.panic("{s}: network destination {f} ends past {d} bytes of source", .{ self.work.facts.path, target.where(), self.source.len });
+    const parameter = target.text(self.source);
+    if (parameter.len == 0) assert.panic("{s}: network destination {f} has no parameter spelling", .{ self.work.facts.path, target.where() });
+    if (callee.len == 0) assert.panic("{s}: a network destination fix for '{s}' needs the matched call name", .{ self.work.facts.path, parameter });
+    const detail = switch (evidence) {
+        .direct_argument => "flows directly into a server-side network target, so a caller can choose the scheme, host or port.",
+        .typed_request => "chooses the network destination. Allow only expected schemes, hosts and ports.",
+    };
+    if (!try self.report(target, "parameter-network-target", try self.say("Function parameter '{s}' {s}", .{ parameter, detail }))) return;
+    self.s.diagnostics.last().?.fix = try self.say("Before passing '{s}' as the destination to '{s}', check it against an allowlist of intended schemes, hosts and ports. Apply the same check to redirects if the client follows them.", .{ parameter, callee });
 }
 
 /// Resolves the options of a known HTTP call before looking at its supplied header fields.
