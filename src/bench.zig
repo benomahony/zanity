@@ -8,7 +8,8 @@
 //! untimed, asks `zanity check --statistics` how many findings each rule made, so the report also
 //! shows how much each rule says about real code, and, with `--compare`, what a change did to that.
 //! A language filter names the same source files explicitly in every CLI run, from the original
-//! corpus directory. This excludes project-file checks and does not apply directory-walk ignores.
+//! corpus directory. It excludes project-file checks and directory-walk ignores. Filtered CLI
+//! timings render rule statistics rather than individual findings, so they measure analysis.
 
 const std = @import("std");
 const analysis = @import("analysis.zig");
@@ -194,7 +195,9 @@ const Target = struct {
         if (target.paths.len == 0) assert.panic("cannot check {s} without any paths; pass '.' or the language-filtered file list", .{target.dir});
         if (!std.fs.path.isAbsolute(target.zanity)) assert.panic("building arguments for '{s}', a relative binary path; resolve it before changing directory", .{target.zanity});
         const head = [_][]const u8{ target.zanity, "check", "--quiet", "--no-color", "--rules", target.rules };
-        const extra: []const []const u8 = if (statistics) &.{ "--statistics", "--plain" } else &.{};
+        // Filtered runs compare analysis, not the cost or limitations of formatting every finding.
+        const report_counts = statistics or !std.mem.eql(u8, target.paths[0], ".");
+        const extra: []const []const u8 = if (report_counts) &.{ "--statistics", "--plain" } else &.{};
         return std.mem.concat(arena, []const u8, &.{ &head, extra, target.paths });
     }
 };
@@ -301,7 +304,7 @@ fn printTimings(io: Io, corpus: *const Corpus, t: Timings) !void {
     var writer: Io.File.Writer = .initStreaming(.stdout(), io, &buffer);
     const out = &writer.interface;
     try out.print("corpus   {s}: {d} files, {d:.1} MB\n", .{ corpus.dir, corpus.paths.len, mb });
-    if (t.language_name) |name| try out.print("language {s} (explicit files, no directory-walk ignores)\n", .{name});
+    if (t.language_name) |name| try out.print("language {s} (explicit files, CLI statistics output, no directory-walk ignores)\n", .{name});
     try out.print("read     {d:>7.3} s\n", .{@as(f64, @floatFromInt(t.read)) / ns});
     try out.print("parse    {d:>7.3} s   {d:.1} MB/s on one core: the work no check can skip\n", .{ parse, mb / parse });
     try out.print("check    {d:>7.3} s   {d:.1}x the parse, on one core, without the cross-file rules; {d} oversized files unchecked\n", .{ check_s, check_s / parse, t.oversized });

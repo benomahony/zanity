@@ -1142,7 +1142,7 @@ git clone --depth 1 https://github.com/kubernetes/kubernetes /tmp/kubernetes
 zig build bench -Dcorpus=/tmp/kubernetes
 ```
 
-For a mixed corpus, use `zig build bench -Dcorpus=/path/to/repo -Dlanguage=zig` (or another adapter name, such as `python`). Bench times the same explicit files in the parser and both CLI builds. Filtered runs measure source files only: directory-walk ignores and project-file checks are not applied.
+For a mixed corpus, use `zig build bench -Dcorpus=/path/to/repo -Dlanguage=zig` (or another adapter name, such as `python`). Bench times the same explicit files in the parser and both CLI builds. Filtered runs measure source files only: directory-walk ignores and project-file checks are not applied. Timed CLI runs print rule statistics rather than individual findings, so filtered comparisons measure analysis rather than formatting. Both builds must support `--statistics`.
 
 It keeps the fastest of three runs of each. Cold means zanity's cache is empty, not the operating system's: the corpus is read once before any timing, so files are already in memory.
 

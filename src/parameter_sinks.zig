@@ -3,6 +3,7 @@
 const std = @import("std");
 const assert = @import("assert.zig");
 const ts = @import("ts.zig");
+const captures = @import("captures.zig");
 const check = @import("check.zig");
 const File = check.File;
 const Context = check.Context;
@@ -191,20 +192,21 @@ pub fn typedReceiverCall(self: *File, ctx: Context, name: []const u8, calls: []c
 fn receiverType(self: *File, receiver: ts.Node) ?ts.Node {
     if (ts.ts_node_end_byte(receiver) > self.source.len) assert.panic("{s}: receiver {f} ends outside the file", .{ self.work.facts.path, receiver.where() });
     if (readInputBinding(self, receiver)) |parameter| return parameter.type;
-    if (!self.index.marks(receiver, self.checker.compiled.id("receiver.field_access"))) return null;
-    if (ts.ts_node_named_child_count(receiver) != 2) assert.panic("{s}: field receiver {f} does not have one owner and one member; capture just the field access", .{ self.work.facts.path, receiver.where() });
+    const aggregate_id = self.checker.compiled.id("layout.named_aggregate") orelse return null;
+    if (!self.index.marks(receiver, self.v.chain_link)) return null;
+    if (ts.ts_node_named_child_count(receiver) != 2) return null;
     const base = ts.ts_node_named_child(receiver, 0);
     const field = ts.ts_node_named_child(receiver, 1);
+    if (ts.ts_node_end_byte(base) > ts.ts_node_start_byte(field)) assert.panic("{s}: receiver owner {f} overlaps its field {f}; capture the field access", .{ self.work.facts.path, base.where(), field.where() });
     const owner = readInputBinding(self, base) orelse return null;
     const declared = owner.type orelse return null;
-    const aggregate = visibleAggregate(self, declared) orelse return null;
+    const aggregate = visibleAggregate(self, declared, aggregate_id) orelse return null;
     return declaredFieldType(self, aggregate, field.text(self.source));
 }
 
 /// Looks for a type in the lexical namespaces that can see its annotation.
-fn visibleAggregate(self: *File, annotation: ts.Node) ?ts.Node {
-    const query = self.checker.compiled;
-    const type_id = query.id("layout.named_aggregate") orelse return null;
+fn visibleAggregate(self: *File, annotation: ts.Node, type_id: captures.Id) ?ts.Node {
+    const aggregate_id = self.checker.compiled.id("layout.aggregate") orelse return null;
     const name = typeName(annotation.text(self.source));
     if (name.len == 0) assert.panic("{s}: type annotation {f} has no base type", .{ self.work.facts.path, annotation.where() });
     const parents = self.ancestorsOf(annotation) catch return null;
@@ -217,7 +219,7 @@ fn visibleAggregate(self: *File, annotation: ts.Node) ?ts.Node {
         const scope = declaration.parent() orelse continue;
         for (parents[depth..], depth..) |owner, i| {
             if (!scope.eql(owner)) continue;
-            const aggregate = self.index.within(declaration, query.id("layout.aggregate")) orelse continue;
+            const aggregate = self.index.within(declaration, aggregate_id) orelse continue;
             best = aggregate;
             depth = i + 1;
             break;
@@ -228,14 +230,18 @@ fn visibleAggregate(self: *File, annotation: ts.Node) ?ts.Node {
 
 fn declaredFieldType(self: *File, aggregate: ts.Node, name: []const u8) ?ts.Node {
     const query = self.checker.compiled;
-    const field_id = query.id("receiver.field_name") orelse return null;
+    const member_id = query.id("layout.member") orelse return null;
+    const type_id = query.id("layout.field") orelse return null;
     if (name.len == 0) assert.panic("{s}: field lookup in {f} was given an empty name", .{ self.work.facts.path, aggregate.where() });
     if (ts.ts_node_end_byte(aggregate) > self.source.len) assert.panic("{s}: receiver container {f} ends outside the file", .{ self.work.facts.path, aggregate.where() });
     for (self.index.capturesWithin(aggregate)) |candidate| {
-        if (candidate.id != field_id or !sameText(candidate.node.text(self.source), name)) continue;
-        const field = candidate.node.parent() orelse continue;
-        const owner = field.parent() orelse continue;
-        if (owner.eql(aggregate)) return self.index.within(field, query.id("receiver.field_type"));
+        if (candidate.id != member_id or ts.ts_node_named_child_count(candidate.node) < 2) continue;
+        const field_name = ts.ts_node_named_child(candidate.node, 0);
+        if (!sameText(field_name.text(self.source), name)) continue;
+        const owner = candidate.node.parent() orelse continue;
+        if (!owner.eql(aggregate)) continue;
+        const declared = self.index.within(candidate.node, type_id) orelse continue;
+        if (!field_name.eql(declared)) return declared;
     }
     return null;
 }
