@@ -1135,7 +1135,7 @@ zig build test --fuzz=100K  # fuzz the checker with arbitrary bytes in every lan
 ./scripts/check-all         # optional full validation, including every release target
 ```
 
-`zig build bench` times `zanity check --rules all` end to end on Zig's standard library, cold, with a private store deleted before every run, and warm, reusing it, beside the fastest this machine could parse the same files. Point it at a large codebase with `-Dcorpus`, or run **Bench** from the Actions tab. CI also queues a separate Bench run against each newly published release tag and does not wait for it to finish. Bench times the latest commit of a large codebase in each language zanity checks (django, vscode, webpack, kubernetes, rust-analyzer, spring-framework, roslyn, swift-syntax, neovim and zig) and puts the timings in the run's summary:
+`zig build bench` times `zanity check --rules all` end to end on Zig's standard library, cold, with a private store deleted before every run, and warm, reusing it, beside the fastest this machine could parse the same files. Point it at a large codebase with `-Dcorpus`, or run **Bench** from the Actions tab. CI also queues a separate Bench run against each newly published release tag and does not wait for it to finish. Bench times the latest commit of a large codebase in each language zanity checks (django, vscode, webpack, kubernetes, rust-analyzer, spring-framework, roslyn, swift-syntax, neovim and zig), plus three smaller maintainer projects (lexguard, uv.nvim and zig-typesafe-ai). Each job records the timings and the exact commit it checked in the run's summary:
 
 ```sh
 git clone --depth 1 https://github.com/kubernetes/kubernetes /tmp/kubernetes
