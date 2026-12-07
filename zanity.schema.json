@@ -451,6 +451,7 @@
         { "const": "unawaited-call", "description": "error, on by default. Await it, or keep the task and await it later, so it runs and its errors are seen." },
         { "const": "unended-span", "description": "warning, on by default. End the span on every path, with a with block, defer span.end() or a finally, or start it with the scoped form, such as start_as_current_span or withSpan." },
         { "const": "dynamic-span-name", "description": "warning, on by default. Name the span for the operation with fixed text, and record the varying value as a span attribute." },
+        { "const": "lost-request-context", "description": "warning, on with --production. Use the incoming request context, or derive a bounded child context from it." },
         { "const": "discarded-span-context", "description": "warning, on by default. Keep the context the span start returns and pass it to the calls the span covers, such as ctx, span := tracer.Start(ctx, name)." },
         { "const": "untraced-entry-point", "description": "warning, on by default. Register the framework's tracing instrumentation once where tracing is set up, such as FastAPIInstrumentor.instrument_app(app), otelhttp.NewHandler or AddAspNetCoreInstrumentation, so every request gets a server span; start spans inside handlers only for the steps worth seeing on their own." },
         { "const": "deep-nesting", "description": "warning, on by default. Return early for the edge cases, or move the inner block into its own function." },

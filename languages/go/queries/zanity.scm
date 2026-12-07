@@ -13,6 +13,61 @@
         name: (identifier) @function.parameter)
     ]))
 
+; Keep the incoming request's cancellation and deadline when forwarding its method and body.
+; https://pkg.go.dev/net/http#NewRequestWithContext
+((import_spec
+  !name
+  path: (interpreted_string_literal
+    (interpreted_string_literal_content) @_forward_import)) @forward.http-module
+  (#eq? @_forward_import "net/http"))
+
+((import_spec
+  !name
+  path: (interpreted_string_literal
+    (interpreted_string_literal_content) @_forward_import)) @forward.context-module
+  (#eq? @_forward_import "context"))
+
+((function_declaration
+  parameters: (parameter_list
+    (parameter_declaration
+      name: (identifier) @_incoming
+      type: (pointer_type
+        (qualified_type
+          package: (package_identifier) @_incoming_package
+          name: (type_identifier) @_incoming_type))))
+  body: (block
+    (statement_list .
+      (return_statement
+        (expression_list .
+          (call_expression
+            function: (selector_expression
+              operand: (identifier) @forward.http-qualifier
+              field: (field_identifier) @_new_request)
+            arguments: (argument_list .
+              (call_expression
+                function: (selector_expression
+                  operand: (identifier) @forward.context-qualifier
+                  field: (field_identifier) @_fresh_context)
+                arguments: (argument_list) @_empty_context) .
+              (selector_expression
+                operand: (identifier) @_method_receiver
+                field: (field_identifier) @_method) .
+              [(identifier) (interpreted_string_literal) (raw_string_literal)] .
+              (selector_expression
+                operand: (identifier) @_body_receiver
+                field: (field_identifier) @_body) .)) @finding.lost-request-context .)) .)))
+  (#eq? @forward.http-qualifier "http")
+  (#eq? @forward.context-qualifier "context")
+  (#eq? @_incoming_package "http")
+  (#eq? @_incoming_type "Request")
+  (#eq? @_incoming @_method_receiver)
+  (#eq? @_incoming @_body_receiver)
+  (#eq? @_new_request "NewRequestWithContext")
+  (#any-of? @_fresh_context "Background" "TODO")
+  (#empty? @_empty_context)
+  (#eq? @_method "Method")
+  (#eq? @_body "Body"))
+
 (method_declaration
   parameters: (parameter_list
     [
