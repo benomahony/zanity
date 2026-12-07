@@ -31,6 +31,21 @@
   arguments: (argument_list
     (_) @call.argument))
 
+; Process.waitFor() has no deadline. The timeout and Duration overloads do.
+; https://docs.oracle.com/en/java/javase/26/docs/api/java.base/java/lang/Process.html#waitFor()
+((method_invocation
+  object: (method_invocation
+    object: (object_creation_expression type: (_) @_process_type)
+    name: (identifier) @_process_start
+    arguments: (argument_list) @_process_start_args)
+  name: (identifier) @_process_wait
+  arguments: (argument_list) @_process_wait_args) @finding.unbounded-subprocess
+  (#eq? @_process_type "java.lang.ProcessBuilder")
+  (#eq? @_process_start "start")
+  (#eq? @_process_wait "waitFor")
+  (#empty? @_process_start_args)
+  (#empty? @_process_wait_args))
+
 (while_statement
   condition: (parenthesized_expression
     (_) @loop.condition))

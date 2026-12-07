@@ -40,6 +40,18 @@
   arguments: (arguments
     (_) @call.argument))
 
+; Command::status and Command::output wait for exit, with no deadline parameter.
+; https://doc.rust-lang.org/std/process/struct.Command.html#method.status
+; https://doc.rust-lang.org/std/process/struct.Command.html#method.output
+((call_expression
+  function: (field_expression
+    value: (call_expression function: (scoped_identifier) @_process_constructor)
+    field: (field_identifier) @_process_wait)
+  arguments: (arguments) @_process_wait_args) @finding.unbounded-subprocess
+  (#eq? @_process_constructor "::std::process::Command::new")
+  (#any-of? @_process_wait "status" "output")
+  (#empty? @_process_wait_args))
+
 (while_expression
   condition: (_) @loop.condition)
 

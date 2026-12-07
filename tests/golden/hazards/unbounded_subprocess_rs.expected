@@ -1,0 +1,4 @@
+rules: unbounded-subprocess
+exit: 0
+unbounded_subprocess_rs.rs:2:5: warning [unbounded-subprocess]
+unbounded_subprocess_rs.rs:6:5: warning [unbounded-subprocess]

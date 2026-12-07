@@ -1,0 +1,3 @@
+rules: unbounded-subprocess
+exit: 0
+UnboundedSubprocess.java:5:16: warning [unbounded-subprocess]
