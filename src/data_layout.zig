@@ -7,6 +7,7 @@ const check = @import("check.zig");
 const rules = @import("rules.zig");
 const repeats = @import("repeats.zig");
 const captures = @import("captures.zig");
+const LoopWrites = @import("file_scratch.zig").LoopWrites;
 const scope = @import("scope.zig");
 const sequence_layout = @import("sequence_layout.zig");
 const File = check.File;
@@ -172,42 +173,62 @@ fn bodyStart(self: *File, loop: *const Context) u32 {
     return @intCast(start + line);
 }
 
-/// Whether the loop changes `word` outside `expression`, which reads it: binds it in its header,
-/// takes its address, assigns it, or calls a mutating method on it.
+/// Whether the loop changes `word` outside `expression`. Reuse both the header and the
+/// first/last write for a name when another expression or its ancestor reads it.
 fn changesElsewhere(self: *File, loop: *const Context, word: []const u8, expression: ts.Node) bool {
+    const start = ts.ts_node_start_byte(expression);
+    const end = ts.ts_node_end_byte(expression);
     const loop_start = ts.ts_node_start_byte(loop.node);
-    const text = self.source[loop_start..ts.ts_node_end_byte(loop.node)];
+    if (start < loop_start) assert.panic("{s}: the expression {f} starts before the loop {f}; pass the loop around it", .{ self.work.facts.path, expression.where(), loop.node.where() });
+    if (loop.serial == 0) assert.panic("{s}: the loop {f} has no serial; only open loop contexts can memoize writes", .{ self.work.facts.path, loop.node.where() });
+    const memo = &self.s.invariant_writes;
+    // The walk can visit an expression before it fills in the loop's header capture.
+    const captured_end = if (loop.iterable orelse loop.condition) |header| ts.ts_node_end_byte(header) else null;
+    if (memo.loop != loop.serial or memo.captured_header_end != captured_end) {
+        memo.loop = loop.serial;
+        memo.captured_header_end = captured_end;
+        memo.header_end = captured_end orelse bodyStart(self, loop);
+        memo.len = 0;
+    }
+    if (memo.lookup(word)) |found| return found.outside(start, end);
+    const found = changesIn(self, loop.node, memo.header_end, word);
+    memo.record(word, found);
+    return found.outside(start, end);
+}
+
+fn changesIn(self: *File, loop: ts.Node, header_end: u32, word: []const u8) LoopWrites {
+    const start = ts.ts_node_start_byte(loop);
+    const end = ts.ts_node_end_byte(loop);
     if (word.len == 0) assert.panic("looked for an empty name in a loop; readName() returns only identifiers", .{});
-    if (ts.ts_node_start_byte(expression) < loop_start) assert.panic("{s}: the expression {f} starts before the loop {f}; pass the loop around it", .{ self.work.facts.path, expression.where(), loop.node.where() });
-    const header_end = bodyStart(self, loop);
+    if (end > self.source.len or header_end > end) assert.panic("{s}: loop {f} ends at {d}, with header at {d}, in a {d}-byte file", .{ self.work.facts.path, loop.where(), end, header_end, self.source.len });
+    const text = self.source[start..end];
+    var range: LoopWrites = .{};
     var from: usize = 0;
     while (std.mem.indexOfPos(u8, text, from, word)) |at| : (from = at + 1) {
         const before = if (at > 0) text[at - 1] else ' ';
         const after = at + word.len;
         if (std.ascii.isAlphanumeric(before) or before == '_' or before == '.') continue;
         if (after < text.len and (std.ascii.isAlphanumeric(text[after]) or text[after] == '_')) continue;
-        const where = loop_start + at;
-        if (where >= ts.ts_node_start_byte(expression) and where < ts.ts_node_end_byte(expression)) continue;
-        if (where < header_end or before == '&' or binds(text[0..at], text[after..]) or writes(self, text[after..])) return true;
+        const where = start + @as(u32, @intCast(at));
+        if (where < header_end or before == '&' or binds(text[0..at], text[after..]) or writes(self, text[after..])) range.add(where);
     }
-    return assignedIn(self, loop.node, word, expression);
+    noteAssignments(self, loop, word, &range);
+    return range;
 }
 
-/// Whether a loop's assignments, as its `@write.target` captures name them, write `word` outside
-/// `expression`, as `fired, answered = having(rule)` writes `fired`.
-fn assignedIn(self: *File, loop: ts.Node, word: []const u8, expression: ts.Node) bool {
+/// Add writes from the query, including destructuring targets that a text match can miss.
+fn noteAssignments(self: *File, loop: ts.Node, word: []const u8, range: *LoopWrites) void {
     const start = ts.ts_node_start_byte(loop);
     const end = ts.ts_node_end_byte(loop);
-    if (end > self.source.len) assert.panic("{s}: the loop {f} ends past the {d}-byte file; pass a node from this file's tree", .{ self.work.facts.path, loop.where(), self.source.len });
-    if (ts.ts_node_start_byte(expression) < start) assert.panic("{s}: the expression {f} starts before the loop {f}; pass the loop around it", .{ self.work.facts.path, expression.where(), loop.where() });
-    const target = self.v.write_target orelse return false;
+    if (end > self.source.len) assert.panic("{s}: the loop {f} ends past the {d}-byte file; pass a node from its tree", .{ self.work.facts.path, loop.where(), self.source.len });
+    if (word.len == 0) assert.panic("{s}: checking loop assignments to an empty name; pass a name read by the expression", .{self.work.facts.path});
+    const target = self.v.write_target orelse return;
     const first = std.sort.lowerBound(captures.Triple, self.index.triples, start, captures.startsBefore);
     for (self.index.triples[first..]) |t| {
         if (t.key.start >= end) break;
-        if (t.id != target or t.key.start >= ts.ts_node_start_byte(expression) and t.key.start < ts.ts_node_end_byte(expression)) continue;
-        if (scope.containsWord(t.node.text(self.source), word)) return true;
+        if (t.id != target) continue;
+        if (scope.containsWord(t.node.text(self.source), word)) range.add(t.key.start);
     }
-    return false;
 }
 
 /// Whether a name between `before` and `after` is being bound rather than read: declared, as in
