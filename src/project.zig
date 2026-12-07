@@ -127,7 +127,7 @@ pub fn checkProjectFiles(run: ProjectRun, paths: []const []const u8) !void {
         }
         if (first == null) first = path;
         try checkProjectFile(run, path, source);
-        if (run.audit_config and std.mem.eql(u8, std.fs.path.basename(path), config.file_name)) try auditDisabledRules(run, path, source);
+        if (run.audit_config and std.mem.eql(u8, std.fs.path.basename(path), config.file_name)) try reportConfigDisables(run, path, source);
         if (facts.collect_units) _ = try facts.text.format("=== {s} ===\n{s}\n", .{ path, source });
     }
     const whole = facts.text.buffer[project_start..facts.text.used];
@@ -166,9 +166,8 @@ test "project files must be readable in full before the check succeeds" {
     try std.testing.expectEqualStrings("bytes in one project file", memory.exceededLimit());
 }
 
-/// Read the disable lists the config actually applies and keep original string offsets
-/// across decoding. This borrows the same input storage as parseConfig.
-pub fn disabledRules(bytes: []u8, positions: []disable_positions.DisabledRule) (config.Error || error{LimitExceeded})![]const disable_positions.DisabledRule {
+/// Parse the active disable lists and return each decoded name's offset in the input.
+pub fn readDisableEntries(bytes: []u8, positions: []disable_positions.DisabledRule) (config.Error || error{LimitExceeded})![]const disable_positions.DisabledRule {
     if (bytes.len > config.max_file_bytes) assert.panic("auditing {d} config bytes, past the file size limit of {d}; reject oversized configs before auditing", .{ bytes.len, config.max_file_bytes });
     var audit: disable_positions.DisablePositions = .{ .positions = positions };
     _ = try config_toml.parseConfig(bytes, &audit);
@@ -177,16 +176,15 @@ pub fn disabledRules(bytes: []u8, positions: []disable_positions.DisabledRule) (
     return positions[0..audit.count];
 }
 
-/// Config lists can span lines and contain quotes and comments. Use the same parser that
-/// applies them, but read positions from the unchanged text, before any escape is decoded.
-fn auditDisabledRules(run: ProjectRun, path: []const u8, source: []const u8) !void {
+/// Report one finding at each active disable entry, using the original TOML line and column.
+fn reportConfigDisables(run: ProjectRun, path: []const u8, source: []const u8) !void {
     if (source.len > config.max_file_bytes) return;
     if (source.len > run.config_scratch.len) assert.panic("auditing {s} needs {d} scratch bytes but only {d} are available; use the workspace's file buffer", .{ path, source.len, run.config_scratch.len });
     const decoded = run.config_scratch[0..source.len];
     @memcpy(decoded, source);
     const max_entries = (config.max_path_sections + 2) * @import("toml_values.zig").max_items;
     var positions: [max_entries]disable_positions.DisabledRule = undefined;
-    const disabled = disabledRules(decoded, &positions) catch |err| switch (err) {
+    const disabled = readDisableEntries(decoded, &positions) catch |err| switch (err) {
         error.InvalidConfig => return,
         error.LimitExceeded => {
             memory.setExceededLimit("disabled rules in one zanity.toml");

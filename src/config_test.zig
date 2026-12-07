@@ -301,7 +301,7 @@ test "a term table refuses another setting, an empty or second description, and 
 }
 
 test "config audit locates active disable strings exactly" {
-    const disabledRules = @import("project.zig").disabledRules;
+    const readDisableEntries = @import("project.zig").readDisableEntries;
     const original =
         \\# disable = ["long-file"]
         \\disable = ["duplicate-name"]
@@ -316,12 +316,12 @@ test "config audit locates active disable strings exactly" {
     ;
     var bytes: [original.len]u8 = original.*;
     var positions: [4]@import("config_disable_positions.zig").DisabledRule = undefined;
-    const found = try disabledRules(&bytes, &positions);
+    const found = try readDisableEntries(&bytes, &positions);
     try std.testing.expectEqual(@as(usize, positions.len), found.len);
     for (found, [_][]const u8{ "duplicate-name", "NASA04", "assertion-density", "long-test" }) |entry, name| {
         try std.testing.expectEqualStrings(name, bytes[entry.at..][0..entry.length]);
         try std.testing.expectEqual(std.mem.indexOf(u8, original, name).?, entry.at);
     }
     bytes = original.*;
-    try std.testing.expectError(error.LimitExceeded, disabledRules(&bytes, positions[0..3]));
+    try std.testing.expectError(error.LimitExceeded, readDisableEntries(&bytes, positions[0..3]));
 }
