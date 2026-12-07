@@ -1158,3 +1158,72 @@
   (#eq? @_double_input @_double_selector))
 
 (unary_expression operator: "&" argument: (identifier) @double.reference)
+
+; Inline Zig fields don't indirect. Tie a loop element back to a named aggregate and prove
+; that the first member read has a pointer type before diagnosing a chain.
+(for_statement
+  (payload . (identifier) @layout.loop_binding))
+
+(parameter
+  name: (identifier) @layout.sequence_parameter
+  type: [
+    (slice_type (identifier) @layout.element_type)
+    (array_type (identifier) @layout.element_type)
+  ])
+
+(variable_declaration
+  "const" . (identifier) @layout.sequence_local
+  type: [
+    (slice_type (identifier) @layout.element_type)
+    (array_type (identifier) @layout.element_type)
+  ])
+
+(variable_declaration
+  "const" . (identifier) @layout.named_aggregate
+  "=" . (struct_declaration) @layout.aggregate)
+
+(container_field
+  name: (identifier) @layout.pointer_field
+  type: (pointer_type))
+
+; No operation can change the bare binding between an assertion and its forced unwrap.
+
+((block
+  (expression_statement
+    (call_expression
+      function: (_) @_assert_optional
+      arguments: (arguments
+        . [
+          (binary_expression left: (identifier) @_optional operator: "!=" right: "null")
+          (binary_expression left: "null" operator: "!=" right: (identifier) @_optional)
+        ] .))) @finding.redundant-null-check
+  . (comment)* .
+  [
+    (variable_declaration
+      "=" . (null_coercion_expression . (identifier) @_unwrapped .) @_force_unwrap)
+    (expression_statement
+      (return_expression (null_coercion_expression . (identifier) @_unwrapped .) @_force_unwrap))
+  ])
+  (#eq? @_assert_optional "std.debug.assert")
+  (#eq? @_optional @_unwrapped)
+  (#any-suffix? @_force_unwrap ".?"))
+
+((block
+  [
+    (variable_declaration
+      "=" . (null_coercion_expression . (identifier) @_unwrapped .) @_force_unwrap)
+    (expression_statement
+      (return_expression (null_coercion_expression . (identifier) @_unwrapped .) @_force_unwrap))
+  ]
+  . (comment)* .
+  (expression_statement
+    (call_expression
+      function: (_) @_assert_optional
+      arguments: (arguments
+        . [
+          (binary_expression left: (identifier) @_optional operator: "!=" right: "null")
+          (binary_expression left: "null" operator: "!=" right: (identifier) @_optional)
+        ] .))) @finding.redundant-null-check)
+  (#eq? @_assert_optional "std.debug.assert")
+  (#eq? @_optional @_unwrapped)
+  (#any-suffix? @_force_unwrap ".?"))

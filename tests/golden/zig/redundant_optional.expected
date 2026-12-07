@@ -1,0 +1,5 @@
+rules: redundant-null-check
+exit: 0
+redundant_optional.zig:4:5: warning [redundant-null-check]
+redundant_optional.zig:10:5: warning [redundant-null-check]
+redundant_optional.zig:36:5: warning [redundant-null-check]
