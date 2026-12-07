@@ -1,5 +1,6 @@
 //! The mechanical checks of error messages: empty, a bare code, stock words, and for an
 //! assertion, a message that only restates its condition or hides the values it reads.
+//! Also construct finding-specific instructions from evidence the checks already collected.
 const std = @import("std");
 const assert = @import("assert.zig");
 const ts = @import("ts.zig");
@@ -220,4 +221,12 @@ pub fn checkAssertion(self: *File, ctx: Context) !void {
         }
     }
     if (ctx.message) |message| try checkMessage(self, message, ctx.condition);
+}
+
+pub fn deadSymbolFix(text: *@import("memory.zig").Text, definition: @import("facts.zig").Definition, mentioned: bool, deleted: bool) error{LimitExceeded}![]const u8 {
+    if (definition.name.len == 0) assert.panic("{s}: an unused definition has no name; capture @definition.name before suggesting removal", .{definition.path});
+    if (deleted and definition.delete_end <= definition.delete_start) assert.panic("{s}: '{s}' has an empty deletion span; offer an edit only for a complete declaration", .{ definition.path, definition.name });
+    if (deleted) return text.format("Apply the deletion for '{s}' on line {d}; it removes the complete unused declaration.", .{ definition.name, @as(u64, definition.line) + 1 });
+    if (mentioned) return text.format("Trace the remaining references to '{s}'. If they are only in unused code, remove it together with those callers.", .{definition.name});
+    return text.format("Check runtime registration for '{s}'. If nothing reaches it dynamically, remove that declaration; otherwise add an explicit registration.", .{definition.name});
 }

@@ -234,7 +234,7 @@ fn deadSymbols(facts: *Facts, findings: *memory.Bounded(Finding), scratch: ?*Liv
             try facts.text.format("'{s}' is {s} {s} that nothing refers to, so it is code to read and maintain that never runs.", .{ d.name, article(d.kind), d.kind });
         const deleted = d.delete_end > d.delete_start and sortedHas(removed, hash);
         const edit: ?facts_module.Edit = if (deleted) .{ .start = d.delete_start, .end = d.delete_end, .replacement = "" } else null;
-        try findings.add(.{ .path = d.path, .line = d.line, .column = d.column, .rule = "dead-symbol", .message = message, .edit = edit });
+        try findings.add(.{ .path = d.path, .line = d.line, .column = d.column, .rule = "dead-symbol", .message = message, .fix = try @import("messages.zig").deadSymbolFix(facts.text, d, mentioned, deleted), .edit = edit });
     }
     if (references.len > 1 and Reference.before({}, references[references.len - 1], references[0])) assert.panic("the {d} references were not sorted before searching them; deadSymbols() must sort them first", .{references.len});
     if (findings.len - before > facts.definitions.len) assert.panic("dead-symbol reported {d} findings for {d} definitions; each definition can be reported once", .{ findings.len - before, facts.definitions.len });
