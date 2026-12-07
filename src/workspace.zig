@@ -85,6 +85,9 @@ pub const Workspace = struct {
     keep_runs: bool = true,
     checkers: [language.count]?check.Checker = @splat(null),
     checker_rules: rules.RuleSet = .{},
+    checker_api: bool = false,
+    /// The selected and unselected query variants, kept separately for a configuration reload.
+    other_api_checker: ?check.Checker = null,
     workers: [batch.max_workers]batch.Worker = undefined,
     /// How many of `workers` have been made; each is kept and reused by later checks.
     worker_count: usize = 0,
@@ -99,16 +102,27 @@ pub const Workspace = struct {
     /// Compiles the queries of each language the run will check, and only those.
     pub fn initCheckers(ws: *Workspace, gpa: Allocator, selected: rules.RuleSet) !void {
         if (selected.len == 0) assert.panic("compiling checkers with no rules selected; runCheck always selects at least one", .{});
-        if (!ws.checker_rules.same(selected)) {
+        const contract = if (ws.settings) |settings| settings.api_application != null else false;
+        const api = contract and selected.enabled("undocumented-response");
+        if (ws.checker_api != api) {
+            for (&ws.checkers) |*slot| if (slot.*) |*checker| {
+                if (!checker.compiled.has("api.operation")) continue;
+                std.mem.swap(?check.Checker, slot, &ws.other_api_checker);
+                break;
+            };
+        }
+        if (!ws.checker_rules.same(selected) or ws.checker_api != api) {
             for (&ws.checkers) |*slot| {
-                if (slot.*) |*checker| checker.selectRules(selected);
+                if (slot.*) |*checker| checker.selectProjectRules(selected, api);
             }
             ws.checker_rules = selected;
+            ws.checker_api = api;
         }
         for (ws.files.items()) |path| {
             const adapter = language.forPath(path) orelse continue;
             const slot = &ws.checkers[language.indexOf(adapter)];
-            if (slot.* == null) slot.* = try check.Checker.initChecker(gpa, try language.compileQueries(adapter), selected);
+            if (slot.* != null) continue;
+            slot.* = try check.Checker.initProjectChecker(gpa, try language.compileQueries(adapter), selected, api);
         }
         if (ws.checkers.len != adapters.all.len) assert.panic("{d} checker slots for {d} languages; initCheckers() must make one slot per adapter in adapters.all", .{ ws.checkers.len, adapters.all.len });
     }

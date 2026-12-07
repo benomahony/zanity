@@ -312,6 +312,7 @@ pub const Facts = struct {
     /// Each file's first call getting a tracer, kind "tracer", starting a span, kind "span", and
     /// registering instrumentation, kind "instrumentation".
     tracing: memory.Bounded(Definition),
+    api: memory.Bounded(@import("api_fact.zig").Fact),
     /// Whether to keep `units`; only `check --infer` needs them.
     collect_units: bool = false,
 
@@ -335,12 +336,13 @@ pub const Facts = struct {
             .untraced = try .initBounded(gpa, limits.functions, "request handlers that start no span across all files"),
             .routes = try .initBounded(gpa, limits.functions, "request handlers registered by name across all files"),
             .tracing = try .initBounded(gpa, limits.functions, "files that trace or register instrumentation"),
+            .api = try .initBounded(gpa, limits.functions, "API operations and their applications"),
         };
     }
 
     /// Empties one run's facts while retaining their allocations.
     pub fn reset(self: *Facts) void {
-        inline for (.{ "definitions", "functions", "calls", "units", "references", "shapes", "uses", "holds", "abstractions", "implemented", "passed", "imports", "untraced", "routes", "tracing" }) |field| @field(self, field).clear();
+        inline for (.{ "definitions", "functions", "calls", "units", "references", "shapes", "uses", "holds", "abstractions", "implemented", "passed", "imports", "untraced", "routes", "tracing", "api" }) |field| @field(self, field).clear();
         self.path = "";
         self.language = "";
         self.collect_units = false;

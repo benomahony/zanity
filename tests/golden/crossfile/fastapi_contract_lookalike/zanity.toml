@@ -1,0 +1,2 @@
+[api]
+application = "api/app.py:app"

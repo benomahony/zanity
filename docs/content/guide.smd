@@ -101,6 +101,17 @@ Once `zanity check .` is clean, keep it that way with `--fail-on warning`, which
 
 When the deterministic checks pass, try `--infer` to have a language model judge your error messages too; see [Judging what structure can't settle with `--infer`](#judging-what-structure-cant-settle-with---infer).
 
+## [Generated API contracts]($heading.id('generated-api-contracts'))
+
+Select the application whose generated contract is authoritative:
+
+```toml
+[api]
+application = "api/app.py:app"
+```
+
+The path is relative to `zanity.toml`. For FastAPI, `undocumented-response` compares a literal status in a direct `JSONResponse` return with the operation's documented status and literal additional responses. It checks routes defined on a direct `FastAPI()` binding or through a direct relative import of that binding. It skips unresolved router wiring, schema overrides and computed statuses. A FastAPI dependency alone does not activate the check. See [FastAPI's additional status code documentation](https://fastapi.tiangolo.com/advanced/additional-status-codes/#openapi-and-api-docs) and the [OpenAPI Responses Object](https://spec.openapis.org/oas/v3.1.1.html#responses-object).
+
 ## [Pre-commit]($heading.id('pre-commit'))
 
 With [pre-commit](https://pre-commit.com), add this to `.pre-commit-config.yaml` (zanity must be installed and on your `PATH`):

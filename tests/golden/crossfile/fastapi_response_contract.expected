@@ -1,0 +1,3 @@
+rules: undocumented-response
+exit: 0
+api/handlers.py:8:59: warning [undocumented-response]

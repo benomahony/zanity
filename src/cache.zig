@@ -22,7 +22,7 @@ const revision_bytes = 8;
 /// Comptime branches allowed for hashing every source file of the analyzer into its revision.
 const analyzer_hash_quota = 10_000_000;
 
-const cache_format = "source-analysis-6";
+const cache_format = "source-analysis-7";
 
 /// The source code that produces local findings and facts. Its compile-time digest makes a rebuilt
 /// zanity miss old rows automatically when checker logic, name tables or parser revisions change.
@@ -44,7 +44,7 @@ pub const analyzer_sources = [_][]const u8{
     "store.zig",               "store_failure.zig",   "store_sql.zig",       "strings.zig",        "suppress.zig",
     "test_quality.zig",        "tracing.zig",         "ts.zig",              "types.zig",          "unread.zig",
     "walk.zig",                "weak.zig",            "words.zig",           "array_exposure.zig", "concurrency.zig",
-    "query_text.zig",          "test_callbacks.zig",  "sequence_layout.zig",
+    "query_text.zig",          "test_callbacks.zig",  "sequence_layout.zig", "api_contract.zig",   "api_fact.zig",
 };
 
 fn revisionOfAnalyzer() [revision_bytes]u8 {
@@ -97,6 +97,7 @@ pub const Snapshot = struct {
     untraced: []const Definition,
     routes: []const Definition,
     tracing: []const Definition,
+    api: []const @import("api_fact.zig").Fact,
 };
 
 /// The context every row a checker caches shares: this analyzer, the language's queries and
@@ -143,6 +144,7 @@ pub fn encode(buffer: []u8, context: AnalysisContext, facts: *const Facts, findi
         .untraced = facts.untraced.items(),
         .routes = facts.routes.items(),
         .tracing = facts.tracing.items(),
+        .api = facts.api.items(),
         .functions = facts.functions.items(),
         .calls = facts.calls.items(),
         .units = facts.units.items(),
@@ -190,11 +192,20 @@ pub fn fillFromCache(run: Replay) (ReplayError || error{ OutOfMemory, LimitExcee
     try validateDefinitions(snapshot, run);
     try validateImports(snapshot, run);
     try validateHandlers(snapshot, run);
+    for (snapshot.api) |fact| {
+        if (!std.mem.eql(u8, fact.path, run.path) or (fact.undocumented and (fact.status < 100 or fact.status > 599 or fact.declared < 100 or fact.declared > 599))) return error.InvalidCache;
+    }
     try validateGraph(snapshot);
     try validateUnits(snapshot, run);
     try validateDiagnostics(snapshot);
     try commitFacts(snapshot, run);
     try replayTracing(snapshot, run);
+    for (snapshot.api) |fact| {
+        var copy = try fact.copyText(run.text);
+        copy.path = run.path;
+        const cached_facts = run.facts;
+        try cached_facts.api.add(copy);
+    }
     try commitDiagnostics(snapshot, run);
 }
 
@@ -408,38 +419,4 @@ test "the analyzer's revision covers every file its analysis imports, so a chang
         return error.TestUnexpectedResult;
     };
     try std.testing.expectEqual(analyzer_sources.len, reached.count());
-}
-
-test "a cached analysis replays local findings and cross-file facts" {
-    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
-    defer arena_state.deinit();
-    const arena = arena_state.allocator();
-    var source_text = try memory.Text.initText(arena, 4096);
-    var source_facts = try Facts.initFacts(arena, .{ .definitions = 8, .functions = 8, .calls = 8, .references = 8, .text_bytes = 4096 }, &source_text);
-    const loaded = try language.loadedOnce(language.forPath("a.py").?);
-    source_facts.path = "src/a.py";
-    source_facts.language = loaded.adapter.name;
-    try source_facts.define("answer", "function", .{ .at = .{ 2, 4 }, .public = true, .unmarked = "answer" });
-    const function = try source_facts.function("answer", .{ 2, 4 }, false);
-    try source_facts.call(.{ .caller = function, .callee = "helper", .reach = .functions });
-    try source_facts.references.add(.{ .name = 7 });
-    try source_facts.references.add(.{ .name = 7 });
-    const checker = try check.Checker.initChecker(arena, loaded, rules.RuleSet.defaults());
-    const context: AnalysisContext = .{ .language = loaded.adapter.name, .query = loaded.adapter.query, .revision = loaded.adapter.revision, .enabled = checker.enabled, .collect_units = false };
-    const diagnostic: Diagnostic = .{ .line = 2, .column = 4, .rule = "long-function", .message = "too long" };
-    var encoded: [8192]u8 = undefined;
-    const payload = try encode(&encoded, context, &source_facts, &.{diagnostic});
-
-    var target_text = try memory.Text.initText(arena, 4096);
-    var target_facts = try Facts.initFacts(arena, .{ .definitions = 8, .functions = 8, .calls = 8, .references = 8, .text_bytes = 4096 }, &target_text);
-    var findings = try memory.Bounded(Diagnostic).initBounded(arena, 8, "test findings");
-    var scratch: [64 * 1024]u8 = undefined;
-    try fillFromCache(.{ .payload = payload, .scratch = &scratch, .path = "src/a.py", .language = loaded.adapter.name, .text = &target_text, .facts = &target_facts, .diagnostics = &findings });
-    try std.testing.expectEqual(@as(usize, 1), target_facts.definitions.len);
-    try std.testing.expectEqual(@as(usize, 1), target_facts.functions.len);
-    try std.testing.expectEqual(@as(usize, 1), target_facts.calls.len);
-    try std.testing.expectEqual(@as(usize, 1), target_facts.references.len);
-    try std.testing.expectEqualStrings("answer", target_facts.definitions.items()[0].unmarked);
-    try std.testing.expectEqualStrings("answer", target_facts.functions.items()[0].name);
-    try std.testing.expectEqualStrings("too long", findings.items()[0].message);
 }

@@ -60,7 +60,7 @@ pub fn parseConfig(bytes: []u8) Error!Config {
     return config;
 }
 
-const Table = enum { root, rules, infer, semantic, paths, vocabulary, synonyms, term, scope, questions };
+const Table = enum { root, rules, infer, semantic, paths, vocabulary, synonyms, term, scope, questions, api };
 
 pub const TomlReader = struct {
     /// Where the reader is in the file's text.
@@ -130,7 +130,7 @@ pub const TomlReader = struct {
         if (self.cursor.peek() != ']') return self.cursor.fail("expected ']' after '[{s}'; close the table name with ']'.", .{name});
         self.cursor.at += 1;
         self.table = std.meta.stringToEnum(Table, name) orelse .root;
-        if (self.table == .root or self.table == .vocabulary or self.table == .questions) return self.cursor.fail("'[{s}]' isn't a table zanity knows; the tables are [rules], [infer], [semantic], [paths.\"<pattern>\"], [questions.\"<name>\"], [vocabulary], [domains.<name>] and [contexts.<name>].", .{name});
+        if (self.table == .root or self.table == .vocabulary or self.table == .questions) return self.cursor.fail("'[{s}]' isn't a table zanity knows; the tables are [rules], [api], [infer], [semantic], [paths.\"<pattern>\"], [questions.\"<name>\"], [vocabulary], [domains.<name>] and [contexts.<name>].", .{name});
         if (self.table == .paths) try self.readPathSection(config);
         if (self.cursor.at <= start) assert.panic("reading a table header at byte {d} consumed nothing; readHeader() must consume at least the '[' it starts at", .{start});
     }
@@ -180,6 +180,23 @@ pub const TomlReader = struct {
         config.scopes_len += 1;
         if (config.scopes_len > max_scopes) assert.panic("{d} scopes in room for {d}; scopeNamed() must refuse more", .{ config.scopes_len, max_scopes });
         return @intCast(config.scopes_len);
+    }
+
+    fn readApiSetting(self: *TomlReader, config: *Config, key: []const u8) Error!void {
+        if (self.table != .api) assert.panic("reading API configuration while in [{t}]", .{self.table});
+        if (key.len == 0) assert.panic("reading an empty key in [api]; readEntry must validate keys first", .{});
+        if (!std.mem.eql(u8, key, "application")) return self.cursor.fail("[api] accepts only 'application', such as application = \"app.py:app\".", .{});
+        if (config.api_application != null) return self.cursor.fail("[api] 'application' is already set; name one generated API contract.", .{});
+        const text = try toml_values.readString(&self.cursor, key);
+        const split = std.mem.lastIndexOfScalar(u8, text, ':') orelse return self.cursor.fail("[api] 'application' must name a relative source file and a binding, such as \"app.py:app\".", .{});
+        const path = text[0..split];
+        const symbol = text[split + 1 ..];
+        if (!std.mem.endsWith(u8, path, ".py") or std.mem.indexOfAny(u8, path, ":\\") != null or !@import("api_fact.zig").identifier(symbol)) return self.cursor.fail("[api] 'application' must name a relative source file and a binding, such as \"app.py:app\".", .{});
+        var components = std.mem.splitScalar(u8, path, '/');
+        while (components.next()) |component| {
+            if (component.len == 0 or std.mem.eql(u8, component, ".") or std.mem.eql(u8, component, "..")) return self.cursor.fail("[api] 'application' uses a non-normalized path; use a path relative to zanity.toml.", .{});
+        }
+        config.api_application = .{ .path = path, .symbol = symbol };
     }
 
     /// Reads one key of the project's vocabulary in zanity.toml, from [vocabulary], a domain, a
@@ -407,6 +424,7 @@ pub const TomlReader = struct {
         if (self.table == .questions) return self.readQuestionSetting(config, key);
         if (self.table == .infer) return self.readInferSetting(config, key);
         if (self.table == .semantic) return self.readSemanticSetting(config, key);
+        if (self.table == .api) return self.readApiSetting(config, key);
         if (self.table == .term) return config_terms.readTermSetting(&self.cursor, config, self.term_word, key);
         if (self.table == .vocabulary or self.table == .synonyms or self.table == .scope) return self.readVocabularySetting(config, key);
         try self.applySetting(config, try self.settingNamed(key), key);

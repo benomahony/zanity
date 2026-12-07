@@ -8,7 +8,7 @@ const ts = @import("ts.zig");
 const captures = @import("captures.zig");
 
 /// Capture families read whole, besides each `Family`: a capture in one of these, with any part, is read.
-pub const read_families = [_][]const u8{ "finding", "unless", "name", "local.definition", "type", "import", "layout" };
+pub const read_families = [_][]const u8{ "finding", "unless", "name", "local.definition", "type", "import", "layout", "api" };
 
 /// Captures outside those families read by their full name, through `Compiled.id`;
 /// architecture_test.zig checks every name the code looks up is read.
@@ -148,12 +148,12 @@ pub fn reads(name: captures.Name) bool {
 
 /// Turns off the patterns that capture nothing a check reads, such as the textobject queries'
 /// `@block.inner`, which editors use and zanity doesn't: the query engine then never tracks them.
-pub fn disableUnread(query: *ts.Query, compiled: captures.Compiled) u32 {
+pub fn disableUnread(query: *ts.Query, compiled: captures.Compiled, api: bool) u32 {
     const patterns = ts.ts_query_pattern_count(query);
     var disabled: u32 = 0;
     for (0..patterns) |pattern| {
         const read = for (compiled.names, 0..) |name, capture| {
-            if (ts.ts_query_capture_quantifier_for_id(query, @intCast(pattern), @intCast(capture)) != .zero and reads(name)) break true;
+            if (ts.ts_query_capture_quantifier_for_id(query, @intCast(pattern), @intCast(capture)) != .zero and (api or !std.mem.eql(u8, name.family, "api")) and reads(name)) break true;
         } else false;
         if (read) continue;
         ts.ts_query_disable_pattern(query, @intCast(pattern));

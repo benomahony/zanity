@@ -119,6 +119,16 @@ test "production adds every other rule to the defaults, without what disable rem
     try std.testing.expectEqual(rules.all.len - 1, chosen.len);
 }
 
+test "the generated API contract is attached to one normalized project path and symbol" {
+    var bytes = "[api]\napplication = \"src/orders/app.py:service\"\n".*;
+    const settings = try config_toml.parseConfig(&bytes);
+    const owner = settings.api_application orelse return error.TestUnexpectedResult;
+    try std.testing.expectEqualStrings("src/orders/app.py", owner.path);
+    try std.testing.expectEqualStrings("service", owner.symbol);
+    var outside = "[api]\napplication = \"../app.py:service\"\n".*;
+    try std.testing.expectError(error.InvalidConfig, config_toml.parseConfig(&outside));
+}
+
 test "the deprecated select 'strict' still runs every rule, and records its line for the warning" {
     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena_state.deinit();
@@ -130,7 +140,7 @@ test "the deprecated select 'strict' still runs every rule, and records its line
 test "mistakes in zanity.toml name the line and what to write" {
     try expectProblem("rules = [\"recursions\"]\n", "zanity.toml:1: 'recursions' isn't a rule; the rules are listed in the README, 'all' names every rule, and 'zanity check --rules' takes the same names.");
     try expectProblem("\ndisabled = []\n", "zanity.toml:2: 'disabled' isn't a setting; the settings are exclude and, under [rules], select and disable, and under [infer], enabled, url, model, api_key_env, concurrency and threshold.");
-    try expectProblem("[inference]\n", "zanity.toml:1: '[inference]' isn't a table zanity knows; the tables are [rules], [infer], [semantic], [paths.\"<pattern>\"], [questions.\"<name>\"], [vocabulary], [domains.<name>] and [contexts.<name>].");
+    try expectProblem("[inference]\n", "zanity.toml:1: '[inference]' isn't a table zanity knows; the tables are [rules], [api], [infer], [semantic], [paths.\"<pattern>\"], [questions.\"<name>\"], [vocabulary], [domains.<name>] and [contexts.<name>].");
     try expectProblem("[contexts]\n", "zanity.toml:1: '[contexts]' needs a name, such as [contexts.billing].");
     try expectProblem("[vocabulary.words]\n", "zanity.toml:1: '[vocabulary.words]' isn't a table zanity knows; the tables inside [vocabulary] are synonyms and terms.<word>.");
     try expectProblem("[contexts.billing]\ninclude = [\"\"]\n", "zanity.toml:2: an include pattern of [billing] is empty; name the files it covers.");

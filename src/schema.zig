@@ -89,6 +89,20 @@ pub fn renderSchema(w: *std.Io.Writer) !void {
 /// The [infer], [semantic], [questions], [paths."<pattern>"] and [vocabulary] tables.
 fn renderSettingsTables(w: *std.Io.Writer) !void {
     if (config.max_path_sections == 0) assert.panic("config.max_path_sections is 0, so no [paths] table could be written; raise it in src/config.zig", .{});
+    try w.writeAll(
+        \\    "api": {
+        \\      "type": "object",
+        \\      "additionalProperties": false,
+        \\      "properties": {
+        \\        "application": {
+        \\          "type": "string",
+        \\          "description": "The generated API contract owner: a source path relative to zanity.toml and its binding, for example app.py:app.",
+        \\          "pattern": "^[^:]+[.]py:[A-Za-z_][A-Za-z_0-9]*$"
+        \\        }
+        \\      }
+        \\    },
+        \\
+    );
     try renderInferSchema(w);
     try renderSemantic(w);
     try renderQuestions(w);

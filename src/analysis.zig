@@ -48,6 +48,7 @@ pub fn checkFile(self: *const Checker, work: Work, source: []const u8) !Result {
         _ = try file.report(root, "parse-error", "zanity couldn't fully parse this file, so some findings may be missing.");
     }
     try walk.walk(&file, root);
+    try @import("api_contract.zig").gatherContractInputs(&file, root);
     try hazards.checkUnawaited(&file);
     try hazards.checkLength(&file, root);
     try scope.checkWideScope(&file);

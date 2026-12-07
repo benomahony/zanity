@@ -107,6 +107,9 @@ pub const PathRules = struct {
     disable: rules.RuleSet = .{},
 };
 
+/// Explicit generated API contract owner, relative to zanity.toml.
+pub const Application = struct { path: []const u8, symbol: []const u8 };
+
 pub const Semantic = struct {
     enabled: bool = false,
     url: ?[]const u8 = null,
@@ -131,6 +134,7 @@ pub const Config = struct {
     strict_line: u32 = 0,
     exclude: [max_excludes][]const u8 = undefined,
     exclude_len: usize = 0,
+    api_application: ?Application = null,
     /// Whether every check asks the model, as if run with `--infer`.
     infer: bool = false,
     /// The System One server `--infer` asks; TYPESAFE_BASE_URL, then TypeSafe's API, when unset.

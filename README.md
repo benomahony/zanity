@@ -98,6 +98,17 @@ Once `zanity check .` is clean, keep it that way with `--fail-on warning`, which
 
 When the deterministic checks pass, try `--infer` to have a language model judge your error messages too; see [Judging what structure can't settle with `--infer`](#judging-what-structure-cant-settle-with---infer).
 
+### Generated API contracts
+
+Select the application whose generated contract is authoritative:
+
+```toml
+[api]
+application = "api/app.py:app"
+```
+
+The path is relative to `zanity.toml`. For FastAPI, `undocumented-response` compares a literal status in a direct `JSONResponse` return with the operation's documented status and literal additional responses. It checks routes defined on a direct `FastAPI()` binding or through a direct relative import of that binding. It skips unresolved router wiring, schema overrides and computed statuses. A FastAPI dependency alone does not activate the check. See [FastAPI's additional status code documentation](https://fastapi.tiangolo.com/advanced/additional-status-codes/#openapi-and-api-docs) and the [OpenAPI Responses Object](https://spec.openapis.org/oas/v3.1.1.html#responses-object).
+
 ### Pre-commit
 
 With [pre-commit](https://pre-commit.com), add this to `.pre-commit-config.yaml` (zanity must be installed and on your `PATH`):
@@ -547,10 +558,10 @@ Every rule runs on every language where it means something; `dynamic-allocation`
 
 <!-- Generated from the Rule definitions by docs/sync.py; edit the code, not this section. -->
 
-All 530 built-in rules are described below. The [rule reference](https://benomahony.github.io/zanity/rules/) also includes each rule's fix, selection tier, aliases and inference question. [Coverage by language](https://benomahony.github.io/zanity/coverage/) shows which rules are tested, unsupported or not applicable.
+All 531 built-in rules are described below. The [rule reference](https://benomahony.github.io/zanity/rules/) also includes each rule's fix, selection tier, aliases and inference question. [Coverage by language](https://benomahony.github.io/zanity/coverage/) shows which rules are tested, unsupported or not applicable.
 
 <details>
-<summary>Core rules (205)</summary>
+<summary>Core rules (206)</summary>
 
 | Rule | Severity | Description |
 |---|---|---|
@@ -730,6 +741,7 @@ All 530 built-in rules are described below. The [rule reference](https://benomah
 | [`unawaited-call`](https://benomahony.github.io/zanity/rules/#unawaited-call) | error | An asynchronous call's result is discarded instead of being awaited or retained. |
 | [`unbounded-loop`](https://benomahony.github.io/zanity/rules/#unbounded-loop) | warning | A loop has no statically visible bound or exit, so it may run forever. |
 | [`unconstructive-error`](https://benomahony.github.io/zanity/rules/#unconstructive-error) | warning | A function has an error message that says what failed but not what to do about it. |
+| [`undocumented-response`](https://benomahony.github.io/zanity/rules/#undocumented-response) | warning | A FastAPI handler returns a status absent from the selected application's generated API contract. |
 | [`undocumented-test`](https://benomahony.github.io/zanity/rules/#undocumented-test) | warning | A long test has no attached documentation or descriptive sentence explaining the behaviour it checks. |
 | [`unended-span`](https://benomahony.github.io/zanity/rules/#unended-span) | warning | A manually started tracing span is neither ended, returned nor stored for another owner to end. |
 | [`unfocused-test`](https://benomahony.github.io/zanity/rules/#unfocused-test) | warning | A test would not say why it failed, because it checks several things or one large opaque value. |

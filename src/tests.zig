@@ -15,6 +15,7 @@ test {
     _ = @import("store.zig");
     _ = @import("store_test.zig");
     _ = @import("cache.zig");
+    _ = @import("cache_replay_test.zig");
     _ = @import("live.zig");
     _ = @import("config_test.zig");
     _ = @import("ignore.zig");

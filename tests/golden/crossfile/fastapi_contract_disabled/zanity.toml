@@ -1,0 +1,5 @@
+[api]
+application = "api/app.py:app"
+
+[paths."api/**"]
+disable = ["undocumented-response"]

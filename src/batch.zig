@@ -331,6 +331,10 @@ pub const Batch = struct {
             try facts.imports.add(kept);
         }
         try self.commitTracing(worker);
+        for (recorded.api.items()) |fact| {
+            if (!std.mem.eql(u8, fact.path, recorded.path)) assert.panic("committing {s}'s API evidence with {s}'s", .{ fact.path, recorded.path });
+            try facts.api.add(try fact.copyText(self.text));
+        }
         for (recorded.implemented.items()) |hash| try facts.implemented.add(hash);
         for (recorded.passed.items()) |hash| try facts.passed.add(hash);
         try facts.addReferences(recorded.references.items());

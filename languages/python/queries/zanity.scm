@@ -773,6 +773,63 @@
   (#eq? @_self "self")
   (#any-of? @_check "assertEqual" "assertNotEqual" "assertGreater" "assertGreaterEqual" "assertLess" "assertLessEqual"))
 
+; FastAPI's directly imported application and response classes, and their top-level bindings.
+; Keep the dotted paths here; a same-spelled import from another package isn't evidence.
+((module
+   (import_from_statement module_name: (dotted_name) @_fastapi_package
+     name: (dotted_name) @api.constructor))
+ (#eq? @_fastapi_package "fastapi")
+ (#eq? @api.constructor "FastAPI"))
+
+((module
+   (import_from_statement module_name: (dotted_name) @_response_package
+     name: (dotted_name) @api.response_class))
+ (#any-of? @_response_package "fastapi.responses" "starlette.responses")
+ (#eq? @api.response_class "JSONResponse"))
+
+(module
+  (assignment left: (identifier) @api.app
+    right: (call function: (identifier) @api.callee
+      arguments: (argument_list) @api.constructor_args)) @api.binding)
+
+(module
+  (import_from_statement
+    module_name: (_) @api.import_module
+    name: (dotted_name) @api.import_symbol) @api.import)
+
+; Operations are direct top-level definitions with exactly one decorator. Contract argument
+; interpretation is separate: expressions, extra arguments and unpacking make it unknown.
+(module
+  (decorated_definition
+    . (decorator
+      (call
+        function: (attribute object: (identifier) @api.receiver
+          attribute: (identifier) @api.method)
+        arguments: (argument_list) @api.route_args))
+    . definition: (function_definition
+      parameters: (parameters) @api.parameters
+      body: (block) @api.body)) @api.operation)
+
+(keyword_argument name: (identifier) @api.keyword value: (_) @api.value)
+((block
+   (return_statement
+     (call function: (identifier) @_response_name arguments: (argument_list) @api.return_args)))
+ (#eq? @_response_name "JSONResponse"))
+
+; Unsupported wiring or schema mutation makes the generated contract uncertain.
+((assignment left: (attribute attribute: (identifier) @api.unknown))
+ (#any-of? @api.unknown "openapi" "openapi_schema" "routes" "responses" "default_response_class"))
+((call function: (attribute attribute: (identifier) @api.unknown))
+ (#any-of? @api.unknown "include_router" "mount" "add_api_route" "add_route"))
+
+(dictionary (pair key: (_) @api.response_key)) @api.responses
+(assignment left: (identifier) @api.assigned)
+(module
+  [(function_definition name: (identifier) @api.assigned)
+   (class_definition name: (identifier) @api.assigned)])
+(aliased_import alias: (identifier) @api.shadowed)
+(import_statement name: (dotted_name) @api.shadowed)
+
 ; A module's top-level imports, for cyclic-import: the module each names, the names a
 ; `from ... import` takes from it, and the name `import` binds the whole module to. Imports under
 ; `if TYPE_CHECKING:` or inside a function are not top-level, so they make no cycle at run time.

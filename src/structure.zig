@@ -56,6 +56,7 @@ pub fn checkStructure(facts: *Facts, enabled: rules.RuleSet, findings: *memory.B
     if (enabled.enabled("single-impl-abstraction")) try singleImplementations(facts, findings);
     if (enabled.enabled("cyclic-import") or enabled.enabled("context-leak")) try imports.checkImports(facts, enabled, findings, .{ .space = scratch.cycles orelse assert.panic("checking imports with no import scratch; pass the workspace's to checkStructure()", .{}), .files = scratch.files, .anchor = scratch.anchor });
     if (enabled.enabled("untraced-entry-point")) try tracing.reportUntracedHandlers(facts, findings);
+    if (enabled.enabled("undocumented-response")) if (scratch.anchor) |anchor| try @import("api_report.zig").report(facts, findings, anchor);
     if (findings.len < before) assert.panic("cross-file structure checks dropped findings from {d} to {d}; they may only add", .{ before, findings.len });
 }
 
