@@ -1,0 +1,123 @@
+{
+  "rule": "hollow-test",
+  "variant": "uninvoked-callback",
+  "implementation": "https://github.com/benomahony/zanity/pull/156",
+  "scope": "Python test functions and methods in conventional test files; zero-argument unreferenced local helper with a lone assertion. Other adapters and runtime collection were not measured.",
+  "findings": [],
+  "searches": [
+    {
+      "date": "2026-12-07",
+      "method": "python-uninvoked-callback-v1",
+      "snapshots": [
+        {
+          "repo": "pytest-dev/pytest",
+          "sha": "26a3e489cd504a7302540d0fd929fa91c54b0b20",
+          "test_files": 123,
+          "tests": 2836,
+          "parse_errors": 0,
+          "exact_matches": 0,
+          "near_matches": 0
+        },
+        {
+          "repo": "django/django",
+          "sha": "5af01c5de62d33bbe407e02ece4c8f8f2b7b5dde",
+          "test_files": 842,
+          "tests": 16857,
+          "parse_errors": 0,
+          "exact_matches": 0,
+          "near_matches": 0
+        },
+        {
+          "repo": "encode/httpx",
+          "sha": "e347fb5e93b91f7cf63a575f595f33db8d90fe20",
+          "test_files": 31,
+          "tests": 539,
+          "parse_errors": 0,
+          "exact_matches": 0,
+          "near_matches": 0
+        },
+        {
+          "repo": "psf/requests",
+          "sha": "76dfda3dbbe33933fa68700320ad889a3b97aa6a",
+          "test_files": 9,
+          "tests": 347,
+          "parse_errors": 0,
+          "exact_matches": 0,
+          "near_matches": 0
+        },
+        {
+          "repo": "fastapi/fastapi",
+          "sha": "0124309edd2a59c8413716739e267c4f4e6e2d14",
+          "test_files": 567,
+          "tests": 2869,
+          "parse_errors": 0,
+          "exact_matches": 0,
+          "near_matches": 0
+        },
+        {
+          "repo": "pallets/flask",
+          "sha": "49943b5a94413a530761350f04e896f76e8d620e",
+          "test_files": 27,
+          "tests": 391,
+          "parse_errors": 0,
+          "exact_matches": 0,
+          "near_matches": 0
+        },
+        {
+          "repo": "pallets/click",
+          "sha": "08b803cf32ceb2ae6a772c62d5da42757a897d44",
+          "test_files": 43,
+          "tests": 620,
+          "parse_errors": 0,
+          "exact_matches": 0,
+          "near_matches": 0
+        },
+        {
+          "repo": "pydantic/pydantic",
+          "sha": "25159a92911c8460af656975e2605d969cd2d0bc",
+          "test_files": 260,
+          "tests": 4622,
+          "parse_errors": 0,
+          "exact_matches": 0,
+          "near_matches": 0
+        },
+        {
+          "repo": "pydantic/pydantic-ai",
+          "sha": "3c33b26bc671a6c4bd9f064cb03fc380eff27394",
+          "test_files": 1252,
+          "tests": 34568,
+          "parse_errors": 0,
+          "exact_matches": 0,
+          "near_matches": 0
+        },
+        {
+          "repo": "astral-sh/ruff",
+          "sha": "df7ff208b2b8a0508ba790a304eb72f8b90845f0",
+          "test_files": 6,
+          "tests": 7,
+          "parse_errors": 3,
+          "exact_matches": 0,
+          "near_matches": 0
+        },
+        {
+          "repo": "huggingface/transformers",
+          "sha": "28d0e7f62daf75196152d9da0e2dc63dcc2762a1",
+          "test_files": 1200,
+          "tests": 14172,
+          "parse_errors": 0,
+          "exact_matches": 0,
+          "near_matches": 0
+        },
+        {
+          "repo": "scrapy/scrapy",
+          "sha": "d890731bd74d2da560df5d1e77e7004400fc1e82",
+          "test_files": 178,
+          "tests": 2957,
+          "parse_errors": 0,
+          "exact_matches": 0,
+          "near_matches": 0
+        }
+      ]
+    }
+  ]
+}
