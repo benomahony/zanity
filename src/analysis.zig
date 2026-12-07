@@ -7,6 +7,7 @@ const assert = @import("assert.zig");
 const ts = @import("ts.zig");
 const captures = @import("captures.zig");
 const hazards = @import("hazards.zig");
+const concurrency = @import("concurrency.zig");
 const suppress = @import("suppress.zig");
 const scope = @import("scope.zig");
 const naming = @import("naming.zig");
@@ -51,7 +52,7 @@ pub fn checkFile(self: *const Checker, work: Work, source: []const u8) !Result {
         _ = try file.report(root, "parse-error", "zanity couldn't fully parse this file, so some findings may be missing.");
     }
     try walk.walk(&file, root);
-    try hazards.checkUnawaited(&file);
+    try concurrency.checkUnawaited(&file);
     try hazards.recordFileUnit(&file, root);
     try hazards.checkLength(&file, root);
     try scope.checkWideScope(&file);

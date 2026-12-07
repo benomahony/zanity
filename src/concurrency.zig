@@ -1,4 +1,5 @@
 //! Checks futures returned by I/O calls and critical sections opened and closed by library locks.
+const std = @import("std");
 const assert = @import("assert.zig");
 const ts = @import("ts.zig");
 const scope = @import("scope.zig");
@@ -6,6 +7,7 @@ const parameter_sinks = @import("parameter_sinks.zig");
 const check = @import("check.zig");
 const File = check.File;
 const Context = check.Context;
+const contains = check.contains;
 
 /// Checks resource ownership and lock coverage for one call.
 pub fn checkCall(self: *File, ctx: Context, name: []const u8, at: ts.Node) !void {
@@ -53,4 +55,25 @@ pub fn hasForwardingOrigin(self: *File, node: ts.Node) !bool {
     const http = self.index.within(node, compiled.id("forward.http-qualifier")) orelse assert.panic("forwarding finding at byte {d} has no HTTP qualifier; capture its package receiver", .{start});
     const context = self.index.within(node, compiled.id("forward.context-qualifier")) orelse assert.panic("forwarding finding at byte {d} has no context qualifier; capture its package receiver", .{start});
     return !try scope.definedLocally(self, http) and !try scope.definedLocally(self, context);
+}
+
+/// Calls made as a statement to something asynchronous: this file's async functions, called bare
+/// or on `self`, or the language's own awaitables. Their result is dropped, so the work may never run.
+pub fn checkUnawaited(self: *File) !void {
+    const names = self.s.async_names.items();
+    if (names.len > self.s.async_names.capacity()) assert.panic("{s}: {d} async names in room for {d}; raise memory.Limits.per_file, or split the file", .{ self.work.facts.path, names.len, self.s.async_names.capacity() });
+    const inert = self.checker.compiled.id("async.inert");
+    for (self.s.statement_calls.items()) |callee| {
+        if (self.index.marks(callee, inert)) {
+            _ = try self.report(callee, "unawaited-call", "This async block's future is discarded without being polled, so its body never runs.");
+            continue;
+        }
+        const text = callee.text(self.source);
+        const dot = std.mem.lastIndexOfScalar(u8, text, '.');
+        const own = if (dot) |d| contains(self.tables.self_receivers, text[0..d]) else true;
+        const last = text[if (dot) |d| d + 1 else 0..];
+        if (!(own and contains(names, last)) and !contains(self.tables.async_calls, text)) continue;
+        _ = try self.report(callee, "unawaited-call", try self.say("'{s}' is asynchronous and its result is dropped here, so the work may never run and its errors go unseen.", .{text}));
+    }
+    if (self.s.contexts.len != 0) assert.panic("{s}: checking unawaited calls with {d} constructs still open; call checkUnawaited() after walk() has closed every construct", .{ self.work.facts.path, self.s.contexts.len });
 }

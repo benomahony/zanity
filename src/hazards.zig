@@ -1,7 +1,6 @@
 //! Checks that trace to the engineering error catalogue: query-captured findings with their
 //! `@unless` exceptions, risky calls, which checkRiskyCall also hands to crypto.zig,
-//! parser_hazards.zig, parameter_sinks.zig and secrets.zig, and comments, nesting, unawaited
-//! calls and file length.
+//! parser_hazards.zig, parameter_sinks.zig and secrets.zig, plus comments, nesting and file length.
 const std = @import("std");
 const profile = @import("rule_profile.zig");
 const concurrency = @import("concurrency.zig");
@@ -272,27 +271,6 @@ pub fn checkNesting(self: *File, node: ts.Node, chained: bool) !void {
     if (depth <= rules.max_nesting or owner.nesting_reported) return;
     owner.nesting_reported = true;
     _ = try self.report(node, "deep-nesting", try self.say("'{s}' is nested {d} levels deep; past {d}, a reader has to hold every enclosing condition in mind at once.", .{ header(node.text(self.source)), depth, rules.max_nesting }));
-}
-
-/// Calls made as a statement to something asynchronous: this file's async functions, called bare
-/// or on `self`, or the language's own awaitables. Their result is dropped, so the work may never run.
-pub fn checkUnawaited(self: *File) !void {
-    const names = self.s.async_names.items();
-    if (names.len > self.s.async_names.capacity()) assert.panic("{s}: {d} async names in room for {d}; raise memory.Limits.per_file, or split the file", .{ self.work.facts.path, names.len, self.s.async_names.capacity() });
-    const inert = self.checker.compiled.id("async.inert");
-    for (self.s.statement_calls.items()) |callee| {
-        if (self.index.marks(callee, inert)) {
-            _ = try self.report(callee, "unawaited-call", "This async block's future is discarded without being polled, so its body never runs.");
-            continue;
-        }
-        const text = callee.text(self.source);
-        const dot = std.mem.lastIndexOfScalar(u8, text, '.');
-        const own = if (dot) |d| contains(self.tables.self_receivers, text[0..d]) else true;
-        const last = text[if (dot) |d| d + 1 else 0..];
-        if (!(own and contains(names, last)) and !contains(self.tables.async_calls, text)) continue;
-        _ = try self.report(callee, "unawaited-call", try self.say("'{s}' is asynchronous and its result is dropped here, so the work may never run and its errors go unseen.", .{text}));
-    }
-    if (self.s.contexts.len != 0) assert.panic("{s}: checking unawaited calls with {d} constructs still open; call checkUnawaited() after walk() has closed every construct", .{ self.work.facts.path, self.s.contexts.len });
 }
 
 pub fn checkLength(self: *File, root: ts.Node) !void {
