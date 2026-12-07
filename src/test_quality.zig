@@ -22,6 +22,15 @@ const Context = check.Context;
 const contains = check.contains;
 const header = check.header;
 
+/// Checks the adapter's guarded-result pattern only on tests with no other known check.
+pub fn checkConditionalResult(self: *File, ctx: Context, at: ts.Node) !void {
+    if (ctx.family != .@"test" and !ctx.is_test) assert.panic("{s}: checking a skipped result in {f}, which is not a test", .{ self.work.facts.path, ctx.node.where() });
+    if (ts.ts_node_is_null(ctx.node)) assert.panic("{s}: checking a skipped result without its test node", .{self.work.facts.path});
+    if (!self.checker.enabled.enabled("hollow-test") or ctx.checks != 1) return;
+    if (!self.index.marks(ctx.node, self.checker.compiled.id("test.conditional_result"))) return;
+    _ = try self.report(at, "hollow-test", "This test can pass without asserting on the result when the condition is false.");
+}
+
 /// A test that makes more checks than a failure can point at.
 pub fn checkEager(self: *File, ctx: Context, at: ts.Node, shown: []const u8) !void {
     if (ctx.family != .@"test" and !ctx.is_test) assert.panic("{s}: counting the checks of {f}, which is not a test; call checkEager() only for a test construct or a test-named function", .{ self.work.facts.path, ctx.node.where() });
@@ -189,6 +198,7 @@ pub fn closeTest(self: *File, ctx: Context) !void {
     if (name_node orelse ctx.name) |named| try checkTestName(self, named, named.text(self.source));
     try checkTestDocumented(self, ctx, at, shown);
     try checkTestLength(self, ctx, at, shown);
+    try checkConditionalResult(self, ctx, at);
     try checkEager(self, ctx, at, shown);
     if (name_node) |named| try weak.checkAssertionDensity(self, ctx, self.enclosingFunction().?.*, named);
     if (ctx.decisions + 1 > rules.max_complexity) {

@@ -28,6 +28,37 @@
   ","
   (_) @assertion.message)
 
+; A direct conditional can skip the result's only check after straight-line setup.
+; A local binding must immediately precede the guard, and the body must end at that guard.
+((function_definition
+  body: (block
+    . (string . (string_start) . (string_content)* . (string_end) .)?
+    . (assignment
+        left: (identifier)
+        right: [
+          (integer) (float) (true) (false) (none)
+          (string . (string_start) . (string_content)* . (string_end) .)
+          (list . [(integer) (float) (true) (false) (none)]* .)
+          (tuple . [(integer) (float) (true) (false) (none)]* .)
+        ])*
+    . (assignment left: (identifier) @_conditional_bound right: (call))
+    . (if_statement
+        !alternative
+        condition: [
+          (identifier) @_conditional_guard
+          (comparison_operator
+            . (identifier) @_conditional_guard "is not" (none) .)
+        ]
+        consequence: (block
+          . (assert_statement
+              (comparison_operator
+                . (identifier) @_conditional_check
+                ["==" "!=" "is" "is not" "<" "<=" ">" ">="] (_) .))
+          .))
+    .)) @test.conditional_result
+ (#eq? @_conditional_bound @_conditional_guard)
+ (#eq? @_conditional_guard @_conditional_check))
+
 (call
   arguments: (argument_list
     (_) @call.argument))

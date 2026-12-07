@@ -1,0 +1,4 @@
+rules: hollow-test
+exit: 1
+result_guard_test.py:12:5: error [hollow-test]
+result_guard_test.py:5:5: error [hollow-test]

@@ -324,7 +324,7 @@ pytest --junitxml=test-results.xml
 zanity check . --junit test-results.xml --slow-test-ms 1000
 ```
 
-`slow-test` reports each measured test exceeding the threshold (default 1000 ms), at its line in the report. Missing durations and skipped tests are excluded. Reports describe that run; regenerate them after changing tests. Zanity does not execute tests itself. `constant-test-assertion` deterministically flags assertions containing only constants and operators; broader judgments about test value remain inference questions.
+`slow-test` reports each measured test exceeding the threshold (default 1000 ms), at its line in the report. Missing durations and skipped tests are excluded. Reports describe that run; regenerate them after changing tests. Zanity does not execute tests itself. `constant-test-assertion` deterministically flags assertions containing only constants and operators; `hollow-test` can flag a Python test that skips its only assertion behind a truthiness or non-None guard on the result. Broader judgments about test value remain inference questions.
 
 The `filesystem-in-test` rule allows recognised read-only calls on literal paths under `tests/golden`, `tests/fixtures`, `testdata`, `fixtures`, or `golden`. Writes, ambient paths, and ambiguous open modes still report. The rule checks the path as written. It does not verify that Git tracks the file or resolve symlinks.
 
