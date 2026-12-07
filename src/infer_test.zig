@@ -352,3 +352,29 @@ test "--infer asks each unit only its own questions and skips what checks settle
         if (config_line) try expectOutput(line, &.{}, &.{"name-behaviour-mismatch"});
     }
 }
+
+test "a definite timeout finding does not settle other remote calls in the function" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const io = std.testing.io;
+    var project = try InferRun.initInferRun(arena, io);
+    defer project.tmp.cleanup();
+    defer project.mock.child.kill(io);
+    try project.tmp.dir.writeFile(io, .{ .sub_path = "timeouts.py", .data =
+        \\import requests
+        \\def mixed_remote_calls(first, second):
+        \\    requests.get(first, timeout=None)
+        \\    return other_client.get(second)
+    });
+    const run = try project.checkInferring(arena, io);
+    try expectOutput(run.stdout, &.{"This remote call explicitly disables its timeout."}, &.{});
+    const requests = try project.tmp.dir.readFileAlloc(io, "requests.log", arena, .unlimited);
+    var lines = std.mem.tokenizeScalar(u8, requests, '\n');
+    var asked = false;
+    while (lines.next()) |line| {
+        if (std.mem.indexOf(u8, line, "def mixed_remote_calls(") != null and
+            std.mem.indexOf(u8, line, "\"cwe-1088\"") != null) asked = true;
+    }
+    try std.testing.expect(asked);
+}

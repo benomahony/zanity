@@ -550,7 +550,7 @@ Every rule runs on every language where it means something; `dynamic-allocation`
 All 530 built-in rules are described below. The [rule reference](https://benomahony.github.io/zanity/rules/) also includes each rule's fix, selection tier, aliases and inference question. [Coverage by language](https://benomahony.github.io/zanity/coverage/) shows which rules are tested, unsupported or not applicable.
 
 <details>
-<summary>Core rules (205)</summary>
+<summary>Core rules (206)</summary>
 
 | Rule | Severity | Description |
 |---|---|---|
@@ -586,6 +586,7 @@ All 530 built-in rules are described below. The [rule reference](https://benomah
 | [`cookie-secure-disabled`](https://benomahony.github.io/zanity/rules/#cookie-secure-disabled) | error | Configuration disables the Secure attribute on a sensitive cookie, allowing it over an unencrypted connection. |
 | [`cryptic-error`](https://benomahony.github.io/zanity/rules/#cryptic-error) | warning | A function has an error message that isn't in plain language: a code, an internal name or jargon. |
 | [`csrf-protection-disabled`](https://benomahony.github.io/zanity/rules/#csrf-protection-disabled) | error | Configuration disables the framework's protection against cross-site request forgery. |
+| [`cwe-1088`](https://benomahony.github.io/zanity/rules/#cwe-1088) | warning | A remote call lacks a finite timeout or explicitly disables it. The deterministic check distinguishes documented defaults on supported calls; inference can still inspect unresolved operations. |
 | [`cyclic-import`](https://benomahony.github.io/zanity/rules/#cyclic-import) | warning | Files form an import cycle, leaving each module dependent on another in the cycle. |
 | [`database-in-test`](https://benomahony.github.io/zanity/rules/#database-in-test) | warning | A test connects to a real database rather than an in-memory database. |
 | [`dead-parameter`](https://benomahony.github.io/zanity/rules/#dead-parameter) | warning | A function declares a parameter that its body never reads, unless the signature requires it or its name marks it unused. |
@@ -763,7 +764,7 @@ All 530 built-in rules are described below. The [rule reference](https://benomah
 </details>
 
 <details>
-<summary>Catalogue questions (325)</summary>
+<summary>Catalogue questions (324)</summary>
 
 | Rule | Severity | Description |
 |---|---|---|
@@ -800,7 +801,6 @@ All 530 built-in rules are described below. The [rule reference](https://benomah
 | [`cwe-1084`](https://benomahony.github.io/zanity/rules/#cwe-1084) | information | This function does many data or file operations. |
 | [`cwe-1085`](https://benomahony.github.io/zanity/rules/#cwe-1085) | information | The function contains a lot of commented-out code. |
 | [`cwe-1086`](https://benomahony.github.io/zanity/rules/#cwe-1086) | information | A class in this file has too many direct subclasses. |
-| [`cwe-1088`](https://benomahony.github.io/zanity/rules/#cwe-1088) | warning | A remote call has no timeout and can hang forever. |
 | [`cwe-1089`](https://benomahony.github.io/zanity/rules/#cwe-1089) | information | This large table has too many indexes, slowing writes. |
 | [`cwe-1090`](https://benomahony.github.io/zanity/rules/#cwe-1090) | information | This reaches into another class's internals. |
 | [`cwe-1091`](https://benomahony.github.io/zanity/rules/#cwe-1091) | warning | An object is not disposed after use. |

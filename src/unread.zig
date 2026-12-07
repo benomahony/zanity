@@ -132,6 +132,15 @@ pub const looked_up = [_][]const u8{
     "sql.initializer",
     "string.format",
     "visibility.public",
+    "timeout.bounded",
+    "timeout.unbounded",
+    "timeout.scope",
+    "timeout.barrier",
+    "timeout.arguments",
+    "timeout.bounded_api",
+    "timeout.option",
+    "timeout.disabled",
+    "timeout.expanded",
     "write.target",
 };
 

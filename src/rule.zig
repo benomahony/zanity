@@ -45,6 +45,8 @@ pub const Rule = struct {
     asks: Asks = .errors,
     /// Deterministic rules whose finding inside a unit already answers `question` there.
     settled_by: []const []const u8 = &.{},
+    /// A deterministic report proves one occurrence, not that other occurrences are covered.
+    repeat_on_partial: bool = false,
     /// How sure the model must be for `question` to report; [infer] threshold when null.
     threshold: ?f64 = null,
 

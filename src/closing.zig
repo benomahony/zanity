@@ -7,6 +7,7 @@ const rules = @import("rules.zig");
 const facts_module = @import("facts.zig");
 const messages = @import("messages.zig");
 const hazards = @import("hazards.zig");
+const remote_timeout = @import("remote_timeout.zig");
 const tracing = @import("tracing.zig");
 const secrets = @import("secrets.zig");
 const weak = @import("weak.zig");
@@ -85,6 +86,7 @@ pub fn closeCall(self: *File, ctx: Context) !void {
         if (ctx.arguments[0]) |message| try messages.checkMessage(self, message, null);
     }
     try hazards.checkRiskyCall(self, ctx, name);
+    try remote_timeout.checkRemoteTimeout(self, ctx);
     try tracing.checkSpanCall(self, ctx, name);
     try tracing.noteTracingCall(self, ctx, name);
     if (self.inTest()) {

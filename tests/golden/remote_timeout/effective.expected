@@ -1,0 +1,8 @@
+rules: cwe-1088
+exit: 0
+effective.py:10:1: warning [cwe-1088]
+effective.py:11:1: warning [cwe-1088]
+effective.py:12:1: warning [cwe-1088]
+effective.py:13:1: warning [cwe-1088]
+effective.py:5:1: warning [cwe-1088]
+effective.py:6:1: warning [cwe-1088]

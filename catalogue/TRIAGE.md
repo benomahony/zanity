@@ -5,9 +5,9 @@ unreviewed: a bucket is a starting point for review, not a claim about the weakn
 
 | Bucket | Families | Meaning |
 |---|---:|---|
-| mapped | 182 | Has a zanity rule |
+| mapped | 183 | Has a zanity rule |
 | static | 162 | Static analysis can find it (upstream says so); a candidate for a deterministic rule |
-| inference | 385 | Visible in source but needs judgement; a candidate for a --infer question |
+| inference | 384 | Visible in source but needs judgement; a candidate for a --infer question |
 | other-languages | 65 | Specific to languages zanity has no grammar for yet (C, C++, PHP, Perl...) |
 | hardware | 58 | Hardware design weaknesses; not in software source |
 | abstract | 115 | A class or pillar; covered through its more specific children |
@@ -206,7 +206,6 @@ Total: 1035 families.
 | CWE-1082 | defect | Class Instance Self Destruction Control Element |
 | CWE-1083 | defect | Data Access from Outside Expected Data Manager Component |
 | CWE-1084 | defect | Invokable Control Element with Excessive File or Data Access Operations |
-| CWE-1088 | defect | Synchronous Access of Remote Resource without Timeout |
 | CWE-1089 | defect | Large Data Table with Excessive Number of Indices |
 | CWE-1094 | defect | Excessive Index Range Scan for a Data Resource |
 | CWE-1097 | defect | Persistent Storable Data Element without Associated Comparison Control Element |

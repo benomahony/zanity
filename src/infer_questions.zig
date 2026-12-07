@@ -35,7 +35,7 @@ pub fn decided(settled: []const Finding, unit: *const Unit, rule: *const rules.R
     if (unit.end_line < unit.line) assert.panic("{s}: '{s}' ends on line {d}, before it starts on {d}; facts.unit() must record the function's first line before its last", .{ unit.path, unit.name, unit.end_line + 1, unit.line + 1 });
     const found = for (settled) |f| {
         if (!std.mem.eql(u8, f.path, unit.path) or f.line < unit.line or f.line > unit.end_line) continue;
-        if (std.mem.eql(u8, f.rule, rule.name) or strings.contains(rule.settled_by, f.rule)) break true;
+        if ((!rule.repeat_on_partial and std.mem.eql(u8, f.rule, rule.name)) or strings.contains(rule.settled_by, f.rule)) break true;
     } else false;
     if (found and settled.len == 0) assert.panic("found a {s} finding among no findings; decided() must search only the findings added for this unit", .{rule.name});
     return found;

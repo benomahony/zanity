@@ -5,7 +5,7 @@
 .layout = "rules.shtml",
 ---
 
-All **530 rules** are documented here from their definitions in code: 205 core rules and 325 catalogue questions. Expand a rule for its fix and settings, or see [coverage by language]($link.page('coverage')) for its support and test gaps.
+All **530 rules** are documented here from their definitions in code: 206 core rules and 324 catalogue questions. Expand a rule for its fix and settings, or see [coverage by language]($link.page('coverage')) for its support and test gaps.
 
 Selection describes the rule's default tier. Model questions require `--infer`; embedding comparisons require `--semantic`, as their descriptions specify. A rule with a model question may also have deterministic checks that run without a model.
 
@@ -17,7 +17,7 @@ Selection describes the rule's default tier. Model questions require `--infer`; 
 <p id="rule-results" class="rule-results" role="status">530 rules</p>
 <div id="rule-list">
 <section class="rule-group" id="core-rules">
-<h2>Core rules <span>205</span></h2>
+<h2>Core rules <span>206</span></h2>
 <details class="rule-entry" id="allocation-in-loop" data-severity="warning">
 <summary><span class="rule-heading"><code>allocation-in-loop</code><span class="rule-severity warning">warning</span></span><span class="rule-description">An allocation occurs inside a loop, adding allocation work on every iteration.</span></summary>
 <div class="rule-body"><dl>
@@ -304,6 +304,18 @@ Selection describes the rule's default tier. Model questions require `--infer`; 
 <dt>Catalogue families</dt><dd>CWE-352</dd>
 </dl>
 <a href="https://github.com/benomahony/zanity/blob/main/src/rules.zig#L156">Rule definition</a> · <a href="#csrf-protection-disabled">Link to this rule</a>
+</div></details>
+<details class="rule-entry" id="cwe-1088" data-severity="warning">
+<summary><span class="rule-heading"><code>cwe-1088</code><span class="rule-severity warning">warning</span></span><span class="rule-description">A remote call lacks a finite timeout or explicitly disables it. The deterministic check distinguishes documented defaults on supported calls; inference can still inspect unresolved operations.</span></summary>
+<div class="rule-body"><dl>
+<dt>Fix</dt><dd>Set a finite timeout for the operation.</dd>
+<dt>Selection</dt><dd>on with --production</dd>
+<dt>Alias</dt><dd>CWE-1088</dd>
+<dt>Catalogue families</dt><dd>CWE-1088</dd>
+<dt>Question with --infer</dt><dd>Does the function make a synchronous call to a remote resource, such as HTTP, database, RPC or socket, with no timeout or an infinite one?</dd>
+<dt>Asked about</dt><dd>function</dd>
+</dl>
+<a href="https://github.com/benomahony/zanity/blob/main/src/rules.zig#L223">Rule definition</a> · <a href="#cwe-1088">Link to this rule</a>
 </div></details>
 <details class="rule-entry" id="cyclic-import" data-severity="warning">
 <summary><span class="rule-heading"><code>cyclic-import</code><span class="rule-severity warning">warning</span></span><span class="rule-description">Files form an import cycle, leaving each module dependent on another in the cycle.</span></summary>
@@ -1862,7 +1874,7 @@ Selection describes the rule's default tier. Model questions require `--infer`; 
 </div></details>
 </section>
 <section class="rule-group" id="catalogue-questions">
-<h2>Catalogue questions <span>325</span></h2>
+<h2>Catalogue questions <span>324</span></h2>
 <details class="rule-entry" id="cwe-1007" data-severity="information">
 <summary><span class="rule-heading"><code>cwe-1007</code><span class="rule-severity information">information</span></span><span class="rule-description">Look-alike characters can make one identifier pass for another.</span></summary>
 <div class="rule-body"><dl>
@@ -2226,17 +2238,6 @@ Selection describes the rule's default tier. Model questions require `--infer`; 
 </dl>
 <a href="https://github.com/benomahony/zanity/blob/main/src/catalogue_questions.zig#L227">Rule definition</a> · <a href="#cwe-1086">Link to this rule</a>
 </div></details>
-<details class="rule-entry" id="cwe-1088" data-severity="warning">
-<summary><span class="rule-heading"><code>cwe-1088</code><span class="rule-severity warning">warning</span></span><span class="rule-description">A remote call has no timeout and can hang forever.</span></summary>
-<div class="rule-body"><dl>
-<dt>Fix</dt><dd>Set an explicit timeout.</dd>
-<dt>Selection</dt><dd>on by default</dd>
-<dt>Alias</dt><dd>CWE-1088</dd>
-<dt>Question with --infer</dt><dd>Does the function make a synchronous call to a remote resource, such as HTTP, database, RPC or socket, with no timeout or an infinite one?</dd>
-<dt>Asked about</dt><dd>function</dd>
-</dl>
-<a href="https://github.com/benomahony/zanity/blob/main/src/catalogue_questions.zig#L302">Rule definition</a> · <a href="#cwe-1088">Link to this rule</a>
-</div></details>
 <details class="rule-entry" id="cwe-1089" data-severity="information">
 <summary><span class="rule-heading"><code>cwe-1089</code><span class="rule-severity information">information</span></span><span class="rule-description">This large table has too many indexes, slowing writes.</span></summary>
 <div class="rule-body"><dl>
@@ -2268,7 +2269,7 @@ Selection describes the rule's default tier. Model questions require `--infer`; 
 <dt>Question with --infer</dt><dd>Does the function use an object that needs explicit disposal, such as close or dispose, without calling it afterwards?</dd>
 <dt>Asked about</dt><dd>function</dd>
 </dl>
-<a href="https://github.com/benomahony/zanity/blob/main/src/catalogue_questions.zig#L303">Rule definition</a> · <a href="#cwe-1091">Link to this rule</a>
+<a href="https://github.com/benomahony/zanity/blob/main/src/catalogue_questions.zig#L302">Rule definition</a> · <a href="#cwe-1091">Link to this rule</a>
 </div></details>
 <details class="rule-entry" id="cwe-1092" data-severity="information">
 <summary><span class="rule-heading"><code>cwe-1092</code><span class="rule-severity information">information</span></span><span class="rule-description">The same function is used across several layers.</span></summary>
@@ -2312,7 +2313,7 @@ Selection describes the rule's default tier. Model questions require `--infer`; 
 <dt>Question with --infer</dt><dd>Does the function implement singleton creation without locking or synchronisation, so more than one instance could be created concurrently?</dd>
 <dt>Asked about</dt><dd>function</dd>
 </dl>
-<a href="https://github.com/benomahony/zanity/blob/main/src/catalogue_questions.zig#L304">Rule definition</a> · <a href="#cwe-1096">Link to this rule</a>
+<a href="https://github.com/benomahony/zanity/blob/main/src/catalogue_questions.zig#L303">Rule definition</a> · <a href="#cwe-1096">Link to this rule</a>
 </div></details>
 <details class="rule-entry" id="cwe-1097" data-severity="information">
 <summary><span class="rule-heading"><code>cwe-1097</code><span class="rule-severity information">information</span></span><span class="rule-description">A stored class cannot be compared correctly.</span></summary>
@@ -5161,7 +5162,7 @@ Selection describes the rule's default tier. Model questions require `--infer`; 
 <dt>Question with --infer</dt><dd>Does this file import across an architectural boundary its own layout evidently forbids, such as domain code importing a web framework, database driver or other infrastructure directly?</dd>
 <dt>Asked about</dt><dd>file</dd>
 </dl>
-<a href="https://github.com/benomahony/zanity/blob/main/src/catalogue_questions.zig#L319">Rule definition</a> · <a href="#ext-arch-001">Link to this rule</a>
+<a href="https://github.com/benomahony/zanity/blob/main/src/catalogue_questions.zig#L318">Rule definition</a> · <a href="#ext-arch-001">Link to this rule</a>
 </div></details>
 <details class="rule-entry" id="ext-arch-003" data-severity="warning">
 <summary><span class="rule-heading"><code>ext-arch-003</code><span class="rule-severity warning">warning</span></span><span class="rule-description">The code assumes behaviour not available on every target platform.</span></summary>
@@ -5172,7 +5173,7 @@ Selection describes the rule's default tier. Model questions require `--infer`; 
 <dt>Question with --infer</dt><dd>Does the function assume platform behaviour that is not true on every target, such as case-sensitive paths, / separators, a particular shell, line endings or locale? Identify a platform and the wrong result there. Forward slashes in paths are accepted by Windows file functions, so joining a path with / is not an assumption.</dd>
 <dt>Asked about</dt><dd>function</dd>
 </dl>
-<a href="https://github.com/benomahony/zanity/blob/main/src/catalogue_questions.zig#L320">Rule definition</a> · <a href="#ext-arch-003">Link to this rule</a>
+<a href="https://github.com/benomahony/zanity/blob/main/src/catalogue_questions.zig#L319">Rule definition</a> · <a href="#ext-arch-003">Link to this rule</a>
 </div></details>
 <details class="rule-entry" id="ext-arch-004" data-severity="warning">
 <summary><span class="rule-heading"><code>ext-arch-004</code><span class="rule-severity warning">warning</span></span><span class="rule-description">A public interface changes in a breaking way.</span></summary>
@@ -5183,7 +5184,7 @@ Selection describes the rule's default tier. Model questions require `--infer`; 
 <dt>Question with --infer</dt><dd>Does the function change a public interface in a breaking way, such as adding a required parameter, removing or renaming a field, or changing a return type, that existing callers would not expect?</dd>
 <dt>Asked about</dt><dd>function</dd>
 </dl>
-<a href="https://github.com/benomahony/zanity/blob/main/src/catalogue_questions.zig#L321">Rule definition</a> · <a href="#ext-arch-004">Link to this rule</a>
+<a href="https://github.com/benomahony/zanity/blob/main/src/catalogue_questions.zig#L320">Rule definition</a> · <a href="#ext-arch-004">Link to this rule</a>
 </div></details>
 <details class="rule-entry" id="ext-build-002" data-severity="error">
 <summary><span class="rule-heading"><code>ext-build-002</code><span class="rule-severity error">error</span></span><span class="rule-description">A name used here is never defined or imported.</span></summary>
@@ -5194,7 +5195,7 @@ Selection describes the rule's default tier. Model questions require `--infer`; 
 <dt>Question with --infer</dt><dd>Does this file use a name, module or attribute that is neither defined in the file, imported by it, a parameter nor a builtin of its language, without a guarded fallback?</dd>
 <dt>Asked about</dt><dd>file</dd>
 </dl>
-<a href="https://github.com/benomahony/zanity/blob/main/src/catalogue_questions.zig#L305">Rule definition</a> · <a href="#ext-build-002">Link to this rule</a>
+<a href="https://github.com/benomahony/zanity/blob/main/src/catalogue_questions.zig#L304">Rule definition</a> · <a href="#ext-build-002">Link to this rule</a>
 </div></details>
 <details class="rule-entry" id="ext-build-003" data-severity="error">
 <summary><span class="rule-heading"><code>ext-build-003</code><span class="rule-severity error">error</span></span><span class="rule-description">A value breaks the declared type contract.</span></summary>
@@ -5205,7 +5206,7 @@ Selection describes the rule's default tier. Model questions require `--infer`; 
 <dt>Question with --infer</dt><dd>Does the function pass, return or assign a value whose type contradicts a declared type, such as a string where an integer parameter is declared, without a validated conversion?</dd>
 <dt>Asked about</dt><dd>function</dd>
 </dl>
-<a href="https://github.com/benomahony/zanity/blob/main/src/catalogue_questions.zig#L306">Rule definition</a> · <a href="#ext-build-003">Link to this rule</a>
+<a href="https://github.com/benomahony/zanity/blob/main/src/catalogue_questions.zig#L305">Rule definition</a> · <a href="#ext-build-003">Link to this rule</a>
 </div></details>
 <details class="rule-entry" id="ext-delivery-001" data-severity="warning">
 <summary><span class="rule-heading"><code>ext-delivery-001</code><span class="rule-severity warning">warning</span></span><span class="rule-description">Old and new versions cannot both handle this change during rollout.</span></summary>
@@ -5216,7 +5217,7 @@ Selection describes the rule's default tier. Model questions require `--infer`; 
 <dt>Question with --infer</dt><dd>Does the function change a data format, message, schema or API call in a way that old and new versions running side by side during a deployment could not both handle?</dd>
 <dt>Asked about</dt><dd>function</dd>
 </dl>
-<a href="https://github.com/benomahony/zanity/blob/main/src/catalogue_questions.zig#L315">Rule definition</a> · <a href="#ext-delivery-001">Link to this rule</a>
+<a href="https://github.com/benomahony/zanity/blob/main/src/catalogue_questions.zig#L314">Rule definition</a> · <a href="#ext-delivery-001">Link to this rule</a>
 </div></details>
 <details class="rule-entry" id="ext-delivery-002" data-severity="error">
 <summary><span class="rule-heading"><code>ext-delivery-002</code><span class="rule-severity error">error</span></span><span class="rule-description">This migration can lose or corrupt existing data.</span></summary>
@@ -5227,7 +5228,7 @@ Selection describes the rule's default tier. Model questions require `--infer`; 
 <dt>Question with --infer</dt><dd>Is this a data migration or backfill that could drop, corrupt or lock existing data, for example by skipping records that fail to convert, lacking a rollback or not reconciling counts?</dd>
 <dt>Asked about</dt><dd>function</dd>
 </dl>
-<a href="https://github.com/benomahony/zanity/blob/main/src/catalogue_questions.zig#L316">Rule definition</a> · <a href="#ext-delivery-002">Link to this rule</a>
+<a href="https://github.com/benomahony/zanity/blob/main/src/catalogue_questions.zig#L315">Rule definition</a> · <a href="#ext-delivery-002">Link to this rule</a>
 </div></details>
 <details class="rule-entry" id="ext-delivery-003" data-severity="warning">
 <summary><span class="rule-heading"><code>ext-delivery-003</code><span class="rule-severity warning">warning</span></span><span class="rule-description">Configuration settings contradict each other or their schema.</span></summary>
@@ -5238,7 +5239,7 @@ Selection describes the rule's default tier. Model questions require `--infer`; 
 <dt>Question with --infer</dt><dd>Do these configuration files contain settings that contradict each other or their schema, such as a production endpoint with development credentials, or values of the wrong type or out of range?</dd>
 <dt>Asked about</dt><dd>project</dd>
 </dl>
-<a href="https://github.com/benomahony/zanity/blob/main/src/catalogue_questions.zig#L317">Rule definition</a> · <a href="#ext-delivery-003">Link to this rule</a>
+<a href="https://github.com/benomahony/zanity/blob/main/src/catalogue_questions.zig#L316">Rule definition</a> · <a href="#ext-delivery-003">Link to this rule</a>
 </div></details>
 <details class="rule-entry" id="ext-delivery-004" data-severity="warning">
 <summary><span class="rule-heading"><code>ext-delivery-004</code><span class="rule-severity warning">warning</span></span><span class="rule-description">The backup or artifact cannot be restored as it is.</span></summary>
@@ -5249,7 +5250,7 @@ Selection describes the rule's default tier. Model questions require `--infer`; 
 <dt>Question with --infer</dt><dd>Does the function create a backup, snapshot or release artifact that omits something needed to restore it, such as encryption keys, schema, configuration or dependent data?</dd>
 <dt>Asked about</dt><dd>function</dd>
 </dl>
-<a href="https://github.com/benomahony/zanity/blob/main/src/catalogue_questions.zig#L318">Rule definition</a> · <a href="#ext-delivery-004">Link to this rule</a>
+<a href="https://github.com/benomahony/zanity/blob/main/src/catalogue_questions.zig#L317">Rule definition</a> · <a href="#ext-delivery-004">Link to this rule</a>
 </div></details>
 <details class="rule-entry" id="ext-distributed-001" data-severity="error">
 <summary><span class="rule-heading"><code>ext-distributed-001</code><span class="rule-severity error">error</span></span><span class="rule-description">A retry or duplicate delivery repeats a side effect that must happen once.</span></summary>
@@ -5260,7 +5261,7 @@ Selection describes the rule's default tier. Model questions require `--infer`; 
 <dt>Question with --infer</dt><dd>Does the function handle a request or message that can be retried or delivered more than once, such as a webhook, queue consumer or API handler, and perform a side effect there that must happen once, such as charging, sending or creating a record, with no idempotency key or deduplication? Ignore bookkeeping in memory within one run, and writes that are already idempotent, such as upserts keyed by the data&#x27;s identity.</dd>
 <dt>Asked about</dt><dd>function</dd>
 </dl>
-<a href="https://github.com/benomahony/zanity/blob/main/src/catalogue_questions.zig#L311">Rule definition</a> · <a href="#ext-distributed-001">Link to this rule</a>
+<a href="https://github.com/benomahony/zanity/blob/main/src/catalogue_questions.zig#L310">Rule definition</a> · <a href="#ext-distributed-001">Link to this rule</a>
 </div></details>
 <details class="rule-entry" id="ext-distributed-002" data-severity="error">
 <summary><span class="rule-heading"><code>ext-distributed-002</code><span class="rule-severity error">error</span></span><span class="rule-description">The code assumes consistency or ordering the storage does not guarantee.</span></summary>
@@ -5271,7 +5272,7 @@ Selection describes the rule's default tier. Model questions require `--infer`; 
 <dt>Question with --infer</dt><dd>Does the function assume stronger consistency than its storage or messaging provides, such as reading from a replica or cache right after a write and expecting to see it, or relying on message order that is not guaranteed?</dd>
 <dt>Asked about</dt><dd>function</dd>
 </dl>
-<a href="https://github.com/benomahony/zanity/blob/main/src/catalogue_questions.zig#L312">Rule definition</a> · <a href="#ext-distributed-002">Link to this rule</a>
+<a href="https://github.com/benomahony/zanity/blob/main/src/catalogue_questions.zig#L311">Rule definition</a> · <a href="#ext-distributed-002">Link to this rule</a>
 </div></details>
 <details class="rule-entry" id="ext-distributed-003" data-severity="error">
 <summary><span class="rule-heading"><code>ext-distributed-003</code><span class="rule-severity error">error</span></span><span class="rule-description">A failure between writes to different systems leaves them inconsistent.</span></summary>
@@ -5282,7 +5283,7 @@ Selection describes the rule's default tier. Model questions require `--infer`; 
 <dt>Question with --infer</dt><dd>Does the function write to more than one system, such as a database and a queue, payment provider or another service, so a failure between writes leaves them inconsistent with no transaction, outbox, saga or compensation?</dd>
 <dt>Asked about</dt><dd>function</dd>
 </dl>
-<a href="https://github.com/benomahony/zanity/blob/main/src/catalogue_questions.zig#L313">Rule definition</a> · <a href="#ext-distributed-003">Link to this rule</a>
+<a href="https://github.com/benomahony/zanity/blob/main/src/catalogue_questions.zig#L312">Rule definition</a> · <a href="#ext-distributed-003">Link to this rule</a>
 </div></details>
 <details class="rule-entry" id="ext-distributed-004" data-severity="error">
 <summary><span class="rule-heading"><code>ext-distributed-004</code><span class="rule-severity error">error</span></span><span class="rule-description">Work can continue after the lease is lost.</span></summary>
@@ -5293,7 +5294,7 @@ Selection describes the rule's default tier. Model questions require `--infer`; 
 <dt>Question with --infer</dt><dd>Does the function perform exclusive work under a lease or distributed lock without checking the lease is still held, or without a fencing token, so a paused or slow worker could continue after losing it?</dd>
 <dt>Asked about</dt><dd>function</dd>
 </dl>
-<a href="https://github.com/benomahony/zanity/blob/main/src/catalogue_questions.zig#L314">Rule definition</a> · <a href="#ext-distributed-004">Link to this rule</a>
+<a href="https://github.com/benomahony/zanity/blob/main/src/catalogue_questions.zig#L313">Rule definition</a> · <a href="#ext-distributed-004">Link to this rule</a>
 </div></details>
 <details class="rule-entry" id="ext-domain-001" data-severity="warning">
 <summary><span class="rule-heading"><code>ext-domain-001</code><span class="rule-severity warning">warning</span></span><span class="rule-description">A required case has no code path.</span></summary>
@@ -5304,7 +5305,7 @@ Selection describes the rule's default tier. Model questions require `--infer`; 
 <dt>Question with --infer</dt><dd>Does the function evidently omit a case its docstring, name or surrounding requirements say it must handle, such as a documented status, input kind or eligibility rule with no code path?</dd>
 <dt>Asked about</dt><dd>function</dd>
 </dl>
-<a href="https://github.com/benomahony/zanity/blob/main/src/catalogue_questions.zig#L307">Rule definition</a> · <a href="#ext-domain-001">Link to this rule</a>
+<a href="https://github.com/benomahony/zanity/blob/main/src/catalogue_questions.zig#L306">Rule definition</a> · <a href="#ext-domain-001">Link to this rule</a>
 </div></details>
 <details class="rule-entry" id="ext-domain-002" data-severity="error">
 <summary><span class="rule-heading"><code>ext-domain-002</code><span class="rule-severity error">error</span></span><span class="rule-description">This business calculation disagrees with the domain rule it implements.</span></summary>
@@ -5315,7 +5316,7 @@ Selection describes the rule's default tier. Model questions require `--infer`; 
 <dt>Question with --infer</dt><dd>Does the function compute a business value, such as a price, tax, interest, fee or total, with a formula, rate, rounding or date rule that contradicts the domain rule it evidently implements?</dd>
 <dt>Asked about</dt><dd>function</dd>
 </dl>
-<a href="https://github.com/benomahony/zanity/blob/main/src/catalogue_questions.zig#L308">Rule definition</a> · <a href="#ext-domain-002">Link to this rule</a>
+<a href="https://github.com/benomahony/zanity/blob/main/src/catalogue_questions.zig#L307">Rule definition</a> · <a href="#ext-domain-002">Link to this rule</a>
 </div></details>
 <details class="rule-entry" id="ext-domain-003" data-severity="error">
 <summary><span class="rule-heading"><code>ext-domain-003</code><span class="rule-severity error">error</span></span><span class="rule-description">A state change is allowed that the business state machine forbids.</span></summary>
@@ -5326,7 +5327,7 @@ Selection describes the rule's default tier. Model questions require `--infer`; 
 <dt>Question with --infer</dt><dd>Does the function change the state of a domain entity, such as an order, payment or account, to a state that its prior state should not allow, such as shipping a cancelled order, without checking the transition is valid?</dd>
 <dt>Asked about</dt><dd>function</dd>
 </dl>
-<a href="https://github.com/benomahony/zanity/blob/main/src/catalogue_questions.zig#L309">Rule definition</a> · <a href="#ext-domain-003">Link to this rule</a>
+<a href="https://github.com/benomahony/zanity/blob/main/src/catalogue_questions.zig#L308">Rule definition</a> · <a href="#ext-domain-003">Link to this rule</a>
 </div></details>
 <details class="rule-entry" id="ext-domain-004" data-severity="error">
 <summary><span class="rule-heading"><code>ext-domain-004</code><span class="rule-severity error">error</span></span><span class="rule-description">Values in different units are combined without converting.</span></summary>
@@ -5337,7 +5338,7 @@ Selection describes the rule's default tier. Model questions require `--infer`; 
 <dt>Question with --infer</dt><dd>Does the function combine, compare or assign values with different units or dimensions, such as milliseconds and seconds, metres and feet or cents and dollars, without converting?</dd>
 <dt>Asked about</dt><dd>function</dd>
 </dl>
-<a href="https://github.com/benomahony/zanity/blob/main/src/catalogue_questions.zig#L310">Rule definition</a> · <a href="#ext-domain-004">Link to this rule</a>
+<a href="https://github.com/benomahony/zanity/blob/main/src/catalogue_questions.zig#L309">Rule definition</a> · <a href="#ext-domain-004">Link to this rule</a>
 </div></details>
 <details class="rule-entry" id="ext-human-001" data-severity="warning">
 <summary><span class="rule-heading"><code>ext-human-001</code><span class="rule-severity warning">warning</span></span><span class="rule-description">A required interaction is not accessible.</span></summary>
@@ -5348,7 +5349,7 @@ Selection describes the rule's default tier. Model questions require `--infer`; 
 <dt>Question with --infer</dt><dd>Does the function render user interface elements for a required action that cannot be used with a keyboard or assistive technology, such as clickable divs without roles, missing labels or mouse-only handlers?</dd>
 <dt>Asked about</dt><dd>function</dd>
 </dl>
-<a href="https://github.com/benomahony/zanity/blob/main/src/catalogue_questions.zig#L327">Rule definition</a> · <a href="#ext-human-001">Link to this rule</a>
+<a href="https://github.com/benomahony/zanity/blob/main/src/catalogue_questions.zig#L326">Rule definition</a> · <a href="#ext-human-001">Link to this rule</a>
 </div></details>
 <details class="rule-entry" id="ext-human-002" data-severity="error">
 <summary><span class="rule-heading"><code>ext-human-002</code><span class="rule-severity error">error</span></span><span class="rule-description">The destructive action may not match what the user confirmed.</span></summary>
@@ -5359,7 +5360,7 @@ Selection describes the rule's default tier. Model questions require `--infer`; 
 <dt>Question with --infer</dt><dd>Does the function delete or overwrite data on a user&#x27;s behalf, such as their files, records or accounts, where the confirmation shown or requested refers to a different target than the one actually affected, or where it deletes or overwrites data the user never named or asked to change? An explicit command, flag or request that names both the action and its target, such as a fix, upgrade or delete command, is the user&#x27;s confirmation for that target. Ignore removing files, folders or records that the same code or test created earlier in the run, such as temporary files and test fixtures, and ignore the program replacing files that only it writes, such as its own cache, state, baseline or generated output.</dd>
 <dt>Asked about</dt><dd>function</dd>
 </dl>
-<a href="https://github.com/benomahony/zanity/blob/main/src/catalogue_questions.zig#L328">Rule definition</a> · <a href="#ext-human-002">Link to this rule</a>
+<a href="https://github.com/benomahony/zanity/blob/main/src/catalogue_questions.zig#L327">Rule definition</a> · <a href="#ext-human-002">Link to this rule</a>
 </div></details>
 <details class="rule-entry" id="ext-human-003" data-severity="error">
 <summary><span class="rule-heading"><code>ext-human-003</code><span class="rule-severity error">error</span></span><span class="rule-description">Unsafe combinations of actions are not prevented here.</span></summary>
@@ -5370,7 +5371,7 @@ Selection describes the rule's default tier. Model questions require `--infer`; 
 <dt>Question with --infer</dt><dd>Does the function allow a safety-relevant action, one that can harm people or equipment, based on the assumption that another component or controller will block unsafe combinations, with no enforced check of its own? Ignore ordinary file, process and text handling, which moves no equipment.</dd>
 <dt>Asked about</dt><dd>function</dd>
 </dl>
-<a href="https://github.com/benomahony/zanity/blob/main/src/catalogue_questions.zig#L329">Rule definition</a> · <a href="#ext-human-003">Link to this rule</a>
+<a href="https://github.com/benomahony/zanity/blob/main/src/catalogue_questions.zig#L328">Rule definition</a> · <a href="#ext-human-003">Link to this rule</a>
 </div></details>
 <details class="rule-entry" id="ext-human-004" data-severity="information">
 <summary><span class="rule-heading"><code>ext-human-004</code><span class="rule-severity information">information</span></span><span class="rule-description">An operational responsibility has no owner or procedure.</span></summary>
@@ -5381,7 +5382,7 @@ Selection describes the rule's default tier. Model questions require `--infer`; 
 <dt>Question with --infer</dt><dd>Do these files describe an operational responsibility, such as recovery, on-call, key rotation or incident response, without naming an owner or giving a procedure to follow?</dd>
 <dt>Asked about</dt><dd>project</dd>
 </dl>
-<a href="https://github.com/benomahony/zanity/blob/main/src/catalogue_questions.zig#L330">Rule definition</a> · <a href="#ext-human-004">Link to this rule</a>
+<a href="https://github.com/benomahony/zanity/blob/main/src/catalogue_questions.zig#L329">Rule definition</a> · <a href="#ext-human-004">Link to this rule</a>
 </div></details>
 <details class="rule-entry" id="ext-obs-001" data-severity="warning">
 <summary><span class="rule-heading"><code>ext-obs-001</code><span class="rule-severity warning">warning</span></span><span class="rule-description">Success is recorded for an operation that may have failed.</span></summary>
@@ -5392,7 +5393,7 @@ Selection describes the rule's default tier. Model questions require `--infer`; 
 <dt>Question with --infer</dt><dd>Does the function record success, such as a success metric, log or status, before the operation has actually completed, or on a path where it failed?</dd>
 <dt>Asked about</dt><dd>function</dd>
 </dl>
-<a href="https://github.com/benomahony/zanity/blob/main/src/catalogue_questions.zig#L323">Rule definition</a> · <a href="#ext-obs-001">Link to this rule</a>
+<a href="https://github.com/benomahony/zanity/blob/main/src/catalogue_questions.zig#L322">Rule definition</a> · <a href="#ext-obs-001">Link to this rule</a>
 </div></details>
 <details class="rule-entry" id="ext-obs-002" data-severity="warning">
 <summary><span class="rule-heading"><code>ext-obs-002</code><span class="rule-severity warning">warning</span></span><span class="rule-description">The correlation identifier is lost at this handoff.</span></summary>
@@ -5403,7 +5404,7 @@ Selection describes the rule's default tier. Model questions require `--infer`; 
 <dt>Question with --infer</dt><dd>Does the function hand work to another thread, task, queue or service without passing along the trace, correlation or request identifier?</dd>
 <dt>Asked about</dt><dd>function</dd>
 </dl>
-<a href="https://github.com/benomahony/zanity/blob/main/src/catalogue_questions.zig#L324">Rule definition</a> · <a href="#ext-obs-002">Link to this rule</a>
+<a href="https://github.com/benomahony/zanity/blob/main/src/catalogue_questions.zig#L323">Rule definition</a> · <a href="#ext-obs-002">Link to this rule</a>
 </div></details>
 <details class="rule-entry" id="ext-obs-003" data-severity="warning">
 <summary><span class="rule-heading"><code>ext-obs-003</code><span class="rule-severity warning">warning</span></span><span class="rule-description">An operational failure happens silently.</span></summary>
@@ -5414,7 +5415,7 @@ Selection describes the rule's default tier. Model questions require `--infer`; 
 <dt>Question with --infer</dt><dd>Does the function handle an operational failure, such as a stalled queue, exhausted retries or a dropped message, without emitting any metric, log or alert?</dd>
 <dt>Asked about</dt><dd>function</dd>
 </dl>
-<a href="https://github.com/benomahony/zanity/blob/main/src/catalogue_questions.zig#L325">Rule definition</a> · <a href="#ext-obs-003">Link to this rule</a>
+<a href="https://github.com/benomahony/zanity/blob/main/src/catalogue_questions.zig#L324">Rule definition</a> · <a href="#ext-obs-003">Link to this rule</a>
 </div></details>
 <details class="rule-entry" id="ext-obs-004" data-severity="warning">
 <summary><span class="rule-heading"><code>ext-obs-004</code><span class="rule-severity warning">warning</span></span><span class="rule-description">Unbounded values are used as metric labels, which can explode storage.</span></summary>
@@ -5425,7 +5426,7 @@ Selection describes the rule's default tier. Model questions require `--infer`; 
 <dt>Question with --infer</dt><dd>Does the function use unbounded values, such as user IDs, request IDs, raw URLs or error messages, as metric labels or tags?</dd>
 <dt>Asked about</dt><dd>function</dd>
 </dl>
-<a href="https://github.com/benomahony/zanity/blob/main/src/catalogue_questions.zig#L326">Rule definition</a> · <a href="#ext-obs-004">Link to this rule</a>
+<a href="https://github.com/benomahony/zanity/blob/main/src/catalogue_questions.zig#L325">Rule definition</a> · <a href="#ext-obs-004">Link to this rule</a>
 </div></details>
 <details class="rule-entry" id="ext-verify-001" data-severity="error">
 <summary><span class="rule-heading"><code>ext-verify-001</code><span class="rule-severity error">error</span></span><span class="rule-description">The expected value comes from the implementation, so the test repeats its mistakes.</span></summary>
@@ -5436,7 +5437,7 @@ Selection describes the rule's default tier. Model questions require `--infer`; 
 <dt>Question with --infer</dt><dd>Is this a test case itself, not a fixture or helper that builds its data, whose expected value is computed the same way as the implementation, or copied from its output, rather than derived independently from the requirement?</dd>
 <dt>Asked about</dt><dd>function</dd>
 </dl>
-<a href="https://github.com/benomahony/zanity/blob/main/src/catalogue_questions.zig#L322">Rule definition</a> · <a href="#ext-verify-001">Link to this rule</a>
+<a href="https://github.com/benomahony/zanity/blob/main/src/catalogue_questions.zig#L321">Rule definition</a> · <a href="#ext-verify-001">Link to this rule</a>
 </div></details>
 </section>
 </div>

@@ -1844,7 +1844,7 @@ A **tested** pair has at least one golden case whose expected output names that 
 
 A **test gap** means the rule runs in that language but has no golden expectation yet. **Unsupported** means the rule applies, but its implementation is missing in that language. **Not applicable** means the language lacks the relevant construct or already prevents the mistake. The manifest records the reason for each omission.
 
-The matrix covers all **142 language-sensitive rules**, including those enabled with `--production`. It uses the same boundary as `src/coverage.zig`: rules with capture requirements or a finding pattern, excluding model questions. The other 63 core rules and 325 catalogue inference questions are outside this measure; see [every rule]($link.page('rules')) for those checks and when they run.
+The matrix covers all **142 language-sensitive rules**, including those enabled with `--production`. It uses the same boundary as `src/coverage.zig`: rules with capture requirements or a finding pattern, excluding model questions. The other 64 core rules and 324 catalogue inference questions are outside this measure; see [every rule]($link.page('rules')) for those checks and when they run.
 
 # [Closing a gap]($heading.id('closing-a-gap'))
 

@@ -375,6 +375,46 @@
   value: (false)) @finding.tls-verification-disabled
   (#eq? @_name "verify"))
 
+; Detect timeout facts without inferring settings on configured client instances.
+; https://requests.readthedocs.io/en/latest/user/quickstart/#timeouts
+; https://www.python-httpx.org/advanced/timeouts/
+; https://github.com/pydantic/httpx2/blob/main/docs/advanced/timeouts.md
+((module
+  (import_statement name: [
+    (dotted_name . (identifier) @_package @timeout.unbounded .)
+    (aliased_import name: (dotted_name . (identifier) @_package .) alias: (identifier) @timeout.unbounded)
+  ]))
+  (#eq? @_package "requests"))
+
+((module
+  (import_statement name: [
+    (dotted_name . (identifier) @_package @timeout.bounded .)
+    (aliased_import name: (dotted_name . (identifier) @_package .) alias: (identifier) @timeout.bounded)
+  ]))
+  (#any-of? @_package "httpx" "httpx2"))
+
+[(module) (function_definition)] @timeout.scope
+[(class_definition) (lambda) (generator_expression) (list_comprehension)
+ (set_comprehension) (dictionary_comprehension)] @timeout.barrier
+
+((call
+  function: (attribute object: (identifier) attribute: (identifier) @_method)
+  arguments: (argument_list) @timeout.arguments)
+  (#any-of? @_method "request" "get" "post" "put" "patch" "delete" "head" "options"))
+
+((call
+  function: (attribute object: (identifier) attribute: (identifier) @_method)
+  arguments: (argument_list) @timeout.arguments) @timeout.bounded_api
+  (#any-of? @_method "Client" "AsyncClient" "stream"))
+
+((keyword_argument name: (identifier) @_keyword) @timeout.option
+  (#eq? @_keyword "timeout"))
+
+((keyword_argument name: (identifier) @_keyword value: (none)) @timeout.disabled
+  (#eq? @_keyword "timeout"))
+
+(argument_list (dictionary_splat) @timeout.expanded)
+
 ; CWE-478: a match statement without a `case _:` catch-all.
 (match_statement) @finding.missing-default
 
