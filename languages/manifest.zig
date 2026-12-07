@@ -89,6 +89,10 @@ pub const Tables = struct {
     process_state_calls: []const []const u8 = &.{},
     /// Calls that read or change the real file system.
     filesystem_calls: []const []const u8 = &.{},
+    fixture_reads: []const []const u8 = &.{},
+    fixture_default_read: []const []const u8 = &.{},
+    fixture_explicit_read: []const []const u8 = &.{},
+    fixture_path_wrapper: []const u8 = "",
     /// Methods, on any receiver, that read or change the real file system, such as `read_text`.
     filesystem_methods: []const []const u8 = &.{},
     /// Names a test's own temporary directory goes by, such as pytest's `tmp_path`; file system

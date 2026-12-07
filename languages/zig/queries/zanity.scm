@@ -17,6 +17,14 @@
   arguments: (arguments
     (_) @call.argument))
 
+; A current-directory handle used immediately by a read with a literal path.
+((call_expression
+  function: (field_expression
+    object: (call_expression) @test.fixture_directory
+    member: (identifier) @_fixture_read)
+  arguments: (arguments . (_) . (string) @test.fixture_path))
+ (#any-of? @_fixture_read "openDir" "readFileAlloc" "realPathFileAlloc"))
+
 (while_statement
   condition: (_) @loop.condition)
 
