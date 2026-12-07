@@ -15,7 +15,7 @@ const orders =
     \\def order_lines(order):
     \\    return order.lines
     \\
-    \\
+    \\# ---------- order-line functions ----------
     \\def order_lines_fetch(order):
     \\    """Send a charge to a card."""
     \\    lines = order.lines
@@ -95,7 +95,7 @@ const EmbedRun = struct {
     fn run(self: *EmbedRun, arena: std.mem.Allocator, io: Io, argv: []const []const u8) !std.process.RunResult {
         if (argv.len == 0) assert.panic("running zanity with no command", .{});
         if (self.work.len == 0) assert.panic("running zanity in no directory; initEmbedRun() sets it", .{});
-        return exited(try zanity_cli.run(arena, io, .{ .argv = argv, .cwd = .{ .path = self.work }, .environ_map = &self.env }), argv[0]);
+        return exited(try zanity_cli.runBuiltZanityFixture(arena, io, .{ .argv = argv, .cwd = .{ .path = self.work }, .environ_map = &self.env }), argv[0]);
     }
 };
 
@@ -151,8 +151,8 @@ test "check and search reject a remote HTTP embeddings URL before connecting" {
     defer tmp.cleanup();
     const work = try tmp.dir.realPathFileAlloc(io, ".", arena);
     try tmp.dir.writeFile(io, .{ .sub_path = "zanity.toml", .data = "[semantic]\nurl = \"http://embeddings.example.invalid\"\n" });
-    const check = try zanity_cli.run(arena, io, .{ .argv = &.{ "check", ".", "--semantic", "--plain" }, .cwd = .{ .path = work } });
-    const search = try zanity_cli.run(arena, io, .{ .argv = &.{ "search", "orders" }, .cwd = .{ .path = work } });
+    const check = try zanity_cli.runBuiltZanityFixture(arena, io, .{ .argv = &.{ "check", ".", "--semantic", "--plain" }, .cwd = .{ .path = work } });
+    const search = try zanity_cli.runBuiltZanityFixture(arena, io, .{ .argv = &.{ "search", "orders" }, .cwd = .{ .path = work } });
     for ([_]std.process.RunResult{ check, search }) |result| {
         try std.testing.expectEqual(std.process.Child.Term{ .exited = 2 }, result.term);
         try expectOutput(result.stderr, &.{ "Remote embeddings require HTTPS", "HTTP is only allowed on loopback" }, &.{"ConnectionFailed"});

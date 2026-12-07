@@ -1,6 +1,7 @@
 //! `zanity check`: which rules and paths a run checks, the files it collects and checks in
 //! parallel, the --infer and --fix steps, and its report for a person or an agent.
 const std = @import("std");
+const profile = @import("rule_profile.zig");
 const check_paths = @import("check_paths.zig");
 const loadSettings = check_paths.loadSettings;
 const parseRules = check_paths.parseRules;
@@ -50,6 +51,7 @@ pub fn runCheck(ctx: *zclig.Context, requested: CheckOptions) ![]const Published
     const agent = if (requested.statistics) false else try speaksToAgent(ctx, ws, requested.agent or requested.all);
     const settings = try loadSettings(ctx, ws, std.heap.page_allocator);
     const options = withSettings(requested, &settings);
+    try beginBenchProfile(ctx, ws, options);
     if (options.watch) return watchCheck(ctx, ws, options, agent);
     startNotice(ctx, ws, options, agent);
     errdefer ws.notice.cancel(ws.io);
@@ -77,6 +79,18 @@ pub fn runCheck(ctx: *zclig.Context, requested: CheckOptions) ![]const Published
     if (agent) return reportToAgent(ctx, ws, options, counts);
     if (ctx.format != .human) try report.summarise(console(ctx, ctx.runtime.err), counts);
     return ws.rows.items();
+}
+
+/// The private profile build cannot start any remote work or run a persistent watch.
+inline fn beginBenchProfile(ctx: *zclig.Context, ws: *Workspace, options: CheckOptions) !void {
+    if (comptime !profile.instrumented) return;
+    if (options.infer or options.semantic or options.watch)
+        return ctx.fail(.usage, "Bench rule profiling does not run inference, semantic checks or watch.", "Choose a corpus with infer and semantic disabled in zanity.toml.");
+    const env = ws.environ orelse return;
+    const mode = env.get(profile.mode_env) orelse return;
+    if (options.paths.len == 0) assert.panic("profiling a check with no paths; zclig supplies '.'", .{});
+    if (options.paths[0].len == 0) assert.panic("profiling a check with an empty first path; pass a directory or source file", .{});
+    profile.enable(mode);
 }
 
 /// Whether to write for a coding agent: when --agent asks, or when one is running zanity and the

@@ -51,11 +51,6 @@ intent-mismatch = 0.10    # margin for the odd one out of name, doc and body
 # The language parity tests read the golden fixtures and the untested list they verify.
 # The build embeds that coverage baseline so the unit test needs no path suppression.
 
-# The algorithm names quantum-vulnerable-crypto looks for are written here as strings, which is
-# how the rule knows them, not a use of the algorithms.
-[paths."src/crypto.zig"]
-disable = ["quantum-vulnerable-crypto"]
-
 # zanity's own words, one meaning each across the whole repo, so a reader who meets one knows
 # what it means. With --semantic, term-meaning reports documented functions that use a described
 # word in another sense.

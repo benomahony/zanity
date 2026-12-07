@@ -10,7 +10,7 @@ test "--fix writes Lua assertion messages that run: a holding assertion passes a
     defer tmp.cleanup();
     try tmp.dir.writeFile(io, .{ .sub_path = "assertions.lua", .data = @embedFile("lua_assertions") });
     const work = try tmp.dir.realPathFileAlloc(io, ".", arena);
-    const fixed = try zanity_cli.run(arena, io, .{ .argv = &.{ "check", "--fix", "--rules", "assertion-message", "assertions.lua" }, .cwd = .{ .path = work } });
+    const fixed = try zanity_cli.runBuiltZanityFixture(arena, io, .{ .argv = &.{ "check", "--fix", "--rules", "assertion-message", "assertions.lua" }, .cwd = .{ .path = work } });
     try std.testing.expectEqual(std.process.Child.Term{ .exited = 0 }, fixed.term);
 
     // Run the checked-in probe from the repository, passing the isolated output as data.

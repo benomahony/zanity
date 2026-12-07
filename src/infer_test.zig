@@ -70,7 +70,7 @@ pub const InferRun = struct {
 
     /// Runs zanity check --infer --plain on the project.
     pub fn checkInferring(self: *InferRun, arena: std.mem.Allocator, io: Io) !std.process.RunResult {
-        const run = try zanity_cli.run(arena, io, .{ .argv = &.{ "check", ".", "--infer", "--plain" }, .cwd = .{ .path = self.work }, .environ_map = &self.mock.env });
+        const run = try zanity_cli.runBuiltZanityFixture(arena, io, .{ .argv = &.{ "check", ".", "--infer", "--plain" }, .cwd = .{ .path = self.work }, .environ_map = &self.mock.env });
         if (self.work.len == 0) assert.panic("running --infer on a project with no directory; initInferRun() sets it", .{});
         return exited(run, "zanity check --infer");
     }
@@ -292,12 +292,12 @@ test "zanity mark --not-a-problem stops --infer reporting that finding for that 
     const path = between(record, "path=\"", "\"") orelse return error.TestExpectedPath;
     const line = between(record, "line=", "\t") orelse return error.TestExpectedLine;
     const place = try std.fmt.allocPrint(arena, "{s}:{s}", .{ path, line });
-    const marked = try zanity_cli.run(arena, io, .{ .argv = &.{ "mark", place, "misleading-error", "--not-a-problem", "--plain" }, .cwd = .{ .path = project.work }, .environ_map = &project.mock.env });
+    const marked = try zanity_cli.runBuiltZanityFixture(arena, io, .{ .argv = &.{ "mark", place, "misleading-error", "--not-a-problem", "--plain" }, .cwd = .{ .path = project.work }, .environ_map = &project.mock.env });
     try std.testing.expectEqual(std.process.Child.Term{ .exited = 0 }, marked.term);
     try expectOutput(marked.stdout, &.{"real=false"}, &.{});
     const second = try project.checkInferring(arena, io);
     try expectOutput(second.stdout, &.{}, &.{"rule=\"misleading-error\""});
-    const stats = try zanity_cli.run(arena, io, .{ .argv = &.{ "stats", "--rule", "misleading-error", "--plain" }, .cwd = .{ .path = project.work }, .environ_map = &project.mock.env });
+    const stats = try zanity_cli.runBuiltZanityFixture(arena, io, .{ .argv = &.{ "stats", "--rule", "misleading-error", "--plain" }, .cwd = .{ .path = project.work }, .environ_map = &project.mock.env });
     try expectOutput(stats.stdout, &.{"not_a_problem=1"}, &.{});
 }
 

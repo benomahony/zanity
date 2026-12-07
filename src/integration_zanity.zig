@@ -6,7 +6,7 @@ const paths = @import("paths");
 const max_arguments = 32;
 
 /// The arguments name a zanity subcommand, never an executable to look up on PATH.
-pub fn run(arena: std.mem.Allocator, io: std.Io, options: std.process.RunOptions) !std.process.RunResult {
+pub fn runBuiltZanityFixture(arena: std.mem.Allocator, io: std.Io, options: std.process.RunOptions) !std.process.RunResult {
     if (options.argv.len == 0) std.debug.panic("running zanity needs a subcommand", .{});
     if (options.argv.len >= max_arguments) std.debug.panic("running zanity with {d} arguments exceeds the test command buffer", .{options.argv.len});
     var argv: [max_arguments][]const u8 = undefined;
@@ -15,7 +15,7 @@ pub fn run(arena: std.mem.Allocator, io: std.Io, options: std.process.RunOptions
     return std.process.run(arena, io, command);
 }
 
-/// Like run, but exposes the child's streams to protocol tests.
+/// Like runBuiltZanityFixture, but exposes the child's streams to protocol tests.
 pub fn spawn(arena: std.mem.Allocator, io: std.Io, options: std.process.SpawnOptions) !std.process.Child {
     if (options.argv.len == 0) std.debug.panic("starting zanity needs a subcommand", .{});
     if (options.argv.len >= max_arguments) std.debug.panic("starting zanity with {d} arguments exceeds the test command buffer", .{options.argv.len});

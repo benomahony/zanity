@@ -35,10 +35,13 @@ pub fn build(b: *std.Build) void {
     // `zig build bench` always measures optimised builds: a Debug zanity fills its buffers and
     // keeps every safety check, so its timings say nothing about a release.
     const bench = b.addRunArtifact(b.addExecutable(.{ .name = "bench", .root_module = module(b, "src/bench.zig", b.graph.host, .ReleaseFast) }));
+    const profile_rules = b.option(bool, "profile-rules", "Report direct rule CPU and paired cold marginal costs instead of the normal benchmark") orelse false;
     const fast = b.addExecutable(.{ .name = "zanity", .root_module = module(b, "src/main.zig", b.graph.host, .ReleaseFast) });
     fast.root_module.addOptions("build_info", build_info);
+    if (profile_rules) fast.root_module.addOptions("profile_options", profileOptions(b, true));
     bench.addArtifactArg(fast);
     bench.addArg(b.graph.zig_exe);
+    if (profile_rules) bench.addArg("--profile-rules=yes");
     if (b.option([]const u8, "corpus", "The directory zig build bench checks; Zig's standard library by default")) |corpus| bench.addArg(b.fmt("--corpus={s}", .{corpus}));
     if (b.option([]const u8, "compare", "A branch, tag or commit zig build bench builds and measures beside this one")) |ref| bench.addArg(b.fmt("--compare={s}", .{ref}));
     if (b.option([]const u8, "rules", "The rules zig build bench's zanity check runs, as --rules takes them; all by default")) |list| bench.addArg(b.fmt("--rules={s}", .{list}));
@@ -218,6 +221,7 @@ fn addIntegrationTests(b: *std.Build, exe: *std.Build.Step.Compile, target: std.
 fn module(b: *std.Build, root: []const u8, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode) *std.Build.Module {
     if (std.mem.eql(u8, root, "src/query_analysis_gen.zig")) std.debug.panic("{s} is query_analysis_gen, which cannot import the analysis it writes; build it with baseModule()", .{root});
     const mod = baseModule(b, root, target, optimize);
+    mod.addOptions("profile_options", profileOptions(b, false));
     mod.addAnonymousImport("query_analysis", .{ .root_source_file = queryAnalysis(b) });
     if (std.mem.eql(u8, root, "src/tests.zig")) addArchitectureInputs(b, mod) catch |err| {
         std.debug.panic("cannot collect the architecture test sources: {t}", .{err});
@@ -286,6 +290,15 @@ fn appendArchitectureSources(b: *std.Build, paths: *ArchitecturePaths, relative:
         try paths.keep(path);
     }
     if (paths.len == before) std.debug.panic("architecture source directory '{s}' contained no Zig files", .{relative});
+}
+
+fn profileOptions(b: *std.Build, enabled: bool) *std.Build.Step.Options {
+    const profiling = b.addOptions();
+    const contents = &profiling.contents;
+    if (contents.items.len != 0) std.debug.panic("fresh Bench profile options already have {d} bytes", .{contents.items.len});
+    profiling.addOption(bool, "enabled", enabled);
+    if (contents.items.len == 0) std.debug.panic("writing Bench profile enabled={any} produced an empty option module", .{enabled});
+    return profiling;
 }
 
 fn baseModule(b: *std.Build, root: []const u8, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode) *std.Build.Module {
