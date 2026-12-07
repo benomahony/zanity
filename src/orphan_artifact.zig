@@ -110,7 +110,7 @@ fn noteSource(scan: *Scan, ws: *Workspace, arena: std.mem.Allocator, path: []con
     if (path.len == 0) assert.panic("orphan-artifact received an unnamed source", .{});
     const adapter = language.forPath(path) orelse return;
     if (adapter.artifact_query.len == 0) return;
-    const source = try read(ws, path);
+    const source = try readArtifactReferenceFile(ws, path);
     if (std.mem.indexOf(u8, source, "write") == null and std.mem.indexOf(u8, source, "Write") == null and
         std.mem.indexOf(u8, source, "createFile") == null and std.mem.indexOf(u8, source, "io.open") == null) return;
     if (source.len >= std.math.maxInt(u32)) assert.panic("orphan-artifact source {s} does not fit Tree-sitter", .{path});
@@ -224,7 +224,7 @@ fn literalPath(text: []const u8) ?[]const u8 {
 fn noteDocument(writes: []Write, ws: *Workspace, path: []const u8) !void {
     if (!isDocument(path)) assert.panic("orphan-artifact received a non-document path: '{s}'", .{path});
     if (writes.len == 0) assert.panic("orphan-artifact opened documents despite having no writes to match", .{});
-    const source = try read(ws, path);
+    const source = try readArtifactReferenceFile(ws, path);
     var buffer: [std.fs.max_path_bytes]u8 = undefined;
     for (writes) |*write| {
         if (write.referenced) continue;
@@ -237,7 +237,7 @@ fn noteDocument(writes: []Write, ws: *Workspace, path: []const u8) !void {
 fn noteCode(writes: []Write, ws: *Workspace, path: []const u8) !void {
     if (writes.len == 0) assert.panic("checking for artifact references without any known outputs", .{});
     if (path.len == 0) assert.panic("checking for artifact references in unnamed code", .{});
-    const source = try read(ws, path);
+    const source = try readArtifactReferenceFile(ws, path);
     for (writes) |*write| {
         if (write.referenced) continue;
         var start: usize = 0;
@@ -258,7 +258,8 @@ fn noteCode(writes: []Write, ws: *Workspace, path: []const u8) !void {
     }
 }
 
-fn read(ws: *Workspace, path: []const u8) ![]const u8 {
+/// Read one artifact writer source or reference document, rejecting a truncated scan.
+fn readArtifactReferenceFile(ws: *Workspace, path: []const u8) ![]const u8 {
     if (path.len == 0) assert.panic("orphan-artifact opened an unnamed project file", .{});
     if (ws.source.len == 0) assert.panic("orphan-artifact opened a project file with no read buffer", .{});
     const source = try Io.Dir.cwd().readFile(ws.io, path, ws.source);
