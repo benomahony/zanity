@@ -16,8 +16,8 @@ REGISTRIES = ("src/rules.zig", "src/catalogue_questions.zig")
 QUERIES = Path(__file__).with_name("github_queries.json")
 
 
-def evidence_rule_names(sources):
-    """Read the same canonical rules as the documentation generator."""
+def registered_check_ids(sources):
+    """Read identifiers of the checks that report findings and can be selected on the command line."""
     rows = [row["name"] for source in sources for row in zig_rules(str(source))]
     assert rows, "The inventory cannot be empty"
     assert len(rows) == len(set(rows)), "Rule names must be unique"
@@ -27,14 +27,14 @@ def evidence_rule_names(sources):
 def rules_added_since(base):
     """Compare canonical IDs, not lines changed in the registry."""
     assert base and not base.startswith("-"), base
-    current = evidence_rule_names(REGISTRIES)
+    current = registered_check_ids(REGISTRIES)
     with TemporaryDirectory() as tmp:
         paths = []
         for source in REGISTRIES:
             path = Path(tmp) / Path(source).name
             path.write_bytes(subprocess.check_output(["git", "show", f"{base}:{source}"], cwd=REPO))
             paths.append(path)
-        previous = evidence_rule_names(paths)
+        previous = registered_check_ids(paths)
     assert previous, "The base revision must have a readable rule registry"
     return current - previous
 
@@ -118,7 +118,7 @@ def main():
     args = parser.parse_args()
     recipes = json.loads(QUERIES.read_text())
     states = reviewed_rule_records()
-    known = evidence_rule_names(REGISTRIES)
+    known = registered_check_ids(REGISTRIES)
     if args.backfill:
         for name in sorted(known):
             state = states.get(name, {})
