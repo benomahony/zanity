@@ -1,0 +1,7 @@
+rules: guarded-assertion
+exit: 0
+guarded_assertions_zig.zig:5:5: warning [guarded-assertion]
+guarded_assertions_zig.zig:12:5: warning [guarded-assertion]
+guarded_assertions_zig.zig:17:5: warning [guarded-assertion]
+guarded_assertions_zig.zig:18:5: warning [guarded-assertion]
+guarded_assertions_zig.zig:19:5: warning [guarded-assertion]

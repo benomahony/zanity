@@ -782,3 +782,49 @@
   (#eq? @_type_name_bytes "u8")
   (#eq? @_left_type_name "@typeName")
   (#eq? @_right_type_name "@typeName"))
+
+; Proofs use only standalone assertions with a known failure path.
+((expression_statement
+  (call_expression function: (_) @_assert_target) @proof.assert)
+  (#eq? @_assert_target "std.debug.assert"))
+
+((if_statement
+  condition: (_) @guard.condition
+  .
+  body: [
+    (return_expression)
+    (block_expression
+      . (block (expression_statement (return_expression)) .) .)
+  ]
+  .) @guard.outer)
+
+((if_statement
+  body: [
+    (call_expression function: (field_expression) @_failure)
+    (builtin_function (builtin_identifier) @_failure)
+    (block_expression
+      . (block
+          . (expression_statement [
+              (call_expression function: (field_expression) @_failure)
+              (builtin_function (builtin_identifier) @_failure)
+            ]) .) .)
+  ]
+  .) @proof.panic @logic.failure
+  (#any-of? @_failure "std.debug.panic" "@panic" "@compileError"))
+
+[
+  (call_expression)
+  (builtin_function)
+  (field_expression)
+  (index_expression)
+  (dereference_expression)
+] @proof.unstable
+
+(error_union_type !error "!" ok: (_)) @logic.not
+(parenthesized_expression) @logic.group
+(binary_expression operator: "and") @logic.and
+(binary_expression operator: "or") @logic.or
+(binary_expression
+  left: _ @proof.operand
+  operator: ["==" "!="]
+  right: _ @proof.operand) @logic.relation
