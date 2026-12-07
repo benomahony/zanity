@@ -52,6 +52,51 @@
       .))
 ] @function.passthrough)
 
+; Direct awaits finish while evaluating the array, before Promise.all receives it.
+; https://tc39.es/ecma262/multipage/control-abstraction-objects.html#sec-promise.all
+((call_expression
+  function: (member_expression
+    object: (identifier) @_parallel_promise
+    property: (property_identifier) @_parallel_all)
+  arguments: (arguments . (array) @parallel.inputs .)) @parallel.group
+  (#eq? @_parallel_promise "Promise")
+  (#eq? @_parallel_all "all"))
+
+(array (await_expression (call_expression)) @parallel.awaited)
+
+; Every direct member call is a reference, not a definition or a write.
+((call_expression
+  function: (member_expression object: (identifier) @parallel.use))
+  (#eq? @parallel.use "Promise"))
+([(identifier) (shorthand_property_identifier_pattern)] @parallel.name
+  (#eq? @parallel.name "Promise"))
+[(program) (arrow_function) (function_declaration) (function_expression)
+ (generator_function_declaration) (generator_function) (method_definition)] @parallel.scope
+([(function_declaration name: (identifier) @parallel.parent_binding)
+  (generator_function_declaration name: (identifier) @parallel.parent_binding)]
+  (#eq? @parallel.parent_binding "Promise"))
+
+; A visible write to the global or to one of its methods makes builtin identity uncertain.
+((assignment_expression left: [(identifier) @parallel.write
+  (member_expression object: (identifier) @parallel.write)
+  (subscript_expression object: (identifier) @parallel.write)])
+  (#eq? @parallel.write "Promise"))
+((augmented_assignment_expression left: [(identifier) @parallel.write
+  (member_expression object: (identifier) @parallel.write)
+  (subscript_expression object: (identifier) @parallel.write)])
+  (#eq? @parallel.write "Promise"))
+([(assignment_expression left: (member_expression
+    object: (identifier) @_parallel_global
+    property: (property_identifier) @parallel.write))
+  (augmented_assignment_expression left: (member_expression
+    object: (identifier) @_parallel_global
+    property: (property_identifier) @parallel.write))]
+  (#any-of? @_parallel_global "globalThis" "global" "window" "self")
+  (#eq? @parallel.write "Promise"))
+
+([(class_declaration name: (type_identifier) @parallel.name)
+  (class name: (type_identifier) @parallel.name)]
+  (#eq? @parallel.name "Promise"))
 (call_expression
   function: (_) @call.callee)
 

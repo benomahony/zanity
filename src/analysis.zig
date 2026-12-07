@@ -51,6 +51,7 @@ pub fn checkFile(self: *const Checker, work: Work, source: []const u8) !Result {
     try hazards.checkUnawaited(&file);
     try hazards.checkLength(&file, root);
     try scope.checkWideScope(&file);
+    try @import("concurrency.zig").checkParallelGroups(&file);
     const scratch = work.scratch;
     if (import_notes.wanted(self.enabled)) try scratch.imports.flush(work.facts, source);
     const reflects = for (file.tables.reflective_calls) |call| {

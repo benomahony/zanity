@@ -1,0 +1,4 @@
+rules: await-in-parallel-group
+exit: 0
+parallel_await_ts.ts:5:12: warning [await-in-parallel-group]
+parallel_await_ts.ts:23:12: warning [await-in-parallel-group]

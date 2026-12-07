@@ -1,0 +1,2 @@
+rules: await-in-parallel-group
+exit: 0
