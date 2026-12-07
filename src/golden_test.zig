@@ -224,7 +224,7 @@ test "zanity init writes a zanity.toml that check reads, with [rules] last, and 
     try std.testing.expectEqual(std.process.Child.Term{ .exited = 0 }, first.term);
     const written = try tmp.dir.readFileAlloc(io, "zanity.toml", arena, .unlimited);
     try std.testing.expect(std.mem.startsWith(u8, written, "#:schema " ++ schema.url));
-    try expectOutput(written, &.{"exclude = [\"vendor/\"]"}, &.{});
+    try expectOutput(written, &.{ "exclude = [\"vendor/\"]", "\n[semantic]\nenabled = false\n" }, &.{});
     const checked = try std.process.run(arena, io, .{ .argv = &.{ zanity, "check", "." }, .cwd = .{ .path = work } });
     try std.testing.expectEqual(std.process.Child.Term{ .exited = 0 }, checked.term);
     try std.testing.expectEqualStrings("zanity: checked 1 file, skipped 1 file, no issues found\n", checked.stderr);
