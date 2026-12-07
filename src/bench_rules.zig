@@ -59,11 +59,12 @@ pub fn run(arena: Allocator, io: Io, requested: anytype, input: ProfileInput) !v
     var writer: Io.File.Writer = .initStreaming(.stdout(), io, &buffer);
     const out = &writer.interface;
     try out.print("rule profile for {s}; {d} of {d} canonical rules selected\n", .{ target.dir, set.len, rules.all.len });
+    if (target.junit != null) try out.writeAll("JUnit report supplied to both sides of each pair; slow-test uses its default 1000 ms threshold.\n");
     try printDirect(out, direct.work);
     try printFloor(arena, io, out, target);
     try out.print("\nMarginal cold deltas (with minus without), {d} pairs; ReleaseFast without instrumentation; not additive\n", .{pairs});
     try out.flush();
-    const plan: Plan = .{ .set = &set, .observed = observed, .findings = &direct.findings, .on = on };
+    const plan: Plan = .{ .set = &set, .observed = observed, .findings = &direct.findings, .on = on, .junit = target.junit != null };
     const output: ProfileOutput = .{ .arena = arena, .io = io, .writer = out, .plan = plan };
     for (rules.all, 0..) |rule, index| try printRule(output, target, rule, index);
     try out.flush();
@@ -84,6 +85,7 @@ const Plan = struct {
     observed: CorpusLanguages,
     findings: *const report.FindingCounts,
     on: []const []const u8,
+    junit: bool,
 };
 
 fn corpusLanguages(paths: []const []const u8) CorpusLanguages {
@@ -97,13 +99,15 @@ fn corpusLanguages(paths: []const []const u8) CorpusLanguages {
     return observed;
 }
 
-fn modeFor(rule: rules.Rule, selected: bool, observed: CorpusLanguages, findings: usize) Mode {
+const RuleEvidence = struct { findings: usize = 0, junit: bool = false };
+
+fn modeFor(rule: rules.Rule, selected: bool, observed: CorpusLanguages, evidence: RuleEvidence) Mode {
     if (rule.name.len == 0) assert.panic("a profile rule needs its canonical name", .{});
     if (!selected) return .unselected;
-    if (findings > 0) return .measured;
+    if (evidence.findings > 0) return .measured;
     if (rule.question.len > 0 and rule.pattern.len == 0 and rule.needs.len == 0) return .requires_inference;
     for (rules.embedding_rules) |name| if (std.mem.eql(u8, name, rule.name)) return .requires_semantic;
-    if (std.mem.eql(u8, rule.name, "slow-test")) return .requires_junit;
+    if (std.mem.eql(u8, rule.name, "slow-test")) return if (evidence.junit) .measured else .requires_junit;
     if (rule.needs.len == 0 and rule.pattern.len == 0) return .measured;
     if (observed.count() == 0) assert.panic("no source adapters from which to determine support for {s}", .{rule.name});
     for (adapters.all, 0..) |*adapter, index| {
@@ -119,7 +123,7 @@ fn printRule(output: ProfileOutput, target: anytype, rule: rules.Rule, index: us
     const name = rule.name;
     if (!std.mem.eql(u8, rules.all[index].name, name)) assert.panic("rule index {d} does not name {s}", .{ index, name });
     const findings = plan.findings.by_rule[index];
-    const mode = modeFor(rule, plan.set.enabled(name), plan.observed, findings);
+    const mode = modeFor(rule, plan.set.enabled(name), plan.observed, .{ .findings = findings, .junit = plan.junit });
     const measured = mode == .measured;
     // Do not present unsupported or unselected rules as measured zeros.
     if (!measured) return out.print("rule={s} status={t} findings=not_measured\n", .{ name, mode });
@@ -322,13 +326,16 @@ fn millis(nanos: i96) f64 {
 test "Bench distinguishes zero findings and inactive rule inputs" {
     const observed = corpusLanguages(&.{"main.py"});
     const local = rules.find("long-file").?;
-    try std.testing.expectEqual(Mode.measured, modeFor(local, true, observed, 0));
-    try std.testing.expectEqual(Mode.unselected, modeFor(local, false, observed, 0));
-    try std.testing.expectEqual(Mode.no_supported_corpus_adapter, modeFor(rules.find("wide-scope").?, true, observed, 0));
-    try std.testing.expectEqual(Mode.requires_inference, modeFor(rules.find("comment-drift").?, true, observed, 0));
-    try std.testing.expectEqual(Mode.measured, modeFor(rules.find("vague-error").?, true, observed, 0));
-    try std.testing.expectEqual(Mode.requires_semantic, modeFor(rules.find("near-synonym").?, true, observed, 0));
-    try std.testing.expectEqual(Mode.requires_junit, modeFor(rules.find("slow-test").?, true, observed, 0));
+    try std.testing.expectEqual(Mode.measured, modeFor(local, true, observed, .{}));
+    try std.testing.expectEqual(Mode.unselected, modeFor(local, false, observed, .{}));
+    try std.testing.expectEqual(Mode.no_supported_corpus_adapter, modeFor(rules.find("wide-scope").?, true, observed, .{}));
+    try std.testing.expectEqual(Mode.requires_inference, modeFor(rules.find("comment-drift").?, true, observed, .{}));
+    try std.testing.expectEqual(Mode.measured, modeFor(rules.find("vague-error").?, true, observed, .{}));
+    try std.testing.expectEqual(Mode.requires_semantic, modeFor(rules.find("near-synonym").?, true, observed, .{}));
+    const slow = rules.find("slow-test").?;
+    try std.testing.expectEqual(Mode.requires_junit, modeFor(slow, true, observed, .{}));
+    try std.testing.expectEqual(Mode.measured, modeFor(slow, true, observed, .{ .junit = true }));
+    try std.testing.expectEqual(Mode.unselected, modeFor(slow, false, observed, .{ .junit = true }));
 }
 
 test "aliases are one rule and removing the only rule uses the offline floor" {

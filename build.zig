@@ -185,6 +185,7 @@ fn addBench(b: *std.Build, build_info: *std.Build.Step.Options) void {
     if (b.option([]const u8, "compare", "A branch, tag or commit zig build bench builds and measures beside this one")) |ref| bench.addArg(b.fmt("--compare={s}", .{ref}));
     if (b.option([]const u8, "rules", "The rules zig build bench's zanity check runs, as --rules takes them; all by default")) |list| bench.addArg(b.fmt("--rules={s}", .{list}));
     if (b.option([]const u8, "language", "Benchmark only the named language (for example zig or python)")) |lang| bench.addArg(b.fmt("--language={s}", .{lang}));
+    if (b.option([]const u8, "junit", "An existing JUnit XML report for -Dprofile-rules; relative to the checkout")) |path| bench.addArg(b.fmt("--junit={s}", .{path}));
     bench.has_side_effects = true;
     b.step("bench", "Time zanity check and its peak memory, cold and warm, against the fastest this machine could parse the corpus").dependOn(&bench.step);
 }

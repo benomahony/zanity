@@ -90,7 +90,7 @@ pub fn main(init: std.process.Init) !void {
     const io = init.io;
     const minimal = init.minimal;
     const args = try minimal.args.toSlice(arena);
-    if (args.len < 3 or args.len > 3 + flags.len) std.process.fatal("bench takes the zanity binary, the compiler, and optional --corpus=DIR, --compare=REF, --rules=LIST --language=NAME and --profile-rules, but got {d} arguments; run it with zig build bench", .{args.len - 1});
+    if (args.len < 3 or args.len > 3 + flags.len) std.process.fatal("bench takes the zanity binary, the compiler, and optional --corpus=DIR, --compare=REF, --rules=LIST --language=NAME, --profile-rules and --junit=PATH, but got {d} arguments; run it with zig build bench", .{args.len - 1});
     const limits: memory.Limits = .{};
     if (limits.files == 0 or limits.file_bytes == 0) assert.panic("the default limits allow {d} files of {d} bytes, so bench could check nothing; restore them in memory.Limits", .{ limits.files, limits.file_bytes });
     const given = args[3..];
@@ -109,7 +109,8 @@ pub fn main(init: std.process.Init) !void {
     const read = timer.lap();
     const paths: []const []const u8 = if (selected != null) corpus.paths.items() else &.{"."};
     const selection = option(given, "--rules=") orelse "all";
-    const here: Target = .{ .zanity = zanity, .dir = corpus.dir, .environ = init.environ_map, .rules = selection, .paths = paths, .store = try std.fmt.allocPrint(arena, "{s}.bench.db", .{zanity}) };
+    const junit = resolveProfileJunit(arena, io, given);
+    const here: Target = .{ .zanity = zanity, .dir = corpus.dir, .environ = init.environ_map, .rules = selection, .paths = paths, .store = try std.fmt.allocPrint(arena, "{s}.bench.db", .{zanity}), .junit = junit };
     try init.environ_map.put("ZANITY_STORE", here.store);
     if (option(given, "--profile-debug=")) |debug_path| {
         if (option(given, "--compare=") != null) std.process.fatal("bench: -Dprofile-rules compares rules on one build; omit -Dcompare", .{});
@@ -178,6 +179,7 @@ const Target = struct {
     rules: []const u8,
     paths: []const []const u8,
     store: []const u8,
+    junit: ?[]const u8 = null,
 
     pub fn initArgs(target: Target, arena: Allocator, statistics: bool) Allocator.Error![]const []const u8 {
         if (target.paths.len == 0) assert.panic("cannot check {s} without any paths; pass '.' or the language-filtered file list", .{target.dir});
@@ -186,7 +188,8 @@ const Target = struct {
         // Filtered runs compare analysis, not the cost or limitations of formatting every finding.
         const report_counts = statistics or !std.mem.eql(u8, target.paths[0], ".");
         const extra: []const []const u8 = if (report_counts) &.{ "--statistics", "--plain" } else &.{};
-        return std.mem.concat(arena, []const u8, &.{ &head, extra, target.paths });
+        const junit: []const []const u8 = if (target.junit) |path| &.{ "--junit", path } else &.{};
+        return std.mem.concat(arena, []const u8, &.{ &head, extra, junit, target.paths });
     }
 
     /// Deletes the store and the files SQLite's WAL mode keeps beside it.
@@ -217,7 +220,19 @@ fn spawnFailure(target: Target, err: anyerror) anyerror {
 }
 
 /// The flags bench takes after the zanity binary and the compiler.
-const flags = [_][]const u8{ "--corpus=", "--compare=", "--rules=", "--language=", "--profile-debug=" };
+const flags = [_][]const u8{ "--corpus=", "--compare=", "--rules=", "--language=", "--profile-debug=", "--junit=" };
+
+/// Children run inside the corpus, but the report is named from Bench's checkout.
+fn resolveProfileJunit(arena: Allocator, io: Io, given: []const []const u8) ?[]const u8 {
+    if (given.len > flags.len) assert.panic("resolving JUnit with {d} Bench arguments; main() allows at most {d}", .{ given.len, flags.len });
+    const path = option(given, "--junit=") orelse return null;
+    if (option(given, "--profile-debug=") == null) std.process.fatal("bench: -Djunit requires -Dprofile-rules=true", .{});
+    if (path.len == 0) std.process.fatal("bench: -Djunit needs the path to an existing JUnit XML report", .{});
+    const absolute = Io.Dir.cwd().realPathFileAlloc(io, path, arena) catch |err|
+        std.process.fatal("bench: cannot resolve JUnit report '{s}': {t}", .{ path, err });
+    if (!std.fs.path.isAbsolute(absolute)) assert.panic("resolved JUnit report '{s}' to a relative path: '{s}'", .{ path, absolute });
+    return absolute;
+}
 
 /// The value of the flag that starts with `prefix`, such as `--corpus=`, among `args`.
 fn option(args: []const []const u8, prefix: []const u8) ?[]const u8 {
@@ -228,7 +243,7 @@ fn option(args: []const []const u8, prefix: []const u8) ?[]const u8 {
         const known = for (flags) |flag| {
             if (std.mem.startsWith(u8, arg, flag)) break true;
         } else false;
-        if (!known) std.process.fatal("bench doesn't know the argument '{s}'; it takes --corpus=DIR, --compare=REF, --rules=LIST --language=NAME and --profile-rules", .{arg});
+        if (!known) std.process.fatal("bench doesn't know the argument '{s}'; it takes --corpus=DIR, --compare=REF, --rules=LIST --language=NAME, --profile-rules and --junit=PATH", .{arg});
     }
     return null;
 }
