@@ -1,0 +1,6 @@
+rules: allocation-in-loop,dynamic-allocation
+exit: 1
+allocation_clone_rs.rs:7:21: error [dynamic-allocation]
+allocation_clone_rs.rs:7:21: warning [allocation-in-loop]
+allocation_clone_rs.rs:8:22: error [dynamic-allocation]
+allocation_clone_rs.rs:8:22: warning [allocation-in-loop]

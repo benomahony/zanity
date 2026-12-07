@@ -378,7 +378,9 @@
         .error_methods = .{ "expect", "expect_err" },
         .format_markers = .{"{"},
         .protocol_names = .{ "main", "new", "default", "fmt", "from", "into", "try_from", "drop", "clone", "eq", "partial_cmp", "cmp", "hash", "next", "deref", "as_ref" },
-        .allocating_calls = .{ "Box::new", "Rc::new", "Arc::new", "Vec::with_capacity", "String::from", "String::with_capacity", "to_string", "to_owned", "to_vec", "clone", "collect", "push", "push_str", "insert", "extend", "reserve" },
+        // Clone may only retain an existing shared allocation. Match explicit owned-container
+        // clone calls, not an arbitrary receiver named clone.
+        .allocating_calls = .{ "Box::new", "Rc::new", "Arc::new", "Vec::with_capacity", "Vec::clone", "String::from", "String::with_capacity", "String::clone", "to_string", "to_owned", "to_vec", "collect", "push", "push_str", "insert", "extend", "reserve" },
         .initializer_prefixes = .{ "new", "init", "main", "default" },
         .self_receivers = .{"self"},
         .methods_need_receiver = true,
