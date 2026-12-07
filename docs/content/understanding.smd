@@ -169,6 +169,6 @@ The [setup guide]($link.page('guide')) explains model configuration, the editor 
 | Names that disagree across a project | `non-canonical-term`, `term-doc-mismatch` and `name-drift` in the rule reference |
 | Language support or a missing finding | [Coverage by language]($link.page('coverage')) |
 
-The reference contains **530 named checks**: 205 core rules and 325 catalogue questions. A rule being listed does not mean it runs in every language or analysis mode. Check its selection tier, any model question and its language coverage.
+The reference contains **539 named checks**: 214 core rules and 325 catalogue questions. A rule being listed does not mean it runs in every language or analysis mode. Check its selection tier, any model question and its language coverage.
 
 The coverage matrix distinguishes a tested case, a supported rule still missing a test, an unsupported implementation and a construct that does not apply to the language. A tested case establishes the result for that example, rather than a guarantee that every form of the defect is detected.

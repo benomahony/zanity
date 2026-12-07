@@ -1116,3 +1116,12 @@
 (member_expression
   object: (identifier) @import.via
   property: (property_identifier) @import.used)
+
+; A nonzero || fallback cannot tell a valid zero from Number.parseInt/Float returning NaN.
+((binary_expression
+  left: (call_expression function: (member_expression object: (identifier) @validation.number-object property: (property_identifier) @_parse)
+    arguments: (arguments . (identifier)))
+  operator: "||"
+  right: (number) @validation.fallback) @validation.silent-fallback
+ (#eq? @validation.number-object "Number")
+ (#any-of? @_parse "parseInt" "parseFloat"))

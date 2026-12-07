@@ -1031,3 +1031,58 @@
 (member_expression
   object: (identifier) @import.via
   property: (property_identifier) @import.used)
+
+; Two assertions through any/unknown sidestep the compiler's check that the original and
+; asserted types overlap. Ignore final assertions that weaken the type rather than claiming one.
+((as_expression
+   .
+   [
+     (as_expression . (_) . (predefined_type) @_bridge .)
+     (parenthesized_expression (as_expression . (_) . (predefined_type) @_bridge .))
+   ]
+   .
+   [
+     (type_identifier)
+     (nested_type_identifier)
+     (generic_type)
+     (object_type)
+     (array_type)
+     (tuple_type)
+     (union_type)
+     (intersection_type)
+     (predefined_type)
+   ] @_claim
+   .) @finding.typescript-unchecked-type-assertion
+ (#any-of? @_bridge "unknown" "any")
+ (#not-any-of? @_claim "unknown" "any" "void"))
+
+; JSON.parse checks the JSON grammar, not the asserted application's type.
+((as_expression
+   .
+   (call_expression function: (member_expression object: (identifier) @validation.json-object property: (property_identifier) @_parse)
+     arguments: (arguments . (_) .))
+   .
+   [(type_identifier) (nested_type_identifier) (generic_type) (object_type) (array_type) (tuple_type)]
+   .) @validation.ts-json-cast
+ (#eq? @validation.json-object "JSON") (#eq? @_parse "parse"))
+
+; Keep this narrower than a ban on !: the value just crossed an unvalidated JSON boundary
+; and the code itself still declares that the result may be null.
+((non_null_expression
+   (parenthesized_expression
+     (as_expression
+       . (call_expression
+           function: (member_expression object: (identifier) @validation.json-object property: (property_identifier) @_parse)
+           arguments: (arguments . (_) .))
+       . (union_type (literal_type (null)))
+       .))) @validation.ts-json-null
+ (#eq? @validation.json-object "JSON") (#eq? @_parse "parse"))
+
+; A nonzero || fallback cannot tell a valid zero from Number.parseInt/Float returning NaN.
+((binary_expression
+  left: (call_expression function: (member_expression object: (identifier) @validation.number-object property: (property_identifier) @_parse)
+    arguments: (arguments . (identifier)))
+  operator: "||"
+  right: (number) @validation.fallback) @validation.silent-fallback
+ (#eq? @validation.number-object "Number")
+ (#any-of? @_parse "parseInt" "parseFloat"))

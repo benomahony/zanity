@@ -1,0 +1,3 @@
+rules: javascript-lossy-parse-default
+exit: 0
+fallback.ts:2:15: warning [javascript-lossy-parse-default]

@@ -5,7 +5,7 @@
 .layout = "rules.shtml",
 ---
 
-All **530 rules** are documented here from their definitions in code: 205 core rules and 325 catalogue questions. Expand a rule for its fix and settings, or see [coverage by language]($link.page('coverage')) for its support and test gaps.
+All **539 rules** are documented here from their definitions in code: 214 core rules and 325 catalogue questions. Expand a rule for its fix and settings, or see [coverage by language]($link.page('coverage')) for its support and test gaps.
 
 Selection describes the rule's default tier. Model questions require `--infer`; embedding comparisons require `--semantic`, as their descriptions specify. A rule with a model question may also have deterministic checks that run without a model.
 
@@ -14,10 +14,10 @@ Selection describes the rule's default tier. Model questions require `--infer`; 
 <label>Find a rule<input type="search" id="rule-search" placeholder="Search names, descriptions or fixes" autocomplete="off" aria-controls="rule-list"></label>
 <label>Severity<select id="rule-severity" aria-controls="rule-list"><option value="all">All severities</option><option value="error">Error</option><option value="warning">Warning</option><option value="information">Information</option></select></label>
 <button type="reset">Reset</button></form>
-<p id="rule-results" class="rule-results" role="status">530 rules</p>
+<p id="rule-results" class="rule-results" role="status">539 rules</p>
 <div id="rule-list">
 <section class="rule-group" id="core-rules">
-<h2>Core rules <span>205</span></h2>
+<h2>Core rules <span>214</span></h2>
 <details class="rule-entry" id="allocation-in-loop" data-severity="warning">
 <summary><span class="rule-heading"><code>allocation-in-loop</code><span class="rule-severity warning">warning</span></span><span class="rule-description">An allocation occurs inside a loop, adding allocation work on every iteration.</span></summary>
 <div class="rule-body"><dl>
@@ -718,6 +718,22 @@ Selection describes the rule's default tier. Model questions require `--infer`; 
 </dl>
 <a href="https://github.com/benomahony/zanity/blob/main/src/rules.zig#L34">Rule definition</a> · <a href="#invariant-in-loop">Link to this rule</a>
 </div></details>
+<details class="rule-entry" id="java-empty-diamond-var" data-severity="warning">
+<summary><span class="rule-heading"><code>java-empty-diamond-var</code><span class="rule-severity warning">warning</span></span><span class="rule-description">A Java var declaration uses an empty generic diamond and a no-argument constructor, so there is no target or constructor argument to guide type inference.</span></summary>
+<div class="rule-body"><dl>
+<dt>Fix</dt><dd>Write the intended generic type on either side of the assignment.</dd>
+<dt>Selection</dt><dd>on with --production</dd>
+</dl>
+<a href="https://github.com/benomahony/zanity/blob/main/src/rules.zig#L231">Rule definition</a> · <a href="#java-empty-diamond-var">Link to this rule</a>
+</div></details>
+<details class="rule-entry" id="javascript-lossy-parse-default" data-severity="warning">
+<summary><span class="rule-heading"><code>javascript-lossy-parse-default</code><span class="rule-severity warning">warning</span></span><span class="rule-description">A nonzero fallback after parsing a TypeScript number with || treats valid zero and invalid input alike.</span></summary>
+<div class="rule-body"><dl>
+<dt>Fix</dt><dd>Keep valid zero and handle failed parsing explicitly, for example with Number.isNaN.</dd>
+<dt>Selection</dt><dd>on with --production</dd>
+</dl>
+<a href="https://github.com/benomahony/zanity/blob/main/src/rules.zig#L230">Rule definition</a> · <a href="#javascript-lossy-parse-default">Link to this rule</a>
+</div></details>
 <details class="rule-entry" id="legacy-tls-version" data-severity="error">
 <summary><span class="rule-heading"><code>legacy-tls-version</code><span class="rule-severity error">error</span></span><span class="rule-description">Configuration permits obsolete SSL or TLS protocol versions.</span></summary>
 <div class="rule-body"><dl>
@@ -1254,6 +1270,38 @@ Selection describes the rule's default tier. Model questions require `--infer`; 
 </dl>
 <a href="https://github.com/benomahony/zanity/blob/main/src/rules.zig#L152">Rule definition</a> · <a href="#public-storage">Link to this rule</a>
 </div></details>
+<details class="rule-entry" id="pydantic-cast-json" data-severity="warning">
+<summary><span class="rule-heading"><code>pydantic-cast-json</code><span class="rule-severity warning">warning</span></span><span class="rule-description">Python typing.cast treats freshly decoded JSON as a Pydantic model without creating or validating it.</span></summary>
+<div class="rule-body"><dl>
+<dt>Fix</dt><dd>Pass the decoded value to the model&#x27;s model_validate method.</dd>
+<dt>Selection</dt><dd>on with --production</dd>
+</dl>
+<a href="https://github.com/benomahony/zanity/blob/main/src/rules.zig#L226">Rule definition</a> · <a href="#pydantic-cast-json">Link to this rule</a>
+</div></details>
+<details class="rule-entry" id="pydantic-unvalidated-default" data-severity="warning">
+<summary><span class="rule-heading"><code>pydantic-unvalidated-default</code><span class="rule-severity warning">warning</span></span><span class="rule-description">A Pydantic field explicitly disables default validation and supplies a string default for a numeric or Boolean field.</span></summary>
+<div class="rule-body"><dl>
+<dt>Fix</dt><dd>Use a default that already has the declared type, or enable validation of the default.</dd>
+<dt>Selection</dt><dd>on by default</dd>
+</dl>
+<a href="https://github.com/benomahony/zanity/blob/main/src/rules.zig#L228">Rule definition</a> · <a href="#pydantic-unvalidated-default">Link to this rule</a>
+</div></details>
+<details class="rule-entry" id="pydantic-validation-bypass" data-severity="warning">
+<summary><span class="rule-heading"><code>pydantic-validation-bypass</code><span class="rule-severity warning">warning</span></span><span class="rule-description">Pydantic model_construct is called on freshly decoded JSON, bypassing model validation.</span></summary>
+<div class="rule-body"><dl>
+<dt>Fix</dt><dd>Pass the decoded value to model_validate, or prove it was validated at an earlier boundary before constructing without validation.</dd>
+<dt>Selection</dt><dd>on by default</dd>
+</dl>
+<a href="https://github.com/benomahony/zanity/blob/main/src/rules.zig#L225">Rule definition</a> · <a href="#pydantic-validation-bypass">Link to this rule</a>
+</div></details>
+<details class="rule-entry" id="pydantic-validation-without-use" data-severity="warning">
+<summary><span class="rule-heading"><code>pydantic-validation-without-use</code><span class="rule-severity warning">warning</span></span><span class="rule-description">The original value immediately enters a typed boundary after discarding the model returned by Pydantic validation.</span></summary>
+<div class="rule-body"><dl>
+<dt>Fix</dt><dd>Keep the result of model_validate and pass or return that validated model, not the original payload.</dd>
+<dt>Selection</dt><dd>on by default</dd>
+</dl>
+<a href="https://github.com/benomahony/zanity/blob/main/src/rules.zig#L223">Rule definition</a> · <a href="#pydantic-validation-without-use">Link to this rule</a>
+</div></details>
 <details class="rule-entry" id="quantum-vulnerable-crypto" data-severity="information">
 <summary><span class="rule-heading"><code>quantum-vulnerable-crypto</code><span class="rule-severity information">information</span></span><span class="rule-description">A call or algorithm name selects public-key cryptography vulnerable to quantum attacks.</span></summary>
 <div class="rule-body"><dl>
@@ -1564,6 +1612,30 @@ Selection describes the rule's default tier. Model questions require `--infer`; 
 <dt>Question already answered by</dt><dd>constant-test-assertion</dd>
 </dl>
 <a href="https://github.com/benomahony/zanity/blob/main/src/rules.zig#L140">Rule definition</a> · <a href="#trivial-test">Link to this rule</a>
+</div></details>
+<details class="rule-entry" id="typescript-asserted-json" data-severity="warning">
+<summary><span class="rule-heading"><code>typescript-asserted-json</code><span class="rule-severity warning">warning</span></span><span class="rule-description">A TypeScript as assertion treats freshly decoded JSON as an application object without validating it.</span></summary>
+<div class="rule-body"><dl>
+<dt>Fix</dt><dd>Validate the decoded value against the destination schema or narrow it with a runtime type guard.</dd>
+<dt>Selection</dt><dd>on with --production</dd>
+</dl>
+<a href="https://github.com/benomahony/zanity/blob/main/src/rules.zig#L227">Rule definition</a> · <a href="#typescript-asserted-json">Link to this rule</a>
+</div></details>
+<details class="rule-entry" id="typescript-unchecked-type-assertion" data-severity="warning">
+<summary><span class="rule-heading"><code>typescript-unchecked-type-assertion</code><span class="rule-severity warning">warning</span></span><span class="rule-description">A TypeScript double assertion through any or unknown sidesteps checking that the original and asserted types overlap.</span></summary>
+<div class="rule-body"><dl>
+<dt>Fix</dt><dd>Narrow or validate the value before treating it as the target type.</dd>
+<dt>Selection</dt><dd>on by default</dd>
+</dl>
+<a href="https://github.com/benomahony/zanity/blob/main/src/rules.zig#L224">Rule definition</a> · <a href="#typescript-unchecked-type-assertion">Link to this rule</a>
+</div></details>
+<details class="rule-entry" id="typescript-unsafe-null-assertion" data-severity="warning">
+<summary><span class="rule-heading"><code>typescript-unsafe-null-assertion</code><span class="rule-severity warning">warning</span></span><span class="rule-description">A TypeScript postfix assertion treats freshly decoded nullable JSON as non-null without checking it.</span></summary>
+<div class="rule-body"><dl>
+<dt>Fix</dt><dd>Check the decoded value for null and validate its fields before using it.</dd>
+<dt>Selection</dt><dd>on with --production</dd>
+</dl>
+<a href="https://github.com/benomahony/zanity/blob/main/src/rules.zig#L229">Rule definition</a> · <a href="#typescript-unsafe-null-assertion">Link to this rule</a>
 </div></details>
 <details class="rule-entry" id="unawaited-call" data-severity="error">
 <summary><span class="rule-heading"><code>unawaited-call</code><span class="rule-severity error">error</span></span><span class="rule-description">An asynchronous call&#x27;s result is discarded instead of being awaited or retained.</span></summary>

@@ -1,0 +1,3 @@
+rules: java-empty-diamond-var
+exit: 0
+Diamond.java:7:9: warning [java-empty-diamond-var]

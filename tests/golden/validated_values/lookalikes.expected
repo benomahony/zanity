@@ -1,0 +1,2 @@
+rules: pydantic-validation-without-use
+exit: 0

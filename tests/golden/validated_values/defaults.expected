@@ -1,0 +1,3 @@
+rules: pydantic-unvalidated-default
+exit: 0
+defaults.py:5:32: warning [pydantic-unvalidated-default]

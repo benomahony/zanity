@@ -807,3 +807,121 @@
 (attribute
   object: (identifier) @import.via
   attribute: (identifier) @import.used)
+
+; Pydantic's returned model is distinct from its input. These bindings let a local proof
+; distinguish Pydantic models and typed sinks from calls that merely use similar names.
+(module
+  (import_from_statement module_name: (dotted_name) @_pydantic
+    name: (dotted_name (identifier) @validation.import))
+  (#eq? @_pydantic "pydantic") (#eq? @validation.import "BaseModel"))
+
+(module
+  (import_from_statement module_name: (dotted_name) @_pydantic
+    name: (aliased_import name: (dotted_name) @_base alias: (identifier) @validation.import))
+  (#eq? @_pydantic "pydantic") (#eq? @_base "BaseModel"))
+
+(module
+  (class_definition name: (identifier) @validation.model
+    superclasses: (argument_list . (identifier) @validation.base .)))
+
+(module
+  (function_definition name: (identifier) @validation.sink
+    parameters: (parameters . (typed_parameter type: (type (identifier) @validation.parameter) .))))
+
+(function_definition return_type: (type (identifier) @validation.return-type))
+
+(module
+  (call function: (attribute object: (identifier) @validation.receiver attribute: (identifier) @_validate)
+    arguments: (argument_list . (identifier) @validation.payload .)) @validation.discard
+  (#eq? @_validate "model_validate"))
+
+(block
+  (call function: (attribute object: (identifier) @validation.receiver attribute: (identifier) @_validate)
+    arguments: (argument_list . (identifier) @validation.payload .)) @validation.discard
+  (#eq? @_validate "model_validate"))
+
+(call function: (identifier) @validation.callee
+  arguments: (argument_list . (identifier) @validation.argument .)) @validation.call
+
+(return_statement . (identifier) @validation.returned .) @validation.return
+
+; A direct decode is not validation. Prove both library bindings before naming a bypass.
+(module
+  (import_statement name: (dotted_name (identifier) @validation.json-import))
+  (#eq? @validation.json-import "json"))
+
+(module
+  (import_statement name: (aliased_import name: (dotted_name) @_json alias: (identifier) @validation.json-import))
+  (#eq? @_json "json"))
+
+((call
+  function: (attribute object: (identifier) @validation.receiver attribute: (identifier) @_construct)
+  arguments: (argument_list .
+    (dictionary_splat
+      (call function: (attribute object: (identifier) @validation.decoder attribute: (identifier) @_loads)
+        arguments: (argument_list . (identifier) .)))
+    .)) @validation.bypass
+  (#eq? @_construct "model_construct")
+  (#eq? @_loads "loads"))
+
+(module
+  (import_from_statement module_name: (dotted_name) @_typing name: (dotted_name (identifier) @validation.cast-import))
+  (#eq? @_typing "typing") (#eq? @validation.cast-import "cast"))
+
+(module
+  (import_from_statement module_name: (dotted_name) @_typing
+    name: (aliased_import name: (dotted_name) @_cast alias: (identifier) @validation.cast-import))
+  (#eq? @_typing "typing") (#eq? @_cast "cast"))
+
+((call function: (identifier) @validation.type-cast
+  arguments: (argument_list . (identifier) @validation.receiver .
+    (call function: (attribute object: (identifier) @validation.decoder attribute: (identifier) @_loads)
+      arguments: (argument_list . (_) .)) .)) @validation.python-json-cast
+  (#eq? @_loads "loads"))
+
+(module
+  (import_from_statement module_name: (dotted_name) @_pydantic name: (dotted_name (identifier) @validation.field-import))
+  (#eq? @_pydantic "pydantic") (#eq? @validation.field-import "Field"))
+
+(module
+  (import_from_statement module_name: (dotted_name) @_pydantic
+    name: (aliased_import name: (dotted_name) @_field alias: (identifier) @validation.field-import))
+  (#eq? @_pydantic "pydantic") (#eq? @_field "Field"))
+
+; Only an explicitly nonvalidating Field, of an incompatible builtin type, on a proven model.
+(class_definition name: (identifier) @validation.field-model
+  body: (block
+    (assignment type: (type (identifier) @validation.field-type)
+      right: (call function: (identifier) @validation.field-call
+        arguments: (argument_list
+          (keyword_argument name: (identifier) @_default value: (string) @validation.string-default)
+          (keyword_argument name: (identifier) @_flag value: (false))))) @validation.default)
+  (#eq? @_default "default") (#eq? @_flag "validate_default")
+  (#any-of? @validation.field-type "int" "float" "bool"))
+
+((assignment left: (identifier) @validation.decoded-name
+  right: (call function: (attribute object: (identifier) @validation.decoder attribute: (identifier) @_loads)
+    arguments: (argument_list . (identifier) .))) @validation.decoding
+  (#eq? @_loads "loads"))
+
+((call
+  function: (attribute object: (identifier) @validation.receiver attribute: (identifier) @_construct)
+  arguments: (argument_list . (dictionary_splat (identifier) @validation.construct-input) .)) @validation.bypass-variable
+  (#eq? @_construct "model_construct"))
+
+; A method sink must belong to the locally declared type used in the receiver's annotation.
+(module
+  (class_definition name: (identifier) @validation.owner
+    body: (block
+      (function_definition name: (identifier) @validation.method-sink
+        parameters: (parameters . (identifier) @_self .
+          (typed_parameter type: (type (identifier) @validation.parameter)) .))))
+  (#eq? @_self "self"))
+
+(typed_parameter
+  (identifier) @validation.receiver-binding
+  type: (type (identifier) @validation.receiver-annotation)) @validation.typed-binding
+
+(call
+  function: (attribute object: (identifier) @validation.method-receiver attribute: (identifier) @validation.method)
+  arguments: (argument_list . (identifier) @validation.argument .)) @validation.call

@@ -1,0 +1,5 @@
+rules: typescript-unchecked-type-assertion
+exit: 0
+assertions.ts:4:13: warning [typescript-unchecked-type-assertion]
+assertions.ts:5:13: warning [typescript-unchecked-type-assertion]
+assertions.ts:10:19: warning [typescript-unchecked-type-assertion]

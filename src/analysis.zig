@@ -12,6 +12,7 @@ const naming = @import("naming.zig");
 const check = @import("check.zig");
 const nameHash = @import("facts.zig").nameHash;
 const import_notes = @import("import_notes.zig");
+const validated_value = @import("validated_value.zig");
 const Diagnostic = check.Diagnostic;
 const File = check.File;
 const Work = check.Work;
@@ -51,6 +52,7 @@ pub fn checkFile(self: *const Checker, work: Work, source: []const u8) !Result {
     try hazards.checkUnawaited(&file);
     try hazards.checkLength(&file, root);
     try scope.checkWideScope(&file);
+    try validated_value.checkValidatedValue(&file);
     const scratch = work.scratch;
     if (import_notes.wanted(self.enabled)) try scratch.imports.flush(work.facts, source);
     const reflects = for (file.tables.reflective_calls) |call| {

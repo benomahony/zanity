@@ -827,3 +827,11 @@
 (object_creation_expression
   arguments: (argument_list
     (_) @call.argument))
+
+; var offers no target type, and the empty constructor offers no argument types to infer from.
+((local_variable_declaration type: (type_identifier) @_var
+  declarator: (variable_declarator
+    value: (object_creation_expression
+      type: (generic_type (type_arguments "<" . ">"))
+      arguments: (argument_list "(" . ")") .))) @finding.java-empty-diamond-var
+  (#eq? @_var "var"))

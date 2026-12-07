@@ -1,0 +1,4 @@
+rules: pydantic-validation-bypass
+exit: 0
+construction.py:10:12: warning [pydantic-validation-bypass]
+construction.py:27:5: warning [pydantic-validation-bypass]

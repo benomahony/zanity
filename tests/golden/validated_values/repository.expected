@@ -1,0 +1,3 @@
+rules: pydantic-validation-without-use
+exit: 0
+repository.py:15:21: warning [pydantic-validation-without-use]

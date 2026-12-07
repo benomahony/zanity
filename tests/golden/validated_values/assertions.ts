@@ -1,0 +1,10 @@
+type User = { id: string };
+declare const data: unknown;
+declare function isUser(value: unknown): value is User;
+const one = data as unknown as User;
+const two = (data as any) as User;
+const single = data as User;
+const weaker = (data as User) as unknown;
+const alsoWeak = (data as unknown) as any;
+const checked = isUser(data) ? data : null;
+const primitive = data as unknown as number;

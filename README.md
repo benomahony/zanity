@@ -547,10 +547,10 @@ Every rule runs on every language where it means something; `dynamic-allocation`
 
 <!-- Generated from the Rule definitions by docs/sync.py; edit the code, not this section. -->
 
-All 530 built-in rules are described below. The [rule reference](https://benomahony.github.io/zanity/rules/) also includes each rule's fix, selection tier, aliases and inference question. [Coverage by language](https://benomahony.github.io/zanity/coverage/) shows which rules are tested, unsupported or not applicable.
+All 539 built-in rules are described below. The [rule reference](https://benomahony.github.io/zanity/rules/) also includes each rule's fix, selection tier, aliases and inference question. [Coverage by language](https://benomahony.github.io/zanity/coverage/) shows which rules are tested, unsupported or not applicable.
 
 <details>
-<summary>Core rules (205)</summary>
+<summary>Core rules (214)</summary>
 
 | Rule | Severity | Description |
 |---|---|---|
@@ -632,6 +632,8 @@ All 530 built-in rules are described below. The [rule reference](https://benomah
 | [`insecure-temp-file`](https://benomahony.github.io/zanity/rules/#insecure-temp-file) | error | Code chooses a temporary filename without atomically creating and opening the file. |
 | [`intent-mismatch`](https://benomahony.github.io/zanity/rules/#intent-mismatch) | warning | With --semantic, a function's name, documentation and body disagree about what it does. |
 | [`invariant-in-loop`](https://benomahony.github.io/zanity/rules/#invariant-in-loop) | warning | A loop repeatedly computes an expression whose inputs do not change inside the loop. |
+| [`java-empty-diamond-var`](https://benomahony.github.io/zanity/rules/#java-empty-diamond-var) | warning | A Java var declaration uses an empty generic diamond and a no-argument constructor, so there is no target or constructor argument to guide type inference. |
+| [`javascript-lossy-parse-default`](https://benomahony.github.io/zanity/rules/#javascript-lossy-parse-default) | warning | A nonzero fallback after parsing a TypeScript number with \|\| treats valid zero and invalid input alike. |
 | [`legacy-tls-version`](https://benomahony.github.io/zanity/rules/#legacy-tls-version) | error | Configuration permits obsolete SSL or TLS protocol versions. |
 | [`long-file`](https://benomahony.github.io/zanity/rules/#long-file) | warning | A source file exceeds the configured limit on lines of code. |
 | [`long-function`](https://benomahony.github.io/zanity/rules/#long-function) | warning | A function exceeds the configured limit on lines of code. |
@@ -692,6 +694,10 @@ All 530 built-in rules are described below. The [rule reference](https://benomah
 | [`public-static-array`](https://benomahony.github.io/zanity/rules/#public-static-array) | warning | A public constant exposes an array whose contents remain mutable. |
 | [`public-static-field`](https://benomahony.github.io/zanity/rules/#public-static-field) | warning | A public static field can be reassigned, allowing callers to replace shared process state. |
 | [`public-storage`](https://benomahony.github.io/zanity/rules/#public-storage) | error | Storage configuration exposes objects publicly instead of restricting access to authorized users. |
+| [`pydantic-cast-json`](https://benomahony.github.io/zanity/rules/#pydantic-cast-json) | warning | Python typing.cast treats freshly decoded JSON as a Pydantic model without creating or validating it. |
+| [`pydantic-unvalidated-default`](https://benomahony.github.io/zanity/rules/#pydantic-unvalidated-default) | warning | A Pydantic field explicitly disables default validation and supplies a string default for a numeric or Boolean field. |
+| [`pydantic-validation-bypass`](https://benomahony.github.io/zanity/rules/#pydantic-validation-bypass) | warning | Pydantic model\_construct is called on freshly decoded JSON, bypassing model validation. |
+| [`pydantic-validation-without-use`](https://benomahony.github.io/zanity/rules/#pydantic-validation-without-use) | warning | The original value immediately enters a typed boundary after discarding the model returned by Pydantic validation. |
 | [`quantum-vulnerable-crypto`](https://benomahony.github.io/zanity/rules/#quantum-vulnerable-crypto) | information | A call or algorithm name selects public-key cryptography vulnerable to quantum attacks. |
 | [`query-with-side-effect`](https://benomahony.github.io/zanity/rules/#query-with-side-effect) | warning | A function is named like a query but also changes state. |
 | [`recursion`](https://benomahony.github.io/zanity/rules/#recursion) | warning | A function calls itself directly or through a cycle of other functions, including across files. |
@@ -727,6 +733,9 @@ All 530 built-in rules are described below. The [rule reference](https://benomah
 | [`thread-run`](https://benomahony.github.io/zanity/rules/#thread-run) | error | Code calls run on a newly constructed thread, executing the work in the caller instead of starting the thread. |
 | [`tls-verification-disabled`](https://benomahony.github.io/zanity/rules/#tls-verification-disabled) | error | A connection disables TLS certificate verification, allowing server impersonation. |
 | [`trivial-test`](https://benomahony.github.io/zanity/rules/#trivial-test) | warning | A test checks something trivial or only the easy path, so passing it says little. |
+| [`typescript-asserted-json`](https://benomahony.github.io/zanity/rules/#typescript-asserted-json) | warning | A TypeScript as assertion treats freshly decoded JSON as an application object without validating it. |
+| [`typescript-unchecked-type-assertion`](https://benomahony.github.io/zanity/rules/#typescript-unchecked-type-assertion) | warning | A TypeScript double assertion through any or unknown sidesteps checking that the original and asserted types overlap. |
+| [`typescript-unsafe-null-assertion`](https://benomahony.github.io/zanity/rules/#typescript-unsafe-null-assertion) | warning | A TypeScript postfix assertion treats freshly decoded nullable JSON as non-null without checking it. |
 | [`unawaited-call`](https://benomahony.github.io/zanity/rules/#unawaited-call) | error | An asynchronous call's result is discarded instead of being awaited or retained. |
 | [`unbounded-loop`](https://benomahony.github.io/zanity/rules/#unbounded-loop) | warning | A loop has no statically visible bound or exit, so it may run forever. |
 | [`unconstructive-error`](https://benomahony.github.io/zanity/rules/#unconstructive-error) | warning | A function has an error message that says what failed but not what to do about it. |

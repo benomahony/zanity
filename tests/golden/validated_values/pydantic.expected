@@ -1,0 +1,4 @@
+rules: pydantic-validation-without-use
+exit: 0
+pydantic.py:14:13: warning [pydantic-validation-without-use]
+pydantic.py:20:12: warning [pydantic-validation-without-use]
