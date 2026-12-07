@@ -1,5 +1,4 @@
 //! Success statuses on syntax-proven failure paths in HTTP runtime contracts.
-const std = @import("std");
 const assert = @import("assert.zig");
 const captures = @import("captures.zig");
 const ts = @import("ts.zig");
@@ -97,8 +96,8 @@ fn checkLiteralStatus(file: *File, statement: ts.Node, status_id: captures.Id) !
     const status = file.index.within(statement, status_id) orelse return;
     if (ts.ts_node_start_byte(status) <= ts.ts_node_start_byte(statement)) assert.panic("status {f} starts before its response {f}", .{ status.where(), statement.where() });
     if (ts.ts_node_end_byte(status) > ts.ts_node_end_byte(statement)) assert.panic("status {f} ends outside its response {f}", .{ status.where(), statement.where() });
+    if (!flow.isDecimalSuccessCode(file, status)) return;
     const spelling = status.text(file.source);
-    if (spelling.len != 3 or spelling[0] != '2' or !std.ascii.isDigit(spelling[1]) or !std.ascii.isDigit(spelling[2])) return;
     _ = try file.report(statement, success_rule, try file.say("This exception response uses success status '{s}'.", .{spelling}));
 }
 

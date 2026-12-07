@@ -103,7 +103,7 @@ fn resolve(file: *const File, k: Kinds, callee: ts.Node) ?Shape {
     if (receiver) |owner| return contract(file, k, callee, owner);
     const name = callee.text(file.source);
     if (name.len == 0) return null;
-    if (shadowed(file, k, callee, name)) return null;
+    if (locallyReboundImport(file, k, callee, name)) return null;
     const declared = functionResult(file, k, name) orelse return null;
     return exactShape(file, k, declared);
 }
@@ -154,7 +154,7 @@ fn contract(file: *const File, k: Kinds, callee: ts.Node, owner: ts.Node) ?Shape
     const member = file.index.within(callee, k.member) orelse return null;
     if (ts.ts_node_start_byte(member) < ts.ts_node_end_byte(owner)) assert.panic("member {f} overlaps its receiver {f}", .{ member.where(), owner.where() });
     const binding = owner.text(file.source);
-    if (shadowed(file, k, callee, binding)) return null;
+    if (locallyReboundImport(file, k, callee, binding)) return null;
     const name = member.text(file.source);
     for (go_contracts) |known| {
         if (std.mem.eql(u8, name, known.member) and imported(file, k, known.package, binding)) return known.shape;
@@ -176,8 +176,8 @@ fn imported(file: *const File, k: Kinds, known: Package, binding: []const u8) bo
     return false;
 }
 
-/// Local declarations are considered only if their lexical scope also contains the call.
-fn shadowed(file: *const File, k: Kinds, call: ts.Node, name: []const u8) bool {
+/// A preceding declaration can rebind an import, except within its own initializer.
+fn locallyReboundImport(file: *const File, k: Kinds, call: ts.Node, name: []const u8) bool {
     if (name.len == 0) assert.panic("cannot resolve shadowing for call {f} with an empty name", .{call.where()});
     if (k.local != null and k.scope == null) assert.panic("local declaration capture {d} requires the adapter to capture lexical scopes", .{k.local.?});
     const start = ts.ts_node_start_byte(call);
@@ -260,7 +260,7 @@ fn importedSelector(file: *const File, k: Kinds, node: ts.Node, pkg: Package) bo
     const binding = owner.text(file.source);
     if (binding.len == 0) return false;
     if (ts.ts_node_start_byte(owner) != ts.ts_node_start_byte(node)) assert.panic("package receiver {f} does not start selector {f}", .{ owner.where(), node.where() });
-    return imported(file, k, pkg, binding) and !shadowed(file, k, node, binding);
+    return imported(file, k, pkg, binding) and !locallyReboundImport(file, k, node, binding);
 }
 
 const success_constants = [_][]const u8{
@@ -270,15 +270,22 @@ const success_constants = [_][]const u8{
 
 fn isSuccessStatus(file: *const File, k: Kinds, node: ts.Node) bool {
     if (ts.ts_node_end_byte(node) > file.source.len) assert.panic("HTTP status {f} ends outside its {d}-byte file", .{ node.where(), file.source.len });
-    const spelling = node.text(file.source);
-    if (spelling.len == 0) return false;
-    if (spelling.len == 3 and spelling[0] == '2' and std.ascii.isDigit(spelling[1]) and std.ascii.isDigit(spelling[2])) return true;
+    if (isDecimalSuccessCode(file, node)) return true;
     const member = file.index.within(node, k.member) orelse return false;
     if (ts.ts_node_start_byte(member) < ts.ts_node_start_byte(node)) assert.panic("HTTP status member {f} starts outside {f}", .{ member.where(), node.where() });
     for (success_constants) |value| {
         if (std.mem.eql(u8, member.text(file.source), value) and importedSelector(file, k, node, http_package)) return true;
     }
     return false;
+}
+
+/// An unadorned decimal literal in the HTTP success range.
+pub fn isDecimalSuccessCode(file: *const File, node: ts.Node) bool {
+    if (ts.ts_node_is_null(node)) assert.panic("HTTP status syntax node has ID {d}; pass its literal capture", .{@intFromPtr(node.id)});
+    if (ts.ts_node_end_byte(node) > file.source.len) assert.panic("HTTP status {f} ends outside its {d}-byte file", .{ node.where(), file.source.len });
+    const spelling = node.text(file.source);
+    if (spelling.len != 3 or spelling[0] != '2') return false;
+    return std.ascii.isDigit(spelling[1]) and std.ascii.isDigit(spelling[2]);
 }
 
 /// Decline when the file contains a different declaration with the same spelling;
