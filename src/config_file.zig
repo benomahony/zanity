@@ -23,7 +23,7 @@ pub fn initConfig(gpa: Allocator, io: Io) !Config {
         const path = try std.fs.path.join(gpa, &.{ d, file_name });
         const bytes = Io.Dir.cwd().readFileAlloc(io, path, gpa, .limited(max_file_bytes)) catch null;
         if (bytes) |found| {
-            var config = try parseConfig(found);
+            var config = try parseConfig(found, null);
             config.dir = d;
             return config;
         }

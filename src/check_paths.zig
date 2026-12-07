@@ -108,6 +108,18 @@ pub fn failCheck(ctx: *zclig.Context, ws: *Workspace, err: anyerror) error{UserF
     return failed;
 }
 
+/// A global disable may turn off ordinary relaxed-check findings, but not the audit of
+/// the configuration disabling it. An explicit CLI selection still controls which checks run.
+fn auditOwnConfig(ws: *const Workspace, options: CheckOptions, selected: rules.RuleSet) bool {
+    if (selected.len == 0) assert.panic("choosing a config audit for an empty rule selection; checkPaths() requires an active check", .{});
+    if (selected.enabled("relaxed-check")) return true;
+    if (options.rules != null) return false;
+    const settings = ws.settings orelse return false;
+    if (settings.disable.len > 0 and settings.dir.len == 0) assert.panic("auditing {d} disables in config directory '{s}'; config loading must set the directory when it reads a file", .{ settings.disable.len, settings.dir });
+    const chosen = settings.rules orelse rules.RuleSet.defaults();
+    return chosen.enabled("relaxed-check") and settings.disable.enabled("relaxed-check");
+}
+
 pub fn checkPaths(ctx: *zclig.Context, ws: *Workspace, options: CheckOptions, selected: rules.RuleSet) !report.Counts {
     const paths = options.paths;
     if (paths.len == 0) assert.panic("check ran with no paths; zclig supplies '.' when none are given", .{});
@@ -117,7 +129,15 @@ pub fn checkPaths(ctx: *zclig.Context, ws: *Workspace, options: CheckOptions, se
     try ws.initCheckers(std.heap.page_allocator, selected);
     try checkOrReplay(ctx, ws, options, selected);
     std.mem.sort([]const u8, ws.project_files.items(), {}, strings.lessThan);
-    try project.checkProjectFiles(.{ .io = ws.io, .buffer = ws.source, .facts = &ws.facts, .enabled = selected, .findings = &ws.findings }, ws.project_files.items());
+    try project.checkProjectFiles(.{
+        .io = ws.io,
+        .buffer = ws.source,
+        .config_scratch = ws.fixed,
+        .audit_config = auditOwnConfig(ws, options, selected),
+        .facts = &ws.facts,
+        .enabled = selected,
+        .findings = &ws.findings,
+    }, ws.project_files.items());
     try checkTimings(ctx, ws, options, selected);
     if (ws.inference) |*inference| if (ws.live) |live| {
         inference.reporter = .{ .state = live, .report = reportInference };

@@ -11,6 +11,7 @@ const config_module = @import("config.zig");
 const Config = config_module.Config;
 const Error = config_module.Error;
 const Scope = config_module.Scope;
+const DisablePositions = @import("config_disable_positions.zig").DisablePositions;
 const file_name = config_module.file_name;
 const max_excludes = config_module.max_excludes;
 const max_concurrency = config_module.max_concurrency;
@@ -46,9 +47,9 @@ fn firstOutside(text: []const u8, extra: []const u8) ?usize {
 
 /// Parses the TOML zanity understands, reporting the first problem in `config.lastConfigProblem()`. Strings are
 /// decoded in place, so `bytes` must outlive the config.
-pub fn parseConfig(bytes: []u8) Error!Config {
+pub fn parseConfig(bytes: []u8, audit: ?*DisablePositions) Error!Config {
     if (bytes.len > max_file_bytes) assert.panic("{s} is {d} bytes; initConfig reads at most {d}", .{ file_name, bytes.len, max_file_bytes });
-    var reader: TomlReader = .{ .cursor = .{ .bytes = bytes } };
+    var reader: TomlReader = .{ .cursor = .{ .bytes = bytes }, .audit = audit };
     var config: Config = .{};
     for (0..bytes.len + 1) |_| {
         reader.cursor.skipBlank();
@@ -66,6 +67,7 @@ pub const TomlReader = struct {
     /// Where the reader is in the file's text.
     cursor: Cursor,
     table: Table = .root,
+    audit: ?*DisablePositions = null,
     /// The pattern of a `[paths."<glob>"]` header, until its section is added.
     pending_glob: []const u8 = "",
     /// The vocabulary table being read: 0 for [vocabulary], else one more than a scope's index.
@@ -234,7 +236,9 @@ pub const TomlReader = struct {
         if (self.table != .paths or config.paths_len == 0) assert.panic("reading '{s}' as a [paths] setting outside a [paths] section; readSetting() must hand [paths] settings over only inside a section", .{key});
         if (!std.mem.eql(u8, key, "disable")) return self.cursor.fail("'{s}' isn't a [paths] setting; the only one is disable.", .{key});
         const section = &config.paths[config.paths_len - 1];
-        for (try toml_values.readStrings(&self.cursor, key)) |name| section.disable.include((rules.find(name) orelse return self.cursor.fail("'{s}' isn't a rule; the rules are listed in the README, and 'zanity check --rules' takes the same names.", .{name})).name);
+        const names = try toml_values.readStrings(&self.cursor, key);
+        for (names) |name| section.disable.include((rules.find(name) orelse return self.cursor.fail("'{s}' isn't a rule; the rules are listed in the README, and 'zanity check --rules' takes the same names.", .{name})).name);
+        if (self.audit) |audit| audit.noteItems(self.cursor.bytes, self.cursor.at, names);
         if (section.disable.len > rules.all.len) assert.panic("[paths.\"{s}\"] disables {d} rules of {d}; RuleSet.include() must add each rule once", .{ section.glob, section.disable.len, rules.all.len });
     }
 
@@ -430,7 +434,10 @@ pub const TomlReader = struct {
                     if (!set.includeNamed(if (config.strict_line == self.cursor.line()) "all" else name)) return self.cursor.fail("'{s}' isn't a rule; the rules are listed in the README, 'all' names every rule, and 'zanity check --rules' takes the same names.", .{name});
                 }
                 if (which != .disable and set.len == 0) return self.cursor.fail("'{s}' is empty, so nothing would run; list at least one rule, or remove it to run the defaults.", .{key});
-                if (which == .disable) config.disable = set else config.rules = set;
+                if (which == .disable) {
+                    config.disable = set;
+                    if (self.audit) |audit| audit.noteItems(self.cursor.bytes, self.cursor.at, items);
+                } else config.rules = set;
             },
         }
         if (which == .exclude and config.exclude_len != items.len) assert.panic("read {d} exclude patterns but stored {d}", .{ items.len, config.exclude_len });

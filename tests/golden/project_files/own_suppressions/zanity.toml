@@ -1,0 +1,11 @@
+# This list is only an example: disable = ["assertion-density"].
+disable = ["long-file", "relaxed-check"]
+
+[paths."src/**"]
+disable = [
+  "duplicate-name", # disable = ["long-test"]
+  'assertion-density',
+]
+
+[paths."generated\n/**"]
+disable = ["no-effect-statement"]

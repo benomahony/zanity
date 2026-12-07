@@ -6,6 +6,9 @@ const assert = @import("assert.zig");
 const Io = std.Io;
 const memory = @import("memory.zig");
 const rules = @import("rules.zig");
+const config = @import("config.zig");
+const config_toml = @import("config_toml.zig");
+const disable_positions = @import("config_disable_positions.zig");
 const ignore = @import("ignore.zig");
 const suppress = @import("suppress.zig");
 const Suppression = @import("check.zig").Suppression;
@@ -18,7 +21,7 @@ const Facts = facts_module.Facts;
 const Finding = facts_module.Finding;
 
 /// The files that configure how a project is built and checked, in .gitignore syntax.
-pub const patterns = [_][]const u8{
+pub const patterns = [_][]const u8{config.file_name} ++ [_][]const u8{
     "pyproject.toml",          "setup.cfg",                "tox.ini",                 "ruff.toml",                ".ruff.toml",          "mypy.ini",
     ".mypy.ini",               "pyrightconfig.json",       "package.json",            "tsconfig.json",            "tsconfig.*.json",     "eslint.config.*",
     ".eslintrc*",              "biome.json",               "biome.jsonc",             "Cargo.toml",               "clippy.toml",         ".clippy.toml",
@@ -124,6 +127,7 @@ pub fn checkProjectFiles(run: ProjectRun, paths: []const []const u8) !void {
         }
         if (first == null) first = path;
         try checkProjectFile(run, path, source);
+        if (run.audit_config and std.mem.eql(u8, std.fs.path.basename(path), config.file_name)) try auditDisabledRules(run, path, source);
         if (facts.collect_units) _ = try facts.text.format("=== {s} ===\n{s}\n", .{ path, source });
     }
     const whole = facts.text.buffer[project_start..facts.text.used];
@@ -160,6 +164,56 @@ test "project files must be readable in full before the check succeeds" {
     try std.testing.expectError(error.NotDir, checkProjectFiles(run, &.{invalid}));
     try std.testing.expectError(error.LimitExceeded, checkProjectFiles(run, &.{large}));
     try std.testing.expectEqualStrings("bytes in one project file", memory.exceededLimit());
+}
+
+/// Read the disable lists the config actually applies and keep original string offsets
+/// across decoding. This borrows the same input storage as parseConfig.
+pub fn disabledRules(bytes: []u8, positions: []disable_positions.DisabledRule) (config.Error || error{LimitExceeded})![]const disable_positions.DisabledRule {
+    if (bytes.len > config.max_file_bytes) assert.panic("auditing {d} config bytes, past the file size limit of {d}; reject oversized configs before auditing", .{ bytes.len, config.max_file_bytes });
+    var audit: disable_positions.DisablePositions = .{ .positions = positions };
+    _ = try config_toml.parseConfig(bytes, &audit);
+    if (audit.full) return error.LimitExceeded;
+    if (audit.count > positions.len) assert.panic("read {d} disabled rules into {d} slots; noteItems() must stop at the last slot", .{ audit.count, positions.len });
+    return positions[0..audit.count];
+}
+
+/// Config lists can span lines and contain quotes and comments. Use the same parser that
+/// applies them, but read positions from the unchanged text, before any escape is decoded.
+fn auditDisabledRules(run: ProjectRun, path: []const u8, source: []const u8) !void {
+    if (source.len > config.max_file_bytes) return;
+    if (source.len > run.config_scratch.len) assert.panic("auditing {s} needs {d} scratch bytes but only {d} are available; use the workspace's file buffer", .{ path, source.len, run.config_scratch.len });
+    const decoded = run.config_scratch[0..source.len];
+    @memcpy(decoded, source);
+    const max_entries = (config.max_path_sections + 2) * @import("toml_values.zig").max_items;
+    var positions: [max_entries]disable_positions.DisabledRule = undefined;
+    const disabled = disabledRules(decoded, &positions) catch |err| switch (err) {
+        error.InvalidConfig => return,
+        error.LimitExceeded => {
+            memory.setExceededLimit("disabled rules in one zanity.toml");
+            return error.LimitExceeded;
+        },
+    };
+    var row: u32 = 0;
+    var line_start: usize = 0;
+    var previous: usize = 0;
+    const text = run.facts.text;
+    for (disabled) |item| {
+        if (item.at < previous or item.at + item.length > source.len) assert.panic("disabled rule at byte {d} is out of order or outside {s}; record only strings read by the TOML parser", .{ item.at, path });
+        for (source[previous..item.at], previous..) |byte, offset| {
+            if (byte != '\n') continue;
+            row += 1;
+            line_start = offset + 1;
+        }
+        previous = item.at;
+        const name = decoded[item.at..][0..item.length];
+        try run.findings.add(.{
+            .path = path,
+            .line = row,
+            .column = @intCast(item.at - line_start),
+            .rule = "relaxed-check",
+            .message = try text.format("Zanity's configuration disables '{s}', so issues it would report can pass.", .{name}),
+        });
+    }
 }
 
 fn checkProjectFile(run: ProjectRun, path: []const u8, source: []const u8) !void {

@@ -1,0 +1,7 @@
+rules: relaxed-check
+exit: 0
+zanity.toml:2:13: warning [relaxed-check]
+zanity.toml:2:26: warning [relaxed-check]
+zanity.toml:6:4: warning [relaxed-check]
+zanity.toml:7:4: warning [relaxed-check]
+zanity.toml:11:13: warning [relaxed-check]

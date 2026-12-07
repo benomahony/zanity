@@ -12,6 +12,9 @@ pub const ProjectRun = struct {
     io: Io,
     /// One extra byte beyond the largest accepted file, to detect truncated reads.
     buffer: []u8,
+    /// Scratch for the TOML reader, which decodes strings in place.
+    config_scratch: []u8 = &.{},
+    audit_config: bool = false,
     facts: *Facts,
     enabled: rules.RuleSet,
     findings: *memory.Bounded(Finding),

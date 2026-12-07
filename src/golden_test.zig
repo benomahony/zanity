@@ -354,8 +354,8 @@ test "zanity.toml disables rules and excludes paths" {
     const io = std.testing.io;
     const run = try zanity_cli.runBuiltZanityFixture(arena, io, .{ .argv = &.{ "check", "--plain", "." }, .cwd = .{ .path = "tests/config/project" } });
     try std.testing.expectEqual(std.process.Child.Term{ .exited = 0 }, run.term);
-    try expectOutput(run.stdout, &.{}, &.{ "long-parameter-list", "vendor/" });
-    try std.testing.expectEqualStrings("zanity: checked 1 file, skipped 1 file, no issues found\n", run.stderr);
+    try expectOutput(run.stdout, &.{ "rule=\"relaxed-check\"", "disables 'long-parameter-list'" }, &.{ "rule=\"long-parameter-list\"", "vendor/" });
+    try std.testing.expectEqualStrings("zanity: 0 errors and 1 warning in 1 of 2 files, skipped 1 file\n", run.stderr);
 }
 
 test "a mistake in zanity.toml stops the run and says where" {

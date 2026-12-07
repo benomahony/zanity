@@ -6,7 +6,7 @@ const rules = @import("rules.zig");
 
 fn parsed(arena: std.mem.Allocator, text: []const u8) !config.Config {
     if (text.len == 0) assert.panic("parsing an empty test config; pass the TOML under test", .{});
-    const result = try config_toml.parseConfig(try arena.dupe(u8, text));
+    const result = try config_toml.parseConfig(try arena.dupe(u8, text), null);
     if (result.exclude_len > config.max_excludes) assert.panic("parsed {d} exclude patterns in room for {d}; parseConfig() must refuse lists longer than max_excludes", .{ result.exclude_len, config.max_excludes });
     return result;
 }
@@ -298,4 +298,30 @@ test "a term table refuses another setting, an empty or second description, and 
     try expectProblem("[vocabulary.terms.order]\ndescription = \"a\"\ndescription = \"b\"\n", "zanity.toml:3: 'order' has two descriptions; keep the one the project means.");
     try expectProblem("[vocabulary.terms.order]\ndescription = \"a\"\n[vocabulary.terms.order]\n", "zanity.toml:3: [vocabulary.terms.order] appears twice; describe each word in one table.");
     try expectProblem("[contexts.billing.terms]\n", "zanity.toml:1: '[contexts.terms]' isn't a table zanity knows; the only one inside [contexts] is synonyms, and words are described once, in [vocabulary.terms.<word>].");
+}
+
+test "config audit locates active disable strings exactly" {
+    const disabledRules = @import("project.zig").disabledRules;
+    const original =
+        \\# disable = ["long-file"]
+        \\disable = ["duplicate-name"]
+        \\[rules]
+        \\select = ["all"]
+        \\disable = ["NASA04"] # disable = ["no-effect-statement"]
+        \\[paths."src/**"]
+        \\disable = [
+        \\  "assertion-density",
+        \\  'long-test',
+        \\]
+    ;
+    var bytes: [original.len]u8 = original.*;
+    var positions: [4]@import("config_disable_positions.zig").DisabledRule = undefined;
+    const found = try disabledRules(&bytes, &positions);
+    try std.testing.expectEqual(@as(usize, positions.len), found.len);
+    for (found, [_][]const u8{ "duplicate-name", "NASA04", "assertion-density", "long-test" }) |entry, name| {
+        try std.testing.expectEqualStrings(name, bytes[entry.at..][0..entry.length]);
+        try std.testing.expectEqual(std.mem.indexOf(u8, original, name).?, entry.at);
+    }
+    bytes = original.*;
+    try std.testing.expectError(error.LimitExceeded, disabledRules(&bytes, positions[0..3]));
 }
