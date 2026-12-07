@@ -1142,6 +1142,8 @@ git clone --depth 1 https://github.com/kubernetes/kubernetes /tmp/kubernetes
 zig build bench -Dcorpus=/tmp/kubernetes
 ```
 
+For a mixed corpus, use `zig build bench -Dcorpus=/path/to/repo -Dlanguage=zig` (or another adapter name, such as `python`). Bench times the same explicit files in the parser and both CLI builds. Filtered runs measure source files only: directory-walk ignores and project-file checks are not applied.
+
 It keeps the fastest of three runs of each. Cold means zanity's cache is empty, not the operating system's: the corpus is read once before any timing, so files are already in memory.
 
 Each run also reports zanity's peak memory. `-Dcompare=` takes a branch, tag or commit, builds zanity there in `.zig-cache/bench-compare/<commit>`, and measures it the same way, ending with a table of both and the change; the Bench workflow's `compare` input does the same for each codebase. Each zanity runs its own `--rules all`, so a commit that adds rules does more work; `-Drules=` takes a list as `--rules` does, so passing the older commit's rules compares the same work:
