@@ -1,0 +1,4 @@
+rules: unawaited-call
+exit: 1
+unawaited_coroutine_test.lua:9:3: error [unawaited-call]
+unawaited_coroutine_test.lua:15:3: error [unawaited-call]

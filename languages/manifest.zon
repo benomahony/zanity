@@ -272,7 +272,7 @@
             .{ .rule = "switch-fallthrough", .reason = "Rust's match runs one arm and never falls through." },
             .{ .rule = "missing-default", .reason = "The Rust compiler requires a switch to cover every case." },
             .{ .rule = "unsafe-deserialization", .reason = "Rust's standard decoders, such as JSON, build only data, never code." },
-            .{ .rule = "unawaited-call", .reason = "Futures are must_use, so the Rust compiler warns about one never awaited." },
+            // Explicitly discarded async blocks can sidestep the compiler warning and are checked.
             .{ .rule = "assignment-in-condition", .reason = "Rust assignment is not an expression whose value a condition could test, so the compiler rejects it." },
             .{ .rule = "null-catch", .reason = "Rust panics on a null dereference rather than throwing an exception a handler could name." },
             .{ .rule = "public-finalizer", .reason = "Rust rejects a direct call to Drop::drop, so a destructor cannot be invoked early." },
@@ -472,7 +472,7 @@
             .{ .rule = "switch-fallthrough", .reason = "Lua has no switch statement." },
             .{ .rule = "missing-default", .reason = "Lua has no switch statement." },
             .{ .rule = "assignment-in-condition", .reason = "Lua assignment is a statement, so it cannot appear in a condition." },
-            .{ .rule = "unawaited-call", .reason = "Lua has no async functions to forget to await." },
+            // Discarded standard coroutine handles and wrappers are checked.
             .{ .rule = "unsafe-deserialization", .reason = "Lua has no object deserialiser; running data as code is load(), which forbidden-call reports." },
             .{ .rule = "xml-entity-expansion", .reason = "Lua has no standard XML parser that expands external entities." },
             .{ .rule = "parameter-xpath-expression", .reason = "Lua has no standard XPath library to pass a parameter to." },

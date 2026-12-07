@@ -279,7 +279,12 @@ pub fn checkNesting(self: *File, node: ts.Node, chained: bool) !void {
 pub fn checkUnawaited(self: *File) !void {
     const names = self.s.async_names.items();
     if (names.len > self.s.async_names.capacity()) assert.panic("{s}: {d} async names in room for {d}; raise memory.Limits.per_file, or split the file", .{ self.work.facts.path, names.len, self.s.async_names.capacity() });
+    const inert = self.checker.compiled.id("async.inert");
     for (self.s.statement_calls.items()) |callee| {
+        if (self.index.marks(callee, inert)) {
+            _ = try self.report(callee, "unawaited-call", "This async block's future is discarded without being polled, so its body never runs.");
+            continue;
+        }
         const text = callee.text(self.source);
         const dot = std.mem.lastIndexOfScalar(u8, text, '.');
         const own = if (dot) |d| contains(self.tables.self_receivers, text[0..d]) else true;

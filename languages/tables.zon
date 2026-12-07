@@ -692,6 +692,7 @@
         .total_conversions = .{"tostring"},
         .length_calls = .{"rawlen"},
         .null_types = .{"nil"},
+        .async_calls = .{ "coroutine.create", "coroutine.wrap" },
         .test_prefixes = .{ "test", "Test" },
         .test_file_prefixes = .{"test_"},
         .test_file_suffixes = .{ "_spec.lua", "_test.lua" },

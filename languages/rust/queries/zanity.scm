@@ -69,6 +69,11 @@
     (string_literal) @assertion.message))
   (#any-of? @_assert "assert" "debug_assert" "assert_eq" "assert_ne" "debug_assert_eq" "debug_assert_ne"))
 
+; An explicit discard of an async block never polls its future.
+(let_declaration
+  pattern: "_"
+  value: (async_block "async" @statement.call @async.inert (block (_))))
+
 ; A check a test makes through a matcher macro (hamcrest2, assert_matches), so a test's checks
 ; can be counted.
 ((macro_invocation
