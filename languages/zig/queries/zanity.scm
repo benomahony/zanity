@@ -1227,3 +1227,58 @@
   (#eq? @_assert_optional "std.debug.assert")
   (#eq? @_optional @_unwrapped)
   (#any-suffix? @_force_unwrap ".?"))
+
+; Zig File values are owned and do not close themselves when a result is discarded.
+((builtin_function
+  (builtin_identifier) @_owned_file_import
+  (arguments . (string) @_owned_file_std .)) @zig-file.inline-std
+ (#eq? @_owned_file_import "@import")
+ (#eq? @_owned_file_std "\"std\""))
+((source_file
+  (variable_declaration
+    "const" . (identifier) @zig-file.std-binding
+    "=" .
+    (builtin_function
+      (builtin_identifier) @_owned_file_import
+      (arguments . (string) @_owned_file_std .))))
+ (#eq? @_owned_file_import "@import")
+ (#eq? @_owned_file_std "\"std\""))
+
+; Both pinned APIs return a newly owned File, even if cwd itself is borrowed.
+((variable_declaration
+  (identifier) @_discard_file
+  "=" .
+  (try_expression
+    (call_expression
+      function: (field_expression
+        object: (field_expression
+          object: (field_expression
+            object: (_) @zig-file.std-origin
+            member: (identifier) @_owned_file_io)
+          member: (identifier) @_owned_file_dir)
+        member: (identifier) @_open_absolute)) @zig-file.dropped))
+ (#eq? @_discard_file "_")
+ (#eq? @_owned_file_io "Io")
+ (#eq? @_owned_file_dir "Dir")
+ (#eq? @_open_absolute "openFileAbsolute"))
+
+((variable_declaration
+  (identifier) @_discard_file
+  "=" .
+  (try_expression
+    (call_expression
+      function: (field_expression
+        object: (call_expression
+          function: (field_expression
+            object: (field_expression
+              object: (field_expression
+                object: (_) @zig-file.std-origin
+                member: (identifier) @_owned_file_io)
+              member: (identifier) @_owned_file_dir)
+            member: (identifier) @_cwd))
+        member: (identifier) @_open_relative)) @zig-file.dropped))
+ (#eq? @_discard_file "_")
+ (#eq? @_owned_file_io "Io")
+ (#eq? @_owned_file_dir "Dir")
+ (#eq? @_cwd "cwd")
+ (#eq? @_open_relative "openFile"))

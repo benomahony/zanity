@@ -1,0 +1,4 @@
+rules: discarded-zig-file
+exit: 0
+owned.zig:4:13: warning [discarded-zig-file]
+owned.zig:8:13: warning [discarded-zig-file]
