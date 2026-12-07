@@ -50,6 +50,20 @@ test "a doc is the comments above a declaration, or the docstring that opens its
     try std.testing.expectEqualStrings("", documentation.docOf("class Finding:\n    def line(self):\n        \"\"\"The line it is on.\"\"\"\n        return 0\n"));
 }
 
+test "an opening docstring takes precedence over an attached banner" {
+    const documentation = @import("documentation.zig");
+    const banner = "# ---------- Heading: ----------\n";
+    try std.testing.expectEqualStrings("Adds one.", documentation.docOf(banner ++ "@trace\nasync def inc(x):\n    \"\"\"Adds one.\"\"\"\n    return x + 1\n"));
+    try std.testing.expectEqualStrings("# ---------- Heading: ----------", documentation.docOf(banner ++ "def inc(x):\n    return x + 1\n"));
+}
+
+test "a multiline string in a brace-delimited body does not replace attached docs" {
+    const documentation = @import("documentation.zig");
+    const declared = "func label() -> String {\n    \"\"\"\n    Print title\n    \"\"\"\n}\n";
+    try std.testing.expectEqualStrings("/// Returns a label.", documentation.docOf("/// Returns a label.\n" ++ declared));
+    try std.testing.expectEqualStrings("", documentation.docOf(declared));
+}
+
 test "a type's doc of matching line comments carries the span and prefix --fix rewrites" {
     const documentation = @import("documentation.zig");
     var buffer: [256]u8 = undefined;
