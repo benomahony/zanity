@@ -31,6 +31,7 @@ Selection describes the rule's default tier. Model questions require `--infer`; 
 <div class="rule-body"><dl>
 <dt>Fix</dt><dd>Propagate the failure or return a distinct failure result.</dd>
 <dt>Selection</dt><dd>on by default</dd>
+<dt>Required path policy</dt><dd>Only reports where a matching [paths] setting has failure_policy = &quot;propagate&quot;.</dd>
 </dl>
 <a href="https://github.com/benomahony/zanity/blob/main/src/rules.zig#L222">Rule definition</a> · <a href="#ambiguous-failure-value">Link to this rule</a>
 </div></details>
@@ -543,6 +544,7 @@ Selection describes the rule's default tier. Model questions require `--infer`; 
 <div class="rule-body"><dl>
 <dt>Fix</dt><dd>Propagate the failure or return a visibly degraded result.</dd>
 <dt>Selection</dt><dd>on by default</dd>
+<dt>Required path policy</dt><dd>Only reports where a matching [paths] setting has failure_policy = &quot;propagate&quot;.</dd>
 </dl>
 <a href="https://github.com/benomahony/zanity/blob/main/src/rules.zig#L223">Rule definition</a> · <a href="#fallback-masks-failure">Link to this rule</a>
 </div></details>

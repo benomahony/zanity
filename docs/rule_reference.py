@@ -36,6 +36,8 @@ def reference_entry(rule: dict[str, str], when: dict[str, str]) -> list[str]:
     assert rule["tier"] in when, f"{name} has an unknown tier {rule['tier']}; describe it in rule.zig"
     severity = rule["severity"]
     fields = [("Fix", rule["advice"]), ("Selection", when[rule["tier"]])]
+    if rule.get("requires_failure_policy") == "true":
+        fields.append(("Required path policy", 'Only reports where a matching [paths] setting has failure_policy = "propagate".'))
     if rule.get("alias"):
         fields.append(("Alias", rule["alias"]))
     if rule.get("catalogue"):
