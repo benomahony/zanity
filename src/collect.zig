@@ -47,6 +47,7 @@ pub fn collect(ctx: *zclig.Context, ws: *Workspace, path: []const u8) !void {
     var walk: Walk = .{ .ws = ws, .walker = &walker, .path = path };
     var absolute_buffer: [std.fs.max_path_bytes]u8 = undefined;
     // The walker streams entries. Bound stored files and directories, not entries we discard.
+    // Propagate a directory read failure rather than silently returning a partial scan.
     while (try walker.next(ws.io)) |entry| {
         const absolute = std.fmt.bufPrint(&absolute_buffer, "{s}/{s}", .{ root, entry.path }) catch return ctx.fail(.io, try ws.text.format("Cannot check {s}/{s}: its absolute path is too long.", .{ root, entry.path }), "Move the project to a shorter path, or shorten the nested directory names.");
         try visit(&walk, entry, absolute);
