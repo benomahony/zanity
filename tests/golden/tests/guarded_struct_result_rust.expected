@@ -1,0 +1,3 @@
+rules: hollow-test
+exit: 1
+guarded_struct_result_rust.rs:19:4: error [hollow-test]
