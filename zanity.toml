@@ -13,7 +13,7 @@ exclude = [
   # them only when a test names them, and never --fix them.
   "tests/agent/",
   "tests/config/",
-  "tests/fix/",
+  "tests/fixtures/fix/",
   "tests/golden/",
   "bench/parity/fixtures/",
   "tests/infer/calibration/",
@@ -43,42 +43,13 @@ intent-mismatch = 0.10    # margin for the odd one out of name, doc and body
 # [paths."tests/e2e/"]
 # disable = ["process-in-test", "filesystem-in-test", "network-in-test"]
 
-# End-to-end tests: they run the built zanity and read the fixtures and catalogue in the repo,
-# which is what they test.
-[paths."src/golden_test.zig"]
-disable = ["filesystem-in-test", "process-in-test"]
 
-[paths."src/infer_test.zig"]
-disable = ["filesystem-in-test", "process-in-test"]
+# Architecture tests embed the checked source files at build time.
 
-[paths."src/embed_test.zig"]
-disable = ["filesystem-in-test", "process-in-test"]
-
-[paths."src/lsp_test.zig"]
-disable = ["filesystem-in-test", "process-in-test"]
-
-[paths."src/fix_test.zig"]
-disable = ["filesystem-in-test", "process-in-test"]
-
-[paths."src/agent_test.zig"]
-disable = ["filesystem-in-test", "process-in-test"]
-
-[paths."src/architecture_test.zig"]
-disable = ["filesystem-in-test"]
-
-[paths."src/catalogue_test.zig"]
-disable = ["filesystem-in-test"]
-
-[paths."src/docs_test.zig"]
-disable = ["filesystem-in-test"]
-
-# The parity test reads the golden fixtures it verifies, as the other repository tests do.
-[paths."src/test_parity.zig"]
-disable = ["filesystem-in-test"]
+# Catalogue and docs consistency tests embed their fixtures at build time.
 
 # The language parity tests read the golden fixtures and the untested list they verify.
-[paths."src/language_parity_test.zig"]
-disable = ["filesystem-in-test"]
+# The build embeds that coverage baseline so the unit test needs no path suppression.
 
 # zanity's own words, one meaning each across the whole repo, so a reader who meets one knows
 # what it means. With --semantic, term-meaning reports documented functions that use a described

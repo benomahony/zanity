@@ -326,6 +326,8 @@ zanity check . --junit test-results.xml --slow-test-ms 1000
 
 `slow-test` reports each measured test exceeding the threshold (default 1000 ms), at its line in the report. Missing durations and skipped tests are excluded. Reports describe that run; regenerate them after changing tests. Zanity does not execute tests itself. `constant-test-assertion` deterministically flags assertions containing only constants and operators; broader judgments about test value remain inference questions.
 
+The `filesystem-in-test` rule allows recognised read-only calls on literal paths under `tests/golden`, `tests/fixtures`, `testdata`, `fixtures`, or `golden`. Writes, ambient paths, and ambiguous open modes still report. The rule checks the path as written. It does not verify that Git tracks the file or resolve symlinks.
+
 And every test case:
 
 | Rule | Asks whether a test | Not asked where this already reported |
@@ -525,6 +527,8 @@ value = eval(text)  # zanity: ignore[forbidden-call]
 ```
 
 `zanity: ignore` with no list silences every rule on that line. A rule can be named by its name or by its code, such as `NASA01-A`.
+
+Recognised direct launches in `tests/e2e/` and `tests/integration/` may name a literal executable path under `./tests/fixtures/`, `./fixtures/`, or `./testdata/` without a `process-in-test` finding. Unit-test paths, program names resolved through `PATH`, shell commands, dynamic paths, and ambiguous spawn options are not exempt. This lint exception does not sandbox the subprocess or guarantee isolation.
 
 ## Languages
 
@@ -1147,17 +1151,16 @@ For a mixed corpus, use `zig build bench -Dcorpus=/path/to/repo -Dlanguage=zig` 
 
 It keeps the fastest of three runs of each. Cold means zanity's cache is empty, not the operating system's: the corpus is read once before any timing, so files are already in memory.
 
-On Linux and macOS, the same Bench command also reports rule costs. The headline cold/warm times and peak memory still use the complete corpus and an uninstrumented ReleaseFast executable. The separate rule profile uses up to 40 actual source files from that corpus, chosen deterministically across the languages present. The report names the sample size. Sampled files are passed explicitly, so directory-walk ignores and project-file checks do not apply to that sample.
+On Linux and macOS, the same Bench command also profiles the entire selected corpus. The cold/warm times and peak memory come from the uninstrumented ReleaseFast executable; the rule profile does not truncate the file list.
 
 ```sh
 zig build bench -Dcorpus=/path/to/webpack -Dlanguage=javascript
-zig build bench -Dcorpus=/path/to/webpack -Dprofile-files=0 # profile the full selection, which can take much longer
 zig build bench -Dprofile-rules=false                     # headline timings only
 ```
 
 The report lists each canonical rule once. Without `-Drules`, it times all applicable deterministic rules; with an explicit list, aliases resolve to canonical IDs and other rules are marked unselected. Pure inference, semantic and JUnit-only rules do not run in this offline benchmark and are marked explicitly. A measured rule with zero findings is not an unmeasured rule.
 
-Bench builds a separate instrumented Debug executable for its worker CPU profile. Parsing, capture matching, and other shared work are reported separately from work directly attributed to a rule. The per-rule marginal figures compare uninstrumented ReleaseFast runs with and without each rule over four alternating cold pairs. These deltas include changes in shared work and are not additive; when their range includes zero the run did not resolve a difference. The released executable has no profiling clocks. With `-Dcompare`, Bench compares headline results and profiles rule costs on the current build only.
+Bench builds a separate instrumented Debug executable for its worker CPU profile. Parsing, capture matching, and other shared work are reported separately from work directly attributed to a rule. The per-rule marginal figures compare uninstrumented ReleaseFast runs with and without each rule. Smaller corpora use four alternating cold pairs. At 512 source files and above, Bench reuses four full baseline scans and runs one full omission scan per rule. Those ranges show baseline variation only, not confidence intervals. The estimates include changes in shared work and are not additive. The released executable has no profiling clocks. With `-Dcompare`, Bench compares headline results and profiles rule costs on the current build only.
 
 Each run also reports zanity's peak memory. `-Dcompare=` takes a branch, tag or commit, builds zanity there in `.zig-cache/bench-compare/<commit>`, and measures it the same way, ending with a table of both and the change; the Bench workflow's `compare` input does the same for each codebase. Each zanity runs its own `--rules all`, so a commit that adds rules does more work; `-Drules=` takes a list as `--rules` does, so passing the older commit's rules compares the same work:
 

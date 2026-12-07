@@ -59,7 +59,8 @@ jobs:
             repository: https://github.com/benomahony/zig-typesafe-ai
     name: ${{ matrix.language }}
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # Full-corpus rule comparisons run only on this separate workflow.
+    timeout-minutes: 360
     env:
       REPOSITORY: ${{ matrix.repository }}
       COMPARE: ${{ inputs.compare }}

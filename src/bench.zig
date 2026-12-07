@@ -22,7 +22,6 @@ const language = @import("language.zig");
 const check = @import("check.zig");
 const rules = @import("rules.zig");
 const memory = @import("memory.zig");
-const bench_sample = @import("bench_sample.zig");
 const zrich = @import("zclig").zrich;
 const bench_report = @import("bench_report.zig");
 const FindingCounts = bench_report.FindingCounts;
@@ -74,7 +73,7 @@ const Corpus = struct {
             if (source.len > (memory.Limits{}).file_bytes) continue;
             self.used += source.len;
             // A top-level '-' is a flag unless these explicit paths start with './'.
-            const path = if (entry.path[0] == '-')
+            const path = if (selected != null and entry.path[0] == '-')
                 try self.names.format("./{s}", .{entry.path})
             else
                 try self.names.copy(entry.path);
@@ -137,38 +136,9 @@ pub fn main(init: std.process.Init) !void {
         try bench_report.printFindings(output, &these, null, false);
     }
     if (option(given, "--profile-debug=")) |debug_path| {
-        const limit = std.fmt.parseInt(u32, option(given, "--profile-files=") orelse "40", 10) catch
-            std.process.fatal("bench: -Dprofile-files needs a nonnegative file count", .{});
-        try profileCorpus(arena, io, here, .{ .debug = debug_path, .sources = corpus.paths.items(), .env = init.environ_map, .limit = limit });
+        const debug_zanity = try Io.Dir.cwd().realPathFileAlloc(io, debug_path, arena);
+        try bench_rules.run(arena, io, here, .{ .debug_zanity = debug_zanity, .corpus_paths = corpus.paths.items(), .env = init.environ_map });
     }
-}
-
-const ProfileCorpus = struct {
-    debug: []const u8,
-    sources: []const []const u8,
-    env: *std.process.Environ.Map,
-    limit: usize,
-};
-
-/// Keep headline timings on the complete selection. For marginal costs, use actual files
-/// spread across the corpus and retain at least one file from every observed adapter.
-fn profileCorpus(arena: Allocator, io: Io, target: Target, input: ProfileCorpus) !void {
-    if (input.sources.len == 0) assert.panic("profiling an empty source selection in {s}", .{target.dir});
-    if (input.debug.len == 0) assert.panic("profiling {s} without the dedicated Debug executable", .{target.dir});
-    const debug_zanity = try Io.Dir.cwd().realPathFileAlloc(io, input.debug, arena);
-    const sampled = input.limit != 0 and input.sources.len > input.limit;
-    var profiled = target;
-    const sources = if (sampled) bench_sample.initProfileSample(arena, input.sources, input.limit) catch |err| switch (err) {
-        error.ProfileSampleOmitsLanguages => std.process.fatal("bench: -Dprofile-files must be large enough for one file per language (or 0 for the full corpus)", .{}),
-        else => return err,
-    } else input.sources;
-    if (sampled) profiled.paths = sources;
-    try bench_rules.run(arena, io, profiled, .{
-        .debug_zanity = debug_zanity,
-        .corpus_paths = sources,
-        .env = input.env,
-        .source_total = input.sources.len,
-    });
 }
 
 fn requireLanguage(name: []const u8) *const language.Adapter {
@@ -248,7 +218,7 @@ fn spawnFailure(target: Target, err: anyerror) anyerror {
 }
 
 /// The flags bench takes after the zanity binary and the compiler.
-const flags = [_][]const u8{ "--corpus=", "--compare=", "--rules=", "--language=", "--profile-debug=", "--profile-files=" };
+const flags = [_][]const u8{ "--corpus=", "--compare=", "--rules=", "--language=", "--profile-debug=" };
 
 /// The value of the flag that starts with `prefix`, such as `--corpus=`, among `args`.
 fn option(args: []const []const u8, prefix: []const u8) ?[]const u8 {

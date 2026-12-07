@@ -10,6 +10,9 @@ const builtin = @import("builtin");
 const Io = std.Io;
 const Allocator = std.mem.Allocator;
 const pairs = 4;
+/// On larger corpora, reuse the baseline runs rather than rerunning the same full
+/// rule set for every omission. Input paths are never shortened.
+const reuse_baseline_from_files = 512;
 const phases = std.enums.values(config.Phase);
 
 const Totals = struct {
@@ -24,7 +27,7 @@ const Timing = struct { cpu: i96, wall: i96 };
 // profile executable refuses inference before it can connect to a model.
 const offline_floor = "comment-drift";
 const CorpusLanguages = std.StaticBitSet(language.count);
-pub const ProfileInput = struct { debug_zanity: []const u8, corpus_paths: []const []const u8, env: *std.process.Environ.Map, source_total: usize };
+pub const ProfileInput = struct { debug_zanity: []const u8, corpus_paths: []const []const u8, env: *std.process.Environ.Map };
 
 const Mode = enum {
     measured,
@@ -59,15 +62,17 @@ pub fn run(arena: Allocator, io: Io, requested: anytype, input: ProfileInput) !v
     var writer: Io.File.Writer = .initStreaming(.stdout(), io, &buffer);
     const out = &writer.interface;
     try out.print("\nRule costs for {s}; {d} of {d} canonical rules selected\n", .{ target.dir, set.len, rules.all.len });
-    if (input.source_total > input.corpus_paths.len)
-        try out.print("Profile corpus: {d} of {d} real source files; explicit paths, not the full scan.\n", .{ input.corpus_paths.len, input.source_total })
-    else
-        try out.print("Profile corpus: complete Bench selection ({d} source files available).\n", .{input.source_total});
+    try out.print("Profile corpus: complete Bench selection ({d} source files available).\n", .{input.corpus_paths.len});
     try printDirect(out, direct.work);
     try printFloor(arena, io, out, target);
-    try out.print("\nMarginal cold deltas (with minus without), {d} pairs; ReleaseFast without instrumentation; not additive\n", .{pairs});
+    const reuse_baseline = input.corpus_paths.len >= reuse_baseline_from_files;
+    if (reuse_baseline)
+        try out.print("\nFull-corpus marginal estimates: {d} shared baseline scans and one omission scan per rule. Ranges reflect baseline variation only; not additive.\n", .{pairs})
+    else
+        try out.print("\nMarginal cold deltas (with minus without), {d} pairs; ReleaseFast without instrumentation; not additive\n", .{pairs});
     try out.flush();
-    const plan: Plan = .{ .set = &set, .observed = observed, .findings = &direct.findings, .on = on };
+    const baselines = if (reuse_baseline) try measureBaselines(io, target, on) else null;
+    const plan: Plan = .{ .set = &set, .observed = observed, .findings = &direct.findings, .on = on, .baselines = baselines };
     const output: ProfileOutput = .{ .arena = arena, .io = io, .writer = out, .plan = plan };
     for (rules.all, 0..) |rule, index| try printRule(output, target, rule, index);
     try out.flush();
@@ -88,6 +93,7 @@ const Plan = struct {
     observed: CorpusLanguages,
     findings: *const report.FindingCounts,
     on: []const []const u8,
+    baselines: ?Deltas,
 };
 
 fn corpusLanguages(paths: []const []const u8) CorpusLanguages {
@@ -134,9 +140,15 @@ fn printRule(output: ProfileOutput, target: anytype, rule: rules.Rule, index: us
     var without = target;
     without.rules = try initWithout(gpa, plan.set, name);
     const off = try without.initArgs(gpa, true);
-    const pair = try measurePairs(output.io, target, .{ .on = plan.on, .off = off, .first_on = index % 2 == 0 });
-    try printSpread(out, "process CPU", pair.cpu);
-    try printSpread(out, "wall       ", pair.wall);
+    if (plan.baselines) |baselines| {
+        const estimate = subtractOmission(baselines, try cold(output.io, target, off));
+        try printSpread(out, "process CPU", estimate.cpu, "baseline deltas");
+        try printSpread(out, "wall       ", estimate.wall, "baseline deltas");
+    } else {
+        const pair = try measurePairs(output.io, target, .{ .on = plan.on, .off = off, .first_on = index % 2 == 0 });
+        try printSpread(out, "process CPU", pair.cpu, "pairs");
+        try printSpread(out, "wall       ", pair.wall, "pairs");
+    }
     try out.flush();
 }
 
@@ -199,6 +211,29 @@ fn initWithout(arena: Allocator, set: *const rules.RuleSet, excluded: []const u8
 }
 
 const Deltas = struct { cpu: [pairs]i96, wall: [pairs]i96 };
+
+fn measureBaselines(io: Io, target: anytype, on: []const []const u8) !Deltas {
+    if (on.len == 0) assert.panic("measuring the shared baseline without a CLI command", .{});
+    if (target.paths.len == 0) assert.panic("measuring the shared baseline with no corpus paths", .{});
+    var result: Deltas = undefined;
+    for (0..pairs) |index| {
+        const sample = try cold(io, target, on);
+        result.cpu[index] = sample.cpu;
+        result.wall[index] = sample.wall;
+    }
+    return result;
+}
+
+fn subtractOmission(baseline: Deltas, omitted: Timing) Deltas {
+    if (omitted.cpu < 0) std.debug.panic("an omission cannot use {d}ns of CPU", .{omitted.cpu});
+    if (omitted.wall < 0) std.debug.panic("an omission cannot take {d}ns of wall time", .{omitted.wall});
+    var result: Deltas = undefined;
+    for (0..pairs) |index| {
+        result.cpu[index] = baseline.cpu[index] - omitted.cpu;
+        result.wall[index] = baseline.wall[index] - omitted.wall;
+    }
+    return result;
+}
 
 const Commands = struct { on: []const []const u8, off: []const []const u8, first_on: bool };
 
@@ -310,7 +345,7 @@ fn printDirect(out: *Io.Writer, data: Totals) !void {
     }
 }
 
-fn printSpread(out: *Io.Writer, values_name: []const u8, values: [pairs]i96) !void {
+fn printSpread(out: *Io.Writer, values_name: []const u8, values: [pairs]i96, label: []const u8) !void {
     if (values_name.len == 0) assert.panic("reporting a delta without its measure; name CPU or wall", .{});
     comptime if (pairs < 2 or pairs % 2 != 0) @compileError(std.fmt.comptimePrint("profile needs an even number of pairs, got {d}", .{pairs}));
     var sorted = values;
@@ -319,7 +354,7 @@ fn printSpread(out: *Io.Writer, values_name: []const u8, values: [pairs]i96) !vo
     const high = sorted[pairs - 1];
     const median = (millis(sorted[pairs / 2 - 1]) + millis(sorted[pairs / 2])) / 2;
     if (high < low) std.debug.panic("a sorted delta range goes backwards: {d} to {d}", .{ low, high });
-    try out.print("  {s} {d:.3} ms [{d:.3}, {d:.3}]{s}; pairs:", .{ values_name, median, millis(low), millis(high), if (low <= 0 and high >= 0) " (within noise: range includes zero)" else "" });
+    try out.print("  {s} {d:.3} ms [{d:.3}, {d:.3}]{s}; {s}:", .{ values_name, median, millis(low), millis(high), if (low <= 0 and high >= 0) " (range includes zero)" else "", label });
     for (values) |value| try out.print(" {d:.3}", .{millis(value)});
     try out.writeByte('\n');
 }

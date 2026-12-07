@@ -10,7 +10,7 @@ test "no language that tests/golden/untested.txt lists gains an untested rule, a
     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
-    const committed = try std.Io.Dir.cwd().readFileAlloc(std.testing.io, coverage.path, arena, .unlimited);
+    const committed = @embedFile("coverage_baseline");
     const written = try coverage.buildCoverage(arena, std.testing.io, committed);
     for (written.new_gaps) |gap| std.debug.print("\n{s}: no golden case exercises it; add one in that language, or list the rule there with a reason under unsupported or not_applicable", .{gap});
     try std.testing.expectEqual(@as(usize, 0), written.new_gaps.len);
