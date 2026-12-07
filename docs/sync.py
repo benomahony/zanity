@@ -125,6 +125,9 @@ def main() -> None:
     written["understanding.smd"] = page(("Understanding zanity", "Follow a finding from the code that triggers it to a tested correction.", "understanding.shtml"), render_understanding(), 2)
     written["test-checks.smd"] = page(("Test checks", "Every check zanity makes of tests, fixtures and test helpers.", "page.shtml"), checks_of_tests(), 3)
     written["coverage.smd"] = page(("Language coverage", "What each language can check, the tests that prove it, and the gaps still to close.", "coverage.shtml"), rule_coverage.render_coverage(zig_rules()), 4)
+    assert set(written) == set(PAGES) | {"rules.smd", "understanding.smd", "test-checks.smd", "coverage.smd"}, (
+        "Generated documentation must include every configured page and the four rule reference pages"
+    )
     if options.check:
         return
     options.output_dir.mkdir(parents=True, exist_ok=True)
