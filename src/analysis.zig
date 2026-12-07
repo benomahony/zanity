@@ -5,6 +5,7 @@ const walk = @import("walk.zig");
 const assert = @import("assert.zig");
 const ts = @import("ts.zig");
 const captures = @import("captures.zig");
+const dropped_transaction = @import("dropped_transaction.zig");
 const hazards = @import("hazards.zig");
 const suppress = @import("suppress.zig");
 const scope = @import("scope.zig");
@@ -49,6 +50,7 @@ pub fn checkFile(self: *const Checker, work: Work, source: []const u8) !Result {
     }
     try walk.walk(&file, root);
     try hazards.checkUnawaited(&file);
+    try dropped_transaction.checkDroppedTransaction(&file);
     try hazards.checkLength(&file, root);
     try scope.checkWideScope(&file);
     const scratch = work.scratch;

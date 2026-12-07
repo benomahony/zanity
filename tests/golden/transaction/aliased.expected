@@ -1,0 +1,3 @@
+rules: discarded-go-transaction
+exit: 0
+aliased.go:6:12: warning [discarded-go-transaction]

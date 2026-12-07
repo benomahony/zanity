@@ -547,10 +547,10 @@ Every rule runs on every language where it means something; `dynamic-allocation`
 
 <!-- Generated from the Rule definitions by docs/sync.py; edit the code, not this section. -->
 
-All 530 built-in rules are described below. The [rule reference](https://benomahony.github.io/zanity/rules/) also includes each rule's fix, selection tier, aliases and inference question. [Coverage by language](https://benomahony.github.io/zanity/coverage/) shows which rules are tested, unsupported or not applicable.
+All 531 built-in rules are described below. The [rule reference](https://benomahony.github.io/zanity/rules/) also includes each rule's fix, selection tier, aliases and inference question. [Coverage by language](https://benomahony.github.io/zanity/coverage/) shows which rules are tested, unsupported or not applicable.
 
 <details>
-<summary>Core rules (205)</summary>
+<summary>Core rules (206)</summary>
 
 | Rule | Severity | Description |
 |---|---|---|
@@ -597,6 +597,7 @@ All 530 built-in rules are described below. The [rule reference](https://benomah
 | [`direct-thread`](https://benomahony.github.io/zanity/rules/#direct-thread) | warning | Code creates a thread directly instead of using the application's managed executor. |
 | [`directory-listing-enabled`](https://benomahony.github.io/zanity/rules/#directory-listing-enabled) | error | A server configuration enables directory indexes, exposing files that were not explicitly routed. |
 | [`discarded-comparison`](https://benomahony.github.io/zanity/rules/#discarded-comparison) | error | A comparison's result is discarded where an assignment or a check may have been intended. |
+| [`discarded-go-transaction`](https://benomahony.github.io/zanity/rules/#discarded-go-transaction) | warning | A database/sql transaction is discarded immediately after it is started. |
 | [`discarded-span-context`](https://benomahony.github.io/zanity/rules/#discarded-span-context) | warning | Code starts a span and discards its returned context, preventing later work from inheriting that span. |
 | [`divide-by-zero`](https://benomahony.github.io/zanity/rules/#divide-by-zero) | error | An arithmetic expression divides by literal zero. |
 | [`download-execution`](https://benomahony.github.io/zanity/rules/#download-execution) | error | A script downloads remote content and executes it without verifying the downloaded artifact first. |

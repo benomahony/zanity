@@ -499,3 +499,47 @@
 
 ; A lone type declaration belongs to the type it declares, so its doc comment does too.
 (type_declaration) @unit.prefix
+
+; database/sql mandates Commit/Rollback for an owned Tx. Prove the receiver's
+; declared type, and make no assumptions about unrelated methods called Begin.
+((import_spec
+  !name
+  path: (interpreted_string_literal) @transaction.sql-import-default)
+ (#eq? @transaction.sql-import-default "\"database/sql\""))
+((import_spec
+  name: (package_identifier) @transaction.sql-import
+  path: (interpreted_string_literal) @_database_sql)
+ (#eq? @_database_sql "\"database/sql\""))
+
+((function_declaration
+  parameters: (parameter_list
+    (parameter_declaration
+      name: (identifier) @transaction.db-parameter
+      type: (pointer_type
+        (qualified_type
+          package: (package_identifier) @transaction.db-package
+          name: (type_identifier) @_db_type))))) @transaction.function
+ (#eq? @_db_type "DB"))
+
+((expression_statement
+  (call_expression function: (selector_expression
+    operand: (identifier) @transaction.receiver
+    field: (field_identifier) @_begin)) @transaction.dropped)
+ (#any-of? @_begin "Begin" "BeginTx"))
+
+([
+  (short_var_declaration
+    left: (expression_list . (identifier) @_discard_on_left . (identifier) .)
+    right: (expression_list . (call_expression function: (selector_expression
+      operand: (identifier) @transaction.receiver
+      field: (field_identifier) @_begin)) @transaction.dropped .))
+  (assignment_statement
+    left: (expression_list . (identifier) @_discard_on_left . (identifier) .)
+    right: (expression_list . (call_expression function: (selector_expression
+      operand: (identifier) @transaction.receiver
+      field: (field_identifier) @_begin)) @transaction.dropped .))
+]
+ (#any-of? @_begin "Begin" "BeginTx")
+ (#eq? @_discard_on_left "_"))
+
+(func_literal) @transaction.closure

@@ -1,0 +1,5 @@
+rules: discarded-go-transaction
+exit: 0
+dropped.go:9:2: warning [discarded-go-transaction]
+dropped.go:13:12: warning [discarded-go-transaction]
+dropped.go:19:11: warning [discarded-go-transaction]
