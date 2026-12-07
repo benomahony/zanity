@@ -1,0 +1,2 @@
+rules: unclosed-httpx-client
+exit: 0

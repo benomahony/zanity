@@ -807,3 +807,59 @@
 (attribute
   object: (identifier) @import.via
   attribute: (identifier) @import.used)
+
+; An owned HTTPX handle must be closed or transferred. These imports prove factory
+; identity; calls merely named Client or AsyncClient do not.
+((module (import_statement
+  name: (dotted_name) @lifetime.httpx-module))
+  (#eq? @lifetime.httpx-module "httpx"))
+((module (import_statement
+  name: (aliased_import
+    name: (dotted_name) @_httpx_module
+    alias: (identifier) @lifetime.httpx-module)))
+  (#eq? @_httpx_module "httpx"))
+((module (import_from_statement
+  module_name: (dotted_name) @_httpx_from
+  name: (dotted_name) @lifetime.httpx-factory))
+  (#eq? @_httpx_from "httpx")
+  (#any-of? @lifetime.httpx-factory "Client" "AsyncClient"))
+((module (import_from_statement
+  module_name: (dotted_name) @_httpx_from
+  name: (aliased_import
+    name: (dotted_name) @_httpx_factory
+    alias: (identifier) @lifetime.httpx-factory)))
+  (#eq? @_httpx_from "httpx")
+  (#any-of? @_httpx_factory "Client" "AsyncClient"))
+
+[
+  (block (call function: (identifier) @lifetime.direct-factory) @lifetime.discarded-client)
+  (module (call function: (identifier) @lifetime.direct-factory) @lifetime.discarded-client)
+]
+([
+  (block (call function: (attribute
+    object: (identifier) @lifetime.qualified-module
+    attribute: (identifier) @_owned_factory)) @lifetime.discarded-client)
+  (module (call function: (attribute
+    object: (identifier) @lifetime.qualified-module
+    attribute: (identifier) @_owned_factory)) @lifetime.discarded-client)
+]
+ (#any-of? @_owned_factory "Client" "AsyncClient"))
+
+; Only a final assignment in the direct function body, with one variable target.
+; Trailing comments may be extra nodes; a return, cleanup, use or escape is not.
+(function_definition
+  body: (block
+    (assignment
+      left: (identifier) @lifetime.local-target
+      right: (call function: (identifier) @lifetime.direct-factory) @lifetime.terminal-client)))
+((function_definition
+  body: (block
+    (assignment
+      left: (identifier) @lifetime.local-target
+      right: (call function: (attribute
+        object: (identifier) @lifetime.qualified-module
+        attribute: (identifier) @_owned_factory)) @lifetime.terminal-client)))
+ (#any-of? @_owned_factory "Client" "AsyncClient"))
+
+(global_statement (identifier) @lifetime.external-binding)
+(nonlocal_statement (identifier) @lifetime.external-binding)

@@ -1,0 +1,7 @@
+rules: unclosed-httpx-client
+exit: 0
+httpx_client.py:8:5: warning [unclosed-httpx-client]
+httpx_client.py:12:5: warning [unclosed-httpx-client]
+httpx_client.py:16:13: warning [unclosed-httpx-client]
+httpx_client.py:20:13: warning [unclosed-httpx-client]
+httpx_client.py:83:1: warning [unclosed-httpx-client]

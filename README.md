@@ -547,10 +547,10 @@ Every rule runs on every language where it means something; `dynamic-allocation`
 
 <!-- Generated from the Rule definitions by docs/sync.py; edit the code, not this section. -->
 
-All 530 built-in rules are described below. The [rule reference](https://benomahony.github.io/zanity/rules/) also includes each rule's fix, selection tier, aliases and inference question. [Coverage by language](https://benomahony.github.io/zanity/coverage/) shows which rules are tested, unsupported or not applicable.
+All 531 built-in rules are described below. The [rule reference](https://benomahony.github.io/zanity/rules/) also includes each rule's fix, selection tier, aliases and inference question. [Coverage by language](https://benomahony.github.io/zanity/coverage/) shows which rules are tested, unsupported or not applicable.
 
 <details>
-<summary>Core rules (205)</summary>
+<summary>Core rules (206)</summary>
 
 | Rule | Severity | Description |
 |---|---|---|
@@ -729,6 +729,7 @@ All 530 built-in rules are described below. The [rule reference](https://benomah
 | [`trivial-test`](https://benomahony.github.io/zanity/rules/#trivial-test) | warning | A test checks something trivial or only the easy path, so passing it says little. |
 | [`unawaited-call`](https://benomahony.github.io/zanity/rules/#unawaited-call) | error | An asynchronous call's result is discarded instead of being awaited or retained. |
 | [`unbounded-loop`](https://benomahony.github.io/zanity/rules/#unbounded-loop) | warning | A loop has no statically visible bound or exit, so it may run forever. |
+| [`unclosed-httpx-client`](https://benomahony.github.io/zanity/rules/#unclosed-httpx-client) | warning | A locally constructed HTTPX client is discarded or reaches the end of its scope without cleanup or transfer. |
 | [`unconstructive-error`](https://benomahony.github.io/zanity/rules/#unconstructive-error) | warning | A function has an error message that says what failed but not what to do about it. |
 | [`undocumented-test`](https://benomahony.github.io/zanity/rules/#undocumented-test) | warning | A long test has no attached documentation or descriptive sentence explaining the behaviour it checks. |
 | [`unended-span`](https://benomahony.github.io/zanity/rules/#unended-span) | warning | A manually started tracing span is neither ended, returned nor stored for another owner to end. |
