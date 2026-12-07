@@ -4,6 +4,7 @@
 //! calls and file length.
 const std = @import("std");
 const concurrency = @import("concurrency.zig");
+const query_text = @import("query_text.zig");
 const array_exposure = @import("array_exposure.zig");
 const secrets = @import("secrets.zig");
 const scope = @import("scope.zig");
@@ -153,6 +154,7 @@ pub fn checkRiskyCall(self: *File, ctx: Context, name: []const u8) !void {
     }
     try checkProcessExit(self, ctx, name, at);
     try concurrency.checkCall(self, ctx, name, at);
+    try query_text.checkRawSql(self, ctx, name);
     if (self.calleeIn(ctx, name, t.obsolete_calls)) |m| {
         _ = try self.report(at, "obsolete-call", try self.say("'{s}' is an obsolete API retained only for compatibility and can disappear or preserve outdated behaviour.", .{m}));
     }

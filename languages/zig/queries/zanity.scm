@@ -1005,3 +1005,74 @@
   (builtin_identifier) @_seed_bytes
   (arguments . (integer) .)) @literal.fixed_bytes
   (#eq? @_seed_bytes "@splat"))
+
+; An actual formatting substitution, not allocating a copy of a statement with no arguments.
+((call_expression
+  function: (_) @_sql_formatter
+  arguments: (arguments
+    . (_) . (_)
+    . (anonymous_struct_initializer (initializer_list (_) )))) @sql.format
+  (#any-of? @_sql_formatter "std.fmt.allocPrint" "std.fmt.allocPrintSentinel" "std.fmt.bufPrint" "std.fmt.bufPrintZ"))
+
+(variable_declaration
+  "const" . (identifier) @sql.binding
+  "=" . (_) @sql.initializer)
+
+; Only the command slot is parsed as shell source. Later argv entries to sh -c are data.
+
+((call_expression
+  function: (_) @_launcher
+  arguments: (arguments
+    (anonymous_struct_initializer
+      (initializer_list
+        (assignment_expression
+          left: (field_expression member: (identifier) @_argv)
+          right: (unary_expression operator: "&"
+            argument: (anonymous_struct_initializer
+              (initializer_list
+                . (string) @_shell
+                . (string) @_switch
+                . (_) @finding.shell-command))))))))
+  (#any-of? @_launcher "std.process.run" "std.process.spawn" "std.process.spawnPath")
+  (#eq? @_argv "argv")
+  (#any-of? @_shell "\"sh\"" "\"/bin/sh\"" "\"/usr/bin/sh\"" "\"bash\"" "\"/bin/bash\"" "\"/usr/bin/bash\"" "\"zsh\"" "\"/bin/zsh\"" "\"dash\"" "\"ksh\"" "\"fish\"")
+  (#any-of? @_switch "\"-c\"" "\"-lc\"" "\"-ec\"" "\"-xc\"")
+  (#not-kind-eq? @finding.shell-command "string" "multiline_string"))
+
+((call_expression
+  function: (_) @_launcher
+  arguments: (arguments
+    (anonymous_struct_initializer
+      (initializer_list
+        (assignment_expression
+          left: (field_expression member: (identifier) @_argv)
+          right: (unary_expression operator: "&"
+            argument: (anonymous_struct_initializer
+              (initializer_list
+                . (string) @_shell
+                . (string) @_switch
+                . (_) @finding.shell-command))))))))
+  (#any-of? @_launcher "std.process.run" "std.process.spawn" "std.process.spawnPath")
+  (#eq? @_argv "argv")
+  (#any-of? @_shell "\"cmd\"" "\"cmd.exe\"" "\"CMD\"" "\"CMD.EXE\"")
+  (#any-of? @_switch "\"/C\"" "\"/c\"" "\"/K\"" "\"/k\"")
+  (#not-kind-eq? @finding.shell-command "string" "multiline_string"))
+
+((call_expression
+  function: (_) @_launcher
+  arguments: (arguments
+    (anonymous_struct_initializer
+      (initializer_list
+        (assignment_expression
+          left: (field_expression member: (identifier) @_argv)
+          right: (unary_expression operator: "&"
+            argument: (anonymous_struct_initializer
+              (initializer_list
+                . (string) @_shell
+                . (string) @_switch
+                . (_) @finding.shell-command))))))))
+  (#any-of? @_launcher "std.process.run" "std.process.spawn" "std.process.spawnPath")
+  (#eq? @_argv "argv")
+  (#any-of? @_shell "\"powershell\"" "\"powershell.exe\"" "\"pwsh\"" "\"pwsh.exe\"")
+  (#any-of? @_switch "\"-Command\"" "\"-command\"" "\"-c\"" "\"-EncodedCommand\"" "\"-encodedcommand\"")
+  (#not-kind-eq? @finding.shell-command "string" "multiline_string"))

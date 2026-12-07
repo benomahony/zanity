@@ -74,6 +74,8 @@ pub const Tables = struct {
     /// and Prisma's `findMany`.
     storage_read_methods: []const []const u8 = &.{},
     storage_sql_second_calls: []const []const u8 = &.{},
+    /// SQL calls taking raw, assembled query text in their second argument.
+    raw_sql_second_calls: []const []const u8 = &.{},
     /// Tags for a raw SQL template, such as `sql`; a test that runs a SELECT through one reads the
     /// database directly.
     sql_tags: []const []const u8 = &.{},

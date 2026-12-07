@@ -141,6 +141,7 @@
         .database_calls = .{ "sqlite.sqlite3_open", "sqlite.sqlite3_open_v2" },
         .in_memory_databases = .{ ":memory:", "file::memory:" },
         .storage_sql_second_calls = .{ "sqlite.sqlite3_prepare_v2", "sqlite.sqlite3_prepare_v3", "sqlite.sqlite3_exec" },
+        .raw_sql_second_calls = .{ "sqlite.sqlite3_prepare_v2", "sqlite.sqlite3_prepare_v3", "sqlite.sqlite3_exec" },
         .unmanaged_temp_calls = .{ "mkstemp", "mkdtemp", "tmpfile", "c.mkstemp", "c.mkdtemp", "c.tmpfile" },
         .insecure_temp_calls = .{ "tmpnam", "tempnam", "mktemp", "c.tmpnam", "c.tempnam", "c.mktemp" },
         .verification_methods = .{"expectCalls"},

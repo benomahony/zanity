@@ -1,0 +1,5 @@
+rules: shell-command
+exit: 0
+shell_arguments.zig:4:76: warning [shell-command]
+shell_arguments.zig:8:66: warning [shell-command]
+shell_arguments.zig:12:79: warning [shell-command]
