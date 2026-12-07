@@ -1147,6 +1147,15 @@ For a mixed corpus, use `zig build bench -Dcorpus=/path/to/repo -Dlanguage=zig` 
 
 It keeps the fastest of three runs of each. Cold means zanity's cache is empty, not the operating system's: the corpus is read once before any timing, so files are already in memory.
 
+For an opt-in rule-cost experiment on Linux or macOS, use:
+
+```sh
+zig build bench -Dprofile-rules=true -Dlanguage=zig -Drules=long-file,wide-scope
+zig build bench -Dprofile-rules=true -Dcorpus=/path/to/webpack/lib -Dlanguage=javascript
+```
+
+The first report measures CPU inside the two rule checks, with invocation and emitted finding counts. Parsing, capture matching/indexing and all other worker work are reported separately, not charged to either rule. These worker CPU figures are not end-to-end wall times. The second report measures whole-process cold deltas for each rule, comparing the same rule set with and without that one rule on the same build and paths. The pairs alternate order, clear the store before each run, turn off the profiling clocks, and report the median and observed range for CPU and wall time separately. A range including zero does not resolve a difference; deltas need not add up. This mode does not use `-Dcompare`, run inference or semantic requests, or run in the regular Bench workflow.
+
 Each run also reports zanity's peak memory. `-Dcompare=` takes a branch, tag or commit, builds zanity there in `.zig-cache/bench-compare/<commit>`, and measures it the same way, ending with a table of both and the change; the Bench workflow's `compare` input does the same for each codebase. Each zanity runs its own `--rules all`, so a commit that adds rules does more work; `-Drules=` takes a list as `--rules` does, so passing the older commit's rules compares the same work:
 
 ```sh

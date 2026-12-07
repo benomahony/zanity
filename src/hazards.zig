@@ -3,6 +3,7 @@
 //! parser_hazards.zig, parameter_sinks.zig and secrets.zig, and comments, nesting, unawaited
 //! calls and file length.
 const std = @import("std");
+const profile = @import("rule_profile.zig");
 const concurrency = @import("concurrency.zig");
 const query_text = @import("query_text.zig");
 const array_exposure = @import("array_exposure.zig");
@@ -290,7 +291,9 @@ pub fn checkUnawaited(self: *File) !void {
 }
 
 pub fn checkLength(self: *File, root: ts.Node) !void {
-    try recordFileUnit(self, root);
+    const started = if (profile.instrumented) profile.mark(self.checker.enabled.enabled("long-file")) else {};
+    const before = if (profile.instrumented) self.s.diagnostics.len else 0;
+    defer profile.record(.long_file, started, if (profile.instrumented) self.s.diagnostics.len - before else 0);
     var lines: u32 = 0;
     for (self.code_lines) |is_code| lines += @intFromBool(is_code);
     if (lines > self.code_lines.len) assert.panic("{s}: counted {d} code lines among {d}; code_lines must hold one flag per line of this file", .{ self.work.facts.path, lines, self.code_lines.len });

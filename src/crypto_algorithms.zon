@@ -1,0 +1,32 @@
+.{
+    .identified_key_exchanges = .{
+        "ecdh",                          "x25519",                        "x448",                          "diffiehellman",
+        "ecdh-es",                       "ecdh-es+a128kw",                "ecdh-es+a192kw",                "ecdh-es+a256kw",
+        "rsa-oaep",                      "rsa-oaep-256",                  "rsa-oaep-384",                  "rsa-oaep-512",
+        "rsa1_5",                        "curve25519-sha256",             "curve25519-sha256@libssh.org",  "ecdh-sha2-nistp256",
+        "ecdh-sha2-nistp384",            "ecdh-sha2-nistp521",            "diffie-hellman-group1-sha1",    "diffie-hellman-group14-sha1",
+        "diffie-hellman-group14-sha256", "diffie-hellman-group16-sha512", "diffie-hellman-group18-sha512", "diffie-hellman-group-exchange-sha256",
+        "curvep256",                     "curvep384",                     "curvep521",
+    },
+    .identified_signatures = .{
+        "ecdsa",           "ed25519",             "ed448",               "eddsa",
+        "rs256",           "rs384",               "rs512",               "ps256",
+        "ps384",           "ps512",               "es256",               "es256k",
+        "es384",           "es512",               "rsassa-pss",          "rsassa-pkcs1-v1_5",
+        "rsa-pss",         "sha1withrsa",         "sha224withrsa",       "sha256withrsa",
+        "sha384withrsa",   "sha512withrsa",       "sha256withecdsa",     "sha384withecdsa",
+        "sha512withecdsa", "sha256withdsa",       "ssh-rsa",             "ssh-dss",
+        "ssh-ed25519",     "ecdsa-sha2-nistp256", "ecdsa-sha2-nistp384", "ecdsa-sha2-nistp521",
+        "rsa-sha2-256",    "rsa-sha2-512",        "rsasha256",           "rsasha384",
+        "rsasha512",       "ecdsasha256",         "ecdsasha384",         "ecdsasha512",
+        "ecdsa_p256",      "ecdsa_p384",          "ecdsa_p521",          "keyalgorsa",
+        "keyalgodsa",
+    },
+    .identified_dual_use = .{
+        "secp256r1",       "secp384r1",       "secp521r1",       "secp256k1",
+        "prime256v1",      "p-256",           "p-384",           "p-521",
+        "brainpoolp256r1", "brainpoolp384r1", "brainpoolp512r1", "rsa_2048",
+        "rsa_3072",        "rsa_4096",        "ecc_nist_p256",   "ecc_nist_p384",
+        "ecc_nist_p521",   "ecc_secg_p256k1",
+    },
+}

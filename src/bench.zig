@@ -12,6 +12,7 @@
 //! timings render rule statistics rather than individual findings, so they measure analysis.
 
 const std = @import("std");
+const bench_rules = @import("bench_rules.zig");
 const analysis = @import("analysis.zig");
 const assert = @import("assert.zig");
 const Io = std.Io;
@@ -89,16 +90,13 @@ pub fn main(init: std.process.Init) !void {
     const io = init.io;
     const minimal = init.minimal;
     const args = try minimal.args.toSlice(arena);
-    if (args.len < 3 or args.len > 3 + flags.len) std.process.fatal("bench takes the zanity binary, the compiler, and optional --corpus=DIR, --compare=REF, --rules=LIST and --language=NAME, but got {d} arguments; run it with zig build bench", .{args.len - 1});
+    if (args.len < 3 or args.len > 3 + flags.len) std.process.fatal("bench takes the zanity binary, the compiler, and optional --corpus=DIR, --compare=REF, --rules=LIST --language=NAME and --profile-rules, but got {d} arguments; run it with zig build bench", .{args.len - 1});
     const limits: memory.Limits = .{};
     if (limits.files == 0 or limits.file_bytes == 0) assert.panic("the default limits allow {d} files of {d} bytes, so bench could check nothing; restore them in memory.Limits", .{ limits.files, limits.file_bytes });
     const given = args[3..];
     const selected = if (option(given, "--language=")) |name| requireLanguage(name) else null;
     const corpus_dir = option(given, "--corpus=") orelse try stdDir(arena, io, args[2]);
     var corpus = try Corpus.initCorpus(arena, corpus_dir, limits);
-    var scratch = try check.FileScratch.initCheckScratch(arena, limits);
-    var text = try memory.Text.initText(arena, limits.text_bytes);
-    var facts = try Facts.initFacts(arena, limits, &text);
     // zanity runs from inside the corpus, so a path relative to here would no longer find it.
     const zanity = try Io.Dir.cwd().realPathFileAlloc(io, args[1], arena);
 
@@ -109,14 +107,21 @@ pub fn main(init: std.process.Init) !void {
         return e;
     };
     const read = timer.lap();
+    const paths: []const []const u8 = if (selected != null) corpus.paths.items() else &.{"."};
+    const selection = option(given, "--rules=") orelse "all";
+    const here: Target = .{ .zanity = zanity, .dir = corpus.dir, .environ = init.environ_map, .rules = selection, .paths = paths, .store = try std.fmt.allocPrint(arena, "{s}.bench.db", .{zanity}) };
+    try init.environ_map.put("ZANITY_STORE", here.store);
+    if (option(given, "--profile-rules=") != null) {
+        if (option(given, "--compare=") != null) std.process.fatal("bench: -Dprofile-rules compares rules on one build; omit -Dcompare", .{});
+        return bench_rules.run(arena, io, init.environ_map, here);
+    }
+    var scratch = try check.FileScratch.initCheckScratch(arena, limits);
+    var text = try memory.Text.initText(arena, limits.text_bytes);
+    var facts = try Facts.initFacts(arena, limits, &text);
     const parse = try fastest(io, parseAll, .{&corpus});
     var oversized: usize = 0;
     const checked = try fastest(io, checkAll, .{ arena, &corpus, check.Work{ .scratch = &scratch, .text = &text, .facts = &facts }, &oversized });
-    const selection = option(given, "--rules=") orelse "all";
     const compared = if (option(given, "--compare=")) |ref| try buildRef(arena, io, args[2], ref) else null;
-    const paths: []const []const u8 = if (selected != null) corpus.paths.items() else &.{"."};
-    const here: Target = .{ .zanity = zanity, .dir = corpus.dir, .environ = init.environ_map, .rules = selection, .paths = paths, .store = try std.fmt.allocPrint(arena, "{s}.bench.db", .{zanity}) };
-    try init.environ_map.put("ZANITY_STORE", here.store);
     const this = try measureZanity(arena, io, here);
     if (corpus.paths.len == 0) assert.panic("timed a corpus of no files; Corpus.read() rejects an empty corpus", .{});
     try printTimings(io, &corpus, .{ .read = read, .parse = parse, .check = checked, .oversized = oversized, .cold = this.cold.ns, .warm = this.warm.ns, .cores = try std.Thread.getCpuCount(), .rules = selection, .language_name = if (selected) |adapter| adapter.name else null });
@@ -191,7 +196,7 @@ const Target = struct {
     paths: []const []const u8,
     store: []const u8,
 
-    fn initArgs(target: Target, arena: Allocator, statistics: bool) Allocator.Error![]const []const u8 {
+    pub fn initArgs(target: Target, arena: Allocator, statistics: bool) Allocator.Error![]const []const u8 {
         if (target.paths.len == 0) assert.panic("cannot check {s} without any paths; pass '.' or the language-filtered file list", .{target.dir});
         if (!std.fs.path.isAbsolute(target.zanity)) assert.panic("building arguments for '{s}', a relative binary path; resolve it before changing directory", .{target.zanity});
         const head = [_][]const u8{ target.zanity, "check", "--quiet", "--no-color", "--rules", target.rules };
@@ -199,6 +204,21 @@ const Target = struct {
         const report_counts = statistics or !std.mem.eql(u8, target.paths[0], ".");
         const extra: []const []const u8 = if (report_counts) &.{ "--statistics", "--plain" } else &.{};
         return std.mem.concat(arena, []const u8, &.{ &head, extra, target.paths });
+    }
+
+    /// Deletes the store and the files SQLite's WAL mode keeps beside it.
+    pub fn forget(target: Target, io: Io) !void {
+        const store = target.store;
+        if (!std.fs.path.isAbsolute(store)) assert.panic("deleting the store at '{s}', a relative path; main() builds it from zanity's absolute path", .{store});
+        if (!std.mem.endsWith(u8, store, ".bench.db")) assert.panic("deleting '{s}', which is not bench's own store; only main()'s <zanity>.bench.db may be deleted", .{store});
+        var buffer: [std.fs.max_path_bytes]u8 = undefined;
+        for ([_][]const u8{ "", "-wal", "-shm" }) |suffix| {
+            const path = try std.fmt.bufPrint(&buffer, "{s}{s}", .{ store, suffix });
+            Io.Dir.cwd().deleteFile(io, path) catch |e| switch (e) {
+                error.FileNotFound => {},
+                else => return e,
+            };
+        }
     }
 };
 
@@ -214,7 +234,7 @@ fn spawnFailure(target: Target, err: anyerror) anyerror {
 }
 
 /// The flags bench takes after the zanity binary and the compiler.
-const flags = [_][]const u8{ "--corpus=", "--compare=", "--rules=", "--language=" };
+const flags = [_][]const u8{ "--corpus=", "--compare=", "--rules=", "--language=", "--profile-rules=" };
 
 /// The value of the flag that starts with `prefix`, such as `--corpus=`, among `args`.
 fn option(args: []const []const u8, prefix: []const u8) ?[]const u8 {
@@ -225,7 +245,7 @@ fn option(args: []const []const u8, prefix: []const u8) ?[]const u8 {
         const known = for (flags) |flag| {
             if (std.mem.startsWith(u8, arg, flag)) break true;
         } else false;
-        if (!known) std.process.fatal("bench doesn't know the argument '{s}'; it takes --corpus=DIR, --compare=REF, --rules=LIST and --language=NAME", .{arg});
+        if (!known) std.process.fatal("bench doesn't know the argument '{s}'; it takes --corpus=DIR, --compare=REF, --rules=LIST --language=NAME and --profile-rules", .{arg});
     }
     return null;
 }
@@ -238,7 +258,7 @@ fn measureZanity(arena: Allocator, io: Io, target: Target) !Runs {
     if (!std.mem.eql(u8, named, target.store)) assert.panic("measuring {s} with ZANITY_STORE at '{s}', not its own '{s}'; main() sets it for each zanity", .{ target.zanity, named, target.store });
     const cold = try timeZanity(io, target, argv, true);
     const warm = try timeZanity(io, target, argv, false);
-    try forget(io, target.store);
+    try target.forget(io);
     return .{ .cold = cold, .warm = warm };
 }
 
@@ -352,27 +372,13 @@ fn timeZanity(io: Io, target: Target, argv: []const []const u8, cold: bool) !Mea
     if (target.store.len == 0) assert.panic("timing {s} without a store of its own; main() names one beside it so bench never deletes the user's own", .{target.zanity});
     var best: Measurement = .{ .ns = std.math.maxInt(u64), .peak = 0 };
     for (0..runs) |_| {
-        if (cold) try forget(io, target.store);
+        if (cold) try target.forget(io);
         var timer: Timer = .{ .io = io, .started = Io.Timestamp.now(io, .awake) };
         const peak = try runZanity(io, target, argv);
         best = .{ .ns = @min(best.ns, timer.lap()), .peak = @max(best.peak, peak) };
     }
     if (best.ns == std.math.maxInt(u64)) assert.panic("none of the {d} runs finished; the loop must time each run", .{runs});
     return best;
-}
-
-/// Deletes the store and the files SQLite's WAL mode keeps beside it.
-fn forget(io: Io, store: []const u8) !void {
-    if (!std.fs.path.isAbsolute(store)) assert.panic("deleting the store at '{s}', a relative path; main() builds it from zanity's absolute path", .{store});
-    if (!std.mem.endsWith(u8, store, ".bench.db")) assert.panic("deleting '{s}', which is not bench's own store; only main()'s <zanity>.bench.db may be deleted", .{store});
-    var buffer: [std.fs.max_path_bytes]u8 = undefined;
-    for ([_][]const u8{ "", "-wal", "-shm" }) |suffix| {
-        const path = try std.fmt.bufPrint(&buffer, "{s}{s}", .{ store, suffix });
-        Io.Dir.cwd().deleteFile(io, path) catch |e| switch (e) {
-            error.FileNotFound => {},
-            else => return e,
-        };
-    }
 }
 
 /// Asks `zig env` where its standard library is: a large corpus every toolchain ships.

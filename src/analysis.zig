@@ -1,6 +1,7 @@
 //! Checking one file with a Checker: parsing it, indexing its captures, walking its tree and
 //! returning its findings.
 const std = @import("std");
+const profile = @import("rule_profile.zig");
 const walk = @import("walk.zig");
 const assert = @import("assert.zig");
 const ts = @import("ts.zig");
@@ -25,11 +26,13 @@ pub fn checkFile(self: *const Checker, work: Work, source: []const u8) !Result {
     if (source.len >= std.math.maxInt(u32)) assert.panic("{s}: {d} bytes is more than tree-sitter can parse; lower memory.Limits.file_bytes below 4 GiB", .{ work.facts.path, source.len });
     const room = work.scratch.in_comment;
     if (source.len > room.len) assert.panic("{s}: {d} bytes but the scratch has room for {d}; main.zig must reject files over memory.Limits.file_bytes", .{ work.facts.path, source.len, room.len });
+    const parse_started = profile.mark(true);
     const parser = ts.ts_parser_new() orelse return error.OutOfMemory;
     defer ts.ts_parser_delete(parser);
     _ = ts.ts_parser_set_language(parser, @ptrCast(self.loaded.adapter.grammar()));
     const tree = ts.ts_parser_parse_string(parser, null, source.ptr, @intCast(source.len)) orelse return error.ParseFailed;
     defer ts.ts_tree_delete(tree);
+    profile.record(.parse, parse_started, 0);
     const root = ts.ts_tree_root_node(tree);
     work.scratch.clearFile();
     var file: File = .{
@@ -50,6 +53,7 @@ pub fn checkFile(self: *const Checker, work: Work, source: []const u8) !Result {
     }
     try walk.walk(&file, root);
     try hazards.checkUnawaited(&file);
+    try hazards.recordFileUnit(&file, root);
     try hazards.checkLength(&file, root);
     try scope.checkWideScope(&file);
     try module_state.checkState(&file);

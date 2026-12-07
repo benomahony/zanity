@@ -15,7 +15,7 @@ const orders =
     \\def order_lines(order):
     \\    return order.lines
     \\
-    \\
+    \\# ---------- order-line functions ----------
     \\def order_lines_fetch(order):
     \\    """Send a charge to a card."""
     \\    lines = order.lines
