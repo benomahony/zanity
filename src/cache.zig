@@ -43,7 +43,7 @@ pub const analyzer_sources = [_][]const u8{
     "scope.zig",               "secrets.zig",         "shapes.zig",       "spans.zig",          "sqlite.zig",
     "store.zig",               "store_failure.zig",   "store_sql.zig",    "strings.zig",        "suppress.zig",
     "test_quality.zig",        "tracing.zig",         "ts.zig",           "types.zig",          "unread.zig",
-    "walk.zig",                "weak.zig",            "words.zig",
+    "walk.zig",                "weak.zig",            "words.zig",        "array_exposure.zig",
 };
 
 fn revisionOfAnalyzer() [revision_bytes]u8 {

@@ -834,3 +834,67 @@
 (variable_declaration
   "pub"
   "var") @finding.public-static-field
+
+; A public constant can still expose writable slots. Capture the view's type, rather than a
+; nested pointee, so []*const T is writable while []const *const T is not.
+(variable_declaration
+  "pub" "const"
+  type: [
+    (slice_type) @array-exposure.view
+    (pointer_type (array_type)) @array-exposure.view
+    (nullable_type [
+      (slice_type) @array-exposure.view
+      (pointer_type (array_type)) @array-exposure.view
+    ])
+  ]) @finding.public-static-array
+
+((variable_declaration
+   "pub" "const"
+   (identifier)
+   .
+   "="
+   .
+   (builtin_function
+     (builtin_identifier) @_cast
+     (arguments . [
+       (slice_type) @array-exposure.view
+       (pointer_type (array_type)) @array-exposure.view
+       (nullable_type [
+         (slice_type) @array-exposure.view
+         (pointer_type (array_type)) @array-exposure.view
+       ])
+     ]))) @finding.public-static-array
+ (#eq? @_cast "@as"))
+
+[
+  (slice_type "const")
+  (pointer_type "const")
+] @array-exposure.readonly
+
+; With no type annotation, verify that the referent is a mutable array in this namespace.
+(variable_declaration
+  "pub" "const"
+  (identifier)
+  .
+  "="
+  .
+  [
+    (unary_expression operator: "&" argument: (identifier) @array-exposure.reference)
+    (index_expression object: (identifier) @array-exposure.reference index: (range_expression))
+  ]) @finding.public-static-array
+
+(variable_declaration
+  "var"
+  .
+  (identifier) @array-exposure.storage
+  type: (array_type))
+
+
+(variable_declaration
+  "var"
+  .
+  (identifier) @array-exposure.storage
+  .
+  "="
+  .
+  (struct_initializer (array_type)))

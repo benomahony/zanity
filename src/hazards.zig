@@ -3,6 +3,7 @@
 //! parser_hazards.zig, parameter_sinks.zig and secrets.zig, and comments, nesting, unawaited
 //! calls and file length.
 const std = @import("std");
+const array_exposure = @import("array_exposure.zig");
 const secrets = @import("secrets.zig");
 const scope = @import("scope.zig");
 const checkLoggedSecret = secrets.checkLoggedSecret;
@@ -334,6 +335,7 @@ pub fn reportPatternCapture(self: *File, node: ts.Node, rule_name: []const u8) !
     if (rule.pattern.len == 0) assert.panic("expected rule {s} to have a pattern message for @finding captures, got none; give it a .pattern in rules.all, with $code where the code goes", .{rule.name});
     if (self.index.marks(node, self.v.comment)) return;
     if (try cancelled(self, node, rule.name)) return;
+    if (std.mem.eql(u8, rule.name, "public-static-array") and !array_exposure.permitsElementWrites(self, node)) return;
     if (std.mem.eql(u8, rule.name, "unreachable-code") and try followsLocalTerminator(self, node)) return;
     const specific = if (std.mem.eql(u8, rule.name, "opaque-check")) (try specificCheck(self, node)) orelse return else null;
     const code = header(node.text(self.source));
