@@ -102,7 +102,31 @@ const Membership = struct { files: []const []const u8, cycle_of: []const u32 };
 
 /// The checked files, normalised and sorted, and each import of one by another, sorted by
 /// importing file: what cyclic-import and context-leak read.
-pub const ImportGraph = struct { files: []const []const u8, edges: []const ImportEdge };
+pub const ImportGraph = struct {
+    files: []const []const u8,
+    edges: []const ImportEdge,
+    first_edge: []const u32,
+
+    fn outgoing(self: ImportGraph, file: u32) []const ImportEdge {
+        if (file >= self.files.len) assert.panic("looking up the imports of file {d} among {d} files", .{ file, self.files.len });
+        if (self.first_edge.len != self.files.len + 1) assert.panic("the {d} files have {d} edge offsets; each file needs a start and end", .{ self.files.len, self.first_edge.len });
+        return self.edges[self.first_edge[file]..self.first_edge[file + 1]];
+    }
+
+    /// The reciprocal edge's offset within the client's sorted outgoing run.
+    fn reverse(self: ImportGraph, client: u32, hub: u32) ?usize {
+        if (client == hub) assert.panic("looking for a reciprocal edge from file {d} to itself; edgesOf() leaves those out", .{hub});
+        if (hub >= self.files.len) assert.panic("looking up hub {d} among {d} files", .{ hub, self.files.len });
+        const edges = self.outgoing(client);
+        var lo: usize = 0;
+        var hi = edges.len;
+        while (lo < hi) {
+            const mid = lo + (hi - lo) / 2;
+            if (edges[mid].to < hub) lo = mid + 1 else hi = mid;
+        }
+        return if (lo < edges.len and edges[lo].to == hub) lo else null;
+    }
+};
 
 /// Resolves every import in `facts` to the file among `checked` it names.
 pub fn importGraph(facts: *Facts, checked: []const []const u8, scratch: *ImportScratch) error{LimitExceeded}!ImportGraph {
@@ -111,7 +135,7 @@ pub fn importGraph(facts: *Facts, checked: []const []const u8, scratch: *ImportS
     const files = try filesOf(facts, checked, scratch);
     const edges = try edgesOf(imports, files, scratch);
     if (edges.len > imports.len) assert.panic("{d} edges from {d} imports; each import makes at most one", .{ edges.len, imports.len });
-    return .{ .files = files, .edges = edges };
+    return .{ .files = files, .edges = edges, .first_edge = scratch.first_edge[0 .. files.len + 1] };
 }
 
 /// Reports each cycle of files that import one another.
@@ -123,7 +147,7 @@ pub fn checkCycles(facts: *Facts, findings: *memory.Bounded(Finding), scratch: *
     const edges = built.edges;
     const targets = scratch.targets[0..edges.len];
     for (edges, targets) |e, *t| t.* = e.to;
-    const imported: graph.Graph = .{ .offsets = scratch.first_edge[0 .. files.len + 1], .targets = targets };
+    const imported: graph.Graph = .{ .offsets = built.first_edge, .targets = targets };
     const cycles = try imported.cycles(&scratch.search);
     const cycle_of = scratch.cycle_of[0..files.len];
     @memset(cycle_of, unseen);
@@ -277,5 +301,75 @@ const Members = struct {
             try writer.writeAll(name);
         }
         if (self.more > 0) try writer.print(" and {d} more", .{self.more});
+    }
+};
+
+/// Reports a module once when at least three distinct modules it imports import it back.
+pub fn checkHubs(facts: *Facts, findings: *memory.Bounded(Finding), built: ImportGraph) error{LimitExceeded}!void {
+    if (built.edges.len > facts.imports.len) assert.panic("{d} import edges from {d} imports; importGraph() makes at most one per import", .{ built.edges.len, facts.imports.len });
+    if (built.first_edge.len != built.files.len + 1) assert.panic("the {d} files have {d} edge offsets; each file needs a start and end", .{ built.files.len, built.first_edge.len });
+    const imports = facts.imports.items();
+    for (0..built.files.len) |i| {
+        const clients: Clients = .{ .graph = built, .hub = @intCast(i), .imports = imports };
+        if (built.outgoing(clients.hub).len < 3) continue;
+        var count: usize = 0;
+        var first: ?Import = null;
+        var next = clients;
+        while (next.next()) |client| {
+            count += 1;
+            const outgoing = built.outgoing(clients.hub);
+            for (outgoing[client.start..client.end]) |e| {
+                const imp = imports[e.import];
+                if (first == null or imp.line < first.?.line or (imp.line == first.?.line and imp.column < first.?.column)) first = imp;
+            }
+        }
+        if (count < 3) continue;
+        const imp = first orelse unreachable;
+        const message = try facts.text.format("This module imports {d} modules that import it back: {f}.", .{ count, clients });
+        const fix = "Move the definitions those clients share into a module that imports none of them, or let clients register themselves instead of dispatching to them by hand.";
+        try findings.add(.{ .path = imp.path, .line = imp.line, .column = imp.column, .rule = "hub-module", .message = message, .fix = fix });
+    }
+}
+
+const Client = struct { start: usize, end: usize, back: Dependency };
+
+/// The hub's distinct reciprocal clients, in file order, with the names their imports use.
+const Clients = struct {
+    graph: ImportGraph,
+    imports: []const Import,
+    hub: u32,
+    cursor: usize = 0,
+
+    fn next(self: *Clients) ?Client {
+        const outgoing = self.graph.outgoing(self.hub);
+        if (self.cursor > outgoing.len) assert.panic("client cursor {d} is past the hub's {d} edges", .{ self.cursor, outgoing.len });
+        while (self.cursor < outgoing.len) {
+            const start = self.cursor;
+            if (outgoing[start].from != self.hub) assert.panic("file {d}'s outgoing run contains an import from {d}; check the edge offsets", .{ self.hub, outgoing[start].from });
+            const target = outgoing[start].to;
+            const dependency = Dependency.at(outgoing, self.imports, start);
+            self.cursor += dependency.edges.len;
+            const back = self.graph.reverse(target, self.hub) orelse continue;
+            return .{ .start = start, .end = self.cursor, .back = Dependency.at(self.graph.outgoing(target), self.imports, back) };
+        }
+        return null;
+    }
+
+    pub fn format(self: Clients, writer: *std.Io.Writer) std.Io.Writer.Error!void {
+        if (self.cursor != 0) assert.panic("formatting hub {d} after skipping {d} edges", .{ self.hub, self.cursor });
+        if (self.hub >= self.graph.files.len) assert.panic("formatting hub {d} among {d} files", .{ self.hub, self.graph.files.len });
+        var clients = self;
+        var first = true;
+        while (clients.next()) |client| {
+            if (!first) try writer.writeAll("; ");
+            first = false;
+            const path = self.graph.files[client.back.edges[0].from];
+            if (client.back.names == 0) {
+                try writer.print("'{s}' (imports the module without naming anything from it)", .{path});
+            } else {
+                const shown: Shown = .{ .imports = self.imports, .edges = client.back.edges };
+                try writer.print("'{s}' (uses {f})", .{ path, shown });
+            }
+        }
     }
 };

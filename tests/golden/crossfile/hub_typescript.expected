@@ -1,0 +1,3 @@
+rules: hub-module
+exit: 0
+registry.ts:1:1: information [hub-module]

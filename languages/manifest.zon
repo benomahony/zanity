@@ -138,6 +138,7 @@
             .{ .rule = "cwe-1235", .reason = "The catalogue asks this question of Java and C# only, whose primitives can be boxed into objects." },
             .{ .rule = "cwe-567", .reason = "The catalogue asks this question of Java and C# request handlers only." },
             .{ .rule = "cyclic-import", .reason = "The Go compiler rejects an import cycle." },
+            .{ .rule = "hub-module", .reason = "Go imports packages, not peer files, and rejects reciprocal package imports at compile time." },
         },
         .unsupported = .{
             .{ .rule = "guarded-assertion", .reason = "The query doesn't capture guards (@guard.outer) or the logic of conditions (@logic.not, @logic.or, @logic.relation) in Go yet." },
@@ -376,6 +377,7 @@
             .{ .rule = "cwe-487", .reason = "The catalogue asks this question of Java only, whose package-private visibility it is about." },
             .{ .rule = "discarded-span-context", .reason = "Starting a span in C# returns only the span; its context travels implicitly, so there is no returned context to discard." },
             .{ .rule = "cyclic-import", .reason = "C# imports name a namespace or module, not a file, so imports form no file graph." },
+            .{ .rule = "hub-module", .reason = "C# using directives change lookup for namespaces, types and members, not peer files; type coupling is not a reciprocal file import." },
             .{ .rule = "context-leak", .reason = "C# imports name a namespace or module, not a file, so no import reaches inside another context's files." },
         },
         .unsupported = .{
@@ -431,6 +433,7 @@
             .{ .rule = "cwe-567", .reason = "The catalogue asks this question of Java and C# request handlers only." },
             .{ .rule = "discarded-span-context", .reason = "Starting a span in Swift returns only the span; its context travels implicitly, so there is no returned context to discard." },
             .{ .rule = "cyclic-import", .reason = "Swift imports name a namespace or module, not a file, so imports form no file graph." },
+            .{ .rule = "hub-module", .reason = "Swift imports compiled modules or declarations from them, not peer files in the same module." },
             .{ .rule = "context-leak", .reason = "Swift imports name a namespace or module, not a file, so no import reaches inside another context's files." },
         },
         .unsupported = .{

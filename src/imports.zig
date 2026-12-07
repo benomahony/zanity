@@ -1,5 +1,5 @@
 //! The rules that read which checked file imports which: cyclic-import, in cycles.zig, and
-//! context-leak here, an import from one context of a file another context keeps to itself. A
+//! hub-module there too, and context-leak here, an import from one context of a file another context keeps to itself. A
 //! context that lists `exports` in zanity.toml is reached from other contexts only through those.
 const std = @import("std");
 const assert = @import("assert.zig");
@@ -22,13 +22,14 @@ const none = unsearched - 1;
 /// that declares the project's contexts, if any.
 pub const Space = struct { space: *cycles.ImportScratch, files: []const []const u8, anchor: ?config.Anchor };
 
-/// cyclic-import and context-leak, over one graph of which checked file imports which.
+/// Checks the import rules over one graph of which checked file imports which.
 pub fn checkImports(facts: *Facts, enabled: rules.RuleSet, findings: *memory.Bounded(Finding), work: Space) error{LimitExceeded}!void {
-    if (!enabled.enabled("cyclic-import") and !enabled.enabled("context-leak")) assert.panic("checking imports with neither import rule enabled; checkStructure() checks first", .{});
+    if (!enabled.enabled("cyclic-import") and !enabled.enabled("context-leak") and !enabled.enabled("hub-module")) assert.panic("checking imports with no import rule enabled; checkStructure() checks first", .{});
     if (work.files.len == 0 and facts.imports.len > 0) assert.panic("{d} imports with no checked files to resolve them to; pass the workspace's files to checkStructure()", .{facts.imports.len});
     const before = findings.len;
     const built = try cycles.importGraph(facts, work.files, work.space);
     if (enabled.enabled("cyclic-import")) try cycles.checkCycles(facts, findings, work.space, built);
+    if (enabled.enabled("hub-module")) try cycles.checkHubs(facts, findings, built);
     if (enabled.enabled("context-leak")) if (work.anchor) |anchor| try checkLeaks(facts, findings, built, anchor);
     if (findings.len < before) assert.panic("the import rules dropped findings from {d} to {d}; they may only add", .{ before, findings.len });
 }
