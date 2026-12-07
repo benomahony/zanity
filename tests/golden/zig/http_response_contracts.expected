@@ -1,0 +1,7 @@
+rules: parameter-header-value,parameter-redirect-target
+exit: 0
+http_response_contracts.zig:6:41: warning [parameter-header-value]
+http_response_contracts.zig:6:41: warning [parameter-redirect-target]
+http_response_contracts.zig:12:60: warning [parameter-header-value]
+http_response_contracts.zig:19:65: warning [parameter-header-value]
+http_response_contracts.zig:26:61: warning [parameter-header-value]

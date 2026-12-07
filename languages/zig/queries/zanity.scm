@@ -1102,3 +1102,32 @@
             right: (_) @http.destination))))))
   (#eq? @_fetch_location "location")
   (#any-of? @_fetch_target "url" "uri"))
+
+; Capture each header separately so header names and values never cross-pair.
+((anonymous_struct_initializer
+  (initializer_list
+    (assignment_expression
+      left: (field_expression member: (identifier) @_header_list)
+      right: (unary_expression operator: "&"
+        argument: (anonymous_struct_initializer
+          (initializer_list
+             (anonymous_struct_initializer) @http.header_item))))))
+  (#any-of? @_header_list "extra_headers" "privileged_headers"))
+
+((assignment_expression
+  left: (field_expression member: (identifier) @_header_property)
+  right: (string) @http.header_name)
+  (#eq? @_header_property "name"))
+
+((assignment_expression
+  left: (field_expression member: (identifier) @_header_property)
+  right: (_) @http.header_value)
+  (#eq? @_header_property "value"))
+
+((anonymous_struct_initializer
+  (initializer_list
+    (assignment_expression
+      left: (field_expression member: (identifier) @_http_status)
+      right: (_) @_redirect_status))) @http.redirect_options
+  (#eq? @_http_status "status")
+  (#any-of? @_redirect_status ".moved_permanently" ".found" ".see_other" ".temporary_redirect" ".permanent_redirect"))

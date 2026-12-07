@@ -106,7 +106,7 @@ pub const Tables = struct {
     http_options_calls: []const []const u8 = &.{},
     /// Typed requests whose second argument is a destination URI.
     http_uri_second_calls: []const []const u8 = &.{},
-    raw_html_response_calls: []const []const u8 = &.{},
+    http_response_option_calls: []const []const u8 = &.{},
     /// Calls that connect to a real database.
     database_calls: []const []const u8 = &.{},
     /// Database names that live only in memory, so a connection to one is isolated.

@@ -22,6 +22,7 @@ pub fn checkDirectParameterSinks(self: *File, ctx: Context, name: []const u8) !v
     try checkParameterFilePath(self, ctx, name);
     try checkTypedResponse(self, ctx, name);
     try checkTypedDestination(self, ctx, name);
+    try checkHttpHeaderOptions(self, ctx, name);
     try checkTypedAllocation(self, ctx, name);
     try checkDirectSinkParameter(self, ctx, name, .{
         .sink = .{ .first_calls = t.xpath_first_calls, .second_calls = t.xpath_second_calls, .first_methods = t.xpath_first_methods },
@@ -97,7 +98,7 @@ fn checkTypedResponse(self: *File, ctx: Context, name: []const u8) !void {
     if (ctx.family != .call) assert.panic("{s}: the typed response check needs a call", .{self.work.facts.path});
     if (name.len == 0) assert.panic("{s}: the typed response check needs a named callee", .{self.work.facts.path});
     if (!self.index.marks(ctx.node, self.v.http_html_response)) return;
-    if (!typedReceiverCall(self, ctx, name, self.tables.raw_html_response_calls)) return;
+    if (!typedReceiverCall(self, ctx, name, self.tables.http_response_option_calls)) return;
     const body = ctx.arguments[0] orelse return;
     if (!directFunctionParameter(self, body)) return;
     _ = try self.report(body, "parameter-raw-html", try self.say("Function parameter '{s}' is sent as an HTML response without output escaping.", .{body.text(self.source)}));
@@ -117,6 +118,45 @@ fn checkTypedDestination(self: *File, ctx: Context, name: []const u8) !void {
     const target = destination orelse return;
     if (!directFunctionParameter(self, target)) return;
     _ = try self.report(target, "parameter-network-target", try self.say("Function parameter '{s}' chooses the network destination. Allow only expected schemes, hosts and ports.", .{target.text(self.source)}));
+}
+
+/// Resolves the options of a known HTTP call before looking at its supplied header fields.
+fn checkHttpHeaderOptions(self: *File, ctx: Context, name: []const u8) !void {
+    const item_id = self.checker.compiled.id("http.header_item") orelse return;
+    const rules = self.checker.enabled;
+    if (!rules.enabled("parameter-header-value") and !rules.enabled("parameter-redirect-target")) return;
+    if (ctx.family != .call) assert.panic("{s}: checking headers on {f}, which is not a call", .{ self.work.facts.path, ctx.node.where() });
+    if (name.len == 0) assert.panic("{s}: a header-options call at {f} has no method name", .{ self.work.facts.path, ctx.node.where() });
+    const response = typedReceiverCall(self, ctx, name, self.tables.http_response_option_calls);
+    const options = if (response)
+        ctx.arguments[1]
+    else if (typedReceiverCall(self, ctx, name, self.tables.http_uri_second_calls))
+        ctx.arguments[2]
+    else if (typedReceiverCall(self, ctx, name, self.tables.http_options_calls))
+        ctx.arguments[0]
+    else
+        null;
+    const argument = options orelse return;
+    const redirect = response and self.index.marks(argument, self.checker.compiled.id("http.redirect_options"));
+    for (self.index.capturesWithin(argument)) |item| {
+        if (item.id == item_id) try checkSuppliedHeader(self, item.node, redirect);
+    }
+}
+
+/// A Location header only redirects a client when the response actually has redirect status.
+fn checkSuppliedHeader(self: *File, item: ts.Node, redirect: bool) !void {
+    if (ts.ts_node_end_byte(item) > self.source.len) assert.panic("{s}: header {f} ends outside the {d}-byte source", .{ self.work.facts.path, item.where(), self.source.len });
+    const value = self.index.within(item, self.checker.compiled.id("http.header_value")) orelse return;
+    if (ts.ts_node_end_byte(value) > ts.ts_node_end_byte(item)) assert.panic("{s}: header value {f} ends outside header {f}", .{ self.work.facts.path, value.where(), item.where() });
+    if (!directFunctionParameter(self, value)) return;
+    const parameter = value.text(self.source);
+    if (self.checker.enabled.enabled("parameter-header-value")) {
+        _ = try self.report(value, "parameter-header-value", try self.say("Function parameter '{s}' goes directly into an HTTP header. Reject embedded line breaks first.", .{parameter}));
+    }
+    if (!redirect or !self.checker.enabled.enabled("parameter-redirect-target")) return;
+    const header = self.index.within(item, self.checker.compiled.id("http.header_name")) orelse return;
+    if (!std.ascii.eqlIgnoreCase(std.mem.trim(u8, header.text(self.source), "\""), "location")) return;
+    _ = try self.report(value, "parameter-redirect-target", try self.say("Function parameter '{s}' chooses the redirect destination. Restrict redirects to trusted URLs.", .{parameter}));
 }
 
 fn checkTypedAllocation(self: *File, ctx: Context, name: []const u8) !void {
