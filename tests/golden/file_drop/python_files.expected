@@ -1,0 +1,3 @@
+rules: discarded-python-file
+exit: 0
+python_files.py:2:5: warning [discarded-python-file]

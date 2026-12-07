@@ -807,3 +807,12 @@
 (attribute
   object: (identifier) @import.via
   attribute: (identifier) @import.used)
+
+; With one path/descriptor argument, builtin open owns the handle (closefd defaults true).
+([
+  (block (call function: (identifier) @file-drop.builtin-open
+    arguments: (argument_list . [(identifier) (string)] .)) @file-drop.python)
+  (module (call function: (identifier) @file-drop.builtin-open
+    arguments: (argument_list . [(identifier) (string)] .)) @file-drop.python)
+]
+ (#eq? @file-drop.builtin-open "open"))

@@ -1,0 +1,4 @@
+rules: discarded-node-file-descriptor
+exit: 0
+node_fd.js:3:1: warning [discarded-node-file-descriptor]
+node_fd.js:19:1: warning [discarded-node-file-descriptor]

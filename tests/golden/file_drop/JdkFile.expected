@@ -1,0 +1,3 @@
+rules: discarded-java-file-stream
+exit: 0
+JdkFile.java:3:9: warning [discarded-java-file-stream]

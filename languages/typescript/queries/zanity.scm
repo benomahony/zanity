@@ -1031,3 +1031,33 @@
 (member_expression
   object: (identifier) @import.via
   property: (property_identifier) @import.used)
+
+; The node: scheme proves this is Node's raw fd API, not a package named fs.
+((import_statement
+  (import_clause (named_imports
+    (import_specifier name: (identifier) @file-drop.open-import !alias) @_node_file_specifier))
+  source: (string (string_fragment) @_node_fs)) @_node_file_import
+ (#eq? @_node_fs "node:fs")
+ (#eq? @file-drop.open-import "openSync")
+ (#any-prefix? @_node_file_import "import {" "import{")
+ (#not-any-prefix? @_node_file_specifier "type"))
+((import_statement
+  (import_clause (named_imports
+    (import_specifier name: (identifier) @_open_sync alias: (identifier) @file-drop.open-import) @_node_file_specifier))
+  source: (string (string_fragment) @_node_fs)) @_node_file_import
+ (#eq? @_node_fs "node:fs")
+ (#eq? @_open_sync "openSync")
+ (#any-prefix? @_node_file_import "import {" "import{")
+ (#not-any-prefix? @_node_file_specifier "type"))
+((import_statement
+  (import_clause (namespace_import (identifier) @file-drop.open-namespace))
+  source: (string (string_fragment) @_node_fs)) @_node_file_import
+ (#eq? @_node_fs "node:fs")
+ (#any-prefix? @_node_file_import "import *"))
+(expression_statement
+  (call_expression function: (identifier) @file-drop.node-reference) @file-drop.node)
+((expression_statement
+  (call_expression function: (member_expression
+    object: (identifier) @file-drop.node-member-reference
+    property: (property_identifier) @_node_open_sync)) @file-drop.node-member)
+ (#eq? @_node_open_sync "openSync"))

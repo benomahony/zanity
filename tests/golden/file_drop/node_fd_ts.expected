@@ -1,0 +1,4 @@
+rules: discarded-node-file-descriptor
+exit: 0
+node_fd_ts.ts:4:3: warning [discarded-node-file-descriptor]
+node_fd_ts.ts:13:1: warning [discarded-node-file-descriptor]

@@ -827,3 +827,10 @@
 (object_creation_expression
   arguments: (argument_list
     (_) @call.argument))
+
+; A qualified JDK stream constructor used as a statement discards the Closeable.
+((expression_statement
+  (object_creation_expression
+    type: (scoped_type_identifier) @_jdk_stream
+    arguments: (argument_list . (string_literal) .)) @finding.discarded-java-file-stream)
+ (#eq? @_jdk_stream "java.io.FileInputStream"))
