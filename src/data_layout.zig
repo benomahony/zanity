@@ -192,7 +192,7 @@ fn changesElsewhere(self: *File, loop: *const Context, word: []const u8, express
     }
     if (memo.lookup(word)) |found| return found.outside(start, end);
     const found = changesIn(self, loop.node, memo.header_end, word);
-    memo.record(word, found);
+    memo.cacheWriteRange(word, found);
     return found.outside(start, end);
 }
 

@@ -56,8 +56,9 @@ pub const LoopWriteMemo = struct {
         return null;
     }
 
-    /// Full memo capacity only turns caching off for more names; it cannot limit the check.
-    pub fn record(memo: *LoopWriteMemo, name: []const u8, range: LoopWrites) void {
+    /// Cache the first and last write offsets for one name in the current loop.
+    /// Once the cache is full, other names still use the uncached scan.
+    pub fn cacheWriteRange(memo: *LoopWriteMemo, name: []const u8, range: LoopWrites) void {
         if (name.len == 0) assert.panic("memoizing an empty loop name; readName() keeps only identifiers", .{});
         if (memo.len > memo.entries.len) assert.panic("loop memo has {d} entries in room for {d}", .{ memo.len, memo.entries.len });
         if (memo.len == memo.entries.len) return;
@@ -156,9 +157,9 @@ test "loop write extrema exclude only writes inside the expression" {
 test "loop memo fullness leaves additional names to an uncached scan" {
     var memo: LoopWriteMemo = .{};
     inline for (0..memo.entries.len) |index| {
-        memo.record(std.fmt.comptimePrint("word_{d}", .{index}), .{ .first = 4, .last = 7 });
+        memo.cacheWriteRange(std.fmt.comptimePrint("word_{d}", .{index}), .{ .first = 4, .last = 7 });
     }
-    memo.record("overflow", .{ .first = 1, .last = 2 });
+    memo.cacheWriteRange("overflow", .{ .first = 1, .last = 2 });
     try std.testing.expectEqual(memo.entries.len, memo.len);
     try std.testing.expectEqual(@as(?LoopWrites, null), memo.lookup("overflow"));
     try std.testing.expectEqual(@as(u32, 4), memo.lookup("word_0").?.first);
