@@ -31,7 +31,7 @@ const analyzer_revision = revisionOfAnalyzer();
 /// Every file the analysis of one source file and its encoding reach through @import, from
 /// analysis.zig and this file. A test fails when an import reaches a file missing here, since
 /// a change to it would otherwise replay findings cached by the build before.
-pub const analyzer_sources = [_][]const u8{
+pub const analyzer_sources = [_][]const u8{ "test_process.zig", "rule_profile.zig" } ++ [_][]const u8{
     "analysis.zig",            "assert.zig",          "cache.zig",           "capture_ids.zig",    "captures.zig",
     "catalogue_questions.zig", "chains.zig",          "check.zig",           "checker.zig",        "closing.zig",
     "code_lines.zig",          "constructs.zig",      "crypto.zig",          "data_layout.zig",    "documentation.zig",
@@ -45,7 +45,7 @@ pub const analyzer_sources = [_][]const u8{
     "test_quality.zig",        "tracing.zig",         "ts.zig",              "types.zig",          "unread.zig",
     "walk.zig",                "weak.zig",            "words.zig",           "array_exposure.zig", "concurrency.zig",
     "query_text.zig",          "test_callbacks.zig",  "sequence_layout.zig",
-};
+} ++ [_][]const u8{"crypto_algorithms.zon"};
 
 fn revisionOfAnalyzer() [revision_bytes]u8 {
     @setEvalBranchQuota(analyzer_hash_quota);
@@ -382,6 +382,8 @@ test "the analyzer's revision covers every file its analysis imports, so a chang
             std.debug.print("src/{s} is reached from analysis.zig or cache.zig but is not in analyzer_sources; add it, or a change to it replays old cached findings\n", .{name});
             return error.TestUnexpectedResult;
         };
+        // A ZON dependency is hashed, but its data cannot import further source files.
+        if (std.mem.endsWith(u8, name, ".zon")) continue;
         const source = embedded[index];
         var lines = std.mem.splitScalar(u8, source, '\n');
         while (lines.next()) |line| {
@@ -399,7 +401,8 @@ test "the analyzer's revision covers every file its analysis imports, so a chang
                 rest = rest[at + "@import(\"".len ..];
                 const end = std.mem.indexOfScalar(u8, rest, '"') orelse break;
                 const imported = rest[0..end];
-                if (std.mem.endsWith(u8, imported, ".zig") and std.mem.indexOfScalar(u8, imported, '/') == null) try reached.put(arena, imported, {});
+                const supported = std.mem.endsWith(u8, imported, ".zig") or std.mem.endsWith(u8, imported, ".zon");
+                if (supported and std.mem.indexOfScalar(u8, imported, '/') == null) try reached.put(arena, imported, {});
             }
         }
     }

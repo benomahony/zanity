@@ -4,4 +4,4 @@ languages/*/grammar/** linguist-generated
 vendor/** linguist-vendored
 # Deliberately bad code in every language, as input to the tests.
 tests/golden/** linguist-vendored
-tests/fix/** linguist-vendored
+tests/fixtures/fix/** linguist-vendored

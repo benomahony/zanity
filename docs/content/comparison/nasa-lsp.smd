@@ -35,9 +35,9 @@ Of each tool's findings, how many zanity reports on the same lines with a mapped
 | Tool | Its rule | zanity rule | Note | Its findings | zanity too | Recall |
 | --- | --- | --- | --- | ---: | ---: | ---: |
 | nasa-lsp | `NASA01-A` | `forbidden-call` | zanity reports getattr and setattr only when the attribute name is not a literal | 82 | 19 | [23%]($text.attrs('badge','partial')) |
-| nasa-lsp | `NASA01-B` | `recursion` |  | 7 | 5 | [71%]($text.attrs('badge','partial')) |
+| nasa-lsp | `NASA01-B` | `recursion` | [nasa-lsp matches a bare call by spelling](https://github.com/benomahony/nasa-lsp/blob/e8a1fd3bcc29414ed6773faed7d5234bfe31dbed/src/nasa_lsp/analyzer.py#L504-L517); in Rich, Console.input calls the builtin and Text.cell_len calls an imported helper, not themselves | 7 | 5 | [71%]($text.attrs('badge','partial')) |
 | nasa-lsp | `NASA02` | `unbounded-loop` |  | 16 | 16 | [100%]($text.attrs('badge','pass')) |
-| nasa-lsp | `NASA04` | `long-function` |  | 72 | 55 | [76%]($text.attrs('badge','partial')) |
+| nasa-lsp | `NASA04` | `long-function` | [nasa-lsp counts physical lines](https://github.com/benomahony/nasa-lsp/blob/e8a1fd3bcc29414ed6773faed7d5234bfe31dbed/src/nasa_lsp/analyzer.py#L532-L565), including blank and comment lines. zanity counts code lines and measures tests separately with long-test | 72 | 55 | [76%]($text.attrs('badge','partial')) |
 | nasa-lsp | `NASA05` | `assertion-density` | zanity doesn't count assertions that restate a type or can never fail | 1742 | 1465 | [84%]($text.attrs('badge','partial')) |
 | nasa-lsp | `NASA05-A` | `assertion-message` |  | 1026 | 1026 | [100%]($text.attrs('badge','pass')) |
 | nasa-lsp | `NASA05-M1` | `restated-type` |  | 3 | 3 | [100%]($text.attrs('badge','pass')) |

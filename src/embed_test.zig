@@ -3,7 +3,7 @@ const assert = @import("assert.zig");
 const golden = @import("golden_test.zig");
 const expectOutput = golden.expectOutput;
 const exited = golden.exited;
-const paths = @import("paths");
+const zanity_cli = @import("zanity_cli");
 
 const Io = std.Io;
 
@@ -15,7 +15,7 @@ const orders =
     \\def order_lines(order):
     \\    return order.lines
     \\
-    \\
+    \\# ---------- order-line functions ----------
     \\def order_lines_fetch(order):
     \\    """Send a charge to a card."""
     \\    lines = order.lines
@@ -68,7 +68,6 @@ const EmbedRun = struct {
     child: std.process.Child,
     env: std.process.Environ.Map,
     work: []const u8,
-    zanity: []const u8,
 
     fn initEmbedRun(arena: std.mem.Allocator, io: Io, reachable: bool) !EmbedRun {
         var tmp = std.testing.tmpDir(.{});
@@ -90,16 +89,13 @@ const EmbedRun = struct {
         try tmp.dir.createDirPath(io, "src/billing");
         try tmp.dir.writeFile(io, .{ .sub_path = "src/core/orders.py", .data = orders });
         try tmp.dir.writeFile(io, .{ .sub_path = "src/billing/purchases.py", .data = purchases });
-        const zanity = try Io.Dir.cwd().realPathFileAlloc(io, paths.zanity, arena);
-        if (!std.fs.path.isAbsolute(zanity)) assert.panic("zanity resolved to the relative path '{s}'; the project runs it from another directory", .{zanity});
-        return .{ .tmp = tmp, .child = child, .env = env, .work = work, .zanity = zanity };
+        return .{ .tmp = tmp, .child = child, .env = env, .work = work };
     }
 
     fn run(self: *EmbedRun, arena: std.mem.Allocator, io: Io, argv: []const []const u8) !std.process.RunResult {
         if (argv.len == 0) assert.panic("running zanity with no command", .{});
         if (self.work.len == 0) assert.panic("running zanity in no directory; initEmbedRun() sets it", .{});
-        const full = try std.mem.concat(arena, []const u8, &.{ &.{self.zanity}, argv });
-        return exited(try std.process.run(arena, io, .{ .argv = full, .cwd = .{ .path = self.work }, .environ_map = &self.env }), argv[0]);
+        return exited(try zanity_cli.runBuiltZanityFixture(arena, io, .{ .argv = argv, .cwd = .{ .path = self.work }, .environ_map = &self.env }), argv[0]);
     }
 };
 
@@ -163,10 +159,9 @@ test "check and search reject a remote HTTP embeddings URL before connecting" {
     var tmp = std.testing.tmpDir(.{});
     defer tmp.cleanup();
     const work = try tmp.dir.realPathFileAlloc(io, ".", arena);
-    const zanity = try Io.Dir.cwd().realPathFileAlloc(io, paths.zanity, arena);
     try tmp.dir.writeFile(io, .{ .sub_path = "zanity.toml", .data = "[semantic]\nurl = \"http://embeddings.example.invalid\"\n" });
-    const check = try std.process.run(arena, io, .{ .argv = &.{ zanity, "check", ".", "--semantic", "--plain" }, .cwd = .{ .path = work } });
-    const search = try std.process.run(arena, io, .{ .argv = &.{ zanity, "search", "orders" }, .cwd = .{ .path = work } });
+    const check = try zanity_cli.runBuiltZanityFixture(arena, io, .{ .argv = &.{ "check", ".", "--semantic", "--plain" }, .cwd = .{ .path = work } });
+    const search = try zanity_cli.runBuiltZanityFixture(arena, io, .{ .argv = &.{ "search", "orders" }, .cwd = .{ .path = work } });
     for ([_]std.process.RunResult{ check, search }) |result| {
         try std.testing.expectEqual(std.process.Child.Term{ .exited = 2 }, result.term);
         try expectOutput(result.stderr, &.{ "Remote embeddings require HTTPS", "HTTP is only allowed on loopback" }, &.{"ConnectionFailed"});

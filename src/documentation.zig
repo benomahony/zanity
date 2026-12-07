@@ -38,13 +38,17 @@ pub fn sourceWithComments(span: ts.Node, source: []const u8, index: *const captu
 /// Markers a documentation line can open with, longest first so `///` is not read as `//`.
 const line_markers = [_][]const u8{ "///", "//!", "//", "#", "--" };
 
-/// The comments that open `source`, or else the docstring that opens its body, as written.
+/// The docstring that opens a declaration's body, or the attached comments if it has none.
 pub fn docOf(source: []const u8) []const u8 {
     if (source.len == 0) assert.panic("looking for the doc of no source; facts.unit() records the function's source", .{});
-    if (commentBlock(source)) |block| return std.mem.trim(u8, block, " \t\r\n");
-    const quoted = docstring(source) orelse return "";
-    if (quoted.len >= source.len) assert.panic("a {d}-byte docstring in a {d}-byte source; its quotes and header are outside it", .{ quoted.len, source.len });
-    return quoted;
+    const block = commentBlock(source) orelse "";
+    const declared = source[block.len..];
+    const quoted = if (declared.len == 0) null else docstring(declared);
+    if (quoted) |doc| {
+        if (doc.len >= declared.len) assert.panic("a {d}-byte docstring in a {d}-byte declaration; its quotes and header are outside it", .{ doc.len, declared.len });
+        return doc;
+    }
+    return std.mem.trim(u8, block, " \t\r\n");
 }
 
 /// The run of comment lines `source` opens with, from its first byte to the end of the last one.
@@ -63,11 +67,12 @@ fn commentBlock(source: []const u8) ?[]const u8 {
     return if (end == 0) null else source[0..end];
 }
 
-/// The text of a triple-quoted docstring that is the first thing after `source`'s header line, the
-/// first line ending in `:` or `{`; a docstring further in belongs to something nested.
+/// The text of a triple-quoted docstring that opens a colon-delimited body.
+/// A brace-delimited body can start with a multiline string that is not documentation.
 fn docstring(source: []const u8) ?[]const u8 {
     const header_end = headerEnd(source) orelse return null;
-    if (header_end > source.len) assert.panic("a header ends at byte {d} of a {d}-byte source", .{ header_end, source.len });
+    if (header_end == 0 or header_end > source.len) assert.panic("a header ends at byte {d} of a {d}-byte source", .{ header_end, source.len });
+    if (source[header_end - 1] != ':') return null;
     const body = std.mem.trimStart(u8, source[header_end..], " \t\r\n");
     if (!std.mem.startsWith(u8, body, "\"\"\"") and !std.mem.startsWith(u8, body, "'''")) return null;
     const close = std.mem.indexOfPos(u8, body, 3, body[0..3]) orelse return null;
@@ -82,7 +87,7 @@ fn headerEnd(source: []const u8) ?usize {
     while (start < source.len) {
         const end = std.mem.indexOfScalarPos(u8, source, start, '\n') orelse source.len;
         const line = std.mem.trimEnd(u8, source[start..end], " \t\r");
-        if (std.mem.endsWith(u8, line, ":") or std.mem.endsWith(u8, line, "{")) return end;
+        if (std.mem.endsWith(u8, line, ":") or std.mem.endsWith(u8, line, "{")) return start + line.len;
         start = end + 1;
     }
     if (start < source.len) assert.panic("stopped looking for a header at byte {d} of {d}", .{ start, source.len });

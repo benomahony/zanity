@@ -146,9 +146,11 @@ const KeyUse = enum { key_exchange, signature, dual_use };
 /// (`ssh-rsa`), named curves (`secp256r1`) and cloud KMS key specs (`ECC_NIST_P256`). Matching the
 /// standard name rather than each framework's API covers frameworks zanity has never seen, and
 /// these names change only when the standards do. Compared ignoring case.
-const identified_key_exchanges = [_][]const u8{ "ecdh", "x25519", "x448", "diffiehellman", "ecdh-es", "ecdh-es+a128kw", "ecdh-es+a192kw", "ecdh-es+a256kw", "rsa-oaep", "rsa-oaep-256", "rsa-oaep-384", "rsa-oaep-512", "rsa1_5", "curve25519-sha256", "curve25519-sha256@libssh.org", "ecdh-sha2-nistp256", "ecdh-sha2-nistp384", "ecdh-sha2-nistp521", "diffie-hellman-group1-sha1", "diffie-hellman-group14-sha1", "diffie-hellman-group14-sha256", "diffie-hellman-group16-sha512", "diffie-hellman-group18-sha512", "diffie-hellman-group-exchange-sha256", "curvep256", "curvep384", "curvep521" };
-const identified_signatures = [_][]const u8{ "ecdsa", "ed25519", "ed448", "eddsa", "rs256", "rs384", "rs512", "ps256", "ps384", "ps512", "es256", "es256k", "es384", "es512", "rsassa-pss", "rsassa-pkcs1-v1_5", "rsa-pss", "sha1withrsa", "sha224withrsa", "sha256withrsa", "sha384withrsa", "sha512withrsa", "sha256withecdsa", "sha384withecdsa", "sha512withecdsa", "sha256withdsa", "ssh-rsa", "ssh-dss", "ssh-ed25519", "ecdsa-sha2-nistp256", "ecdsa-sha2-nistp384", "ecdsa-sha2-nistp521", "rsa-sha2-256", "rsa-sha2-512", "rsasha256", "rsasha384", "rsasha512", "ecdsasha256", "ecdsasha384", "ecdsasha512", "ecdsa_p256", "ecdsa_p384", "ecdsa_p521", "keyalgorsa", "keyalgodsa" };
-const identified_dual_use = [_][]const u8{ "secp256r1", "secp384r1", "secp521r1", "secp256k1", "prime256v1", "p-256", "p-384", "p-521", "brainpoolp256r1", "brainpoolp384r1", "brainpoolp512r1", "rsa_2048", "rsa_3072", "rsa_4096", "ecc_nist_p256", "ecc_nist_p384", "ecc_nist_p521", "ecc_secg_p256k1" };
+const algorithms: struct {
+    identified_key_exchanges: []const []const u8,
+    identified_signatures: []const []const u8,
+    identified_dual_use: []const []const u8,
+} = @import("crypto_algorithms.zon");
 /// The longest first argument read for an algorithm name; one longer than this is not a quoted
 /// name or a keyword holding one.
 const max_algorithm_argument_bytes = 4096;
@@ -230,7 +232,7 @@ const AlgorithmUses = std.StaticStringMapWithEql(KeyUse, std.static_string_map.e
 /// length, which matters because every string literal and dotted name in a file is looked up.
 const identified_algorithms = blk: {
     @setEvalBranchQuota(100_000);
-    const groups = [_]AlgorithmGroup{ .{ .names = &identified_key_exchanges, .use = .key_exchange }, .{ .names = &identified_signatures, .use = .signature }, .{ .names = &identified_dual_use, .use = .dual_use } };
+    const groups = [_]AlgorithmGroup{ .{ .names = algorithms.identified_key_exchanges, .use = .key_exchange }, .{ .names = algorithms.identified_signatures, .use = .signature }, .{ .names = algorithms.identified_dual_use, .use = .dual_use } };
     var count: usize = 0;
     for (groups) |group| count += group.names.len;
     var pairs: [count]struct { []const u8, KeyUse } = undefined;

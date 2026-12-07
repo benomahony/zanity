@@ -2,7 +2,7 @@
 //! agent that sets AI_AGENT unless asked otherwise, and environment variables zanity did not set.
 const std = @import("std");
 const assert = @import("assert.zig");
-const paths = @import("paths");
+const zanity_cli = @import("zanity_cli");
 const infer_test = @import("infer_test.zig");
 const Io = std.Io;
 const golden_test = @import("golden_test.zig");
@@ -11,11 +11,9 @@ const expectOutput = golden_test.expectOutput;
 
 fn checkForAgent(arena: std.mem.Allocator, io: Io, environ: *const std.process.Environ.Map, flags: []const []const u8) !std.process.RunResult {
     if (flags.len > 2) assert.panic("checkForAgent() takes at most 2 flags, got {d}; add room in argv", .{flags.len});
-    const zanity = try Io.Dir.cwd().realPathFileAlloc(io, paths.zanity, arena);
-    if (!std.fs.path.isAbsolute(zanity)) assert.panic("zanity resolved to the relative path '{s}'; the check runs in tests/agent, so it needs an absolute one", .{zanity});
-    var argv: [5][]const u8 = .{ zanity, "check", "a.py", "", "" };
-    for (flags, 3..) |flag, i| argv[i] = flag;
-    return exited(try std.process.run(arena, io, .{ .argv = argv[0 .. 3 + flags.len], .cwd = .{ .path = "tests/agent" }, .environ_map = environ }), "zanity check for an agent");
+    var argv: [4][]const u8 = .{ "check", "a.py", "", "" };
+    for (flags, 2..) |flag, i| argv[i] = flag;
+    return exited(try zanity_cli.runBuiltZanityFixture(arena, io, .{ .argv = argv[0 .. 2 + flags.len], .cwd = .{ .path = "tests/agent" }, .environ_map = environ }), "zanity check for an agent");
 }
 
 test "--agent puts the totals and the next command first, then findings up to --limit, then the other rules by name" {

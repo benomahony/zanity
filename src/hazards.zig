@@ -3,6 +3,7 @@
 //! parser_hazards.zig, parameter_sinks.zig and secrets.zig, and comments, nesting, unawaited
 //! calls and file length.
 const std = @import("std");
+const profile = @import("rule_profile.zig");
 const concurrency = @import("concurrency.zig");
 const query_text = @import("query_text.zig");
 const array_exposure = @import("array_exposure.zig");
@@ -290,7 +291,9 @@ pub fn checkUnawaited(self: *File) !void {
 }
 
 pub fn checkLength(self: *File, root: ts.Node) !void {
-    try recordFileUnit(self, root);
+    const started = if (profile.instrumented) profile.mark(self.checker.enabled.enabled("long-file")) else {};
+    const before = if (profile.instrumented) self.s.diagnostics.len else 0;
+    defer profile.record(.long_file, started, if (profile.instrumented) self.s.diagnostics.len - before else 0);
     var lines: u32 = 0;
     for (self.code_lines) |is_code| lines += @intFromBool(is_code);
     if (lines > self.code_lines.len) assert.panic("{s}: counted {d} code lines among {d}; code_lines must hold one flag per line of this file", .{ self.work.facts.path, lines, self.code_lines.len });
@@ -330,13 +333,23 @@ fn followsLocalTerminator(self: *File, node: ts.Node) !bool {
     return false;
 }
 
+/// Structural exceptions and additional scope evidence can disqualify a query finding.
+fn excludedPattern(self: *File, node: ts.Node, rule: []const u8) !bool {
+    if (rule.len == 0) assert.panic("checked an unnamed rule; pass the finding's registered rule ID", .{});
+    if (ts.ts_node_is_null(node)) assert.panic("checked a null pattern finding for {s}; pass a captured node", .{rule});
+    if (self.index.marks(node, self.v.comment)) return true;
+    if (try cancelled(self, node, rule)) return true;
+    if (!std.mem.eql(u8, rule, "lost-request-context")) return false;
+    if (!self.checker.enabled.enabled(rule)) return true;
+    return !try concurrency.hasForwardingOrigin(self, node);
+}
+
 /// Reports a node the language's queries name `@finding.<rule>`: the capture's name, not the
 /// grammar's node kind, says which rule's message to write about the node's code.
 pub fn reportPatternCapture(self: *File, node: ts.Node, rule_name: []const u8) !void {
     const rule = rules.find(rule_name) orelse assert.panic("expected @finding.{s} to name a rule, got no such rule; add the rule to rules.all, or fix the capture's name in the language's zanity.scm", .{rule_name});
     if (rule.pattern.len == 0) assert.panic("expected rule {s} to have a pattern message for @finding captures, got none; give it a .pattern in rules.all, with $code where the code goes", .{rule.name});
-    if (self.index.marks(node, self.v.comment)) return;
-    if (try cancelled(self, node, rule.name)) return;
+    if (try excludedPattern(self, node, rule.name)) return;
     if (self.tables.lock_acquires.len != 0 and std.mem.eql(u8, rule.name, "empty-synchronized")) return;
     if (std.mem.eql(u8, rule.name, "public-static-array") and !array_exposure.permitsElementWrites(self, node)) return;
     if (std.mem.eql(u8, rule.name, "unreachable-code") and try followsLocalTerminator(self, node)) return;

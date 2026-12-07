@@ -7,20 +7,15 @@ const assert = @import("assert.zig");
 const rules = @import("rules.zig");
 
 test "the tutorial shows the golden input and corrected code for every example" {
-    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
-    defer arena_state.deinit();
-    const arena = arena_state.allocator();
-    const io = std.testing.io;
-    const page = try std.Io.Dir.cwd().readFileAlloc(io, "docs/content/understanding.smd", arena, .unlimited);
-    for ([_][]const u8{ "swallowed", "test_total", "query" }) |name| {
-        for ([_][]const u8{ "", "_ok" }) |suffix| {
-            const path = try std.fmt.allocPrint(arena, "tests/golden/docs/{s}{s}.py", .{ name, suffix });
-            const code = try std.Io.Dir.cwd().readFileAlloc(io, path, arena, .unlimited);
+    const page = @embedFile("docs/content/understanding.smd");
+    inline for ([_][]const u8{ "swallowed", "test_total", "query" }) |name| {
+        const prefix = "tests/golden/docs/" ++ name;
+        inline for ([_][]const u8{ ".py", "_ok.py" }) |suffix| {
+            const code = @embedFile(prefix ++ suffix);
             try std.testing.expect(code.len > 0);
             try std.testing.expect(std.mem.indexOf(u8, page, code) != null);
         }
-        const path = try std.fmt.allocPrint(arena, "tests/golden/docs/{s}.expected", .{name});
-        const expected = try std.Io.Dir.cwd().readFileAlloc(io, path, arena, .unlimited);
+        const expected = @embedFile(prefix ++ ".expected");
         var lines = std.mem.tokenizeScalar(u8, expected, '\n');
         _ = lines.next();
         _ = lines.next();
@@ -33,7 +28,7 @@ test "every built-in rule has a description and exactly one entry in the generat
     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
-    const page = try std.Io.Dir.cwd().readFileAlloc(std.testing.io, "docs/content/rules.smd", arena, .unlimited);
+    const page = @embedFile("docs/content/rules.smd");
     try std.testing.expectEqual(rules.all.len, std.mem.count(u8, page, "<details class=\"rule-entry\""));
     for (rules.all) |rule| {
         if (rule.description.len == 0) std.debug.print("\n{s} has no description; say what it detects in its Rule definition\n", .{rule.name});
@@ -63,8 +58,7 @@ test "the test checks page has one row for each rule that checks tests, and no o
     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
-    const io = std.testing.io;
-    const page = try std.Io.Dir.cwd().readFileAlloc(io, "docs/content/test-checks.smd", arena, .unlimited);
+    const page = @embedFile("docs/content/test-checks.smd");
     var problems: usize = 0;
     var rows: usize = 0;
     var lines = std.mem.splitScalar(u8, page, '\n');
