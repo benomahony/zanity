@@ -4,6 +4,7 @@
 const std = @import("std");
 const toml_values = @import("toml_values.zig");
 const config_terms = @import("config_terms.zig");
+const config_canonical = @import("config_canonical.zig");
 const Cursor = toml_values.Cursor;
 const assert = @import("assert.zig");
 const rules = @import("rules.zig");
@@ -57,10 +58,11 @@ pub fn parseConfig(bytes: []u8) Error!Config {
     }
     if (reader.cursor.at != bytes.len) assert.panic("stopped parsing {s} at byte {d} of {d}; the loop in parseConfig() must read to the end of the file", .{ file_name, reader.cursor.at, bytes.len });
     try reader.finishQuestion(&config);
+    try config_canonical.validate(&reader.cursor, &config.canonical_http);
     return config;
 }
 
-const Table = enum { root, rules, infer, semantic, paths, vocabulary, synonyms, term, scope, questions };
+const Table = enum { root, rules, infer, semantic, paths, vocabulary, synonyms, term, scope, questions, canonical_http };
 
 pub const TomlReader = struct {
     /// Where the reader is in the file's text.
@@ -119,6 +121,11 @@ pub const TomlReader = struct {
         if (std.mem.eql(u8, name, "vocabulary") or std.mem.eql(u8, name, "domains") or std.mem.eql(u8, name, "contexts")) {
             try self.readVocabularyHeader(config, name);
             if (self.cursor.at <= start) assert.panic("reading a vocabulary header at byte {d} consumed nothing", .{start});
+            return;
+        }
+        if (std.mem.eql(u8, name, "canonical")) {
+            try config_canonical.readHeader(&self.cursor);
+            self.table = .canonical_http;
             return;
         }
         if (std.mem.eql(u8, name, "paths")) {
@@ -404,6 +411,7 @@ pub const TomlReader = struct {
     fn readSetting(self: *TomlReader, config: *Config, key: []const u8) Error!void {
         if (key.len == 0) assert.panic("setting a key with no name at byte {d}; readEntry() must read a key before calling readSetting()", .{self.cursor.at});
         if (self.table == .paths) return self.readPathSetting(config, key);
+        if (self.table == .canonical_http) return config_canonical.readSetting(&self.cursor, &config.canonical_http, key);
         if (self.table == .questions) return self.readQuestionSetting(config, key);
         if (self.table == .infer) return self.readInferSetting(config, key);
         if (self.table == .semantic) return self.readSemanticSetting(config, key);

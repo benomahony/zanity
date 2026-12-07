@@ -86,8 +86,27 @@ pub fn renderSchema(w: *std.Io.Writer) !void {
     try renderDefinitions(w);
 }
 
+const canonical_schema =
+    \\    "canonical": {
+    \\      "type": "object", "additionalProperties": false,
+    \\      "properties": {
+    \\        "http": {
+    \\          "type": "object", "additionalProperties": false,
+    \\          "properties": {
+    \\            "use": { "type": "string", "minLength": 1 },
+    \\            "forbid": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+    \\            "include": { "type": "string", "minLength": 1 },
+    \\            "wrapper": { "type": "string", "minLength": 1 }
+    \\          },
+    \\          "dependencies": { "forbid": ["use", "include", "wrapper"] }
+    \\        }
+    \\      }
+    \\    },
+;
+
 /// The [infer], [semantic], [questions], [paths."<pattern>"] and [vocabulary] tables.
 fn renderSettingsTables(w: *std.Io.Writer) !void {
+    try w.writeAll(canonical_schema ++ "\n");
     if (config.max_path_sections == 0) assert.panic("config.max_path_sections is 0, so no [paths] table could be written; raise it in src/config.zig", .{});
     try renderInferSchema(w);
     try renderSemantic(w);

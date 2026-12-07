@@ -31,7 +31,7 @@ const analyzer_revision = revisionOfAnalyzer();
 /// Every file the analysis of one source file and its encoding reach through @import, from
 /// analysis.zig and this file. A test fails when an import reaches a file missing here, since
 /// a change to it would otherwise replay findings cached by the build before.
-pub const analyzer_sources = [_][]const u8{
+pub const analyzer_sources = [_][]const u8{"api_identity.zig"} ++ [_][]const u8{
     "analysis.zig",            "assert.zig",          "cache.zig",           "capture_ids.zig",    "captures.zig",
     "catalogue_questions.zig", "chains.zig",          "check.zig",           "checker.zig",        "closing.zig",
     "code_lines.zig",          "constructs.zig",      "crypto.zig",          "data_layout.zig",    "documentation.zig",
@@ -74,6 +74,7 @@ pub const AnalysisContext = struct {
     revision: []const u8,
     enabled: rules.RuleSet,
     collect_units: bool,
+    policy_digest: store.Digest = @splat(0),
 };
 
 pub const Snapshot = struct {
@@ -105,13 +106,14 @@ pub const Snapshot = struct {
 pub fn contextOf(context: AnalysisContext) store.Digest {
     if (context.language.len == 0 or context.query.len == 0 or context.revision.len == 0) assert.panic("caching a language without a name, query or revision; adapters provide all three", .{});
     if (context.enabled.len == 0) assert.panic("caching {s} with no rules enabled; a check enables at least one", .{context.language});
-    var parts: [rules.all.len + 5][]const u8 = undefined;
+    var parts: [rules.all.len + 6][]const u8 = undefined;
     parts[0] = &analyzer_revision;
     parts[1] = context.language;
     parts[2] = context.query;
     parts[3] = if (context.collect_units) "units" else "no-units";
     parts[4] = context.revision;
-    var count: usize = 5;
+    parts[5] = &context.policy_digest;
+    var count: usize = 6;
     for (context.enabled.names()) |name| {
         parts[count] = name;
         count += 1;

@@ -1,0 +1,5 @@
+[canonical.http]
+use = "app.transport.get"
+forbid = ["requests.get", "httpx"]
+include = "app/**"
+wrapper = "app/transport.py"

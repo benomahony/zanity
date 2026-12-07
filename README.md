@@ -516,6 +516,25 @@ disable = ["duplicate-name"]
 
 `--rules` on the command line overrides `[rules]`. Files written before the `[rules]` table, with `rules` and `disable` at the top, still work. A mistake in the file stops the run with exit code 2 and names the line and what to write instead, for example `zanity.toml:1: 'recursions' isn't a rule; ...`.
 
+For Python, a project can require feature code to call an approved HTTP wrapper:
+
+```toml
+[canonical.http]
+use = "app.clients.http.get"
+forbid = ["requests", "httpx.get"]
+include = "app/**"
+wrapper = "app/clients/http.py"
+```
+
+`boundary-bypass` checks calls through direct module or named imports, including aliases. A
+package in `forbid` matches any of its resolved members; a symbol matches only that member.
+It does not report unused imports, unresolved calls or calls in the wrapper file. The wrapper
+exemption is only for routing. It does not suppress correctness checks. Paths are relative to
+the configuration file; `include` uses the same patterns as `[paths]`. Without a policy, no
+routing finding is emitted. For examples of scoped routing in other projects, see
+[Airflow’s HTTP library rule](https://github.com/apache/airflow/blob/HEAD/providers/.ast-grep/rules/no-httpx-import.yml)
+and [Datadog’s approved UUID wrapper](https://github.com/DataDog/dd-trace-py/blob/HEAD/.sg/rules/uuid4-usage.yml).
+
 ## Suppressing a finding
 
 A comment on the line of the finding silences it, in any language:
@@ -547,10 +566,10 @@ Every rule runs on every language where it means something; `dynamic-allocation`
 
 <!-- Generated from the Rule definitions by docs/sync.py; edit the code, not this section. -->
 
-All 530 built-in rules are described below. The [rule reference](https://benomahony.github.io/zanity/rules/) also includes each rule's fix, selection tier, aliases and inference question. [Coverage by language](https://benomahony.github.io/zanity/coverage/) shows which rules are tested, unsupported or not applicable.
+All 531 built-in rules are described below. The [rule reference](https://benomahony.github.io/zanity/rules/) also includes each rule's fix, selection tier, aliases and inference question. [Coverage by language](https://benomahony.github.io/zanity/coverage/) shows which rules are tested, unsupported or not applicable.
 
 <details>
-<summary>Core rules (205)</summary>
+<summary>Core rules (206)</summary>
 
 | Rule | Severity | Description |
 |---|---|---|
@@ -560,6 +579,7 @@ All 530 built-in rules are described below. The [rule reference](https://benomah
 | [`assertion-side-effect`](https://benomahony.github.io/zanity/rules/#assertion-side-effect) | error | An assertion changes the state it checks, so disabling assertions would change the program's behaviour. |
 | [`assignment-in-condition`](https://benomahony.github.io/zanity/rules/#assignment-in-condition) | warning | An assignment occurs inside a condition, where it can be mistaken for a comparison. |
 | [`authentication-lockout-disabled`](https://benomahony.github.io/zanity/rules/#authentication-lockout-disabled) | error | Configuration disables throttling or lockout for repeated authentication attempts. |
+| [`boundary-bypass`](https://benomahony.github.io/zanity/rules/#boundary-bypass) | warning | A resolved call bypasses a project-approved API. |
 | [`boundary-error`](https://benomahony.github.io/zanity/rules/#boundary-error) | error | A function has a range limit or comparison that looks wrong for what it is trying to do. |
 | [`branching-double`](https://benomahony.github.io/zanity/rules/#branching-double) | warning | A test double branches on its arguments to choose its response, reimplementing the behaviour it replaces. |
 | [`broad-expected-error`](https://benomahony.github.io/zanity/rules/#broad-expected-error) | warning | A test accepts any error, so an unexpected failure can make it pass. |

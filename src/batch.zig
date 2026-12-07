@@ -106,6 +106,8 @@ const CachedFile = struct {
 };
 
 pub const Batch = struct {
+    anchor: ?@import("config.zig").Anchor = null,
+    policy_digest: store.Digest = @splat(0),
     io: Io,
     files: []const []const u8,
     /// Room for one entry per file: the order files are handed out in.
@@ -155,7 +157,7 @@ pub const Batch = struct {
         for (self.checkers, adapters.all) |slot, *adapter| {
             const checker = slot orelse continue;
             if (checker.enabled.len == 0) continue;
-            out[count] = cache_module.contextOf(.{ .language = adapter.name, .query = adapter.query, .revision = adapter.revision, .enabled = checker.enabled, .collect_units = self.facts.collect_units });
+            out[count] = cache_module.contextOf(.{ .language = adapter.name, .query = adapter.query, .revision = adapter.revision, .enabled = checker.enabled, .collect_units = self.facts.collect_units, .policy_digest = self.policy_digest });
             count += 1;
         }
         if (count > out.len) assert.panic("{d} contexts in room for {d}; there is one checker slot per language", .{ count, out.len });
@@ -187,12 +189,18 @@ pub const Batch = struct {
             memory.setExceededLimit("bytes in one file");
             return self.commitOversized(worker, path, checker);
         }
-        const cache_context: cache_module.AnalysisContext = .{ .language = adapter.name, .query = adapter.query, .revision = adapter.revision, .enabled = checker.enabled, .collect_units = self.facts.collect_units };
+        const cache_context: cache_module.AnalysisContext = .{ .language = adapter.name, .query = adapter.query, .revision = adapter.revision, .enabled = checker.enabled, .collect_units = self.facts.collect_units, .policy_digest = self.policy_digest };
         const context = cache_module.contextOf(cache_context);
         const cached_file: CachedFile = .{ .key = cache_module.key(context, path), .context = context, .source = @import("store.zig").digest(&.{ adapter.name, source }), .path = path, .language = adapter.name };
         if (try self.replayCached(worker, cached_file)) return;
         worker.startFile(path, adapter.name, self.facts.collect_units);
-        const result = analysis.checkFile(checker, .{ .scratch = &worker.scratch, .text = &worker.text, .facts = &worker.facts }, source) catch |e| switch (e) {
+        const policy = if (self.anchor) |anchor| blk: {
+            var path_buffer: [std.fs.max_path_bytes]u8 = undefined;
+            const http = &anchor.config.canonical_http;
+            if (http.covers(anchor.relative(path, &path_buffer))) break :blk check.CanonicalRoute{ .use = http.use, .forbidden = http.forbidden() };
+            break :blk null;
+        } else null;
+        const result = analysis.checkFile(checker, .{ .scratch = &worker.scratch, .text = &worker.text, .facts = &worker.facts, .canonical_http = policy }, source) catch |e| switch (e) {
             error.LimitExceeded => return self.commitOversized(worker, path, checker),
             else => return e,
         };

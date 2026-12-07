@@ -299,3 +299,25 @@ test "a term table refuses another setting, an empty or second description, and 
     try expectProblem("[vocabulary.terms.order]\ndescription = \"a\"\n[vocabulary.terms.order]\n", "zanity.toml:3: [vocabulary.terms.order] appears twice; describe each word in one table.");
     try expectProblem("[contexts.billing.terms]\n", "zanity.toml:1: '[contexts.terms]' isn't a table zanity knows; the only one inside [contexts] is synonyms, and words are described once, in [vocabulary.terms.<word>].");
 }
+
+test "canonical HTTP routes scoped files but not the wrapper" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const c = try parsed(arena_state.allocator(),
+        \\[canonical.http]
+        \\use = "app.clients.http.get"
+        \\forbid = ["requests", "uuid.uuid4"]
+        \\include = "app/**"
+        \\wrapper = "app/clients/http.py"
+        \\[rules]
+        \\disable = ["long-file"]
+        \\
+    );
+    const http = &c.canonical_http;
+    try std.testing.expectEqualStrings("app.clients.http.get", http.use);
+    try std.testing.expectEqualStrings("requests", http.forbidden()[0]);
+    try std.testing.expectEqualStrings("uuid.uuid4", http.forbidden()[1]);
+    try std.testing.expect(http.covers("app/orders.py"));
+    try std.testing.expect(!http.covers("app/clients/http.py"));
+    try std.testing.expect(!http.covers("examples/demo.py"));
+}

@@ -186,11 +186,33 @@ fn failBatch(ctx: *zclig.Context, ws: *Workspace, cache: ?*const store.Store, fa
     return failure.err;
 }
 
+fn routingAnchor(ws: *Workspace) !?config.Anchor {
+    const settings = ws.settings orelse return null;
+    const policy = &settings.canonical_http;
+    if (policy.forbid_len == 0) return null;
+    if (settings.dir.len == 0) assert.panic("configured {d} forbidden APIs without a config directory", .{policy.forbid_len});
+    if (policy.use.len == 0) assert.panic("the routing policy in {s} has no replacement", .{settings.dir});
+    return anchorOf(ws);
+}
+
+fn policyDigest(anchor: config.Anchor) store.Digest {
+    const settings = anchor.config;
+    const policy = &settings.canonical_http;
+    if (policy.forbid_len == 0) assert.panic("digesting a route from {s} with no forbidden APIs", .{settings.dir});
+    if (settings.dir.len == 0) assert.panic("digesting route to {s} where no config directory was recorded", .{policy.use});
+    const forbidden = store.digest(policy.forbidden());
+    return store.digest(&.{ settings.dir, anchor.below, policy.use, policy.include, policy.wrapper, &forbidden });
+}
+
 fn checkFiles(ctx: *zclig.Context, ws: *Workspace, selected: rules.RuleSet) !void {
     if (selected.len == 0) assert.panic("checking files with no rules selected; runCheck always selects at least one", .{});
     if (ws.findings.len != 0) assert.panic("{d} findings are left from an earlier run; checkFiles expects a fresh workspace", .{ws.findings.len});
     if (ws.files.len > 0) {
+        const anchor = try routingAnchor(ws);
+        const digest = if (anchor) |a| policyDigest(a) else @as(store.Digest, @splat(0));
         var run: batch.Batch = .{
+            .anchor = anchor,
+            .policy_digest = digest,
             .io = ws.io,
             .files = ws.files.items(),
             .order = ws.order,

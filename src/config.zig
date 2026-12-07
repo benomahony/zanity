@@ -121,7 +121,32 @@ pub const Semantic = struct {
     @"term-meaning": ?f64 = null,
 };
 
+/// An explicit routing policy; correctness checks keep their own independent selection.
+pub const CanonicalHttp = struct {
+    use: []const u8 = "",
+    forbid: [max_excludes][]const u8 = undefined,
+    forbid_len: usize = 0,
+    include: []const u8 = "",
+    wrapper: []const u8 = "",
+
+    pub fn covers(self: *const CanonicalHttp, relative: []const u8) bool {
+        if (self.forbid_len == 0 or relative.len == 0) return false;
+        if (self.include.len == 0) assert.panic("routing {s} without an include pattern", .{relative});
+        if (self.wrapper.len == 0) assert.panic("routing {s} without a path to its exempt wrapper", .{relative});
+        var parts = std.mem.splitScalar(u8, relative, '/');
+        while (parts.next()) |part| if (std.mem.eql(u8, part, "..") or std.mem.eql(u8, part, ".")) return false;
+        return pathMatches(self.include, relative) and !std.mem.eql(u8, self.wrapper, relative);
+    }
+
+    pub fn forbidden(self: *const CanonicalHttp) []const []const u8 {
+        if (self.forbid_len > self.forbid.len) assert.panic("configured {d} forbidden APIs in room for {d}", .{ self.forbid_len, self.forbid.len });
+        if (self.forbid_len != 0 and self.use.len == 0) assert.panic("{d} forbidden APIs have no approved replacement", .{self.forbid_len});
+        return self.forbid[0..self.forbid_len];
+    }
+};
+
 pub const Config = struct {
+    canonical_http: CanonicalHttp = .{},
     /// The directory holding the file, which `exclude` patterns are relative to; empty when none was found.
     dir: []const u8 = "",
     rules: ?rules.RuleSet = null,

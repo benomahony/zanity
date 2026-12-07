@@ -5,7 +5,7 @@
 .layout = "rules.shtml",
 ---
 
-All **530 rules** are documented here from their definitions in code: 205 core rules and 325 catalogue questions. Expand a rule for its fix and settings, or see [coverage by language]($link.page('coverage')) for its support and test gaps.
+All **531 rules** are documented here from their definitions in code: 206 core rules and 325 catalogue questions. Expand a rule for its fix and settings, or see [coverage by language]($link.page('coverage')) for its support and test gaps.
 
 Selection describes the rule's default tier. Model questions require `--infer`; embedding comparisons require `--semantic`, as their descriptions specify. A rule with a model question may also have deterministic checks that run without a model.
 
@@ -14,10 +14,10 @@ Selection describes the rule's default tier. Model questions require `--infer`; 
 <label>Find a rule<input type="search" id="rule-search" placeholder="Search names, descriptions or fixes" autocomplete="off" aria-controls="rule-list"></label>
 <label>Severity<select id="rule-severity" aria-controls="rule-list"><option value="all">All severities</option><option value="error">Error</option><option value="warning">Warning</option><option value="information">Information</option></select></label>
 <button type="reset">Reset</button></form>
-<p id="rule-results" class="rule-results" role="status">530 rules</p>
+<p id="rule-results" class="rule-results" role="status">531 rules</p>
 <div id="rule-list">
 <section class="rule-group" id="core-rules">
-<h2>Core rules <span>205</span></h2>
+<h2>Core rules <span>206</span></h2>
 <details class="rule-entry" id="allocation-in-loop" data-severity="warning">
 <summary><span class="rule-heading"><code>allocation-in-loop</code><span class="rule-severity warning">warning</span></span><span class="rule-description">An allocation occurs inside a loop, adding allocation work on every iteration.</span></summary>
 <div class="rule-body"><dl>
@@ -69,6 +69,14 @@ Selection describes the rule's default tier. Model questions require `--infer`; 
 <dt>Catalogue families</dt><dd>CWE-307</dd>
 </dl>
 <a href="https://github.com/benomahony/zanity/blob/main/src/rules.zig#L158">Rule definition</a> · <a href="#authentication-lockout-disabled">Link to this rule</a>
+</div></details>
+<details class="rule-entry" id="boundary-bypass" data-severity="warning">
+<summary><span class="rule-heading"><code>boundary-bypass</code><span class="rule-severity warning">warning</span></span><span class="rule-description">A resolved call bypasses a project-approved API.</span></summary>
+<div class="rule-body"><dl>
+<dt>Fix</dt><dd>Use the replacement named in the project&#x27;s canonical API policy.</dd>
+<dt>Selection</dt><dd>on by default</dd>
+</dl>
+<a href="https://github.com/benomahony/zanity/blob/main/src/rules.zig#L219">Rule definition</a> · <a href="#boundary-bypass">Link to this rule</a>
 </div></details>
 <details class="rule-entry" id="boundary-error" data-severity="error">
 <summary><span class="rule-heading"><code>boundary-error</code><span class="rule-severity error">error</span></span><span class="rule-description">A function has a range limit or comparison that looks wrong for what it is trying to do.</span></summary>
@@ -168,7 +176,7 @@ Selection describes the rule's default tier. Model questions require `--infer`; 
 <dt>Selection</dt><dd>on by default</dd>
 <dt>Catalogue families</dt><dd>CWE-1121</dd>
 </dl>
-<a href="https://github.com/benomahony/zanity/blob/main/src/rules.zig#L219">Rule definition</a> · <a href="#complex-function">Link to this rule</a>
+<a href="https://github.com/benomahony/zanity/blob/main/src/rules.zig#L220">Rule definition</a> · <a href="#complex-function">Link to this rule</a>
 </div></details>
 <details class="rule-entry" id="constant-aead-nonce" data-severity="error">
 <summary><span class="rule-heading"><code>constant-aead-nonce</code><span class="rule-severity error">error</span></span><span class="rule-description">Authenticated encryption uses a fixed nonce that can repeat under the same key.</span></summary>
@@ -734,7 +742,7 @@ Selection describes the rule's default tier. Model questions require `--infer`; 
 <dt>Selection</dt><dd>on by default</dd>
 <dt>Catalogue families</dt><dd>CWE-1080</dd>
 </dl>
-<a href="https://github.com/benomahony/zanity/blob/main/src/rules.zig#L221">Rule definition</a> · <a href="#long-file">Link to this rule</a>
+<a href="https://github.com/benomahony/zanity/blob/main/src/rules.zig#L222">Rule definition</a> · <a href="#long-file">Link to this rule</a>
 </div></details>
 <details class="rule-entry" id="long-function" data-severity="warning">
 <summary><span class="rule-heading"><code>long-function</code><span class="rule-severity warning">warning</span></span><span class="rule-description">A function exceeds the configured limit on lines of code.</span></summary>
@@ -985,7 +993,7 @@ Selection describes the rule's default tier. Model questions require `--infer`; 
 <dt>Fix</dt><dd>Split it into modules of a few hundred lines, or add it to exclude in zanity.toml if it is generated, vendored or copied.</dd>
 <dt>Selection</dt><dd>on by default</dd>
 </dl>
-<a href="https://github.com/benomahony/zanity/blob/main/src/rules.zig#L222">Rule definition</a> · <a href="#oversized-file">Link to this rule</a>
+<a href="https://github.com/benomahony/zanity/blob/main/src/rules.zig#L223">Rule definition</a> · <a href="#oversized-file">Link to this rule</a>
 </div></details>
 <details class="rule-entry" id="padded-struct" data-severity="warning">
 <summary><span class="rule-heading"><code>padded-struct</code><span class="rule-severity warning">warning</span></span><span class="rule-description">A struct&#x27;s field order introduces padding that a different order would avoid.</span></summary>
@@ -1831,7 +1839,7 @@ Selection describes the rule's default tier. Model questions require `--infer`; 
 <dt>Alias</dt><dd>NASA06</dd>
 <dt>Catalogue families</dt><dd>CWE-1126</dd>
 </dl>
-<a href="https://github.com/benomahony/zanity/blob/main/src/rules.zig#L220">Rule definition</a> · <a href="#wide-scope">Link to this rule</a>
+<a href="https://github.com/benomahony/zanity/blob/main/src/rules.zig#L221">Rule definition</a> · <a href="#wide-scope">Link to this rule</a>
 </div></details>
 <details class="rule-entry" id="wildcard-cors-origin" data-severity="error">
 <summary><span class="rule-heading"><code>wildcard-cors-origin</code><span class="rule-severity error">error</span></span><span class="rule-description">A CORS configuration permits every origin to make cross-origin requests.</span></summary>

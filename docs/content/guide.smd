@@ -519,6 +519,25 @@ disable = ["duplicate-name"]
 
 `--rules` on the command line overrides `[rules]`. Files written before the `[rules]` table, with `rules` and `disable` at the top, still work. A mistake in the file stops the run with exit code 2 and names the line and what to write instead, for example `zanity.toml:1: 'recursions' isn't a rule; ...`.
 
+For Python, a project can require feature code to call an approved HTTP wrapper:
+
+```toml
+[canonical.http]
+use = "app.clients.http.get"
+forbid = ["requests", "httpx.get"]
+include = "app/**"
+wrapper = "app/clients/http.py"
+```
+
+`boundary-bypass` checks calls through direct module or named imports, including aliases. A
+package in `forbid` matches any of its resolved members; a symbol matches only that member.
+It does not report unused imports, unresolved calls or calls in the wrapper file. The wrapper
+exemption is only for routing. It does not suppress correctness checks. Paths are relative to
+the configuration file; `include` uses the same patterns as `[paths]`. Without a policy, no
+routing finding is emitted. For examples of scoped routing in other projects, see
+[Airflow’s HTTP library rule](https://github.com/apache/airflow/blob/HEAD/providers/.ast-grep/rules/no-httpx-import.yml)
+and [Datadog’s approved UUID wrapper](https://github.com/DataDog/dd-trace-py/blob/HEAD/.sg/rules/uuid4-usage.yml).
+
 # [Suppressing a finding]($heading.id('suppressing-a-finding'))
 
 A comment on the line of the finding silences it, in any language:

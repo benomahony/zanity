@@ -36,10 +36,16 @@ pub const Suppression = constructs.Suppression;
 pub const Assertion = constructs.Assertion;
 pub const Note = constructs.Note;
 
+pub const CanonicalRoute = struct {
+    use: []const u8,
+    forbidden: []const []const u8,
+};
+
 pub const Work = struct {
     scratch: *FileScratch,
     text: *memory.Text,
     facts: *Facts,
+    canonical_http: ?CanonicalRoute = null,
 };
 
 pub const File = struct {

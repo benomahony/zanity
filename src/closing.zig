@@ -77,6 +77,7 @@ pub fn closeCall(self: *File, ctx: Context) !void {
     const name = name_node.text(self.source);
     if (name.len == 0) assert.panic("{s}: @call.name matched the empty {f}; capture the callee's identifier", .{ self.work.facts.path, name_node.where() });
     try hazards.checkForbiddenCall(self, ctx, name);
+    try @import("api_identity.zig").checkPolicy(self, ctx);
     if (self.calleeIn(ctx, name, self.tables.debug_calls)) |matched| {
         _ = try self.report(ctx.callee orelse name_node, "debug-leftover", try self.say("'{s}' is debugging code: wherever it ships it stops the program or dumps its state.", .{matched}));
     }

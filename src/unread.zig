@@ -13,6 +13,14 @@ pub const read_families = [_][]const u8{ "finding", "unless", "name", "local.def
 /// Captures outside those families read by their full name, through `Compiled.id`;
 /// architecture_test.zig checks every name the code looks up is read.
 pub const looked_up = [_][]const u8{
+    "api.binding",
+    "api.package",
+    "api.symbol",
+    "api.from",
+    "api.scope",
+    "api.barrier",
+    "api.opaque",
+    "api.rebound",
     // walk.recordSignaturePart() reads only these parts: the textobject queries' @parameter.inner and
     // @parameter.outer select each table field or argument for editors and cost Lua's
     // vim/filetype.lua seconds to match.

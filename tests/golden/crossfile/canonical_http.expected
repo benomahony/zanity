@@ -1,0 +1,5 @@
+rules: boundary-bypass
+exit: 0
+app/orders.py:6:5: warning [boundary-bypass]
+app/orders.py:7:5: warning [boundary-bypass]
+app/orders.py:21:5: warning [boundary-bypass]

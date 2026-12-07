@@ -807,3 +807,22 @@
 (attribute
   object: (identifier) @import.via
   attribute: (identifier) @import.used)
+
+; API identities from simple top-level imports; calls still need lexical binding proof.
+(module) @api.scope
+(function_definition) @api.scope
+[(class_definition) (lambda) (list_comprehension) (set_comprehension)
+ (dictionary_comprehension) (generator_expression)] @api.barrier
+(module (import_statement name: (dotted_name . (identifier) @api.binding .) @api.package))
+(module (import_statement name: (aliased_import
+  name: (dotted_name) @api.package alias: (identifier) @api.binding)))
+(module (import_from_statement
+  module_name: (dotted_name) @api.package name: (dotted_name . (identifier) @api.binding @api.symbol .)) @api.from)
+(module (import_from_statement
+  module_name: (dotted_name) @api.package name: (aliased_import
+    name: (dotted_name . (identifier) @api.symbol .) alias: (identifier) @api.binding)) @api.from)
+; https://docs.python.org/3/reference/executionmodel.html#binding-of-names
+(module (import_from_statement (wildcard_import))) @api.opaque
+[(global_statement (identifier) @api.rebound)
+ (nonlocal_statement (identifier) @api.rebound)
+ (delete_statement (identifier) @api.rebound)]
