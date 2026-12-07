@@ -91,7 +91,7 @@ fn collect(self: *File, ids: Ids, statement: ts.Node) !?Group {
         if (t.key.start >= end) break;
         if (t.id == ids.exit) return null;
         if (t.id != ids.name) continue;
-        const owner = try enclosing(self, t.node, ids.outer) orelse continue;
+        const owner = try nearestCapturedAncestor(self, t.node, ids.outer) orelse continue;
         if (!owner.eql(statement)) continue;
         if (group.len == max_group) return null;
         group.names[group.len] = t.node;
@@ -104,7 +104,7 @@ fn collect(self: *File, ids: Ids, statement: ts.Node) !?Group {
 
 fn checkGroup(self: *File, ids: Ids, group: *const Group) !void {
     const declared = group.declared()[0];
-    const home = try enclosing(self, group.statement, ids.block) orelse return;
+    const home = try nearestCapturedAncestor(self, group.statement, ids.block) orelse return;
     const uses = try findUses(self, ids, group, home);
     const target = try innermostBlock(self, ids, uses, home) orelse return;
     if (try crossesBarrier(self, ids, target, home)) return;
@@ -208,7 +208,7 @@ fn wideScopeMessage(self: *File, group: *const Group, line: u32) ![]const u8 {
 /// an inner definition of the same name shadows is not a use; a string that mentions a name is.
 fn findUses(self: *File, ids: Ids, group: *const Group, home: ts.Node) !Uses {
     const end = ts.ts_node_end_byte(home);
-    if (group.after() > end) assert.panic("{s}: the declaration {f} ends after its block {f}; pass the block that encloses the declaration, from enclosing()", .{ self.work.facts.path, group.statement.where(), home.where() });
+    if (group.after() > end) assert.panic("{s}: the declaration {f} ends after its block {f}; pass the block that encloses the declaration, from nearestCapturedAncestor()", .{ self.work.facts.path, group.statement.where(), home.where() });
     const first = std.sort.lowerBound(captures.Triple, self.index.triples, group.after(), captures.startsBefore);
     var uses: Uses = .{};
     for (self.index.triples[first..]) |t| {
@@ -284,7 +284,7 @@ fn shadowed(self: *File, scope_id: captures.Id, after: u32, reference: ts.Node) 
         if (t.key.start >= at) break;
         if (!std.mem.eql(u8, names[t.id].family, "local.definition")) continue;
         if (!std.mem.eql(u8, t.node.text(self.source), text)) continue;
-        const scope = try enclosing(self, t.node, scope_id) orelse continue;
+        const scope = try nearestCapturedAncestor(self, t.node, scope_id) orelse continue;
         if (ts.ts_node_end_byte(scope) >= ts.ts_node_end_byte(reference)) return true;
     }
     if (first > self.index.triples.len) assert.panic("{s}: the captures after byte {d} start at {d}, past the {d} recorded; take the start from lowerBound over the recorded captures", .{ self.work.facts.path, after, first, self.index.triples.len });
@@ -327,10 +327,11 @@ fn crossesBarrier(self: *File, ids: Ids, target: ts.Node, home: ts.Node) !bool {
     assert.panic("{s}: walked up from the block {f} without reaching {f}; innermostBlock() must return a block inside the declaration's own", .{ self.work.facts.path, target.where(), home.where() });
 }
 
-/// The nearest ancestor of `node` that carries capture `id`.
-fn enclosing(self: *File, node: ts.Node, id: captures.Id) !?ts.Node {
+/// Find the closest syntax ancestor carrying `id` from the parsed tree, including for checks
+/// after the walk. Unlike the live construct stack, this does not require an open named function.
+pub fn nearestCapturedAncestor(self: *File, node: ts.Node, id: captures.Id) !?ts.Node {
     if (id >= self.checker.compiled.captureCount()) assert.panic("{s}: capture id {d} is out of range; the query has {d} captures; pass an id from Ids.fromQuery() on this language's query", .{ self.work.facts.path, id, self.checker.compiled.captureCount() });
-    if (node.id == null) assert.panic("{s}: looked for an enclosing capture of a null node; check ts_node_is_null before calling enclosing()", .{self.work.facts.path});
+    if (node.id == null) assert.panic("{s}: looked for an enclosing capture of a null node; check ts_node_is_null before calling nearestCapturedAncestor()", .{self.work.facts.path});
     const chain = try self.ancestorsOf(node);
     var i = chain.len;
     while (i > 0) {

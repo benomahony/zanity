@@ -2,6 +2,7 @@
 const std = @import("std");
 const assert = @import("assert.zig");
 const ts = @import("ts.zig");
+const lexical_scope = @import("scope.zig");
 const captures = @import("captures.zig");
 const File = @import("check.zig").File;
 
@@ -47,7 +48,7 @@ pub fn checkValidatedValue(file: *File) !void {
 
 fn reportDiscard(file: *File, node: ts.Node, _: []const u8) !void {
     if (ts.ts_node_end_byte(node) > file.source.len) assert.panic("validation at byte {d} is outside its {d}-byte source", .{ ts.ts_node_end_byte(node), file.source.len });
-    const pair = proveDiscard(file, node) orelse return;
+    const pair = try proveDiscard(file, node) orelse return;
     if (pair.model.len == 0) assert.panic("reporting a discarded validation with no model", .{});
     const message = try file.say("The original '{s}' reaches the typed boundary after discarding the validated '{s}' model.", .{ pair.payload, pair.model });
     _ = try file.report(pair.sink, discarded_rule, message);
@@ -171,7 +172,7 @@ fn isLocalBindingCapture(name: captures.Name) bool {
 
 const Pair = struct { model: []const u8, payload: []const u8, sink: ts.Node };
 
-fn proveDiscard(file: *File, discard: ts.Node) ?Pair {
+fn proveDiscard(file: *File, discard: ts.Node) !?Pair {
     const query = file.checker.compiled;
     const receiver = file.index.within(discard, query.id("validation.receiver")) orelse return null;
     const input = file.index.within(discard, query.id("validation.payload")) orelse return null;
@@ -184,9 +185,9 @@ fn proveDiscard(file: *File, discard: ts.Node) ?Pair {
     while (!ts.ts_node_is_null(next) and ts.ts_node_is_extra(next)) next = ts.ts_node_next_named_sibling(next);
     if (ts.ts_node_is_null(next)) return null;
     const sink = if (file.index.marks(next, query.id("validation.call")))
-        typedCall(file, next, payload, receiver_name)
+        try typedCall(file, next, payload, receiver_name)
     else if (file.index.marks(next, query.id("validation.return")))
-        typedReturn(file, next, payload, receiver_name)
+        try typedReturn(file, next, payload, receiver_name)
     else
         null;
     return .{ .model = receiver_name, .payload = payload, .sink = sink orelse return null };
@@ -212,7 +213,7 @@ fn uniqueBinding(file: *File, name: []const u8, declaration: ?captures.Id, use: 
     return if (ts.ts_node_start_byte(bound) < ts.ts_node_start_byte(use)) bound else null;
 }
 
-fn typedCall(file: *File, call: ts.Node, payload: []const u8, model: []const u8) ?ts.Node {
+fn typedCall(file: *File, call: ts.Node, payload: []const u8, model: []const u8) !?ts.Node {
     if (payload.len == 0) assert.panic("matching a typed call with no payload name", .{});
     if (model.len == 0) assert.panic("matching a typed call with no model name", .{});
     const query = file.checker.compiled;
@@ -221,19 +222,20 @@ fn typedCall(file: *File, call: ts.Node, payload: []const u8, model: []const u8)
     const sink = if (file.index.within(call, query.id("validation.callee"))) |callee|
         uniqueBinding(file, callee.text(file.source), query.id("validation.sink"), call)
     else
-        receiverMethod(file, call);
+        try receiverMethod(file, call);
     const declared = sink orelse return null;
     const definition = declared.parent() orelse return null;
     const annotation = file.index.within(definition, query.id("validation.parameter")) orelse return null;
     return if (std.mem.eql(u8, annotation.text(file.source), model)) argument else null;
 }
 
-fn receiverMethod(file: *File, call: ts.Node) ?ts.Node {
+fn receiverMethod(file: *File, call: ts.Node) !?ts.Node {
     if (call.tree == null) assert.panic("looking up a method on a deleted syntax tree", .{});
     const query = file.checker.compiled;
     const receiver = file.index.within(call, query.id("validation.method-receiver")) orelse return null;
     const method = file.index.within(call, query.id("validation.method")) orelse return null;
-    const scope = enclosingFunction(file, call) orelse return null;
+    const function = query.id("function.outer") orelse return null;
+    const scope = try lexical_scope.nearestCapturedAncestor(file, call, function) orelse return null;
     const annotation = receiverType(file, scope, receiver.text(file.source)) orelse return null;
     const owner = uniqueBinding(file, annotation.text(file.source), query.id("validation.owner"), call) orelse return null;
     const class = owner.parent() orelse return null;
@@ -274,26 +276,14 @@ fn uniqueIn(file: *File, members: []const captures.Triple, name: []const u8, dec
     return proof;
 }
 
-fn enclosingFunction(file: *File, starting: ts.Node) ?ts.Node {
-    if (starting.tree == null) assert.panic("looking for an enclosing function in a deleted tree", .{});
-    const query = file.checker.compiled;
-    const function = query.id("function.outer") orelse return null;
-    if (function >= query.captureCount()) assert.panic("function capture {d} is outside the query with {d} captures", .{ function, query.captureCount() });
-    var scope = starting;
-    while (scope.parent()) |parent| {
-        if (file.index.marks(parent, function)) return parent;
-        scope = parent;
-    }
-    return null;
-}
-
-fn typedReturn(file: *File, statement: ts.Node, payload: []const u8, model: []const u8) ?ts.Node {
+fn typedReturn(file: *File, statement: ts.Node, payload: []const u8, model: []const u8) !?ts.Node {
     if (payload.len == 0) assert.panic("matching a typed return with no payload name", .{});
     if (model.len == 0) assert.panic("matching a typed return with no model name", .{});
     const query = file.checker.compiled;
     const returned = file.index.within(statement, query.id("validation.returned")) orelse return null;
     if (!std.mem.eql(u8, returned.text(file.source), payload)) return null;
-    const scope = enclosingFunction(file, statement) orelse return null;
+    const function = query.id("function.outer") orelse return null;
+    const scope = try lexical_scope.nearestCapturedAncestor(file, statement, function) orelse return null;
     const annotation = file.index.within(scope, query.id("validation.return-type")) orelse return null;
     const annotation_type = annotation.parent() orelse return null;
     const owner = annotation_type.parent() orelse return null;
