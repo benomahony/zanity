@@ -1,0 +1,3 @@
+rules: browser-listener-capture-mismatch
+exit: 0
+event_capture_ts.ts:3:16: warning [browser-listener-capture-mismatch]

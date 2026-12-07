@@ -547,10 +547,10 @@ Every rule runs on every language where it means something; `dynamic-allocation`
 
 <!-- Generated from the Rule definitions by docs/sync.py; edit the code, not this section. -->
 
-All 530 built-in rules are described below. The [rule reference](https://benomahony.github.io/zanity/rules/) also includes each rule's fix, selection tier, aliases and inference question. [Coverage by language](https://benomahony.github.io/zanity/coverage/) shows which rules are tested, unsupported or not applicable.
+All 531 built-in rules are described below. The [rule reference](https://benomahony.github.io/zanity/rules/) also includes each rule's fix, selection tier, aliases and inference question. [Coverage by language](https://benomahony.github.io/zanity/coverage/) shows which rules are tested, unsupported or not applicable.
 
 <details>
-<summary>Core rules (205)</summary>
+<summary>Core rules (206)</summary>
 
 | Rule | Severity | Description |
 |---|---|---|
@@ -563,6 +563,7 @@ All 530 built-in rules are described below. The [rule reference](https://benomah
 | [`boundary-error`](https://benomahony.github.io/zanity/rules/#boundary-error) | error | A function has a range limit or comparison that looks wrong for what it is trying to do. |
 | [`branching-double`](https://benomahony.github.io/zanity/rules/#branching-double) | warning | A test double branches on its arguments to choose its response, reimplementing the behaviour it replaces. |
 | [`broad-expected-error`](https://benomahony.github.io/zanity/rules/#broad-expected-error) | warning | A test accepts any error, so an unexpected failure can make it pass. |
+| [`browser-listener-capture-mismatch`](https://benomahony.github.io/zanity/rules/#browser-listener-capture-mismatch) | warning | A returned DOM listener cleanup uses a different capture flag than its registration. |
 | [`call-verification`](https://benomahony.github.io/zanity/rules/#call-verification) | warning | A test checks which calls were made instead of the resulting behaviour or state. |
 | [`check-then-act`](https://benomahony.github.io/zanity/rules/#check-then-act) | warning | A function checks shared state and then acts on it, though it can change in between. |
 | [`class-name-comparison`](https://benomahony.github.io/zanity/rules/#class-name-comparison) | error | Code compares type names instead of the types themselves, allowing collisions across namespaces or class loaders. |

@@ -1,0 +1,2 @@
+rules: browser-listener-capture-mismatch
+exit: 0

@@ -1031,3 +1031,34 @@
 (member_expression
   object: (identifier) @import.via
   property: (property_identifier) @import.used)
+
+; The returned teardown removes the same callback from the same browser target only
+; if the listener's capture mode is identical. Deliberately require literal modes.
+((statement_block
+  (expression_statement
+    (call_expression
+      function: (member_expression
+        object: (identifier) @_registration_target
+        property: (property_identifier) @_add_listener)
+      arguments: (arguments
+        . (string . (string_fragment) @_event_registered .)
+        . (identifier) @_handler_registered
+        . [(true) (false)] @_capture_registered .)))
+  .
+  (return_statement
+    (arrow_function
+      body: (call_expression
+        function: (member_expression
+          object: (identifier) @listener.browser-target
+          property: (property_identifier) @_remove_listener)
+        arguments: (arguments
+          . (string . (string_fragment) @_event_removed .)
+          . (identifier) @_handler_removed
+          . [(true) (false)] @_capture_removed .)) @listener.capture-mismatch)))
+ (#eq? @_registration_target "window")
+ (#eq? @listener.browser-target "window")
+ (#eq? @_add_listener "addEventListener")
+ (#eq? @_remove_listener "removeEventListener")
+ (#eq? @_event_registered @_event_removed)
+ (#eq? @_handler_registered @_handler_removed)
+ (#not-eq? @_capture_registered @_capture_removed))
