@@ -89,6 +89,10 @@ pub const Tables = struct {
     process_state_calls: []const []const u8 = &.{},
     /// Calls that read or change the real file system.
     filesystem_calls: []const []const u8 = &.{},
+    fixture_reads: []const []const u8 = &.{},
+    fixture_default_read: []const []const u8 = &.{},
+    fixture_explicit_read: []const []const u8 = &.{},
+    fixture_path_wrapper: []const u8 = "",
     /// Methods, on any receiver, that read or change the real file system, such as `read_text`.
     filesystem_methods: []const []const u8 = &.{},
     /// Names a test's own temporary directory goes by, such as pytest's `tmp_path`; file system
@@ -113,6 +117,12 @@ pub const Tables = struct {
     in_memory_databases: []const []const u8 = &.{},
     /// Calls that start a real process.
     process_calls: []const []const u8 = &.{},
+    /// Process APIs taking the executable as their only argument or as a fixed path parameter.
+    fixture_process_only: []const []const u8 = &.{},
+    fixture_process_first: []const []const u8 = &.{},
+    fixture_process_second: []const []const u8 = &.{},
+    /// Process APIs accepting a single input argv array, with its executable first.
+    fixture_process_argv: []const []const u8 = &.{},
     /// Names the language or its standard library requires, such as Zig's `format` for `{f}`
     /// or Go's `String`; many types define them, so they are not duplicate names.
     protocol_names: []const []const u8 = &.{},
