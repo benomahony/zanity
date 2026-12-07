@@ -9,7 +9,7 @@ A source check, a design profile and a release compatibility check answer differ
 
 # Check implementation against the contract
 
-Source checks need proof of the actual framework registration, its contract and what the handler returns or accepts. For FastAPI, a directly returned response can send a status outside the generated OpenAPI operation unless the author [explicitly documents it](https://fastapi.tiangolo.com/advanced/additional-status-codes/#openapi-and-api-docs). Neither a spec linter nor an old-versus-new spec diff can see that omission.
+The source checks below are proposals, not shipped Zanity coverage. Source checks need proof of the actual framework registration, its contract and what the handler returns or accepts. For FastAPI, a directly returned response can send a status outside the generated OpenAPI operation unless the author [explicitly documents it](https://fastapi.tiangolo.com/advanced/additional-status-codes/#openapi-and-api-docs). Neither a spec linter nor an old-versus-new spec diff can see that omission.
 
 The same division applies to implemented but undocumented operations, documented but unimplemented operations, a body on a 204, a required GET request body, response data that contradicts its schema and request data that bypasses boundary validation. Keep these checks tied to a proven framework fact. Do not make claims about active routes from unresolved router wiring or about the authoritative contract when an application overrides OpenAPI. [RFC 9110 safe methods](https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2.1) and [idempotent methods](https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2.2) concern the requested effect. Handler names, incidental logging and differing response statuses are not proof of an unsafe GET or a non-idempotent PUT.
 
@@ -32,7 +32,7 @@ Use [Zally](https://github.com/zalando/zally) against the OpenAPI document if yo
 
 # Check changes against the last released contract
 
-Keep the released OpenAPI document as an immutable artifact, and pass it first to [oasdiff](https://github.com/oasdiff/oasdiff):
+Keep the released OpenAPI document as an immutable artifact, and pass it first to [oasdiff v1.42.0](https://github.com/oasdiff/oasdiff/releases/tag/v1.42.0), the version used to verify the command and severities below:
 
 ```sh
 oasdiff breaking --fail-on ERR released-openapi.yaml candidate-openapi.yaml
