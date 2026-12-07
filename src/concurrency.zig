@@ -73,17 +73,25 @@ pub fn checkUnawaited(self: *File) !void {
         const own = if (dot) |d| contains(self.tables.self_receivers, text[0..d]) else true;
         const last = text[if (dot) |d| d + 1 else 0..];
         if (!(own and contains(names, last)) and !contains(self.tables.async_calls, text)) continue;
-        if (try reboundLuaCoroutine(self, callee, text)) continue;
-        _ = try self.report(callee, "unawaited-call", try self.say("'{s}' is asynchronous and its result is dropped here, so the work may never run and its errors go unseen.", .{text}));
+        const coroutine_fix: ?[]const u8 = if (std.mem.eql(u8, text, "coroutine.create"))
+            "Keep the thread, resume it with coroutine.resume(thread), and check its success flag."
+        else if (std.mem.eql(u8, text, "coroutine.wrap"))
+            "Keep and call the returned function to resume the coroutine."
+        else
+            null;
+        if (coroutine_fix != null and try reboundLuaCoroutine(self, callee)) continue;
+        const reported = try self.report(callee, "unawaited-call", try self.say("'{s}' is asynchronous and its result is dropped here, so the work may never run and its errors go unseen.", .{text}));
+        if (reported) if (coroutine_fix) |fix| {
+            self.s.diagnostics.last().?.fix = fix;
+        };
     }
     if (self.s.contexts.len != 0) assert.panic("{s}: checking unawaited calls with {d} constructs still open; call checkUnawaited() after walk() has closed every construct", .{ self.work.facts.path, self.s.contexts.len });
 }
 
 /// Calls on a local coroutine table do not use Lua's standard coroutine library.
-fn reboundLuaCoroutine(self: *File, callee: ts.Node, text: []const u8) !bool {
-    if (!std.mem.eql(u8, text, "coroutine.create") and !std.mem.eql(u8, text, "coroutine.wrap")) return false;
+fn reboundLuaCoroutine(self: *File, callee: ts.Node) !bool {
     const receiver = self.index.within(callee, self.checker.compiled.id("call.receiver")) orelse return false;
-    if (receiver.eql(callee)) assert.panic("checking Lua coroutine shadowing without a separate receiver", .{});
+    if (receiver.eql(callee)) assert.panic("Lua coroutine call {f} has no separate receiver; capture the table it calls", .{callee.where()});
     if (!std.mem.eql(u8, receiver.text(self.source), "coroutine")) assert.panic("the Lua coroutine call captured receiver '{s}' instead of 'coroutine'", .{receiver.text(self.source)});
     return scope.definedLocally(self, receiver);
 }
