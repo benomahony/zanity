@@ -156,7 +156,7 @@ fn queryAnalysis(b: *std.Build) std.Build.LazyPath {
 fn module(b: *std.Build, root: []const u8, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode) *std.Build.Module {
     if (std.mem.eql(u8, root, "src/query_analysis_gen.zig")) std.debug.panic("{s} is query_analysis_gen, which cannot import the analysis it writes; build it with baseModule()", .{root});
     const mod = baseModule(b, root, target, optimize);
-    mod.addOptions("profile_options", profileOptions(b, .{}));
+    mod.addOptions("profile_options", profileOptions(b, .{ .instrument = optimize == .debug }));
     mod.addAnonymousImport("query_analysis", .{ .root_source_file = queryAnalysis(b) });
     if (mod.import_table.get("query_analysis") == null) std.debug.panic("{s} has no query_analysis import to compile its queries with", .{root});
     return mod;
@@ -169,7 +169,13 @@ fn addBench(b: *std.Build, build_info: *std.Build.Step.Options) void {
     const version_options = build_info.contents.items;
     if (version_options.len == 0) std.debug.panic("Bench needs version build options", .{});
     const bench = b.addRunArtifact(b.addExecutable(.{ .name = "bench", .root_module = module(b, "src/bench.zig", b.graph.host, .ReleaseFast) }));
-    const profile_rules = b.option(bool, "profile-rules", "Report direct rule CPU and paired cold marginal costs instead of the normal benchmark") orelse false;
+    const host = b.graph.host;
+    const os = host.result.os;
+    const can_profile = switch (os.tag) {
+        .linux, .macos => true,
+        else => false,
+    };
+    const profile_rules = b.option(bool, "profile-rules", "Include rule costs in Bench (default on Linux and macOS)") orelse can_profile;
     const fast = b.addExecutable(.{ .name = "zanity", .root_module = module(b, "src/main.zig", b.graph.host, .ReleaseFast) });
     fast.root_module.addOptions("build_info", build_info);
     if (profile_rules) fast.root_module.addOptions("profile_options", profileOptions(b, .{ .offline = true }));
@@ -180,14 +186,13 @@ fn addBench(b: *std.Build, build_info: *std.Build.Step.Options) void {
         debug_profile.root_module.addOptions("build_info", build_info);
         debug_profile.root_module.addOptions("profile_options", profileOptions(b, .{ .instrument = true, .offline = true }));
         bench.addPrefixedArtifactArg("--profile-debug=", debug_profile);
+        const sample = b.option(u32, "profile-files", "Maximum corpus files for paired rule timings; 0 uses the complete scan") orelse 40;
+        bench.addArg(b.fmt("--profile-files={d}", .{sample}));
     }
     if (b.option([]const u8, "corpus", "The directory zig build bench checks; Zig's standard library by default")) |corpus| bench.addArg(b.fmt("--corpus={s}", .{corpus}));
     if (b.option([]const u8, "compare", "A branch, tag or commit zig build bench builds and measures beside this one")) |ref| bench.addArg(b.fmt("--compare={s}", .{ref}));
     if (b.option([]const u8, "rules", "The rules zig build bench's zanity check runs, as --rules takes them; all by default")) |list| bench.addArg(b.fmt("--rules={s}", .{list}));
     if (b.option([]const u8, "language", "Benchmark only the named language (for example zig or python)")) |lang| bench.addArg(b.fmt("--language={s}", .{lang}));
-    if (b.option([]const u8, "junit", "An existing JUnit XML report for -Dprofile-rules; relative to the checkout")) |path| bench.addArg(b.fmt("--junit={s}", .{path}));
-    if (b.option([]const u8, "profile-service", "Profile inference or semantic requests against an explicitly supplied loopback fixture")) |service| bench.addArg(b.fmt("--profile-service={s}", .{service}));
-    if (b.option([]const u8, "profile-endpoint", "A numeric http://127.0.0.1:PORT fixture endpoint for the service profile")) |url| bench.addArg(b.fmt("--profile-endpoint={s}", .{url}));
     bench.has_side_effects = true;
     b.step("bench", "Time zanity check and its peak memory, cold and warm, against the fastest this machine could parse the corpus").dependOn(&bench.step);
 }

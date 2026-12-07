@@ -1,6 +1,7 @@
 //! Checks of test code: how long a test is, how many checks it makes, and the calls in it that
 //! make it slow, flaky or dependent on the machine.
 const std = @import("std");
+const profile = @import("rule_profile.zig");
 const assert = @import("assert.zig");
 const ts = @import("ts.zig");
 const rules = @import("rules.zig");
@@ -24,6 +25,8 @@ const header = check.header;
 
 /// A test that makes more checks than a failure can point at.
 pub fn checkEager(self: *File, ctx: Context, at: ts.Node, shown: []const u8) !void {
+    const timing = profile.beginFileRule("eager-test", self);
+    defer profile.endFileRule(timing, self);
     if (ctx.family != .@"test" and !ctx.is_test) assert.panic("{s}: counting the checks of {f}, which is not a test; call checkEager() only for a test construct or a test-named function", .{ self.work.facts.path, ctx.node.where() });
     if (shown.len == 0) assert.panic("{s}: the test {f} has no name to show; pass the test's name or first line", .{ self.work.facts.path, ctx.node.where() });
     if (ctx.checks <= rules.max_test_checks) return;
@@ -73,6 +76,8 @@ fn checkRuns(self: *File, ctx: Context) Runs {
 /// A test long enough to need a docstring that has none. A test that checks nothing, such as one
 /// that only imports others, has no behaviour to describe.
 pub fn checkTestDocumented(self: *File, ctx: Context, at: ts.Node, shown: []const u8) !void {
+    const timing = profile.beginFileRule("undocumented-test", self);
+    defer profile.endFileRule(timing, self);
     if (shown.len == 0) assert.panic("{s}: looking for the docstring of an unnamed test {f}; pass its name or first line", .{ self.work.facts.path, ctx.node.where() });
     if (ctx.family != .@"test" and !ctx.is_test) assert.panic("{s}: looking for a test's docstring on {f}, which is neither a test construct nor test-named", .{ self.work.facts.path, ctx.node.where() });
     const lines = self.countCodeLines(ctx.span);
@@ -81,6 +86,8 @@ pub fn checkTestDocumented(self: *File, ctx: Context, at: ts.Node, shown: []cons
 
 /// A test at or past the length limit for tests, with where to split it or what setup to move out.
 pub fn checkTestLength(self: *File, ctx: Context, at: ts.Node, shown: []const u8) !void {
+    const timing = profile.beginFileRule("long-test", self);
+    defer profile.endFileRule(timing, self);
     if (shown.len == 0) assert.panic("{s}: measuring an unnamed test {f}; pass its name or first line", .{ self.work.facts.path, ctx.node.where() });
     if (ctx.family != .@"test" and !ctx.is_test) assert.panic("{s}: measuring {f} as a test, but it is neither a test construct nor test-named", .{ self.work.facts.path, ctx.node.where() });
     const lines = self.countCodeLines(ctx.span);
@@ -286,6 +293,8 @@ pub const checkBranchingDouble = @import("test_callbacks.zig").checkBranchingDou
 /// `db.select().from(users)`, or a raw SELECT: it checks the rows rather than what the code's
 /// interface returns, so it breaks when the schema changes but the behaviour doesn't.
 pub fn checkStorageRead(self: *File, ctx: Context, name: []const u8) !void {
+    const timing = profile.beginFileRule("storage-read-in-test", self);
+    defer profile.endFileRule(timing, self);
     if (ctx.family != .call) assert.panic("{s}: checking {f} for a storage read, but it is a {t}; call checkStorageRead() only from closeCall()", .{ self.work.facts.path, ctx.node.where(), ctx.family });
     if (name.len == 0) assert.panic("{s}: the call {f} has an empty name; capture the callee as @call.name in the language's zanity.scm", .{ self.work.facts.path, ctx.node.where() });
     const by_method = ctx.receiver != null and contains(self.tables.storage_read_methods, name);
@@ -375,6 +384,8 @@ fn boundary(self: *File, target: []const u8) bool {
 /// A test whose name doesn't say what behaviour it expects, such as `test_1`, `it("works")`, or,
 /// outside Go, `test_parse`: a failure then names the test without saying what broke.
 pub fn checkTestName(self: *File, at: ts.Node, name: []const u8) !void {
+    const timing = profile.beginFileRule("vague-test-name", self);
+    defer profile.endFileRule(timing, self);
     if (ts.ts_node_end_byte(at) <= ts.ts_node_start_byte(at)) assert.panic("{s}: the test name '{s}' is reported at the empty {f}; pass the node of the test's name or string", .{ self.work.facts.path, name, at.where() });
     const shown = std.mem.trim(u8, name, "\"'`");
     if (shown.len == 0) return;
@@ -407,6 +418,8 @@ fn fillerWord(word: []const u8) bool {
 /// Report only assertions whose expression leaves are constants and operators.
 /// Names, calls, interpolated strings and unfamiliar syntax leave this to inference.
 pub fn checkConstantAssertion(self: *File, node: ts.Node, condition: ts.Node) !void {
+    const timing = profile.beginFileRule("constant-test-assertion", self);
+    defer profile.endFileRule(timing, self);
     if (self.enclosingTest() == null) return;
     if (self.index.marks(node, self.v.test_constant)) return;
     // A constant failure inside a branch can be a guard against reaching that branch.
@@ -418,6 +431,8 @@ pub fn checkConstantAssertion(self: *File, node: ts.Node, condition: ts.Node) !v
 
 /// Framework checks capture every compared value; all must be constant before reporting.
 pub fn checkConstantCheck(self: *File, node: ts.Node) !void {
+    const timing = profile.beginFileRule("constant-test-assertion", self);
+    defer profile.endFileRule(timing, self);
     if (self.enclosingTest() == null) return;
     if (self.innermost(.control) != null or self.innermost(.loop) != null) return;
     const start = ts.ts_node_start_byte(node);

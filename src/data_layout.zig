@@ -1,6 +1,7 @@
 //! The data layout checks: work a loop repeats on every pass that it could do once, such as
 //! allocating or computing the same value, and reading out of each element into another object.
 const std = @import("std");
+const profile = @import("rule_profile.zig");
 const assert = @import("assert.zig");
 const ts = @import("ts.zig");
 const check = @import("check.zig");
@@ -27,6 +28,8 @@ fn passLoop(self: *File, call: ts.Node, function: *const Context) ?*Context {
 /// An allocating call on every pass of a loop. Growth calls such as `push` are left out: growing
 /// a collection costs little once spread over its elements.
 pub fn checkAllocationInLoop(self: *File, ctx: Context, function: *const Context, shown: []const u8) !void {
+    const timing = profile.beginFileRule("allocation-in-loop", self);
+    defer profile.endFileRule(timing, self);
     if (ctx.family != .call) assert.panic("{s}: checking the allocation in {f}, which is a {t}, not a call; call checkAllocationInLoop() only for calls", .{ self.work.facts.path, ctx.node.where(), ctx.family });
     if (function.family != .function) assert.panic("{s}: the allocation {f} belongs to a {t}, not a function; pass enclosingFunction()", .{ self.work.facts.path, ctx.node.where(), function.family });
     const loop = passLoop(self, ctx.node, function) orelse return;

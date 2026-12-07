@@ -1,6 +1,7 @@
 //! Struct padding: a struct whose fields sit in the order they are written, and take more bytes
 //! that way, padded to each field's alignment, than ordered from the largest alignment down.
 const std = @import("std");
+const profile = @import("rule_profile.zig");
 const assert = @import("assert.zig");
 const ts = @import("ts.zig");
 const captures = @import("captures.zig");
@@ -16,6 +17,8 @@ const Slot = struct { size: u32, alignment: u32 };
 /// padded to each field's alignment, than ordered from the largest alignment to the smallest.
 /// A struct with a field whose size the language's tables don't give is left alone.
 pub fn checkPadding(self: *File, node: ts.Node) !void {
+    const timing = profile.beginFileRule("padded-struct", self);
+    defer profile.endFileRule(timing, self);
     if (!self.checker.enabled.enabled("padded-struct") or self.tables.field_sizes.len == 0) return;
     if (ts.ts_node_end_byte(node) > self.source.len) assert.panic("{s}: the struct {f} ends past the {d}-byte file; pass a node from this file's tree", .{ self.work.facts.path, node.where(), self.source.len });
     var slots: [max_layout_fields]Slot = undefined;

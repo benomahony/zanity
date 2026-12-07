@@ -2,6 +2,7 @@
 //! parameters on unchanged, so callers could call the target themselves. A wrapper that fixes an
 //! argument, transforms one or is a method is giving a name to a decision, and isn't reported.
 const std = @import("std");
+const profile = @import("rule_profile.zig");
 const assert = @import("assert.zig");
 const ts = @import("ts.zig");
 const check = @import("check.zig");
@@ -15,6 +16,8 @@ const max_arguments = 16;
 
 /// Reports `ctx` when it only forwards its parameters, naming the call to make instead.
 pub fn checkPassthrough(self: *File, ctx: Context, name_node: ts.Node, name: []const u8) !void {
+    const timing = profile.beginFileRule("passthrough-wrapper", self);
+    defer profile.endFileRule(timing, self);
     if (name.len == 0) assert.panic("{s}: checking an unnamed function for forwarding; closeFunction() returns before unnamed ones", .{self.work.facts.path});
     if (ctx.family != .function) assert.panic("{s}: checking the {t} '{s}' for forwarding; only functions forward", .{ self.work.facts.path, ctx.family, name });
     const callee = forwardedTo(self, ctx, name) orelse return;

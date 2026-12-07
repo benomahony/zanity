@@ -2,6 +2,7 @@
 //! context it returns, a span a function starts and neither ends nor hands to code that does, and
 //! a request handler that starts no span in a project that traces.
 const std = @import("std");
+const profile = @import("rule_profile.zig");
 const assert = @import("assert.zig");
 const ts = @import("ts.zig");
 const check = @import("check.zig");
@@ -87,6 +88,8 @@ fn spanName(self: *File, ctx: Context, name: []const u8) ?ts.Node {
 
 /// A span the function starts and never ends, which the tracer never records or exports.
 pub fn checkUnendedSpan(self: *File, ctx: Context) !void {
+    const timing = profile.beginFileRule("unended-span", self);
+    defer profile.endFileRule(timing, self);
     if (ctx.family != .function) assert.panic("{s}: checking {f} for an unended span, but it is a {t}; call checkUnendedSpan() only from closeFunction()", .{ self.work.facts.path, ctx.node.where(), ctx.family });
     for (self.s.spans.starts()) |span| {
         if (span.owner != ctx.serial) continue;

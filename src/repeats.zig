@@ -1,6 +1,7 @@
 //! The same expression written out several times in one function, so a change to it has to be
 //! made in every copy, and a reader has to check that the copies really are the same.
 const std = @import("std");
+const profile = @import("rule_profile.zig");
 const assert = @import("assert.zig");
 const ts = @import("ts.zig");
 const rules = @import("rules.zig");
@@ -141,6 +142,8 @@ fn variableName(text: []const u8) []const u8 {
 /// closing, once, at its first copy; an expression inside a larger one that is reported is not.
 /// Then forgets the function's expressions, so the enclosing function sees only its own.
 pub fn checkRepeats(self: *File, ctx: Context, name: []const u8) !void {
+    const timing = profile.beginFileRule("duplicated-expression", self);
+    defer profile.endFileRule(timing, self);
     if (ctx.family != .function) assert.panic("{s}: checking repeated expressions of {f}, which is a {t}, not a function; call checkRepeats() only from closeFunction()", .{ self.work.facts.path, ctx.node.where(), ctx.family });
     const all = self.s.repeats.items();
     if (ctx.repeat_mark > all.len) assert.panic("{s}: '{s}' marked its expressions from {d}, but only {d} are recorded; closeFunction() must forget only the closing function's expressions", .{ self.work.facts.path, name, ctx.repeat_mark, all.len });

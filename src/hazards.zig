@@ -4,6 +4,8 @@
 //! calls and file length.
 const std = @import("std");
 const profile = @import("rule_profile.zig");
+const process_hazards = @import("process_hazards.zig");
+pub const checkForbiddenCall = process_hazards.checkForbiddenCall;
 const concurrency = @import("concurrency.zig");
 const query_text = @import("query_text.zig");
 const array_exposure = @import("array_exposure.zig");
@@ -151,7 +153,7 @@ pub fn checkRiskyCall(self: *File, ctx: Context, name: []const u8) !void {
     if (self.calleeIn(ctx, name, t.insecure_temp_calls)) |m| {
         _ = try self.report(at, "insecure-temp-file", try self.say("'{s}' chooses a temporary name before opening it, so another process can create or replace the path first.", .{m}));
     }
-    try checkProcessExit(self, ctx, name, at);
+    try process_hazards.checkProcessExit(self, ctx, name, at);
     try concurrency.checkCall(self, ctx, name, at);
     try query_text.checkRawSql(self, ctx, name);
     if (self.calleeIn(ctx, name, t.obsolete_calls)) |m| {
@@ -180,38 +182,6 @@ pub fn checkRiskyCall(self: *File, ctx: Context, name: []const u8) !void {
     if (name.len == 0) assert.panic("{s}: the call {f} has an empty name; capture the callee as @call.name in the language's zanity.scm", .{ self.work.facts.path, ctx.node.where() });
 }
 
-/// A call that runs code no one can review: a bare builtin such as Python's `compile(source, ...)`,
-/// or a method that evaluates code on any receiver, such as `obj.eval()`. `re.compile` is neither,
-/// and nor is `getattr(obj, 'name')`, whose attribute is named in the source.
-pub fn checkForbiddenCall(self: *File, ctx: Context, name: []const u8) !void {
-    if (ctx.family != .call) assert.panic("{s}: checking {f} for a forbidden call, but it is a {t}; call checkForbiddenCall() only from closeCall()", .{ self.work.facts.path, ctx.node.where(), ctx.family });
-    if (name.len == 0) assert.panic("{s}: the call {f} has an empty name; capture the callee as @call.name in the language's zanity.scm", .{ self.work.facts.path, ctx.node.where() });
-    const forbidden = if (ctx.receiver == null) self.tables.forbidden_calls else self.tables.forbidden_methods;
-    if (!contains(forbidden, name) and self.calleeIn(ctx, name, self.tables.forbidden_qualified_calls) == null) return;
-    const attribute = ctx.receiver == null and contains(self.tables.attribute_calls, name);
-    if (attribute and literalName(self, ctx.arguments[1])) return;
-    if (!try self.report(ctx.callee orelse ctx.name.?, "forbidden-call", try self.say("Calling '{s}' runs code that can't be reviewed or checked before it runs.", .{name}))) return;
-    self.s.diagnostics.last().?.fix = if (attribute)
-        try self.say("The attribute's name here comes from a value; look it up in a dict of the attributes you allow, or call '{s}' with the name written out.", .{name})
-    else if (std.mem.eql(u8, name, "globals") or std.mem.eql(u8, name, "locals"))
-        try self.say("Pass the values the code needs explicitly instead of reading '{s}()'.", .{name})
-    else
-        try self.say("Parse the input as data, such as JSON, or map each allowed name to the code it runs, instead of running it with '{s}'.", .{name});
-}
-
-/// Whether `argument` is a string literal holding a plain name, such as `"headers"`.
-fn literalName(self: *File, argument: ?ts.Node) bool {
-    const node = argument orelse return false;
-    const text = node.text(self.source);
-    if (ts.ts_node_start_byte(node) > ts.ts_node_end_byte(node)) assert.panic("{s}: the argument {f} runs backwards; pass a node from a live tree", .{ self.work.facts.path, node.where() });
-    if (text.len < 3) return false;
-    const quote = text[0];
-    if ((quote != '"' and quote != '\'') or text[text.len - 1] != quote) return false;
-    for (text[1 .. text.len - 1]) |c| if (!(std.ascii.isAlphanumeric(c) or c == '_')) return false;
-    if (ts.ts_node_end_byte(node) > self.source.len) assert.panic("{s}: the argument {f} ends past the file; pass a node from this file", .{ self.work.facts.path, node.where() });
-    return true;
-}
-
 /// A shell command line or SQL text built from values at runtime.
 fn checkRiskyArgument(self: *File, ctx: Context, name: []const u8, first: ts.Node) !void {
     if (ts.ts_node_start_byte(first) < ts.ts_node_start_byte(ctx.node)) assert.panic("{s}: the argument {f} starts before the call {f} it belongs to, so the language's query linked it to the wrong call; in that language's zanity.scm, move the argument's capture (@call.argument) inside the pattern for the call itself (@call.outer)", .{ self.work.facts.path, first.where(), ctx.node.where() });
@@ -236,27 +206,10 @@ fn checkRiskyArgument(self: *File, ctx: Context, name: []const u8, first: ts.Nod
     if (built and literal and !self.index.marks(first, self.v.string_format)) assert.panic("{s}: {f} is treated both as fixed text and as text put together at runtime, which can't both be true, so the language's query marks it twice; in that language's zanity.scm, keep only one of its two captures (@literal.string for fixed text, @string.built for text built at runtime)", .{ self.work.facts.path, first.where() });
 }
 
-/// A call that stops the process outside the program's entry point.
-fn checkProcessExit(self: *File, ctx: Context, name: []const u8, at: ts.Node) !void {
-    if (ctx.family != .call) assert.panic("{s}: checking {f} for a process exit, but it is a {t}; call only from checkRiskyCall", .{ self.work.facts.path, ctx.node.where(), ctx.family });
-    if (name.len == 0) assert.panic("{s}: checking an unnamed call for a process exit; capture @call.name in the language query", .{self.work.facts.path});
-    const m = self.calleeIn(ctx, name, self.tables.process_exit_calls) orelse return;
-    if (atEntryPoint(self)) return;
-    _ = try self.report(at, "process-exit", try self.say("'{s}' stops the whole process, so callers cannot recover or finish cleanup.", .{m}));
-}
-
-/// Whether the code runs as the program's entry point, at the top level of a script or in `main`,
-/// where stopping the process is the boundary process-exit asks for.
-fn atEntryPoint(self: *File) bool {
-    const function = self.enclosingFunction() orelse return true;
-    const name = function.name orelse return false;
-    if (ts.ts_node_end_byte(name) > self.source.len) assert.panic("{s}: the function name {f} ends past the {d} bytes of source; pass a node from this file's tree", .{ self.work.facts.path, name.where(), self.source.len });
-    if (function.family != .function) assert.panic("{s}: the enclosing construct {f} is a {t}, not a function", .{ self.work.facts.path, function.node.where(), function.family });
-    return std.mem.eql(u8, name.text(self.source), "main");
-}
-
 /// Reports a branch or loop nested deeper than `rules.max_nesting`, once per function.
 pub fn checkNesting(self: *File, node: ts.Node, chained: bool) !void {
+    const timing = profile.beginFileRule("deep-nesting", self);
+    defer profile.endFileRule(timing, self);
     const items = self.s.contexts.items();
     if (items.len > self.s.contexts.capacity()) assert.panic("{s}: {d} open constructs in room for {d}; raise memory.Limits.depth, or check that leave() pops what enter() opened", .{ self.work.facts.path, items.len, self.s.contexts.capacity() });
     var depth: u32 = @intFromBool(!chained);
@@ -277,6 +230,8 @@ pub fn checkNesting(self: *File, node: ts.Node, chained: bool) !void {
 /// Calls made as a statement to something asynchronous: this file's async functions, called bare
 /// or on `self`, or the language's own awaitables. Their result is dropped, so the work may never run.
 pub fn checkUnawaited(self: *File) !void {
+    const timing = profile.beginFileRule("unawaited-call", self);
+    defer profile.endFileRule(timing, self);
     const names = self.s.async_names.items();
     if (names.len > self.s.async_names.capacity()) assert.panic("{s}: {d} async names in room for {d}; raise memory.Limits.per_file, or split the file", .{ self.work.facts.path, names.len, self.s.async_names.capacity() });
     for (self.s.statement_calls.items()) |callee| {
@@ -291,9 +246,8 @@ pub fn checkUnawaited(self: *File) !void {
 }
 
 pub fn checkLength(self: *File, root: ts.Node) !void {
-    const started = if (profile.instrumented) profile.mark(self.checker.enabled.enabled("long-file")) else {};
-    const before = if (profile.instrumented) self.s.diagnostics.len else 0;
-    defer profile.record(.long_file, started, if (profile.instrumented) self.s.diagnostics.len - before else 0);
+    const timing = profile.beginFileRule("long-file", self);
+    defer profile.endFileRule(timing, self);
     var lines: u32 = 0;
     for (self.code_lines) |is_code| lines += @intFromBool(is_code);
     if (lines > self.code_lines.len) assert.panic("{s}: counted {d} code lines among {d}; code_lines must hold one flag per line of this file", .{ self.work.facts.path, lines, self.code_lines.len });
@@ -333,13 +287,23 @@ fn followsLocalTerminator(self: *File, node: ts.Node) !bool {
     return false;
 }
 
+/// Structural exceptions and additional scope evidence can disqualify a query finding.
+fn excludedPattern(self: *File, node: ts.Node, rule: []const u8) !bool {
+    if (rule.len == 0) assert.panic("checked an unnamed rule; pass the finding's registered rule ID", .{});
+    if (ts.ts_node_is_null(node)) assert.panic("checked a null pattern finding for {s}; pass a captured node", .{rule});
+    if (self.index.marks(node, self.v.comment)) return true;
+    if (try cancelled(self, node, rule)) return true;
+    if (!std.mem.eql(u8, rule, "lost-request-context")) return false;
+    if (!self.checker.enabled.enabled(rule)) return true;
+    return !try concurrency.hasForwardingOrigin(self, node);
+}
+
 /// Reports a node the language's queries name `@finding.<rule>`: the capture's name, not the
 /// grammar's node kind, says which rule's message to write about the node's code.
 pub fn reportPatternCapture(self: *File, node: ts.Node, rule_name: []const u8) !void {
     const rule = rules.find(rule_name) orelse assert.panic("expected @finding.{s} to name a rule, got no such rule; add the rule to rules.all, or fix the capture's name in the language's zanity.scm", .{rule_name});
     if (rule.pattern.len == 0) assert.panic("expected rule {s} to have a pattern message for @finding captures, got none; give it a .pattern in rules.all, with $code where the code goes", .{rule.name});
-    if (self.index.marks(node, self.v.comment)) return;
-    if (try cancelled(self, node, rule.name)) return;
+    if (try excludedPattern(self, node, rule.name)) return;
     if (self.tables.lock_acquires.len != 0 and std.mem.eql(u8, rule.name, "empty-synchronized")) return;
     if (std.mem.eql(u8, rule.name, "public-static-array") and !array_exposure.permitsElementWrites(self, node)) return;
     if (std.mem.eql(u8, rule.name, "unreachable-code") and try followsLocalTerminator(self, node)) return;

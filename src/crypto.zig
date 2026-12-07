@@ -1,6 +1,7 @@
 //! Cryptography given fixed inputs or weak choices: a constant random seed, CBC IV, AEAD nonce or
 //! password salt, RSA encryption without OAEP padding, and keys a quantum computer breaks.
 const std = @import("std");
+const profile = @import("rule_profile.zig");
 const assert = @import("assert.zig");
 const ts = @import("ts.zig");
 const check = @import("check.zig");
@@ -14,6 +15,8 @@ const max_option_bytes = 512;
 
 /// Weak random generators matter in production, not in intentionally reproducible tests.
 pub fn checkWeakRandom(self: *File, ctx: Context, name: []const u8, at: ts.Node) !void {
+    const timing = profile.beginFileRule("weak-random", self);
+    defer profile.endFileRule(timing, self);
     if (ctx.family != .call) assert.panic("{s}: checking weak randomness at {f}, which is not a call", .{ self.work.facts.path, ctx.node.where() });
     if (name.len == 0) assert.panic("{s}: a random generator call at {f} has no callee name", .{ self.work.facts.path, ctx.node.where() });
     const matched = self.calleeIn(ctx, name, self.tables.weak_randoms) orelse return;
@@ -22,6 +25,8 @@ pub fn checkWeakRandom(self: *File, ctx: Context, name: []const u8, at: ts.Node)
 }
 
 pub fn checkConstantSeed(self: *File, ctx: Context, name: []const u8, first: ts.Node) !void {
+    const timing = profile.beginFileRule("constant-random-seed", self);
+    defer profile.endFileRule(timing, self);
     if (ctx.family != .call) assert.panic("{s}: checking a fixed seed in {f}, which is a {t}; call only from checkRiskyArgument", .{ self.work.facts.path, ctx.node.where(), ctx.family });
     if (name.len == 0) assert.panic("{s}: checking a fixed seed for an unnamed call; capture @call.name in the language query", .{self.work.facts.path});
     if (self.inTest() or self.inTestFile()) return;
@@ -32,6 +37,8 @@ pub fn checkConstantSeed(self: *File, ctx: Context, name: []const u8, first: ts.
 }
 
 pub fn checkConstantCbcIv(self: *File, ctx: Context, name: []const u8) !void {
+    const timing = profile.beginFileRule("constant-cbc-iv", self);
+    defer profile.endFileRule(timing, self);
     if (ctx.family != .call) assert.panic("{s}: checking an IV in {f}, which is a {t}; call only from checkRiskyCall", .{ self.work.facts.path, ctx.node.where(), ctx.family });
     if (name.len == 0) assert.panic("{s}: checking an IV for an unnamed call; capture @call.name in the language query", .{self.work.facts.path});
     const position: usize = if (self.calleeIn(ctx, name, self.tables.iv_first_calls) != null)
@@ -49,6 +56,8 @@ pub fn checkConstantCbcIv(self: *File, ctx: Context, name: []const u8) !void {
 }
 
 pub fn checkConstantAeadNonce(self: *File, ctx: Context, name: []const u8) !void {
+    const timing = profile.beginFileRule("constant-aead-nonce", self);
+    defer profile.endFileRule(timing, self);
     if (ctx.family != .call) assert.panic("{s}: checking an AEAD nonce in {f}, which is a {t}; call only from checkRiskyCall", .{ self.work.facts.path, ctx.node.where(), ctx.family });
     if (name.len == 0) assert.panic("{s}: checking an AEAD nonce for an unnamed call; capture @call.name in the language query", .{self.work.facts.path});
     const fixed = fixedAeadNonce(self, ctx, name) orelse return;
@@ -99,6 +108,8 @@ fn nextCapturedArgument(self: *File, ctx: Context) ?ts.Node {
 }
 
 pub fn checkConstantPasswordSalt(self: *File, ctx: Context, name: []const u8) !void {
+    const timing = profile.beginFileRule("constant-password-salt", self);
+    defer profile.endFileRule(timing, self);
     if (ctx.family != .call) assert.panic("{s}: checking a password salt in {f}, which is a {t}; call only from checkRiskyCall", .{ self.work.facts.path, ctx.node.where(), ctx.family });
     if (name.len == 0) assert.panic("{s}: checking a password salt for an unnamed call; capture @call.name in the language query", .{self.work.facts.path});
     const position: usize = if (self.calleeIn(ctx, name, self.tables.password_salt_second_calls) != null)
@@ -115,6 +126,8 @@ pub fn checkConstantPasswordSalt(self: *File, ctx: Context, name: []const u8) !v
 }
 
 pub fn checkRsaWithoutOaep(self: *File, ctx: Context, name: []const u8) !void {
+    const timing = profile.beginFileRule("rsa-without-oaep", self);
+    defer profile.endFileRule(timing, self);
     if (ctx.family != .call) assert.panic("{s}: checking RSA padding in {f}, which is a {t}; call only from checkRiskyCall", .{ self.work.facts.path, ctx.node.where(), ctx.family });
     if (name.len == 0) assert.panic("{s}: checking RSA padding for an unnamed call; capture @call.name in the language query", .{self.work.facts.path});
     const unsafe = if (self.calleeIn(ctx, name, self.tables.rsa_pkcs1_calls) != null)

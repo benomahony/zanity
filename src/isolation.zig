@@ -1,6 +1,7 @@
 //! Tests that are not isolated: they reach state outside themselves that other tests or the
 //! machine share, such as environment variables, files, the network, a database or processes.
 const std = @import("std");
+const profile = @import("rule_profile.zig");
 const assert = @import("assert.zig");
 const ts = @import("ts.zig");
 const check = @import("check.zig");
@@ -48,6 +49,8 @@ pub fn checkIsolation(self: *File, ctx: Context, name: []const u8) !void {
 /// A statement captured as `@test.shared_state`, such as `global counter` or an assignment to
 /// `os.environ[...]`, made inside a test.
 pub fn checkSharedStatement(self: *File, node: ts.Node) !void {
+    const timing = profile.beginFileRule("shared-state-in-test", self);
+    defer profile.endFileRule(timing, self);
     if (!self.inTest()) return;
     const code = header(node.text(self.source));
     if (code.len == 0) assert.panic("{s}: the statement {f} that changes shared state covers no text, so the query matched an empty node; in that language's zanity.scm, put @test.shared_state on the whole statement", .{ self.work.facts.path, node.where() });

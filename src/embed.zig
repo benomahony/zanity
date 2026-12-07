@@ -1,5 +1,4 @@
 const std = @import("std");
-const profile = @import("rule_profile.zig");
 const assert = @import("assert.zig");
 const Io = std.Io;
 const Allocator = std.mem.Allocator;
@@ -300,8 +299,7 @@ pub const Embedding = struct {
         var payload: Io.Writer.Allocating = .init(arena);
         try std.json.Stringify.value(.{ .model = self.served, .input = inputs }, .{}, &payload.writer);
         var response: Io.Writer.Allocating = .init(arena);
-        const start_request = profile.serviceMark(self.io);
-        const fetched = self.http.fetch(.{
+        const result = self.http.fetch(.{
             .location = .{ .url = self.url },
             .method = .POST,
             .payload = payload.written(),
@@ -309,9 +307,7 @@ pub const Embedding = struct {
             .redirect_behavior = .unhandled,
             .keep_alive = false,
             .headers = .{ .content_type = .{ .override = "application/json" }, .authorization = if (self.authorization) |a| .{ .override = a } else .omit },
-        });
-        if (comptime profile.instrumented) profile.serviceRecord(self.io, start_request, .{ .items = inputs.len, .attempts = 1, .completed = if (fetched) |reply| @backingInt(reply.status) >= 200 and @backingInt(reply.status) < 300 else |_| false });
-        const result = fetched catch return error.ConnectionFailed;
+        }) catch return error.ConnectionFailed;
         const body = response.written();
         const code = @backingInt(result.status);
         if (code < 200 or code >= 300) {

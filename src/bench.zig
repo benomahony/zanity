@@ -13,7 +13,6 @@
 
 const std = @import("std");
 const bench_rules = @import("bench_rules.zig");
-const bench_service = @import("bench_service.zig");
 const analysis = @import("analysis.zig");
 const assert = @import("assert.zig");
 const Io = std.Io;
@@ -23,6 +22,7 @@ const language = @import("language.zig");
 const check = @import("check.zig");
 const rules = @import("rules.zig");
 const memory = @import("memory.zig");
+const bench_sample = @import("bench_sample.zig");
 const zrich = @import("zclig").zrich;
 const bench_report = @import("bench_report.zig");
 const FindingCounts = bench_report.FindingCounts;
@@ -74,7 +74,7 @@ const Corpus = struct {
             if (source.len > (memory.Limits{}).file_bytes) continue;
             self.used += source.len;
             // A top-level '-' is a flag unless these explicit paths start with './'.
-            const path = if (selected != null and entry.path[0] == '-')
+            const path = if (entry.path[0] == '-')
                 try self.names.format("./{s}", .{entry.path})
             else
                 try self.names.copy(entry.path);
@@ -91,7 +91,7 @@ pub fn main(init: std.process.Init) !void {
     const io = init.io;
     const minimal = init.minimal;
     const args = try minimal.args.toSlice(arena);
-    if (args.len < 3 or args.len > 3 + flags.len) std.process.fatal("bench takes the zanity binary, the compiler, and optional --corpus=DIR, --compare=REF, --rules=LIST --language=NAME, --profile-rules and --junit=PATH, but got {d} arguments; run it with zig build bench", .{args.len - 1});
+    if (args.len < 3 or args.len > 3 + flags.len) std.process.fatal("bench takes the zanity binary, the compiler, and optional --corpus=DIR, --compare=REF, --rules=LIST, --language=NAME, and rule profiling arguments, but got {d} arguments; run it with zig build bench", .{args.len - 1});
     const limits: memory.Limits = .{};
     if (limits.files == 0 or limits.file_bytes == 0) assert.panic("the default limits allow {d} files of {d} bytes, so bench could check nothing; restore them in memory.Limits", .{ limits.files, limits.file_bytes });
     const given = args[3..];
@@ -108,18 +108,10 @@ pub fn main(init: std.process.Init) !void {
         return e;
     };
     const read = timer.lap();
-    const sources = corpus.paths.items();
-    const paths: []const []const u8 = if (selected != null) sources else &.{"."};
+    const paths: []const []const u8 = if (selected != null) corpus.paths.items() else &.{"."};
     const selection = option(given, "--rules=") orelse "all";
-    const junit = resolveProfileJunit(arena, io, given);
-    const here: Target = .{ .zanity = zanity, .dir = corpus.dir, .environ = init.environ_map, .rules = selection, .paths = paths, .store = try std.fmt.allocPrint(arena, "{s}.bench.db", .{zanity}), .junit = junit };
+    const here: Target = .{ .zanity = zanity, .dir = corpus.dir, .environ = init.environ_map, .rules = selection, .paths = paths, .store = try std.fmt.allocPrint(arena, "{s}.bench.db", .{zanity}) };
     try init.environ_map.put("ZANITY_STORE", here.store);
-    if (try initServiceProfile(arena, io, here, .{ .given = given, .sources = sources })) return;
-    if (option(given, "--profile-debug=")) |debug_path| {
-        if (option(given, "--compare=") != null) std.process.fatal("bench: -Dprofile-rules compares rules on one build; omit -Dcompare", .{});
-        const debug_zanity = try Io.Dir.cwd().realPathFileAlloc(io, debug_path, arena);
-        return bench_rules.run(arena, io, here, .{ .debug_zanity = debug_zanity, .corpus_paths = sources, .env = init.environ_map });
-    }
     var scratch = try check.FileScratch.initCheckScratch(arena, limits);
     var text = try memory.Text.initText(arena, limits.text_bytes);
     var facts = try Facts.initFacts(arena, limits, &text);
@@ -133,15 +125,50 @@ pub fn main(init: std.process.Init) !void {
     const these = try countFindings(arena, io, here) orelse return error.ZanityFailed;
     var report_text = try memory.Text.initText(arena, 1 << 16);
     const output: bench_report.Output = .{ .io = io, .allocator = arena, .options = zrich.Options.detect(io, .stdout(), init.environ_map) catch .{}, .text = &report_text };
-    const c = compared orelse {
+    if (compared) |c| {
+        const there: Target = .{ .zanity = c.zanity, .dir = corpus.dir, .environ = init.environ_map, .rules = selection, .paths = paths, .store = try std.fmt.allocPrint(arena, "{s}.bench.db", .{c.zanity}) };
+        try init.environ_map.put("ZANITY_STORE", there.store);
+        try bench_report.printMemory(output, this, .{ .label = c.label, .runs = try measureZanity(arena, io, there) });
+        const those = try countFindings(arena, io, there);
+        try bench_report.printFindings(output, &these, if (those) |*t| t else null, true);
+        try init.environ_map.put("ZANITY_STORE", here.store);
+    } else {
         try bench_report.printMemory(output, this, null);
-        return bench_report.printFindings(output, &these, null, false);
-    };
-    const there: Target = .{ .zanity = c.zanity, .dir = corpus.dir, .environ = init.environ_map, .rules = selection, .paths = paths, .store = try std.fmt.allocPrint(arena, "{s}.bench.db", .{c.zanity}) };
-    try init.environ_map.put("ZANITY_STORE", there.store);
-    try bench_report.printMemory(output, this, .{ .label = c.label, .runs = try measureZanity(arena, io, there) });
-    const those = try countFindings(arena, io, there);
-    try bench_report.printFindings(output, &these, if (those) |*t| t else null, true);
+        try bench_report.printFindings(output, &these, null, false);
+    }
+    if (option(given, "--profile-debug=")) |debug_path| {
+        const limit = std.fmt.parseInt(u32, option(given, "--profile-files=") orelse "40", 10) catch
+            std.process.fatal("bench: -Dprofile-files needs a nonnegative file count", .{});
+        try profileCorpus(arena, io, here, .{ .debug = debug_path, .sources = corpus.paths.items(), .env = init.environ_map, .limit = limit });
+    }
+}
+
+const ProfileCorpus = struct {
+    debug: []const u8,
+    sources: []const []const u8,
+    env: *std.process.Environ.Map,
+    limit: usize,
+};
+
+/// Keep headline timings on the complete selection. For marginal costs, use actual files
+/// spread across the corpus and retain at least one file from every observed adapter.
+fn profileCorpus(arena: Allocator, io: Io, target: Target, input: ProfileCorpus) !void {
+    if (input.sources.len == 0) assert.panic("profiling an empty source selection in {s}", .{target.dir});
+    if (input.debug.len == 0) assert.panic("profiling {s} without the dedicated Debug executable", .{target.dir});
+    const debug_zanity = try Io.Dir.cwd().realPathFileAlloc(io, input.debug, arena);
+    const sampled = input.limit != 0 and input.sources.len > input.limit;
+    var profiled = target;
+    const sources = if (sampled) bench_sample.initProfileSample(arena, input.sources, input.limit) catch |err| switch (err) {
+        error.ProfileSampleOmitsLanguages => std.process.fatal("bench: -Dprofile-files must be large enough for one file per language (or 0 for the full corpus)", .{}),
+        else => return err,
+    } else input.sources;
+    if (sampled) profiled.paths = sources;
+    try bench_rules.run(arena, io, profiled, .{
+        .debug_zanity = debug_zanity,
+        .corpus_paths = sources,
+        .env = input.env,
+        .source_total = input.sources.len,
+    });
 }
 
 fn requireLanguage(name: []const u8) *const language.Adapter {
@@ -182,7 +209,6 @@ const Target = struct {
     rules: []const u8,
     paths: []const []const u8,
     store: []const u8,
-    junit: ?[]const u8 = null,
 
     pub fn initArgs(target: Target, arena: Allocator, statistics: bool) Allocator.Error![]const []const u8 {
         if (target.paths.len == 0) assert.panic("cannot check {s} without any paths; pass '.' or the language-filtered file list", .{target.dir});
@@ -191,8 +217,7 @@ const Target = struct {
         // Filtered runs compare analysis, not the cost or limitations of formatting every finding.
         const report_counts = statistics or !std.mem.eql(u8, target.paths[0], ".");
         const extra: []const []const u8 = if (report_counts) &.{ "--statistics", "--plain" } else &.{};
-        const junit: []const []const u8 = if (target.junit) |path| &.{ "--junit", path } else &.{};
-        return std.mem.concat(arena, []const u8, &.{ &head, extra, junit, target.paths });
+        return std.mem.concat(arena, []const u8, &.{ &head, extra, target.paths });
     }
 
     /// Deletes the store and the files SQLite's WAL mode keeps beside it.
@@ -222,42 +247,8 @@ fn spawnFailure(target: Target, err: anyerror) anyerror {
     return err;
 }
 
-fn initServiceProfile(arena: Allocator, io: Io, here: Target, requested: struct { given: []const []const u8, sources: []const []const u8 }) !bool {
-    const given = requested.given;
-    if (given.len > flags.len) assert.panic("received {d} arguments, beyond the {d} allowed flags", .{ given.len, flags.len });
-    if (requested.sources.len == 0) assert.panic("cannot profile {s} without source files", .{here.dir});
-    const mode = option(given, "--profile-service=");
-    const endpoint = option(given, "--profile-endpoint=");
-    if (mode == null and endpoint == null) return false;
-    const service = std.meta.stringToEnum(bench_service.Service, mode orelse "") orelse
-        std.process.fatal("bench: -Dprofile-service must be inference or semantic", .{});
-    if (here.junit != null or option(given, "--compare=") != null)
-        std.process.fatal("bench: service profiling does not accept -Djunit or -Dcompare", .{});
-    const debug = option(given, "--profile-debug=") orelse std.process.fatal("bench: service profiling requires -Dprofile-rules=true", .{});
-    const url = endpoint orelse std.process.fatal("bench: service profiling needs -Dprofile-endpoint=http://127.0.0.1:PORT", .{});
-    const binary = try Io.Dir.cwd().realPathFileAlloc(io, debug, arena);
-    const store = try std.fmt.allocPrint(arena, "{s}.bench.db", .{binary});
-    var target = here;
-    target.zanity = binary;
-    target.store = store;
-    try bench_service.runFixture(arena, io, target, .{ .service = service, .url = url });
-    return true;
-}
-
 /// The flags bench takes after the zanity binary and the compiler.
-const flags = [_][]const u8{ "--corpus=", "--compare=", "--rules=", "--language=", "--profile-debug=", "--junit=", "--profile-service=", "--profile-endpoint=" };
-
-/// Children run inside the corpus, but the report is named from Bench's checkout.
-fn resolveProfileJunit(arena: Allocator, io: Io, given: []const []const u8) ?[]const u8 {
-    if (given.len > flags.len) assert.panic("resolving JUnit with {d} Bench arguments; main() allows at most {d}", .{ given.len, flags.len });
-    const path = option(given, "--junit=") orelse return null;
-    if (option(given, "--profile-debug=") == null) std.process.fatal("bench: -Djunit requires -Dprofile-rules=true", .{});
-    if (path.len == 0) std.process.fatal("bench: -Djunit needs the path to an existing JUnit XML report", .{});
-    const absolute = Io.Dir.cwd().realPathFileAlloc(io, path, arena) catch |err|
-        std.process.fatal("bench: cannot resolve JUnit report '{s}': {t}", .{ path, err });
-    if (!std.fs.path.isAbsolute(absolute)) assert.panic("resolved JUnit report '{s}' to a relative path: '{s}'", .{ path, absolute });
-    return absolute;
-}
+const flags = [_][]const u8{ "--corpus=", "--compare=", "--rules=", "--language=", "--profile-debug=", "--profile-files=" };
 
 /// The value of the flag that starts with `prefix`, such as `--corpus=`, among `args`.
 fn option(args: []const []const u8, prefix: []const u8) ?[]const u8 {
@@ -268,7 +259,7 @@ fn option(args: []const []const u8, prefix: []const u8) ?[]const u8 {
         const known = for (flags) |flag| {
             if (std.mem.startsWith(u8, arg, flag)) break true;
         } else false;
-        if (!known) std.process.fatal("bench doesn't know the argument '{s}'; it takes --corpus=DIR, --compare=REF, --rules=LIST --language=NAME, --profile-rules and --junit=PATH", .{arg});
+        if (!known) std.process.fatal("bench doesn't know the argument '{s}'; it takes --corpus=DIR, --compare=REF, --rules=LIST --language=NAME and --profile-rules", .{arg});
     }
     return null;
 }

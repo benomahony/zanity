@@ -2,6 +2,7 @@
 //! set before it, sets at most one that is read after it, and doesn't return or break out, so it
 //! can move into a function of its own unchanged.
 const std = @import("std");
+const profile = @import("rule_profile.zig");
 const assert = @import("assert.zig");
 const ts = @import("ts.zig");
 const captures = @import("captures.zig");
@@ -60,6 +61,8 @@ const Window = struct { start: usize, end: usize, inputs: [rules.max_parameters]
 /// Reports, in a long function, the longest run of top-level statements that could move into a
 /// function of its own; when long-function reported the function, the run becomes its fix instead.
 pub fn checkExtractable(self: *File, ctx: Context, name: []const u8) !void {
+    const timing = profile.beginFileRule("extractable-block", self);
+    defer profile.endFileRule(timing, self);
     if (ctx.family != .function) assert.panic("{s}: looking for a block to extract from {f}, which is a {t}, not a function; call checkExtractable() only from closeFunction()", .{ self.work.facts.path, ctx.node.where(), ctx.family });
     if (name.len == 0) assert.panic("{s}: the function {f} has an empty name; capture its identifier as @function.name", .{ self.work.facts.path, ctx.node.where() });
     if (ctx.is_test or ctx.inner == null or self.countCodeLines(ctx.span) < rules.min_extract_lines) return;

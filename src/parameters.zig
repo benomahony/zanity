@@ -1,5 +1,6 @@
 //! Parameters a function takes but never reads, so every caller passes a value for nothing.
 const std = @import("std");
+const profile = @import("rule_profile.zig");
 const assert = @import("assert.zig");
 const ts = @import("ts.zig");
 const captures = @import("captures.zig");
@@ -22,6 +23,8 @@ const max_named = 4;
 /// whose parameters are fixtures it asks for, or something else fixes its signature. The fix says
 /// which parameters to group: those whose names share a word, and those with defaults.
 pub fn checkParameterCount(self: *File, ctx: Context, name_node: ts.Node, name: []const u8) !void {
+    const timing = profile.beginFileRule("long-parameter-list", self);
+    defer profile.endFileRule(timing, self);
     if (ctx.family != .function) assert.panic("{s}: counting the parameters of the {t} '{s}'; only functions have them", .{ self.work.facts.path, ctx.family, name });
     if (ctx.formal_parameters <= rules.max_parameters or ctx.is_test) return;
     if (ctx.parameter_start + ctx.parameter_count > self.s.signature.len) assert.panic("{s}: '{s}' owns parameters {d}..{d}, but only {d} are recorded; parameter() adds each to the signature", .{ self.work.facts.path, name, ctx.parameter_start, ctx.parameter_start + ctx.parameter_count, self.s.signature.len });
@@ -162,6 +165,8 @@ fn list(text: *memory.Text, names: []const []const u8, shared: ?Shared) !void {
 /// method an interface or protocol fixes, such as `__exit__` or `ServeHTTP`; so are `self`, `this`, names starting `_`, and parameters that
 /// declare a field, as TypeScript's `constructor(private ttl: number)` does.
 pub fn checkUnusedParameters(self: *File, ctx: Context, name: []const u8) !void {
+    const timing = profile.beginFileRule("dead-parameter", self);
+    defer profile.endFileRule(timing, self);
     if (ctx.family != .function) assert.panic("{s}: checking the parameters of {f}, which is a {t}, not a function; call checkUnusedParameters() only from closeFunction()", .{ self.work.facts.path, ctx.node.where(), ctx.family });
     if (!self.checker.enabled.enabled("dead-parameter")) return;
     if (!ctx.body or ctx.is_test or self.countCodeLines(ctx.span) <= 2) return;

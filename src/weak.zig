@@ -2,6 +2,7 @@
 //! repeat a constant just assigned, check a conversion that can't fail, or bound a length that
 //! can't be negative. Each is counted out of the function's assertion density.
 const std = @import("std");
+const profile = @import("rule_profile.zig");
 const assert = @import("assert.zig");
 const ts = @import("ts.zig");
 const scope = @import("scope.zig");
@@ -351,6 +352,8 @@ pub fn checkFix(self: *File, ctx: Context, name: []const u8) ![]const u8 {
 /// A function or test with fewer assertions or checks than its minimum, once weak ones are
 /// counted out.
 pub fn checkAssertionDensity(self: *File, ctx: Context, function: Context, name_node: ts.Node) !void {
+    const timing = profile.beginFileRule("assertion-density", self);
+    defer profile.endFileRule(timing, self);
     const name = name_node.text(self.source);
     if (ctx.family != .function and ctx.family != .@"test") assert.panic("{s}: counting the assertions of {f}, which is a {t}, not a function or test; call checkAssertionDensity() only from closeFunction() or closeTest()", .{ self.work.facts.path, ctx.node.where(), ctx.family });
     if (!function.node.eql(ctx.node)) assert.panic("{s}: counting the assertions of {f} against the weak assertions of {f}; pass the function on the same node", .{ self.work.facts.path, ctx.node.where(), function.node.where() });

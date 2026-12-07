@@ -36,7 +36,7 @@ def verify(regular: Path, profiled: Path) -> None:
         active = check(profiled, work, RULES, "direct")
         assert plain.stdout == resting.stdout == active.stdout, active.stdout
         assert "BENCH_WORKER" not in plain.stderr + resting.stderr, (plain.stderr, resting.stderr)
-        assert "BENCH_PHASE long_file" in active.stderr and "BENCH_PHASE wide_scope" in active.stderr, active.stderr
+        assert "BENCH_RULE long-file" in active.stderr and "BENCH_RULE wide-scope" in active.stderr, active.stderr
         findings = plain.stdout.splitlines(keepends=True)
         assert sum('rule="long-file"' in line for line in findings) == 1, findings
         assert any('rule="wide-scope"' in line for line in findings), findings

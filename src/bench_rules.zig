@@ -10,12 +10,12 @@ const builtin = @import("builtin");
 const Io = std.Io;
 const Allocator = std.mem.Allocator;
 const pairs = 4;
-const focus = std.enums.values(config.ProfiledRule);
 const phases = std.enums.values(config.Phase);
 
 const Totals = struct {
     cpu: i96 = 0,
     phases: std.EnumArray(config.Phase, Phase) = .initFill(.{}),
+    direct: [rules.all.len]Phase = @splat(.{}),
 };
 const Phase = struct { cpu: i96 = 0, calls: usize = 0, findings: usize = 0 };
 const Timing = struct { cpu: i96, wall: i96 };
@@ -24,7 +24,7 @@ const Timing = struct { cpu: i96, wall: i96 };
 // profile executable refuses inference before it can connect to a model.
 const offline_floor = "comment-drift";
 const CorpusLanguages = std.StaticBitSet(language.count);
-pub const ProfileInput = struct { debug_zanity: []const u8, corpus_paths: []const []const u8, env: *std.process.Environ.Map };
+pub const ProfileInput = struct { debug_zanity: []const u8, corpus_paths: []const []const u8, env: *std.process.Environ.Map, source_total: usize };
 
 const Mode = enum {
     measured,
@@ -58,13 +58,16 @@ pub fn run(arena: Allocator, io: Io, requested: anytype, input: ProfileInput) !v
     var buffer: [4096]u8 = undefined;
     var writer: Io.File.Writer = .initStreaming(.stdout(), io, &buffer);
     const out = &writer.interface;
-    try out.print("rule profile for {s}; {d} of {d} canonical rules selected\n", .{ target.dir, set.len, rules.all.len });
-    if (target.junit != null) try out.writeAll("JUnit report supplied to both sides of each pair; slow-test uses its default 1000 ms threshold.\n");
+    try out.print("\nRule costs for {s}; {d} of {d} canonical rules selected\n", .{ target.dir, set.len, rules.all.len });
+    if (input.source_total > input.corpus_paths.len)
+        try out.print("Profile corpus: {d} of {d} real source files; explicit paths, not the full scan.\n", .{ input.corpus_paths.len, input.source_total })
+    else
+        try out.print("Profile corpus: complete Bench selection ({d} source files available).\n", .{input.source_total});
     try printDirect(out, direct.work);
     try printFloor(arena, io, out, target);
     try out.print("\nMarginal cold deltas (with minus without), {d} pairs; ReleaseFast without instrumentation; not additive\n", .{pairs});
     try out.flush();
-    const plan: Plan = .{ .set = &set, .observed = observed, .findings = &direct.findings, .on = on, .junit = target.junit != null };
+    const plan: Plan = .{ .set = &set, .observed = observed, .findings = &direct.findings, .on = on };
     const output: ProfileOutput = .{ .arena = arena, .io = io, .writer = out, .plan = plan };
     for (rules.all, 0..) |rule, index| try printRule(output, target, rule, index);
     try out.flush();
@@ -85,7 +88,6 @@ const Plan = struct {
     observed: CorpusLanguages,
     findings: *const report.FindingCounts,
     on: []const []const u8,
-    junit: bool,
 };
 
 fn corpusLanguages(paths: []const []const u8) CorpusLanguages {
@@ -99,15 +101,13 @@ fn corpusLanguages(paths: []const []const u8) CorpusLanguages {
     return observed;
 }
 
-const RuleEvidence = struct { findings: usize = 0, junit: bool = false };
-
-fn modeFor(rule: rules.Rule, selected: bool, observed: CorpusLanguages, evidence: RuleEvidence) Mode {
+fn modeFor(rule: rules.Rule, selected: bool, observed: CorpusLanguages, findings: usize) Mode {
     if (rule.name.len == 0) assert.panic("a profile rule needs its canonical name", .{});
     if (!selected) return .unselected;
-    if (evidence.findings > 0) return .measured;
+    if (findings > 0) return .measured;
     if (rule.question.len > 0 and rule.pattern.len == 0 and rule.needs.len == 0) return .requires_inference;
     for (rules.embedding_rules) |name| if (std.mem.eql(u8, name, rule.name)) return .requires_semantic;
-    if (std.mem.eql(u8, rule.name, "slow-test")) return if (evidence.junit) .measured else .requires_junit;
+    if (std.mem.eql(u8, rule.name, "slow-test")) return .requires_junit;
     if (rule.needs.len == 0 and rule.pattern.len == 0) return .measured;
     if (observed.count() == 0) assert.panic("no source adapters from which to determine support for {s}", .{rule.name});
     for (adapters.all, 0..) |*adapter, index| {
@@ -123,7 +123,7 @@ fn printRule(output: ProfileOutput, target: anytype, rule: rules.Rule, index: us
     const name = rule.name;
     if (!std.mem.eql(u8, rules.all[index].name, name)) assert.panic("rule index {d} does not name {s}", .{ index, name });
     const findings = plan.findings.by_rule[index];
-    const mode = modeFor(rule, plan.set.enabled(name), plan.observed, .{ .findings = findings, .junit = plan.junit });
+    const mode = modeFor(rule, plan.set.enabled(name), plan.observed, findings);
     const measured = mode == .measured;
     // Do not present unsupported or unselected rules as measured zeros.
     if (!measured) return out.print("rule={s} status={t} findings=not_measured\n", .{ name, mode });
@@ -169,7 +169,7 @@ fn initDirect(arena: Allocator, io: Io, env: *std.process.Environ.Map, request: 
     return .{ .work = try totals(direct.stderr), .findings = report.readFindings(direct.stdout) };
 }
 
-pub fn ruleSet(selection: []const u8) rules.RuleSet {
+fn ruleSet(selection: []const u8) rules.RuleSet {
     if (selection.len == 0) std.process.fatal("bench: rule profiling needs -Drules=all or a nonempty list", .{});
     var set: rules.RuleSet = .{};
     var items = std.mem.tokenizeScalar(u8, selection, ',');
@@ -257,7 +257,9 @@ fn totals(stderr: []const u8) !Totals {
         if (std.mem.startsWith(u8, line, "BENCH_WORKER ")) {
             result.cpu += try std.fmt.parseInt(i96, line["BENCH_WORKER ".len..], 10);
         } else if (std.mem.startsWith(u8, line, "BENCH_PHASE ")) {
-            try addPhase(&result, line["BENCH_PHASE ".len..]);
+            try addProfileRecord(&result, line["BENCH_PHASE ".len..], .shared);
+        } else if (std.mem.startsWith(u8, line, "BENCH_RULE ")) {
+            try addProfileRecord(&result, line["BENCH_RULE ".len..], .rule);
         }
     }
     const parsed = result.phases.get(.parse).calls;
@@ -266,19 +268,29 @@ fn totals(stderr: []const u8) !Totals {
     return result;
 }
 
-fn addPhase(result: *Totals, line: []const u8) !void {
-    if (line.len == 0) return error.InvalidProfile;
+const RecordKind = enum { shared, rule };
+
+fn addProfileRecord(result: *Totals, line: []const u8, kind: RecordKind) !void {
     var fields = std.mem.tokenizeScalar(u8, line, ' ');
-    const key = std.meta.stringToEnum(config.Phase, fields.next() orelse return error.InvalidProfile) orelse return error.InvalidProfile;
-    const part = result.phases.getPtr(key);
+    const name = fields.next() orelse return error.InvalidProfile;
+    const part = switch (kind) {
+        .shared => result.phases.getPtr(std.meta.stringToEnum(config.Phase, name) orelse return error.InvalidProfile),
+        .rule => slot: {
+            const index = rules.ruleIndex(name) orelse return error.InvalidProfile;
+            if (!std.mem.eql(u8, rules.all[index].name, name)) return error.InvalidProfile;
+            break :slot &result.direct[index];
+        },
+    };
     const nanos = try std.fmt.parseInt(i96, fields.next() orelse return error.InvalidProfile, 10);
     const calls = try std.fmt.parseInt(usize, fields.next() orelse return error.InvalidProfile, 10);
     const findings = try std.fmt.parseInt(usize, fields.next() orelse return error.InvalidProfile, 10);
-    if (nanos < 0) std.debug.panic("profile stage {t} had negative worker CPU: {d}ns", .{ key, nanos });
-    if (calls == 0 and findings > 0) assert.panic("profile stage {t} reported {d} findings without any invocations", .{ key, findings });
-    part.cpu += nanos;
-    part.calls += calls;
-    part.findings += findings;
+    if (nanos < 0 or fields.next() != null) return error.InvalidProfile;
+    if (calls == 0 and findings > 0) return error.InvalidProfile;
+    if (part.cpu < 0) std.debug.panic("accumulated worker CPU for {s} is negative: {d}ns", .{ name, part.cpu });
+    if (part.calls == 0 and part.findings != 0) assert.panic("accumulated worker sample for {s} has {d} findings without any evaluations", .{ name, part.findings });
+    part.cpu = try std.math.add(i96, part.cpu, nanos);
+    part.calls = try std.math.add(usize, part.calls, calls);
+    part.findings = try std.math.add(usize, part.findings, findings);
 }
 
 fn printDirect(out: *Io.Writer, data: Totals) !void {
@@ -286,19 +298,15 @@ fn printDirect(out: *Io.Writer, data: Totals) !void {
     if (data.cpu <= 0) std.debug.panic("source was parsed without any worker CPU: {d}ns", .{data.cpu});
     var attributed: i96 = 0;
     for (phases) |phase| attributed += data.phases.get(phase).cpu;
+    for (data.direct) |part| attributed += part.cpu;
     if (attributed > data.cpu) std.debug.panic("profile attributed {d}ns of a total {d}ns; do not overlap phases", .{ attributed, data.cpu });
     try out.print("Debug shared worker CPU (ms): parse {d:.3}, query/captures {d:.3}, unattributed traversal/bookkeeping {d:.3}\n", .{
         millis(data.phases.get(.parse).cpu), millis(data.phases.get(.captures).cpu), millis(data.cpu - attributed),
     });
     try out.writeAll("Debug direct check work (worker CPU, invocations, findings emitted before report filtering):\n");
-    for (focus) |rule| {
-        const phase: config.Phase = switch (rule) {
-            .@"long-file" => .long_file,
-            .@"wide-scope" => .wide_scope,
-        };
-        const part = data.phases.get(phase);
+    for (data.direct, rules.all) |part, rule| {
         if (part.calls == 0) continue;
-        try out.print("{s}: {d:.3} ms, {d} invocations, {d} findings\n", .{ @tagName(rule), millis(part.cpu), part.calls, part.findings });
+        try out.print("{s}: {d:.3} ms, {d} evaluations, {d} findings\n", .{ rule.name, millis(part.cpu), part.calls, part.findings });
     }
 }
 
@@ -316,7 +324,7 @@ fn printSpread(out: *Io.Writer, values_name: []const u8, values: [pairs]i96) !vo
     try out.writeByte('\n');
 }
 
-pub fn millis(nanos: i96) f64 {
+fn millis(nanos: i96) f64 {
     if (nanos > std.math.maxInt(i64) or nanos < std.math.minInt(i64)) std.debug.panic("timing {d}ns does not fit a signed 64-bit clock reading", .{nanos});
     const result = @as(f64, @floatFromInt(nanos)) / std.time.ns_per_ms;
     if (nanos != 0 and result == 0) std.debug.panic("converting {d}ns to milliseconds underflowed; keep the report value fractional", .{nanos});
@@ -326,16 +334,13 @@ pub fn millis(nanos: i96) f64 {
 test "Bench distinguishes zero findings and inactive rule inputs" {
     const observed = corpusLanguages(&.{"main.py"});
     const local = rules.find("long-file").?;
-    try std.testing.expectEqual(Mode.measured, modeFor(local, true, observed, .{}));
-    try std.testing.expectEqual(Mode.unselected, modeFor(local, false, observed, .{}));
-    try std.testing.expectEqual(Mode.no_supported_corpus_adapter, modeFor(rules.find("wide-scope").?, true, observed, .{}));
-    try std.testing.expectEqual(Mode.requires_inference, modeFor(rules.find("comment-drift").?, true, observed, .{}));
-    try std.testing.expectEqual(Mode.measured, modeFor(rules.find("vague-error").?, true, observed, .{}));
-    try std.testing.expectEqual(Mode.requires_semantic, modeFor(rules.find("near-synonym").?, true, observed, .{}));
-    const slow = rules.find("slow-test").?;
-    try std.testing.expectEqual(Mode.requires_junit, modeFor(slow, true, observed, .{}));
-    try std.testing.expectEqual(Mode.measured, modeFor(slow, true, observed, .{ .junit = true }));
-    try std.testing.expectEqual(Mode.unselected, modeFor(slow, false, observed, .{ .junit = true }));
+    try std.testing.expectEqual(Mode.measured, modeFor(local, true, observed, 0));
+    try std.testing.expectEqual(Mode.unselected, modeFor(local, false, observed, 0));
+    try std.testing.expectEqual(Mode.no_supported_corpus_adapter, modeFor(rules.find("wide-scope").?, true, observed, 0));
+    try std.testing.expectEqual(Mode.requires_inference, modeFor(rules.find("comment-drift").?, true, observed, 0));
+    try std.testing.expectEqual(Mode.measured, modeFor(rules.find("vague-error").?, true, observed, 0));
+    try std.testing.expectEqual(Mode.requires_semantic, modeFor(rules.find("near-synonym").?, true, observed, 0));
+    try std.testing.expectEqual(Mode.requires_junit, modeFor(rules.find("slow-test").?, true, observed, 0));
 }
 
 test "aliases are one rule and removing the only rule uses the offline floor" {

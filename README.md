@@ -547,10 +547,10 @@ Every rule runs on every language where it means something; `dynamic-allocation`
 
 <!-- Generated from the Rule definitions by docs/sync.py; edit the code, not this section. -->
 
-All 530 built-in rules are described below. The [rule reference](https://benomahony.github.io/zanity/rules/) also includes each rule's fix, selection tier, aliases and inference question. [Coverage by language](https://benomahony.github.io/zanity/coverage/) shows which rules are tested, unsupported or not applicable.
+All 531 built-in rules are described below. The [rule reference](https://benomahony.github.io/zanity/rules/) also includes each rule's fix, selection tier, aliases and inference question. [Coverage by language](https://benomahony.github.io/zanity/coverage/) shows which rules are tested, unsupported or not applicable.
 
 <details>
-<summary>Core rules (205)</summary>
+<summary>Core rules (206)</summary>
 
 | Rule | Severity | Description |
 |---|---|---|
@@ -637,6 +637,7 @@ All 530 built-in rules are described below. The [rule reference](https://benomah
 | [`long-function`](https://benomahony.github.io/zanity/rules/#long-function) | warning | A function exceeds the configured limit on lines of code. |
 | [`long-parameter-list`](https://benomahony.github.io/zanity/rules/#long-parameter-list) | warning | A function takes more parameters than the configured limit. |
 | [`long-test`](https://benomahony.github.io/zanity/rules/#long-test) | warning | A test exceeds the configured limit on lines of code. |
+| [`lost-request-context`](https://benomahony.github.io/zanity/rules/#lost-request-context) | warning | A forwarded HTTP request starts a fresh context instead of inheriting its request lifetime. |
 | [`manual-test`](https://benomahony.github.io/zanity/rules/#manual-test) | error | A test needs a person to run or judge it. |
 | [`message-chain`](https://benomahony.github.io/zanity/rules/#message-chain) | warning | An expression follows a chain of fields or methods beyond the configured limit. |
 | [`misleading-error`](https://benomahony.github.io/zanity/rules/#misleading-error) | warning | A function has an error message that describes a different failure from the one that happened. |
@@ -1146,27 +1147,17 @@ For a mixed corpus, use `zig build bench -Dcorpus=/path/to/repo -Dlanguage=zig` 
 
 It keeps the fastest of three runs of each. Cold means zanity's cache is empty, not the operating system's: the corpus is read once before any timing, so files are already in memory.
 
-For an opt-in rule-cost experiment on Linux or macOS, use:
+On Linux and macOS, the same Bench command also reports rule costs. The headline cold/warm times and peak memory still use the complete corpus and an uninstrumented ReleaseFast executable. The separate rule profile uses up to 40 actual source files from that corpus, chosen deterministically across the languages present. The report names the sample size. Sampled files are passed explicitly, so directory-walk ignores and project-file checks do not apply to that sample.
 
 ```sh
-zig build bench -Dprofile-rules=true -Dlanguage=zig -Drules=long-file,wide-scope
-zig build bench -Dprofile-rules=true -Dcorpus=/path/to/webpack/lib -Dlanguage=javascript
+zig build bench -Dcorpus=/path/to/webpack -Dlanguage=javascript
+zig build bench -Dcorpus=/path/to/webpack -Dprofile-files=0 # profile the full selection, which can take much longer
+zig build bench -Dprofile-rules=false                     # headline timings only
 ```
 
-The report lists every canonical rule once. With no `-Drules`, it profiles all applicable deterministic rules. With an explicit list, aliases resolve to their canonical rule and the other rules are marked unselected. Pure inference and semantic rules are listed but not timed because this run does not use model services. To also time `slow-test`, pass an existing JUnit XML report with `-Djunit=PATH` (relative to the checkout or absolute). Both sides of each pair read the report, so its file read is shared and the estimate is for checking it against the default 1000 ms threshold. Without a report, `slow-test` is marked `requires_junit`. Where a rule also has a deterministic check, the timing covers that part only. A measured rule with zero findings is not an unmeasured rule.
+The report lists each canonical rule once. Without `-Drules`, it times all applicable deterministic rules; with an explicit list, aliases resolve to canonical IDs and other rules are marked unselected. Pure inference, semantic and JUnit-only rules do not run in this offline benchmark and are marked explicitly. A measured rule with zero findings is not an unmeasured rule.
 
-The opt-in Debug child measures direct CPU inside `long-file` and `wide-scope` when selected, and shows shared parsing, capture matching/indexing and other worker work separately. The ReleaseFast child has no profiling clocks. For each measured rule it compares the same fixed selection with and without that rule over four cold pairs, alternating order and clearing the analysis store each time. It reports process CPU and elapsed time separately. These marginal costs include changes in shared work: they do not add up and are not direct rule CPU. A range including zero does not resolve a difference. The shared process floor runs only an inactive inference question and is not charged to any rule.
-
-This mode can take a long time on a large corpus. Use `-Dlanguage` or `-Drules` to measure a smaller selection. It does not use `-Dcompare` or run in the regular Bench workflow or production binary.
-
-For a separate, opt-in profile of model-dependent rules against a trusted local fixture server:
-
-```sh
-zig build bench -Dprofile-rules=true -Dprofile-service=inference -Dprofile-endpoint=http://127.0.0.1:8000 -Drules=misleading-error -Dcorpus=tests/infer/project
-zig build bench -Dprofile-rules=true -Dprofile-service=semantic -Dprofile-endpoint=http://127.0.0.1:8080 -Drules=near-synonym -Dcorpus=/path/to/fixture-corpus
-```
-
-The fixture must serve System One `/v1/systemone` or OpenAI-compatible `/v1/embeddings`, respectively. Bench sends corpus source or embedding text to that process, so use a fixture you control and a corpus appropriate to share with it. The URL must be a literal `http://127.0.0.1:PORT`; Bench does not use project URLs, inherited endpoint/key environment variables, or credentials. It never calls a model service by default. Pick a small corpus or filter the rule list. The service profile runs one selected rule per cold Debug scan, so whole-process elapsed time includes shared work and is not a marginal rule cost. Fixture requests, HTTP attempts, completed calls, and items are counted separately; summed client-observed request time can overlap and is neither wall time nor real-model latency. No requests is reported explicitly.
+Bench builds a separate instrumented Debug executable for its worker CPU profile. Parsing, capture matching, and other shared work are reported separately from work directly attributed to a rule. The per-rule marginal figures compare uninstrumented ReleaseFast runs with and without each rule over four alternating cold pairs. These deltas include changes in shared work and are not additive; when their range includes zero the run did not resolve a difference. The released executable has no profiling clocks. With `-Dcompare`, Bench compares headline results and profiles rule costs on the current build only.
 
 Each run also reports zanity's peak memory. `-Dcompare=` takes a branch, tag or commit, builds zanity there in `.zig-cache/bench-compare/<commit>`, and measures it the same way, ending with a table of both and the change; the Bench workflow's `compare` input does the same for each codebase. Each zanity runs its own `--rules all`, so a commit that adds rules does more work; `-Drules=` takes a list as `--rules` does, so passing the older commit's rules compares the same work:
 

@@ -1,0 +1,4 @@
+rules: lost-request-context
+exit: 0
+forwarded_request_go.go:11:9: warning [lost-request-context]
+forwarded_request_go.go:15:9: warning [lost-request-context]
