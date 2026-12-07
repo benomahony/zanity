@@ -913,3 +913,39 @@
 (method_index_expression
   table: (identifier) @import.via
   method: (identifier) @import.used)
+
+(chunk
+  [
+    (variable_declaration
+      (assignment_statement
+        (variable_list . name: (identifier) @state.binding .)
+        (expression_list . value: (table_constructor) .)))
+    (assignment_statement
+      (variable_list . name: (identifier) @state.binding .)
+      (expression_list . value: (table_constructor) .))
+  ])
+
+(assignment_statement
+  (variable_list name: [
+    (identifier) @state.write
+    (bracket_index_expression table: (identifier) @state.write)
+    (dot_index_expression table: (identifier) @state.write)
+  ]))
+
+((function_call name: (dot_index_expression
+   table: (identifier) @_table field: (identifier) @_mutator)
+   arguments: (arguments . (identifier) @state.write))
+  (#eq? @_table "table")
+  (#any-of? @_mutator "insert" "remove" "sort"))
+
+((function_call name: (identifier) @_mutator
+   arguments: (arguments . (identifier) @state.write))
+  (#any-of? @_mutator "rawset" "setmetatable"))
+
+[
+  (parameters name: (identifier) @state.shadow)
+  (variable_declaration
+    (assignment_statement (variable_list name: (identifier) @state.ordered-shadow)))
+  (variable_declaration (variable_list name: (identifier) @state.ordered-shadow))
+]
+(block) @state.scope

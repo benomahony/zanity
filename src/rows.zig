@@ -50,3 +50,33 @@ pub const UpgradeRow = struct {
     /// `upgraded`, `current` when there is nothing newer, or `available` for a --dry-run.
     status: []const u8,
 };
+
+/// A label `zanity mark` recorded, as `--json` and `--plain` publish it.
+pub const LabelRow = struct { path: []const u8, line: u32, rule: []const u8, unit: []const u8, probability: f64, real: bool };
+
+/// An unlabelled answer to label, as `--json` and `--plain` publish it.
+pub const ReviewRow = struct { path: []const u8, line: u32, rule: []const u8, unit: []const u8, probability: f64 };
+
+/// One question's answers, or with --thresholds its precision and recall at one threshold.
+pub const StatsRow = struct {
+    rule: []const u8,
+    answers: u32,
+    fired: u32,
+    /// Answers between unsure_low and unsure_high, where the model is unsure; a well-posed question has few.
+    unsure: u32,
+    confirmed: u32,
+    not_a_problem: u32,
+    /// With --thresholds: the threshold, and how precise and complete the question is there
+    /// against the labels; 0 otherwise.
+    threshold: f64 = 0,
+    precision: f64 = 0,
+    recall: f64 = 0,
+};
+
+pub const max_calibration_rows = 4096;
+/// Keep command output alive in the workspace until the CLI has written it.
+pub const CalibrationRows = struct {
+    label: [1]LabelRow = undefined,
+    review: [max_calibration_rows]ReviewRow = undefined,
+    stats: [max_calibration_rows]StatsRow = undefined,
+};

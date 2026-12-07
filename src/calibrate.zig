@@ -11,6 +11,7 @@ const Store = store_module.Store;
 const StoredObservation = store_module.StoredObservation;
 const zclig = @import("zclig");
 const workspace = @import("workspace.zig");
+const row_types = @import("rows.zig");
 /// The longest finding identity `mark` accepts.
 const max_finding_id = 64;
 /// The band of answers that count as unsure: the model leans neither way.
@@ -20,8 +21,8 @@ const unsure_high = 0.65;
 /// What the calibration commands fail with: misuse, or the store or memory giving out.
 pub const Error = error{ Usage, StoreUnavailable, LimitExceeded };
 
-/// Where the answers are and where text for the rows goes.
-pub const Calibration = struct { store: *const Store, text: *memory.Text };
+/// The per-run store and retained output for the calibration commands.
+pub const Calibration = struct { store: *const Store, text: *memory.Text, rows: *row_types.CalibrationRows };
 
 pub const LabelOptions = struct {
     /// The finding's place, PATH:LINE, then its rule.
@@ -30,42 +31,23 @@ pub const LabelOptions = struct {
     @"not-a-problem": bool = false,
 };
 
-/// A label `zanity mark` recorded, as `--json` and `--plain` publish it.
-pub const LabelRow = struct { path: []const u8, line: u32, rule: []const u8, unit: []const u8, probability: f64, real: bool };
+pub const LabelRow = row_types.LabelRow;
 
 pub const ReviewOptions = struct {
     rules: []const []const u8,
     limit: u32 = 20,
 };
 
-/// An unlabelled answer to label, as `--json` and `--plain` publish it.
-pub const ReviewRow = struct { path: []const u8, line: u32, rule: []const u8, unit: []const u8, probability: f64 };
+pub const ReviewRow = row_types.ReviewRow;
 
 pub const StatsOptions = struct {
     rule: ?[]const u8 = null,
     thresholds: bool = false,
 };
 
-/// One question's answers, or with --thresholds its precision and recall at one threshold.
-pub const StatsRow = struct {
-    rule: []const u8,
-    answers: u32,
-    fired: u32,
-    /// Answers between unsure_low and unsure_high, where the model is unsure; a well-posed question has few.
-    unsure: u32,
-    confirmed: u32,
-    not_a_problem: u32,
-    /// With --thresholds: the threshold, and how precise and complete the question is there
-    /// against the labels; 0 otherwise.
-    threshold: f64 = 0,
-    precision: f64 = 0,
-    recall: f64 = 0,
-};
+pub const StatsRow = row_types.StatsRow;
 
-pub const max_rows = 4096;
-var label_rows: [1]LabelRow = undefined;
-var review_rows: [max_rows]ReviewRow = undefined;
-var stats_rows: [max_rows]StatsRow = undefined;
+pub const max_rows = row_types.max_calibration_rows;
 
 /// The store of answers and labels, opened for the calibration commands.
 fn calibration(ctx: *zclig.Context) !Calibration {
@@ -77,7 +59,7 @@ fn calibration(ctx: *zclig.Context) !Calibration {
     };
     if (ws.limits.text_bytes == 0) assert.panic("the workspace allows no text for calibration rows; initWorkspace() reserves it", .{});
     if (ws.source_cache == null) assert.panic("the store is still closed after opening it", .{});
-    return .{ .store = &ws.source_cache.?, .text = &ws.text };
+    return .{ .store = &ws.source_cache.?, .text = &ws.text, .rows = &ws.calibration_rows };
 }
 
 /// What to tell someone who called a calibration command wrongly: the problem and the fix.
@@ -131,9 +113,10 @@ pub fn label(c: Calibration, options: LabelOptions) Error![]const LabelRow {
     const observed = found orelse return error.Usage;
     if (observed.line != line) assert.panic("asked for line {d} and found an answer on line {d}", .{ line, observed.line });
     c.store.label(observed.rule, observed.unit, options.confirm) catch |e| return mapped(e);
-    label_rows[0] = .{ .path = observed.path, .line = observed.line, .rule = observed.rule, .unit = try c.text.copy(&observed.unit), .probability = observed.probability, .real = options.confirm };
+    const rows = &c.rows.label;
+    rows[0] = .{ .path = observed.path, .line = observed.line, .rule = observed.rule, .unit = try c.text.copy(&observed.unit), .probability = observed.probability, .real = options.confirm };
     if (line == 0) assert.panic("labelled a finding on line 0; kept answers count lines from 1", .{});
-    return label_rows[0..1];
+    return rows[0..1];
 }
 
 /// Keeps the first answer `eachObserved` reads, copying its text out of the row.
@@ -163,15 +146,16 @@ pub fn review(c: Calibration, options: ReviewOptions) Error![]const ReviewRow {
     if (options.rules.len != 1 or options.limit == 0) return error.Usage;
     const limit = @min(options.limit, max_rows);
     if (options.rules[0].len == 0) return error.Usage;
-    var sample: Sample = .{ .text = c.text, .per_band = (limit + bands - 1) / bands, .limit = limit };
+    var sample: Sample = .{ .text = c.text, .rows = &c.rows.review, .per_band = (limit + bands - 1) / bands, .limit = limit };
     c.store.eachObserved(.{ .rule = options.rules[0] }, &sample, Sample.take) catch |e| return mapped(e);
     if (sample.count > limit) assert.panic("review kept {d} answers past its limit of {d}; stop sampling at the limit in review()", .{ sample.count, limit });
     if (sample.per_band * bands < limit) assert.panic("{d} answers per band can't fill a limit of {d}; raise the answers kept per band until the bands can fill the limit", .{ sample.per_band, limit });
-    return review_rows[0..sample.count];
+    return sample.rows[0..sample.count];
 }
 
 const Sample = struct {
     text: *memory.Text,
+    rows: []ReviewRow,
     per_band: u32,
     limit: u32,
     taken: [bands]u32 = @splat(0),
@@ -185,7 +169,7 @@ const Sample = struct {
         const band: usize = if (scaled >= bands - 1) bands - 1 else @intFromFloat(scaled);
         if (self.taken[band] >= self.per_band) return true;
         self.taken[band] += 1;
-        review_rows[self.count] = .{ .path = try self.text.copy(observed.path), .line = observed.line, .rule = try self.text.copy(observed.rule), .unit = try self.text.copy(&observed.unit), .probability = observed.probability };
+        self.rows[self.count] = .{ .path = try self.text.copy(observed.path), .line = observed.line, .rule = try self.text.copy(observed.rule), .unit = try self.text.copy(&observed.unit), .probability = observed.probability };
         self.count += 1;
         return self.count < self.limit;
     }
@@ -199,24 +183,25 @@ const max_labelled = 256;
 /// Each question's answers; with --thresholds, also its precision and recall at each threshold.
 pub fn stats(c: Calibration, options: StatsOptions) Error![]const StatsRow {
     if (options.rule) |rule| if (rule.len == 0) return error.Usage;
+    const rows = &c.rows.stats;
     var tally: Tally = .{ .text = c.text };
     c.store.eachObserved(.{ .rule = options.rule orelse "" }, &tally, Tally.add) catch |e| return mapped(e);
     if (tally.count > max_rows) assert.panic("tallied {d} questions in room for {d}; size the tally for every rule", .{ tally.count, max_rows });
     if (!options.thresholds) {
-        for (tally.rules[0..tally.count], 0..) |r, i| stats_rows[i] = r.row;
-        return stats_rows[0..tally.count];
+        for (tally.rules[0..tally.count], 0..) |r, i| rows[i] = r.row;
+        return rows[0..tally.count];
     }
     var count: usize = 0;
     for (tally.rules[0..tally.count]) |*r| {
         if (r.labelled == 0) continue;
         for (thresholds) |t| {
-            if (count == max_rows) return stats_rows[0..count];
-            stats_rows[count] = measured(r, t);
+            if (count == max_rows) return rows[0..count];
+            rows[count] = measured(r, t);
             count += 1;
         }
     }
     if (count > max_rows) assert.panic("wrote {d} threshold rows in room for {d}", .{ count, max_rows });
-    return stats_rows[0..count];
+    return rows[0..count];
 }
 
 /// One question's answers so far, with the probabilities of the labelled ones.

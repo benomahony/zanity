@@ -39,6 +39,7 @@ pub const FileScratch = struct {
     statement_calls: memory.Bounded(ts.Node),
     repeats: memory.Bounded(constructs.Repeat),
     writes: memory.Bounded(constructs.Write),
+    module_writers: memory.Bounded(Owned),
     names: NameCounts,
     imports: ImportNotes,
     /// The nodes the walk is inside, outermost first, so their parents need no search.
@@ -70,6 +71,7 @@ pub const FileScratch = struct {
             .statement_calls = try .initBounded(gpa, limits.per_file, "calls made as statements in one file"),
             .repeats = try .initBounded(gpa, limits.per_file, "repeatable expressions in one function"),
             .writes = try .initBounded(gpa, limits.per_file, "assignments in one file"),
+            .module_writers = try .initBounded(gpa, limits.per_file, "functions writing one module binding"),
             .names = try .initNameCounts(gpa, limits.per_file),
             .imports = try .initImportNotes(gpa, limits),
             .path = try .initBounded(gpa, limits.depth, "syntax nodes on the walk's path in one file"),
@@ -81,7 +83,7 @@ pub const FileScratch = struct {
     }
 
     pub fn clearFile(self: *FileScratch) void {
-        inline for (.{ "contexts", "opened", "diagnostics", "suppressions", "codes", "trail", "calls", "signature", "weak", "locals", "spans", "declared", "bare_calls", "async_names", "statement_calls", "repeats", "writes", "path", "ancestors" }) |field| {
+        inline for (.{ "contexts", "opened", "diagnostics", "suppressions", "codes", "trail", "calls", "signature", "weak", "locals", "spans", "declared", "bare_calls", "async_names", "statement_calls", "repeats", "writes", "module_writers", "path", "ancestors" }) |field| {
             @field(self, field).clear();
         }
         self.names.reset();

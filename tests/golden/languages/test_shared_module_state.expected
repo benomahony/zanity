@@ -1,0 +1,2 @@
+rules: module-level-mutable-state
+exit: 0

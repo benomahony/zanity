@@ -807,3 +807,64 @@
 (attribute
   object: (identifier) @import.via
   attribute: (identifier) @import.used)
+
+; Module-owned collections and the names a function writes. A bare assignment in
+; a Python function writes the module binding only if that scope declares it global.
+(module
+  (assignment
+    left: (identifier) @state.binding
+    right: [(dictionary) (list) (set)
+      (dictionary_comprehension) (list_comprehension) (set_comprehension)]))
+
+((module
+  (assignment
+    left: (identifier) @state.binding
+    right: (call function: (identifier) @_collection)))
+  (#any-of? @_collection "dict" "list" "set"))
+
+[
+  (assignment left: (subscript value: (identifier) @state.write))
+  (augmented_assignment left: (subscript value: (identifier) @state.write))
+  (delete_statement (subscript value: (identifier) @state.write))
+]
+
+(call
+  function: (attribute
+    object: (identifier) @state.receiver
+    attribute: (identifier) @state.method))
+
+(global_statement (identifier) @state.global)
+[
+  (assignment left: (identifier) @state.rebind @state.shadow)
+  (augmented_assignment left: (identifier) @state.rebind @state.shadow)
+  (for_statement left: (identifier) @state.shadow)
+  (named_expression name: (identifier) @state.shadow)
+  (as_pattern alias: (as_pattern_target) @state.shadow)
+  (parameters (identifier) @state.shadow)
+  (default_parameter name: (identifier) @state.shadow)
+  (typed_parameter . (identifier) @state.shadow)
+  (typed_default_parameter name: (identifier) @state.shadow)
+  (list_splat_pattern (identifier) @state.shadow)
+  (dictionary_splat_pattern (identifier) @state.shadow)
+  (aliased_import alias: (identifier) @state.shadow)
+  (import_statement name: (dotted_name . (identifier) @state.shadow))
+  (import_from_statement name: (dotted_name . (identifier) @state.shadow))
+  (for_in_clause left: (identifier) @state.shadow)
+]
+[
+  (lambda)
+  (class_definition)
+  (dictionary_comprehension)
+  (list_comprehension)
+  (set_comprehension)
+  (generator_expression)
+] @state.scope
+
+(delete_statement (identifier) @state.rebind @state.shadow)
+
+((call function: (attribute
+   object: (identifier) @state.write attribute: (identifier) @_mutation))
+  (#any-of? @_mutation "difference_update" "intersection_update" "symmetric_difference_update"))
+
+(function_definition name: (identifier) @state.parent-shadow)
+(class_definition name: (identifier) @state.parent-shadow) @state.nonlexical

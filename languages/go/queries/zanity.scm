@@ -499,3 +499,60 @@
 
 ; A lone type declaration belongs to the type it declares, so its doc comment does too.
 (type_declaration) @unit.prefix
+
+(source_file
+  (var_declaration
+    [
+      (var_spec
+        name: (identifier) @state.binding
+        value: (expression_list
+          . (composite_literal type: [(map_type) (slice_type) (array_type)]) .))
+      (var_spec_list
+        (var_spec
+          name: (identifier) @state.binding
+          value: (expression_list
+            . (composite_literal type: [(map_type) (slice_type) (array_type)]) .)))
+    ]))
+
+((source_file
+  (var_declaration [
+    (var_spec name: (identifier) @state.binding
+      value: (expression_list . (call_expression
+        function: (identifier) @_make
+        arguments: (argument_list . [(map_type) (slice_type)])) .))
+    (var_spec_list
+      (var_spec name: (identifier) @state.binding
+        value: (expression_list . (call_expression
+          function: (identifier) @_make
+          arguments: (argument_list . [(map_type) (slice_type)])) .)))
+  ]))
+  (#eq? @_make "make"))
+
+(assignment_statement
+  left: (expression_list
+    [(identifier) @state.write
+     (index_expression operand: (identifier) @state.write)]))
+
+((call_expression
+  function: (identifier) @_write
+  arguments: (argument_list . (identifier) @state.write))
+  (#any-of? @_write "delete" "clear"))
+
+[(block) (if_statement) (for_statement) (expression_switch_statement)
+ (type_switch_statement) (expression_case) (type_case) (communication_case)] @state.scope
+
+[
+  (short_var_declaration left: (expression_list (identifier) @state.ordered-shadow))
+  (range_clause left: (expression_list (identifier) @state.ordered-shadow) ":=")
+  (var_spec name: (identifier) @state.ordered-shadow)
+  (parameter_declaration name: (identifier) @state.shadow)
+  (variadic_parameter_declaration name: (identifier) @state.shadow)
+]
+
+(source_file
+  (var_declaration
+    [
+      (var_spec name: (identifier) @state.binding type: [(map_type) (array_type) (slice_type)])
+      (var_spec_list
+        (var_spec name: (identifier) @state.binding type: [(map_type) (array_type) (slice_type)]))
+    ]))

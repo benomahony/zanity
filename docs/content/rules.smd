@@ -5,7 +5,7 @@
 .layout = "rules.shtml",
 ---
 
-All **530 rules** are documented here from their definitions in code: 205 core rules and 325 catalogue questions. Expand a rule for its fix and settings, or see [coverage by language]($link.page('coverage')) for its support and test gaps.
+All **531 rules** are documented here from their definitions in code: 206 core rules and 325 catalogue questions. Expand a rule for its fix and settings, or see [coverage by language]($link.page('coverage')) for its support and test gaps.
 
 Selection describes the rule's default tier. Model questions require `--infer`; embedding comparisons require `--semantic`, as their descriptions specify. A rule with a model question may also have deterministic checks that run without a model.
 
@@ -14,10 +14,10 @@ Selection describes the rule's default tier. Model questions require `--infer`; 
 <label>Find a rule<input type="search" id="rule-search" placeholder="Search names, descriptions or fixes" autocomplete="off" aria-controls="rule-list"></label>
 <label>Severity<select id="rule-severity" aria-controls="rule-list"><option value="all">All severities</option><option value="error">Error</option><option value="warning">Warning</option><option value="information">Information</option></select></label>
 <button type="reset">Reset</button></form>
-<p id="rule-results" class="rule-results" role="status">530 rules</p>
+<p id="rule-results" class="rule-results" role="status">531 rules</p>
 <div id="rule-list">
 <section class="rule-group" id="core-rules">
-<h2>Core rules <span>205</span></h2>
+<h2>Core rules <span>206</span></h2>
 <details class="rule-entry" id="allocation-in-loop" data-severity="warning">
 <summary><span class="rule-heading"><code>allocation-in-loop</code><span class="rule-severity warning">warning</span></span><span class="rule-description">An allocation occurs inside a loop, adding allocation work on every iteration.</span></summary>
 <div class="rule-body"><dl>
@@ -854,6 +854,14 @@ Selection describes the rule's default tier. Model questions require `--infer`; 
 <dt>Asked about</dt><dd>function</dd>
 </dl>
 <a href="https://github.com/benomahony/zanity/blob/main/src/rules.zig#L127">Rule definition</a> · <a href="#mixed-abstraction">Link to this rule</a>
+</div></details>
+<details class="rule-entry" id="module-level-mutable-state" data-severity="warning">
+<summary><span class="rule-heading"><code>module-level-mutable-state</code><span class="rule-severity warning">warning</span></span><span class="rule-description">Functions write to mutable collection state shared at module level.</span></summary>
+<div class="rule-body"><dl>
+<dt>Fix</dt><dd>Pass the state in explicitly or put it in an object the caller owns.</dd>
+<dt>Selection</dt><dd>on by default</dd>
+</dl>
+<a href="https://github.com/benomahony/zanity/blob/main/src/rules.zig#L223">Rule definition</a> · <a href="#module-level-mutable-state">Link to this rule</a>
 </div></details>
 <details class="rule-entry" id="mutable-artifact-reference" data-severity="warning">
 <summary><span class="rule-heading"><code>mutable-artifact-reference</code><span class="rule-severity warning">warning</span></span><span class="rule-description">A build or deployment refers to an artifact by a mutable tag or branch rather than an immutable digest or commit.</span></summary>

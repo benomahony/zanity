@@ -1,0 +1,4 @@
+rules: module-level-mutable-state
+exit: 0
+shared_module_state_zig.zig:1:5: warning [module-level-mutable-state]
+shared_module_state_zig.zig:20:5: warning [module-level-mutable-state]

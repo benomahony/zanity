@@ -1,0 +1,4 @@
+rules: module-level-mutable-state
+exit: 0
+shared_module_state_swift.swift:1:5: warning [module-level-mutable-state]
+shared_module_state_swift.swift:12:5: warning [module-level-mutable-state]

@@ -547,10 +547,10 @@ Every rule runs on every language where it means something; `dynamic-allocation`
 
 <!-- Generated from the Rule definitions by docs/sync.py; edit the code, not this section. -->
 
-All 530 built-in rules are described below. The [rule reference](https://benomahony.github.io/zanity/rules/) also includes each rule's fix, selection tier, aliases and inference question. [Coverage by language](https://benomahony.github.io/zanity/coverage/) shows which rules are tested, unsupported or not applicable.
+All 531 built-in rules are described below. The [rule reference](https://benomahony.github.io/zanity/rules/) also includes each rule's fix, selection tier, aliases and inference question. [Coverage by language](https://benomahony.github.io/zanity/coverage/) shows which rules are tested, unsupported or not applicable.
 
 <details>
-<summary>Core rules (205)</summary>
+<summary>Core rules (206)</summary>
 
 | Rule | Severity | Description |
 |---|---|---|
@@ -647,6 +647,7 @@ All 530 built-in rules are described below. The [rule reference](https://benomah
 | [`missing-super-clone`](https://benomahony.github.io/zanity/rules/#missing-super-clone) | warning | A clone method constructs its copy without calling the superclass's clone method. |
 | [`missing-super-finalizer`](https://benomahony.github.io/zanity/rules/#missing-super-finalizer) | warning | An overriding finalizer omits the call to its superclass's finalizer. |
 | [`mixed-abstraction`](https://benomahony.github.io/zanity/rules/#mixed-abstraction) | information | A function mixes high-level steps with low-level detail such as parsing or raw SQL. |
+| [`module-level-mutable-state`](https://benomahony.github.io/zanity/rules/#module-level-mutable-state) | warning | Functions write to mutable collection state shared at module level. |
 | [`mutable-artifact-reference`](https://benomahony.github.io/zanity/rules/#mutable-artifact-reference) | warning | A build or deployment refers to an artifact by a mutable tag or branch rather than an immutable digest or commit. |
 | [`name-behaviour-mismatch`](https://benomahony.github.io/zanity/rules/#name-behaviour-mismatch) | warning | A function is named for something materially different from what its body does. |
 | [`name-drift`](https://benomahony.github.io/zanity/rules/#name-drift) | warning | The same concept is spelled in different word orders or forms instead of using a consistent project name. |

@@ -1031,3 +1031,69 @@
 (member_expression
   object: (identifier) @import.via
   property: (property_identifier) @import.used)
+
+; Module declarations own mutable collections even when the binding itself is const.
+(program
+  [
+    (lexical_declaration
+      (variable_declarator name: (identifier) @state.binding value: [(array) (object)]))
+    (variable_declaration
+      (variable_declarator name: (identifier) @state.binding value: [(array) (object)]))
+    (export_statement declaration: (lexical_declaration
+      (variable_declarator name: (identifier) @state.binding value: [(array) (object)])))
+  ])
+
+((program
+  [
+    (lexical_declaration
+      (variable_declarator name: (identifier) @state.binding
+        value: (new_expression constructor: (identifier) @_collection)))
+    (export_statement declaration: (lexical_declaration
+      (variable_declarator name: (identifier) @state.binding
+        value: (new_expression constructor: (identifier) @_collection))))
+  ])
+  (#any-of? @_collection "Array" "Map" "Set" "WeakMap" "WeakSet"))
+
+[
+  (assignment_expression left: [(identifier) @state.write
+    (member_expression object: (identifier) @state.write)
+    (subscript_expression object: (identifier) @state.write)])
+  (augmented_assignment_expression left: [(identifier) @state.write
+    (member_expression object: (identifier) @state.write)
+    (subscript_expression object: (identifier) @state.write)])
+]
+
+((unary_expression operator: "delete"
+  argument: [(member_expression object: (identifier) @state.write)
+    (subscript_expression object: (identifier) @state.write)]))
+
+(call_expression
+  function: (member_expression
+    object: (identifier) @state.receiver
+    property: (property_identifier) @state.method))
+
+[
+  (lexical_declaration (variable_declarator name: (identifier) @state.shadow))
+  (arrow_function parameter: (identifier) @state.shadow)
+  (assignment_pattern left: (identifier) @state.shadow)
+  (rest_pattern (identifier) @state.shadow)
+  (catch_clause parameter: (identifier) @state.shadow)
+]
+(variable_declaration (variable_declarator name: (identifier) @state.function-shadow))
+[(statement_block) (for_statement) (for_in_statement) (catch_clause)] @state.scope
+
+[
+  (required_parameter pattern: (identifier) @state.shadow)
+  (optional_parameter pattern: (identifier) @state.shadow)
+]
+
+((call_expression
+  function: (member_expression
+    object: (identifier) @_object
+    property: (property_identifier) @_mutation)
+  arguments: (arguments . (identifier) @state.write))
+  (#eq? @_object "Object")
+  (#any-of? @_mutation "assign" "defineProperty" "defineProperties"))
+
+(function_declaration name: (identifier) @state.parent-shadow)
+(class_declaration name: (_) @state.parent-shadow)

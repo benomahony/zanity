@@ -1,0 +1,3 @@
+rules: module-level-mutable-state
+exit: 0
+shared_module_state_lua.lua:1:7: warning [module-level-mutable-state]

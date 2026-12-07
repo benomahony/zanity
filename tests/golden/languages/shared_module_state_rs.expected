@@ -1,0 +1,4 @@
+rules: module-level-mutable-state
+exit: 0
+shared_module_state_rs.rs:1:12: warning [module-level-mutable-state]
+shared_module_state_rs.rs:12:8: warning [module-level-mutable-state]

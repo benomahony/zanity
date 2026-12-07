@@ -8,6 +8,7 @@ const captures = @import("captures.zig");
 const hazards = @import("hazards.zig");
 const suppress = @import("suppress.zig");
 const scope = @import("scope.zig");
+const module_state = @import("module_state.zig");
 const naming = @import("naming.zig");
 const check = @import("check.zig");
 const nameHash = @import("facts.zig").nameHash;
@@ -51,6 +52,7 @@ pub fn checkFile(self: *const Checker, work: Work, source: []const u8) !Result {
     try hazards.checkUnawaited(&file);
     try hazards.checkLength(&file, root);
     try scope.checkWideScope(&file);
+    try module_state.checkState(&file);
     const scratch = work.scratch;
     if (import_notes.wanted(self.enabled)) try scratch.imports.flush(work.facts, source);
     const reflects = for (file.tables.reflective_calls) |call| {
