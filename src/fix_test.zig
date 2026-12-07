@@ -225,9 +225,9 @@ test "module-state fixes explain the writes and who could own the collection" {
     const io = std.testing.io;
     const zanity = try Io.Dir.cwd().realPathFileAlloc(io, paths.zanity, arena);
     const checked = try std.process.run(arena, io, .{ .argv = &.{
-        zanity,                                                      "check",                                            "--rules", "module-level-mutable-state", "--plain",
-        "tests/golden/languages/shared_module_state_callback_ts.ts", "tests/golden/languages/shared_module_state_ts.ts",
-    } });
+        zanity,                               "check",                     "--rules", "module-level-mutable-state", "--plain",
+        "shared_module_state_callback_ts.ts", "shared_module_state_ts.ts",
+    }, .cwd = .{ .path = "tests/golden/languages" } });
     try expectOutput(checked.stdout, &.{
         "callback in 'tracker' (add, line 5); 'stop' (delete, line 8)",
         "Create 'active' inside 'tracker' and let its callbacks capture that collection, including the write at line 5.",
