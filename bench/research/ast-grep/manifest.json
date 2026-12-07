@@ -1,0 +1,233 @@
+{
+  "ast_grep_version": "0.51.3",
+  "groups": {
+    "kong": {
+      "rule": {
+        "repo": "Kong/kong",
+        "ref": "e329db8a35cce33dd88c74ca08dcd9bc8b8ed137",
+        "path": ".ci/ast-grep/rules/ngx-log-string-concat.yml",
+        "sha": "397a84df04241b8111afd2b784510829b6e67959",
+        "sha256": "27006f4c0128368a99ce8b22b7893005c5c3e1d79df19862b9b49a4f3f17946c"
+      },
+      "fixture": {
+        "repo": "Kong/kong",
+        "ref": "e329db8a35cce33dd88c74ca08dcd9bc8b8ed137",
+        "path": ".ci/ast-grep/tests/ngx-log-string-concat-test.yml",
+        "sha": "8486e1a947b0fee80a26afda9f5c7e58c427947a",
+        "sha256": "e68c1b86740693ee09dd9345418d252d65af77fd2f3360c480c80ca04a8605e1"
+      },
+      "license": {
+        "repo": "Kong/kong",
+        "ref": "e329db8a35cce33dd88c74ca08dcd9bc8b8ed137",
+        "path": "LICENSE",
+        "sha": "0c1b0f1dea85316341a528f15277185777779da2",
+        "sha256": "4e6e46f363d4ea7445b311f6f81e8b6f0078c058fa7896ad70c7e32eb2de4d21"
+      },
+      "corpus": [
+        {
+          "repo": "Kong/kong",
+          "ref": "e329db8a35cce33dd88c74ca08dcd9bc8b8ed137",
+          "path": "kong/init.lua",
+          "sha": "dca089b6ce44a8bc090812b3837246b81a79d0d9",
+          "sha256": "28fb720237101a6ca5c07a9585217492aa09e8f733cbda55857cdc0a87cf06e6"
+        },
+        {
+          "repo": "Kong/kong",
+          "ref": "e329db8a35cce33dd88c74ca08dcd9bc8b8ed137",
+          "path": "kong/runloop/handler.lua",
+          "sha": "67f1ed1c1cb8abb4588d3358fea1a221d42dc3f7",
+          "sha256": "20de41b15c840f2d4e1a8abf6c47883debe13d26e578e809e65cb319b843d9cb"
+        }
+      ]
+    },
+    "warehouse": {
+      "rule": {
+        "repo": "pypi/warehouse",
+        "ref": "4d99e054e39045420a6d35fb9b1da19bc706fa9b",
+        "path": "dev/ast-grep/rules/no-sqla-backref.yml",
+        "sha": "128776d22ef955c784869ef513dea512b0047419",
+        "sha256": "a9abf0ca61c5dddb7a93115ed9de91119dd0a84ff29320f60f6cd6a7f12b0d4e"
+      },
+      "fixture": {
+        "repo": "pypi/warehouse",
+        "ref": "4d99e054e39045420a6d35fb9b1da19bc706fa9b",
+        "path": "dev/ast-grep/rule-tests/no-sqla-backref-test.yml",
+        "sha": "ac6af4cc04f1e7fc56610ecdd2feef85ffbffd36",
+        "sha256": "93d8a60d6c121d3f884976a2089473f5a1bc3978959d7991acd95e7dd316657d"
+      },
+      "license": {
+        "repo": "pypi/warehouse",
+        "ref": "4d99e054e39045420a6d35fb9b1da19bc706fa9b",
+        "path": "LICENSE",
+        "sha": "5addb5e38cf09b898b2e4797f95e84db5dc88e09",
+        "sha256": "14ed54990120efea26042269885df36e1b53db858bf04b40c8cfc8c5e12f6fb1"
+      },
+      "corpus": [
+        {
+          "repo": "pypi/warehouse",
+          "ref": "4d99e054e39045420a6d35fb9b1da19bc706fa9b",
+          "path": "warehouse/packaging/models.py",
+          "sha": "0a34d8ed188a30837c69617ee4d43c0a56282374",
+          "sha256": "43cd81c4faa9442a2d7ef4b70e2c326b6e8375437de047ed622e28bf7c039c5a"
+        },
+        {
+          "repo": "pypi/warehouse",
+          "ref": "4d99e054e39045420a6d35fb9b1da19bc706fa9b",
+          "path": "warehouse/accounts/models.py",
+          "sha": "22842e01b2555fc7e0b9aeb301ec89c69fe465e4",
+          "sha256": "790b019372379c9fb28ca08d1c04ecb9f0668b83b95d9e509e57d999296f939c"
+        }
+      ]
+    },
+    "types": {
+      "rule": {
+        "repo": "joshuadavidthomas/ast-grep-rules",
+        "ref": "e8107ab7e9cd423742e03a3d29fe5ec2e022c041",
+        "path": "rules/typescript-no-chained-type-assertions.yml",
+        "sha": "de90caa996b9e434802dae1a6f1bf8335e347300",
+        "sha256": "43f6dfb5b4bfa3d15c0733e0a026763d6b4b5f969c5eb2932d2f6ec90b71e194"
+      },
+      "fixture": {
+        "repo": "joshuadavidthomas/ast-grep-rules",
+        "ref": "e8107ab7e9cd423742e03a3d29fe5ec2e022c041",
+        "path": "tests/typescript-no-chained-type-assertions-test.yml",
+        "sha": "c3b469df8ddd40d90bfd2caeb81eca22c3f83aa2",
+        "sha256": "b55c89b4cd58cc51300cba427d6ce4a3a78d1bbea0c31097b770c404702a0436"
+      },
+      "license": {
+        "repo": "joshuadavidthomas/ast-grep-rules",
+        "ref": "e8107ab7e9cd423742e03a3d29fe5ec2e022c041",
+        "path": "LICENSE",
+        "sha": "24955f9a4bba96b6e31ef0efaa27d2f7302048d1",
+        "sha256": "445f7b40925a3a1b165d007e7ae3c7dc59b0f139831b53d4e615626c5284a3ad"
+      },
+      "corpus": [
+        {
+          "repo": "microsoft/TypeScript",
+          "ref": "c63de15a992d37f0d6cec03ac7631872838602cb",
+          "path": "src/services/utilities.ts",
+          "sha": "bec7d4b266d208c77f64382a31ffa8661d2be22f",
+          "sha256": "5ebe358b22a398bb71980a66b1a8a35ee7b0f60fbfe7f37286fbdde1b0ee80be"
+        },
+        {
+          "repo": "microsoft/TypeScript",
+          "ref": "c63de15a992d37f0d6cec03ac7631872838602cb",
+          "path": "src/services/codefixes/importFixes.ts",
+          "sha": "6034c9dfc3de1b642ee24811ac961b383c2e3a65",
+          "sha256": "4166d8b757f4aeb553f5316dc13b58a6106e19b12e3aa91b2dacf4db034c099b"
+        }
+      ]
+    },
+    "airflow": {
+      "rule": {
+        "repo": "apache/airflow",
+        "ref": "4ab6f2e5f09ff44351a65e53be1233d727373588",
+        "path": "providers/.ast-grep/rules/no-httpx-import.yml",
+        "sha": "a40a96131d1ad88e853e0d34a9a77bb041413ea2",
+        "sha256": "36318652afd8e98ea173e923248f95cd29abdf0ebce648218bb12b0aa06cc0f7"
+      },
+      "fixture": null,
+      "license": {
+        "repo": "apache/airflow",
+        "ref": "4ab6f2e5f09ff44351a65e53be1233d727373588",
+        "path": "LICENSE",
+        "sha": "cda7cffa6aa85bc22615d650bbb52026a8863d21",
+        "sha256": "cb0d37346e7916e782a2904dc5b8c8cdb8424eac5effb91ac409329c883619d4"
+      },
+      "corpus": [
+        {
+          "repo": "apache/airflow",
+          "ref": "4ab6f2e5f09ff44351a65e53be1233d727373588",
+          "path": "providers/http/src/airflow/providers/http/hooks/http.py",
+          "sha": "934a742420f9f5faee16af10197bdca17d4518f8",
+          "sha256": "dcacdae3228c3bad8dadbdad61f57fdb5abd27f00c9cc720bbe86136414bf8b9"
+        },
+        {
+          "repo": "apache/airflow",
+          "ref": "4ab6f2e5f09ff44351a65e53be1233d727373588",
+          "path": "providers/amazon/src/airflow/providers/amazon/aws/hooks/base_aws.py",
+          "sha": "f43360ed44b13d627952656aa60da4ad4a748348",
+          "sha256": "0df4710de407256688c328c32e7466de6349930894e389ee2ac300277436cdde"
+        }
+      ]
+    },
+    "qdrant": {
+      "rule": {
+        "repo": "qdrant/qdrant",
+        "ref": "0e7061a7ad2e0660ca7507ad154eb2e95e6f51c6",
+        "path": "tools/ast-grep/rules/no-default-batch-methods.yml",
+        "sha": "56c50c647f0b317639c8c7a67a2224c75708004b",
+        "sha256": "17c58795497c29439635ebc010df19da2d616ed8ff34459f13731840a9df3f5d"
+      },
+      "fixture": {
+        "repo": "qdrant/qdrant",
+        "ref": "0e7061a7ad2e0660ca7507ad154eb2e95e6f51c6",
+        "path": "tools/ast-grep/tests/no-default-batch-methods.yml",
+        "sha": "b8ed84ab3aa1c2aaed760ed1f945343fe838c0b3",
+        "sha256": "6cde77e826d69684972e2f7cb61c5774e9e5b73f1cabe983f6de28d6938ec308"
+      },
+      "license": {
+        "repo": "qdrant/qdrant",
+        "ref": "0e7061a7ad2e0660ca7507ad154eb2e95e6f51c6",
+        "path": "LICENSE",
+        "sha": "456fb05e0e936f439cf42c517b19797dafd53ff9",
+        "sha256": "210b508429e913d9de5301f90508bc2cbf5b2281de5b45e607c04d58f0f3bd8f"
+      },
+      "corpus": [
+        {
+          "repo": "qdrant/qdrant",
+          "ref": "0e7061a7ad2e0660ca7507ad154eb2e95e6f51c6",
+          "path": "lib/collection/src/shards/local_shard/mod.rs",
+          "sha": "b6c9a70ebe05a8d9238edae183d359476ebc72d9",
+          "sha256": "aecc5d6b961d308ab62cc1cf7e4e18e163b08eb484789345d06439c13478ec27"
+        },
+        {
+          "repo": "qdrant/qdrant",
+          "ref": "0e7061a7ad2e0660ca7507ad154eb2e95e6f51c6",
+          "path": "lib/segment/src/segment/mod.rs",
+          "sha": "198ad40a57745251e9af73a29bde92d53057d2b4",
+          "sha256": "835b59359354badc0af30b70f0e9181692bd23e4d8dc9853c60516489c7e6b38"
+        }
+      ]
+    },
+    "headers": {
+      "rule": {
+        "repo": "qdrant/qdrant",
+        "ref": "0e7061a7ad2e0660ca7507ad154eb2e95e6f51c6",
+        "path": "tools/ast-grep/rules/no-raw-requests-without-headers.yml",
+        "sha": "6e5f0fce546d5438427f3194680ec00ab65f1cc7",
+        "sha256": "160e4712d0efed1ff56544d6a70037a01f44ede4fb1f35701dc49cd7006b6439"
+      },
+      "fixture": {
+        "repo": "qdrant/qdrant",
+        "ref": "0e7061a7ad2e0660ca7507ad154eb2e95e6f51c6",
+        "path": "tools/ast-grep/tests/no-raw-requests-without-headers.yml",
+        "sha": "c8be86147efc398862ee35687a8641f484e77386",
+        "sha256": "ade3eb75918c2a42123a082d46cc2684107bed1480e00052e5d4d1b731d27776"
+      },
+      "license": {
+        "repo": "qdrant/qdrant",
+        "ref": "0e7061a7ad2e0660ca7507ad154eb2e95e6f51c6",
+        "path": "LICENSE",
+        "sha": "456fb05e0e936f439cf42c517b19797dafd53ff9",
+        "sha256": "210b508429e913d9de5301f90508bc2cbf5b2281de5b45e607c04d58f0f3bd8f"
+      },
+      "corpus": [
+        {
+          "repo": "qdrant/qdrant",
+          "ref": "0e7061a7ad2e0660ca7507ad154eb2e95e6f51c6",
+          "path": "tests/openapi/helpers/helpers.py",
+          "sha": "bfa76aacf5a9f599e341ed62f4f3643d24ea20e5",
+          "sha256": "9a24b6a9573daa25465b5c131bd8c6767f4bd43babd174ab915a43e5b5b3dd4b"
+        },
+        {
+          "repo": "qdrant/qdrant",
+          "ref": "0e7061a7ad2e0660ca7507ad154eb2e95e6f51c6",
+          "path": "tests/openapi/conftest.py",
+          "sha": "878ec0b6b838ae40331b03747df2fa908f9e9865",
+          "sha256": "a3ca7c6541e7a467ff209ee8dba42ddab7b958d513df09f5038258128d84e240"
+        }
+      ]
+    }
+  }
+}

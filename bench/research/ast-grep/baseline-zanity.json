@@ -1,0 +1,63 @@
+{
+  "commit": "622925f5eef8624c40db20d139466939f3f0c27a",
+  "selector": "all",
+  "findings": {
+    "kong": [],
+    "warehouse": [],
+    "types": [],
+    "airflow": [],
+    "qdrant": [
+      {
+        "path": "control.rs",
+        "line": 1,
+        "rule": "dead-symbol"
+      },
+      {
+        "path": "mutated.rs",
+        "line": 1,
+        "rule": "dead-symbol"
+      },
+      {
+        "path": "mutated.rs",
+        "line": 1,
+        "rule": "assertion-density"
+      },
+      {
+        "path": "mutated.rs",
+        "line": 1,
+        "rule": "dead-symbol"
+      },
+      {
+        "path": "near_miss.rs",
+        "line": 1,
+        "rule": "dead-symbol"
+      },
+      {
+        "path": "near_miss.rs",
+        "line": 1,
+        "rule": "assertion-density"
+      },
+      {
+        "path": "near_miss.rs",
+        "line": 1,
+        "rule": "dead-symbol"
+      },
+      {
+        "path": "positive.rs",
+        "line": 1,
+        "rule": "dead-symbol"
+      },
+      {
+        "path": "positive.rs",
+        "line": 1,
+        "rule": "assertion-density"
+      },
+      {
+        "path": "positive.rs",
+        "line": 1,
+        "rule": "dead-symbol"
+      }
+    ],
+    "headers": []
+  }
+}

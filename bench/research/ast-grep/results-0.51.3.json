@@ -1,0 +1,104 @@
+{
+  "kong": {
+    "bytes": 111418,
+    "synthetic_hits": [
+      "near_miss.lua",
+      "positive.lua"
+    ],
+    "corpus_hits": [],
+    "paired_cpu_delta_ms": [
+      8.227,
+      8.123,
+      2.091,
+      8.64,
+      8.166,
+      7.646
+    ],
+    "median_cpu_delta_ms": 8.145
+  },
+  "warehouse": {
+    "bytes": 84619,
+    "synthetic_hits": [
+      "mutated.py",
+      "near_miss.py",
+      "positive.py"
+    ],
+    "corpus_hits": [],
+    "paired_cpu_delta_ms": [
+      -3.729,
+      7.737,
+      -3.068,
+      2.528,
+      -23.807,
+      -0.366
+    ],
+    "median_cpu_delta_ms": -1.717
+  },
+  "types": {
+    "bytes": 286378,
+    "synthetic_hits": [
+      "near_miss.ts",
+      "positive.ts"
+    ],
+    "corpus_hits": [],
+    "paired_cpu_delta_ms": [
+      -13.83,
+      366.017,
+      0.515,
+      -27.971,
+      14.685,
+      4.636
+    ],
+    "median_cpu_delta_ms": 2.575
+  },
+  "airflow": {
+    "bytes": 87276,
+    "synthetic_hits": [
+      "mutated.py",
+      "positive.py"
+    ],
+    "corpus_hits": [],
+    "paired_cpu_delta_ms": [
+      -3.248,
+      7.607,
+      -3.18,
+      7.202,
+      -2.182,
+      -0.468
+    ],
+    "median_cpu_delta_ms": -1.325
+  },
+  "qdrant": {
+    "bytes": 77127,
+    "synthetic_hits": [
+      "near_miss.rs",
+      "positive.rs"
+    ],
+    "corpus_hits": [],
+    "paired_cpu_delta_ms": [
+      -0.094,
+      -1.756,
+      0.872,
+      -2.008,
+      3.652,
+      -1.395
+    ],
+    "median_cpu_delta_ms": -0.745
+  },
+  "headers": {
+    "bytes": 9211,
+    "synthetic_hits": [
+      "positive.py"
+    ],
+    "corpus_hits": [],
+    "paired_cpu_delta_ms": [
+      0.088,
+      -1.31,
+      1.549,
+      0.079,
+      -1.248,
+      1.281
+    ],
+    "median_cpu_delta_ms": 0.083
+  }
+}
