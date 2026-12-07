@@ -169,7 +169,7 @@ fn initDirect(arena: Allocator, io: Io, env: *std.process.Environ.Map, request: 
     return .{ .work = try totals(direct.stderr), .findings = report.readFindings(direct.stdout) };
 }
 
-fn ruleSet(selection: []const u8) rules.RuleSet {
+pub fn ruleSet(selection: []const u8) rules.RuleSet {
     if (selection.len == 0) std.process.fatal("bench: rule profiling needs -Drules=all or a nonempty list", .{});
     var set: rules.RuleSet = .{};
     var items = std.mem.tokenizeScalar(u8, selection, ',');
@@ -316,7 +316,7 @@ fn printSpread(out: *Io.Writer, values_name: []const u8, values: [pairs]i96) !vo
     try out.writeByte('\n');
 }
 
-fn millis(nanos: i96) f64 {
+pub fn millis(nanos: i96) f64 {
     if (nanos > std.math.maxInt(i64) or nanos < std.math.minInt(i64)) std.debug.panic("timing {d}ns does not fit a signed 64-bit clock reading", .{nanos});
     const result = @as(f64, @floatFromInt(nanos)) / std.time.ns_per_ms;
     if (nanos != 0 and result == 0) std.debug.panic("converting {d}ns to milliseconds underflowed; keep the report value fractional", .{nanos});

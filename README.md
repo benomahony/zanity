@@ -1159,6 +1159,15 @@ The opt-in Debug child measures direct CPU inside `long-file` and `wide-scope` w
 
 This mode can take a long time on a large corpus. Use `-Dlanguage` or `-Drules` to measure a smaller selection. It does not use `-Dcompare` or run in the regular Bench workflow or production binary.
 
+For a separate, opt-in profile of model-dependent rules against a trusted local fixture server:
+
+```sh
+zig build bench -Dprofile-rules=true -Dprofile-service=inference -Dprofile-endpoint=http://127.0.0.1:8000 -Drules=misleading-error -Dcorpus=tests/infer/project
+zig build bench -Dprofile-rules=true -Dprofile-service=semantic -Dprofile-endpoint=http://127.0.0.1:8080 -Drules=near-synonym -Dcorpus=/path/to/fixture-corpus
+```
+
+The fixture must serve System One `/v1/systemone` or OpenAI-compatible `/v1/embeddings`, respectively. Bench sends corpus source or embedding text to that process, so use a fixture you control and a corpus appropriate to share with it. The URL must be a literal `http://127.0.0.1:PORT`; Bench does not use project URLs, inherited endpoint/key environment variables, or credentials. It never calls a model service by default. Pick a small corpus or filter the rule list. The service profile runs one selected rule per cold Debug scan, so whole-process elapsed time includes shared work and is not a marginal rule cost. Fixture requests, HTTP attempts, completed calls, and items are counted separately; summed client-observed request time can overlap and is neither wall time nor real-model latency. No requests is reported explicitly.
+
 Each run also reports zanity's peak memory. `-Dcompare=` takes a branch, tag or commit, builds zanity there in `.zig-cache/bench-compare/<commit>`, and measures it the same way, ending with a table of both and the change; the Bench workflow's `compare` input does the same for each codebase. Each zanity runs its own `--rules all`, so a commit that adds rules does more work; `-Drules=` takes a list as `--rules` does, so passing the older commit's rules compares the same work:
 
 ```sh

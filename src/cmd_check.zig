@@ -84,6 +84,18 @@ pub fn runCheck(ctx: *zclig.Context, requested: CheckOptions) ![]const Published
 /// The private profile build cannot start any remote work or run a persistent watch.
 inline fn beginBenchProfile(ctx: *zclig.Context, ws: *Workspace, options: CheckOptions) !void {
     if (comptime !profile.offline) return;
+    if (comptime profile.instrumented) {
+        const environ = ws.environ orelse return error.BenchEnvironmentMissing;
+        if (environ.get(profile.service_env)) |mode| {
+            const inference = std.mem.eql(u8, mode, "inference");
+            const semantic = std.mem.eql(u8, mode, "semantic");
+            const url = environ.get(profile.endpoint_env) orelse "";
+            if (!(inference or semantic) or options.infer != inference or options.semantic != semantic or options.watch or !profile.fixtureEndpoint(url))
+                return ctx.fail(.usage, "The Bench service needs one mode and an explicit numeric loopback endpoint.", "Use a loopback fixture, with other service modes and watch disabled.");
+            profile.beginService(url);
+            return;
+        }
+    }
     if (options.infer or options.semantic or options.watch)
         return ctx.fail(.usage, "Bench rule profiling does not run inference, semantic checks or watch.", "Choose a corpus with infer and semantic disabled in zanity.toml.");
     if (comptime !profile.instrumented) return;
@@ -198,7 +210,10 @@ pub fn connectEmbedding(ctx: *zclig.Context, ws: *Workspace, selected: *rules.Ru
     if (ws.embedding != null) assert.panic("connecting to the embeddings server a second time; a run connects once", .{});
     const environ = ws.environ orelse assert.panic("--semantic needs the process environment; main() stores it in the workspace", .{});
     const settings = ws.settings orelse assert.panic("connecting --semantic before zanity.toml was read; read it first", .{});
-    const server: embed.Endpoint = .{ .environ = environ, .url = settings.semantic.url, .model = settings.semantic.model, .api_key_env = settings.semantic.api_key_env };
+    const server: embed.Endpoint = if (profile.serviceUrl()) |loopback|
+        .{ .environ = environ, .url = loopback, .model = "bench-local-fixture" }
+    else
+        .{ .environ = environ, .url = settings.semantic.url, .model = settings.semantic.model, .api_key_env = settings.semantic.api_key_env };
     ws.embedding = embed.Embedding.initEmbedding(std.heap.page_allocator, ws.io, ws.limits, server) catch |e| switch (e) {
         error.InsecureEmbeddingUrl => return ctx.fail(.usage, "Remote embeddings require HTTPS. HTTP is only allowed on loopback.", "Use an https:// [semantic] url for a remote server, or a loopback address for a local server."),
         error.InvalidEmbeddingUrl => return ctx.fail(.usage, "[semantic] url must be an http:// or https:// URL with a host.", "Set [semantic] url to your embeddings server, or omit it to use the local default."),
@@ -218,7 +233,10 @@ fn connectInference(ctx: *zclig.Context, ws: *Workspace, selected: *rules.RuleSe
     if (ws.inference != null) assert.panic("connecting to the decision model a second time; runCheck connects once per run", .{});
     const environ = ws.environ orelse assert.panic("--infer needs the process environment, but main did not store it in the workspace; main() must store the environment in the workspace before running a command", .{});
     const settings = ws.settings orelse assert.panic("connecting --infer before zanity.toml was read; runCheck() reads it first", .{});
-    const server: infer.Server = .{ .environ = environ, .url = settings.url, .model = settings.model, .api_key_env = settings.api_key_env };
+    const server: infer.Server = if (profile.serviceUrl()) |loopback|
+        .{ .environ = environ, .url = loopback, .model = "bench-local-fixture" }
+    else
+        .{ .environ = environ, .url = settings.url, .model = settings.model, .api_key_env = settings.api_key_env };
     ws.inference = infer.Inference.initInference(std.heap.page_allocator, ws.io, ws.limits, server) catch |e| switch (e) {
         error.MissingApiKey => return ctx.fail(.usage, try ws.text.format("--infer asks {s}, which needs an API key in {s}.", .{ tai.Client.default_base_url, server.keyVariable() }), try ws.text.format("Set {s}; or point [infer] url in zanity.toml at another System One server, such as one on your own machine; or run without --infer.", .{server.keyVariable()})),
         error.StoreUnavailable => return ctx.fail(.io, try storeProblem(ws, check_paths.infer_store), "Check that the cache directory is writable, or set ZANITY_STORE to a file zanity can create."),

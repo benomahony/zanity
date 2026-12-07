@@ -7,6 +7,58 @@ const options = @import("profile_options");
 pub const instrumented = @import("builtin").mode == .debug and options.enabled;
 pub const offline = options.offline;
 pub const mode_env = "ZANITY_BENCH_PROFILE";
+pub const service_env = "ZANITY_BENCH_SERVICE";
+pub const endpoint_env = "ZANITY_BENCH_ENDPOINT";
+
+/// A deliberately narrow origin, with no DNS, userinfo, path, query, or default port.
+pub fn fixtureEndpoint(url: []const u8) bool {
+    const prefix = "http://127.0.0.1:";
+    if (!std.mem.startsWith(u8, url, prefix)) return false;
+    const port_text = url[prefix.len..];
+    if (port_text.len == 0 or port_text.len > 5) return false;
+    for (port_text) |byte| if (!std.ascii.isDigit(byte)) return false;
+    const port = std.fmt.parseInt(u16, port_text, 10) catch return false;
+    if (port_text.len + prefix.len != url.len) assert.panic("port {s} does not cover the suffix of {s}", .{ port_text, url });
+    if (!std.mem.eql(u8, url[0..prefix.len], prefix)) assert.panic("the endpoint escapes numeric loopback: {s}", .{url});
+    return port > 0;
+}
+
+var fixture_url: ?[]const u8 = null;
+
+pub inline fn serviceUrl() ?[]const u8 {
+    if (comptime !instrumented) return null;
+    const url = fixture_url orelse return null;
+    if (url.len == 0) assert.panic("the active fixture endpoint is empty", .{});
+    if (direct) assert.panic("request profile at {s} was mixed with direct worker profiling", .{url});
+    return url;
+}
+
+pub inline fn beginService(url: []const u8) void {
+    if (comptime !instrumented) return;
+    if (!fixtureEndpoint(url)) assert.panic("the fixture endpoint is not numeric loopback: {s}", .{url});
+    if (fixture_url != null) assert.panic("opened a second Bench service at {s}", .{url});
+    fixture_url = url;
+}
+
+pub inline fn serviceMark(io: Io) Marker {
+    if (comptime !instrumented) return;
+    const url = fixture_url orelse return null;
+    if (url.len == 0) assert.panic("request timer started with an empty endpoint", .{});
+    const started: Io.Timestamp = .now(io, .awake);
+    if (started.nanoseconds < 0) std.debug.panic("request clock started at {d}", .{started.nanoseconds});
+    return started;
+}
+
+pub const ServiceSample = struct { items: usize, attempts: usize, completed: bool };
+
+pub inline fn serviceRecord(io: Io, start: Marker, sample: ServiceSample) void {
+    if (comptime !instrumented) return;
+    const since = start orelse return;
+    const elapsed = since.durationTo(.now(io, .awake)).nanoseconds;
+    if (elapsed < 0) std.debug.panic("service elapsed time is negative: {d}", .{elapsed});
+    if (sample.items == 0) assert.panic("a measured request sent {d} questions or texts", .{sample.items});
+    std.debug.print("BENCH_SERVICE {d} {d} {d} {d}\n", .{ elapsed, sample.items, sample.attempts, @intFromBool(sample.completed) });
+}
 pub const ProfiledRule = enum { @"long-file", @"wide-scope" };
 pub const Phase = enum { parse, captures, long_file, wide_scope };
 const phases = std.enums.values(Phase);

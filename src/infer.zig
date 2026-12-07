@@ -4,6 +4,7 @@
 //! another System One server, such as a local Kev. Answers are kept in a store by model, function
 //! and question, so unchanged code is never asked about twice.
 const std = @import("std");
+const profile = @import("rule_profile.zig");
 const assert = @import("assert.zig");
 const Io = std.Io;
 const Allocator = std.mem.Allocator;
@@ -291,7 +292,10 @@ pub const Inference = struct {
         semaphore.waitUncancelable(self.io);
         defer semaphore.post(self.io);
         if (self.stopped.load(.monotonic)) return error.Stopped;
-        var response = try self.client.systemOne(.{ .state = .{ .raw = job.state }, .questions = questions[0..count] }, .{ .diagnostics = &job.client_errors });
+        const start_request = profile.serviceMark(self.io);
+        const answer = self.client.systemOne(.{ .state = .{ .raw = job.state }, .questions = questions[0..count] }, .{ .diagnostics = &job.client_errors });
+        if (comptime profile.instrumented) profile.serviceRecord(self.io, start_request, .{ .items = count, .attempts = job.client_errors.attempts, .completed = if (answer) |_| true else |_| false });
+        var response = try answer;
         defer response.deinit();
         self.acked.store(true, .monotonic);
         const usage = response.value.usage;
