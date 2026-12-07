@@ -807,3 +807,93 @@
 (attribute
   object: (identifier) @import.via
   attribute: (identifier) @import.used)
+
+; A direct grpc import and a synchronous server built without custom interceptors.
+((module
+  (import_statement
+    name: (dotted_name . (identifier) @rpc.package-import .)))
+  (#eq? @rpc.package-import "grpc"))
+
+((module
+  (assignment
+    left: (identifier) @rpc.server-owner
+    right: (call
+      function: (attribute object: (identifier) @_grpc attribute: (identifier) @_server)
+      arguments: (argument_list . [(identifier) (call)] .))))
+  (#eq? @_grpc "grpc")
+  (#eq? @_server "server"))
+
+((call function: (attribute object: (identifier) @rpc.package-use))
+  (#eq? @rpc.package-use "grpc"))
+
+((call function: (attribute object: (identifier) @rpc.server-use attribute: (identifier) @_lifecycle))
+  (#any-of? @_lifecycle "add_generic_rpc_handlers" "add_secure_port" "add_insecure_port" "start" "stop" "wait_for_termination"))
+
+; A real server registration consumes a unary implementation from this very module.
+((module
+  (function_definition . "def" name: (identifier) @rpc.handler-name) @rpc.handler
+  (call
+    function: (attribute object: (identifier) @rpc.attached-server attribute: (identifier) @_attach)
+    arguments: (argument_list
+      . (tuple
+          . (call
+              function: (attribute object: (identifier) @_grpc_generic attribute: (identifier) @_generic)
+              arguments: (argument_list
+                . (string)
+                . (dictionary
+                    (pair
+                      key: (string)
+                      value: (call
+                        function: (attribute object: (identifier) @_grpc_method attribute: (identifier) @_unary)
+                        arguments: (argument_list . (identifier) @rpc.handler-ref)))) .)) .) .)))
+  (#eq? @_attach "add_generic_rpc_handlers")
+  (#eq? @_grpc_generic "grpc")
+  (#eq? @_grpc_method "grpc")
+  (#eq? @_generic "method_handlers_generic_handler")
+  (#eq? @_unary "unary_unary_rpc_method_handler")
+  (#eq? @rpc.handler-name @rpc.handler-ref))
+
+; This instrumentor wraps the server factory; the client instrumentor is not server coverage.
+((module
+  (import_from_statement
+    module_name: (dotted_name) @_otel_grpc
+    name: (dotted_name . (identifier) @rpc.instrumentor-import .)))
+  (#eq? @_otel_grpc "opentelemetry.instrumentation.grpc")
+  (#eq? @rpc.instrumentor-import "GrpcInstrumentorServer"))
+
+((module
+  (call
+    function: (attribute
+      object: (call function: (identifier) @rpc.instrumentor arguments: (argument_list) @_grpc_construct_args)
+      attribute: (identifier) @_grpc_instrument)
+    arguments: (argument_list) @_grpc_instrument_args))
+  (#eq? @rpc.instrumentor "GrpcInstrumentorServer")
+  (#eq? @_grpc_instrument "instrument")
+  (#empty? @_grpc_construct_args)
+  (#empty? @_grpc_instrument_args))
+
+(import_from_statement (wildcard_import)) @rpc.dynamic
+((call function: (identifier) @_grpc_namespace)
+  (#any-of? @_grpc_namespace "exec" "eval" "globals" "locals")) @rpc.dynamic
+
+; Module path segments are not local bindings in a from import.
+(import_from_statement
+  module_name: (dotted_name (identifier) @rpc.namespace-member))
+
+; Defer alternate forms of real server instrumentation rather than guessing their scope.
+((module
+  (import_from_statement
+    module_name: (dotted_name) @_otel_alias
+    name: (aliased_import name: (dotted_name) @_server_alias)) @rpc.unknown-setup)
+  (#eq? @_otel_alias "opentelemetry.instrumentation.grpc")
+  (#eq? @_server_alias "GrpcInstrumentorServer"))
+((call function: (attribute attribute: (identifier) @_qualified_server)) @rpc.unknown-setup
+  (#eq? @_qualified_server "GrpcInstrumentorServer"))
+
+; Registration is supported before this same server starts, not on an already started server.
+((module
+  (call
+    function: (attribute object: (identifier) @rpc.server-start attribute: (identifier) @_start)
+    arguments: (argument_list) @_server_start_args))
+  (#eq? @_start "start")
+  (#empty? @_server_start_args))

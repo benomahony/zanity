@@ -10,6 +10,7 @@ const Context = check.Context;
 const contains = check.contains;
 const header = check.header;
 
+const rpc = @import("tracing_rpc.zig");
 const TraceSpan = @import("spans.zig").TraceSpan;
 const memory = @import("memory.zig");
 const language = @import("language.zig");
@@ -137,6 +138,10 @@ pub fn noteHandlerFunction(self: *File, ctx: Context, name_node: ts.Node, name: 
     const traced = tracedWithin(self, ctx.node);
     if (traced) if (ctx.fact) |id| self.work.facts.markTraced(id);
     if (traced) if (self.index.within(ctx.node, self.checker.compiled.id("span.start"))) |start| try tracingCall(self, "span", start);
+    if (!traced and rpc.needsRpcSpan(self, ctx.node)) {
+        const point = ts.ts_node_start_point(name_node);
+        try self.work.facts.recordUntracedHandler(rpc.entry_kind, name, .{ point.row, point.column });
+    }
     const routed = decoratedAsRoute(self, ctx) or self.index.marks(ctx.node, self.checker.compiled.id("route.handler"));
     if (traced or !routed) return;
     const at = ts.ts_node_start_point(name_node);
@@ -307,6 +312,7 @@ pub fn reportUntracedHandlers(facts: *Facts, findings: *memory.Bounded(Finding))
     const before = findings.len;
     var by_language: [language.count]Untraced = @splat(.{});
     for (facts.untraced.items()) |h| {
+        if (std.mem.eql(u8, h.kind, rpc.entry_kind)) continue;
         const adapter = language.adapterNamed(h.language) orelse assert.panic("{s}: a handler was recorded in language '{s}', which zanity doesn't know; facts.language comes from the adapter that checked the file", .{ h.path, h.language });
         by_language[language.indexOf(adapter)].add(h);
     }

@@ -11,6 +11,7 @@ const cycles = @import("cycles.zig");
 const imports = @import("imports.zig");
 const config = @import("config.zig");
 const tracing = @import("tracing.zig");
+const tracing_rpc = @import("tracing_rpc.zig");
 const facts_module = @import("facts.zig");
 const Facts = facts_module.Facts;
 const Finding = facts_module.Finding;
@@ -55,7 +56,10 @@ pub fn checkStructure(facts: *Facts, enabled: rules.RuleSet, findings: *memory.B
     if (enabled.enabled("dead-symbol")) try deadSymbols(facts, findings, scratch.live);
     if (enabled.enabled("single-impl-abstraction")) try singleImplementations(facts, findings);
     if (enabled.enabled("cyclic-import") or enabled.enabled("context-leak")) try imports.checkImports(facts, enabled, findings, .{ .space = scratch.cycles orelse assert.panic("checking imports with no import scratch; pass the workspace's to checkStructure()", .{}), .files = scratch.files, .anchor = scratch.anchor });
-    if (enabled.enabled("untraced-entry-point")) try tracing.reportUntracedHandlers(facts, findings);
+    if (enabled.enabled("untraced-entry-point")) {
+        try tracing.reportUntracedHandlers(facts, findings);
+        try tracing_rpc.reportRpcHandlers(facts, findings, scratch.files);
+    }
     if (findings.len < before) assert.panic("cross-file structure checks dropped findings from {d} to {d}; they may only add", .{ before, findings.len });
 }
 

@@ -1,0 +1,5 @@
+rules: untraced-entry-point
+exit: 0
+client_only.py:7:5: warning [untraced-entry-point]
+late_setup.py:7:5: warning [untraced-entry-point]
+lookalike_instrumentor.py:7:5: warning [untraced-entry-point]

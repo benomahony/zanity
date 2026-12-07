@@ -30,6 +30,7 @@ pub fn literalIds(c: captures.Compiled) [literal_kinds.len]?captures.Id {
 
 pub const Vocabulary = struct {
     comment: ?captures.Id,
+    rpc_handler: ?captures.Id,
     /// A type naming the type of the expression it belongs to, such as a construction's.
     type_of: ?captures.Id,
     /// Literals of each of `literal_kinds`.

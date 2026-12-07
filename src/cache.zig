@@ -44,7 +44,7 @@ pub const analyzer_sources = [_][]const u8{
     "store.zig",               "store_failure.zig",   "store_sql.zig",       "strings.zig",        "suppress.zig",
     "test_quality.zig",        "tracing.zig",         "ts.zig",              "types.zig",          "unread.zig",
     "walk.zig",                "weak.zig",            "words.zig",           "array_exposure.zig", "concurrency.zig",
-    "query_text.zig",          "test_callbacks.zig",  "sequence_layout.zig",
+    "query_text.zig",          "test_callbacks.zig",  "sequence_layout.zig", "tracing_rpc.zig",
 };
 
 fn revisionOfAnalyzer() [revision_bytes]u8 {
@@ -221,7 +221,7 @@ fn validateHandlers(snapshot: Snapshot, run: Replay) ReplayError!void {
     if (run.path.len == 0) assert.panic("validating handlers without their path; facts always belong to a file", .{});
     if (run.language.len == 0) assert.panic("validating handlers without their language; facts always belong to an adapter", .{});
     for (snapshot.untraced) |handler| {
-        if (!std.mem.eql(u8, handler.path, run.path) or handler.name.len == 0 or !(std.mem.eql(u8, handler.kind, "handler") or std.mem.eql(u8, handler.kind, "route"))) return error.InvalidCache;
+        if (!std.mem.eql(u8, handler.path, run.path) or handler.name.len == 0 or !check.contains(&.{ "handler", "route", "rpc-handler" }, handler.kind)) return error.InvalidCache;
     }
     for (snapshot.routes) |route| {
         if (!std.mem.eql(u8, route.path, run.path) or route.name.len == 0) return error.InvalidCache;
@@ -338,7 +338,7 @@ fn replayTracing(snapshot: Snapshot, run: Replay) error{ OutOfMemory, LimitExcee
             const kind = if (comptime std.mem.eql(u8, list, "routes"))
                 "route"
             else if (comptime std.mem.eql(u8, list, "untraced"))
-                (if (std.mem.eql(u8, fact.kind, "route")) "route" else "handler")
+                (if (std.mem.eql(u8, fact.kind, "rpc-handler")) "rpc-handler" else if (std.mem.eql(u8, fact.kind, "route")) "route" else "handler")
             else
                 (if (std.mem.eql(u8, fact.kind, "tracer")) "tracer" else if (std.mem.eql(u8, fact.kind, "span")) "span" else "instrumentation");
             const name = try c.text.copy(fact.name);
