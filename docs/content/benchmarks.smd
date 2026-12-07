@@ -1,0 +1,35 @@
+---
+.title = "Benchmarks",
+.description = "Cold and warm scan results, and measured rule cost.",
+.date = .date("2026-12-07T00:00:00"),
+.layout = "page.shtml",
+---
+
+# [Main benchmark results]($heading.id('main-results'))
+
+[4 December 2026 Bench run](https://github.com/benomahony/zanity/actions/runs/47289537365), on GitHub-hosted Linux at Zanity commit [`bfdab86`](https://github.com/benomahony/zanity/commit/bfdab86d67c615b6fc0e813a75580b40a5fbe04e). Cold means an empty Zanity analysis store; warm repeats the same scan with no file changes. Both use `--rules all` over the corpus; the language labels identify the projects, not a file filter. Peak memory is for the scan process.
+
+| Corpus | Files | Cold (s) | Warm (s) | Peak MB (cold / warm) | Evidence |
+|---|---:|---:|---:|---:|---|
+| [Roslyn](https://github.com/dotnet/roslyn) (C#) | 18,319 | 84.562 | 5.861 | 1173.0 / 560.8 | [Run](https://github.com/benomahony/zanity/actions/runs/47289537365/job/144894338017) |
+| [Kubernetes](https://github.com/kubernetes/kubernetes) (Go) | 18,383 | 49.619 | 7.345 | 1161.9 / 633.1 | [Run](https://github.com/benomahony/zanity/actions/runs/47289537365/job/144894338048) |
+| [Spring Framework](https://github.com/spring-projects/spring-framework) (Java) | 9,309 | 16.768 | 1.482 | 321.8 / 190.2 | [Run](https://github.com/benomahony/zanity/actions/runs/47289537365/job/144894338152) |
+| [webpack](https://github.com/webpack/webpack) (JavaScript) | 35,828 | 64.538 | 3.915 | 473.1 / 141.7 | [Run](https://github.com/benomahony/zanity/actions/runs/47289537365/job/144894338117) |
+| [Neovim](https://github.com/neovim/neovim) (Lua) | 887 | 3.711 | 0.132 | 119.6 / 37.6 | [Run](https://github.com/benomahony/zanity/actions/runs/47289537365/job/144894337934) |
+| [Django](https://github.com/django/django) (Python) | 3,054 | 8.805 | 0.384 | 193.3 / 69.1 | [Run](https://github.com/benomahony/zanity/actions/runs/47289537365/job/144894338290) |
+| [rust-analyzer](https://github.com/rust-lang/rust-analyzer) (Rust) | 1,550 | 5.105 | 0.373 | 228.8 / 120.4 | [Run](https://github.com/benomahony/zanity/actions/runs/47289537365/job/144894338103) |
+| [swift-syntax](https://github.com/swiftlang/swift-syntax) (Swift) | 783 | 3.571 | 0.136 | 153.1 / 48.7 | [Run](https://github.com/benomahony/zanity/actions/runs/47289537365/job/144894338034) |
+| [VS Code](https://github.com/microsoft/vscode) (TypeScript) | 16,790 | 68.618 | 2.784 | 1138.2 / 473.4 | [Run](https://github.com/benomahony/zanity/actions/runs/47289537365/job/144894338081) |
+| [Zig](https://codeberg.org/ziglang/zig) (Zig) | 1,754 | 18.854 | 0.913 | 599.1 / 179.3 | [Run](https://github.com/benomahony/zanity/actions/runs/47289537365/job/144894338162) |
+
+# [Per-rule cost]($heading.id('rule-cost'))
+
+Separate opt-in measurements from the [rule-cost PR](https://github.com/benomahony/zanity/pull/120). These are direct worker CPU milliseconds per scan, not elapsed time or CPU saved by disabling a rule. Parsing, query matching and other shared work are not charged to individual rules.
+
+| Profiled corpus | Files | `long-file` (ms) | `wide-scope` (ms) |
+|---|---:|---:|---:|
+| Zanity `src` | 173 | 0.329 | 229.848 |
+| Zig standard library `std/crypto` | 87 | 0.204 | 618.516 |
+| [webpack `lib/optimize`](https://github.com/webpack/webpack/tree/dcb5414869c4d9b3fe4069d4fd7e5528d879ca33/lib/optimize) | 34 | 0.092 | 52.633 |
+
+Only these two rules were profiled. In paired runs, toggling `long-file` was within the observed noise; the direct timings are not estimates of end-to-end impact.

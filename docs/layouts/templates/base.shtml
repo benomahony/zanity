@@ -30,6 +30,7 @@
 					<li><a href="$site.page('guide').link()">Getting started</a></li>
 					<li><a href="$site.page('rules').link()">Rules</a></li>
 					<li><a href="$site.page('coverage').link()">Language coverage</a></li>
+					<li><a href="$site.page('benchmarks').link()">Benchmarks</a></li>
 					<li><a href="$site.page('test-checks').link()">Test checks</a></li>
 					<li>
 						<a href="$site.page('comparison').link()">Comparisons</a>
