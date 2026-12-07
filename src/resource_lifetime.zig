@@ -59,7 +59,8 @@ fn provesImport(file: *File, reference: ts.Node, name: []const u8, required: cap
     return true;
 }
 
-/// Require an end-of-body assignment, excluding explicit global and nonlocal destinations.
+/// Require an end-of-body assignment without earlier references that could capture its binding,
+/// as when an escaping closure returns the client created at the end of the outer function.
 fn isLocalTarget(file: *File, call: ts.Node) bool {
     if (call.tree == null) assert.panic("checking an owned target without its syntax tree", .{});
     const query = file.checker.compiled;
@@ -71,6 +72,14 @@ fn isLocalTarget(file: *File, call: ts.Node) bool {
     const name = target.text(file.source);
     if (name.len == 0) assert.panic("an owned resource assignment has an empty target", .{});
     const external = query.id("lifetime.external-binding") orelse return false;
+    const reference = query.id("local.reference") orelse return false;
+    const body = assignment.parent() orelse return false;
+    const owner = body.parent() orelse return false;
+    const written_at = ts.ts_node_start_byte(assignment);
+    for (file.index.capturesWithin(owner)) |found| {
+        if (found.key.start >= written_at) break;
+        if (found.id == reference and std.mem.eql(u8, found.node.text(file.source), name)) return false;
+    }
     for (file.index.triples) |found| {
         if (found.id == external and std.mem.eql(u8, found.node.text(file.source), name)) return false;
     }

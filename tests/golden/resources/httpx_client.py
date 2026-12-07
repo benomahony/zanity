@@ -81,3 +81,11 @@ def cache_nonlocal() -> None:
 
 
 httpx.AsyncClient()  # A module-level handle is also discarded immediately.
+
+
+def transfer_by_closure(store) -> None:
+    def borrow_later() -> httpx.Client:
+        return client_for_later
+
+    store(borrow_later)
+    client_for_later = httpx.Client()
