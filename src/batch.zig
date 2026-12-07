@@ -5,6 +5,7 @@
 //! order they finish; everything read afterwards is sorted first, so the report doesn't depend on it.
 
 const std = @import("std");
+const profile = @import("rule_profile.zig");
 const analysis = @import("analysis.zig");
 const assert = @import("assert.zig");
 const Io = std.Io;
@@ -163,6 +164,9 @@ pub const Batch = struct {
     }
 
     fn work(self: *Batch, worker: *Worker) void {
+        var prof: profile.Worker = .{};
+        profile.begin(&prof, self.io);
+        defer profile.end(&prof);
         if (worker.source.len <= self.file_bytes) assert.panic("a worker's source buffer holds {d} bytes, but files may have {d}; it needs one more to see a file is too long", .{ worker.source.len, self.file_bytes });
         for (0..self.files.len) |_| {
             const next = self.next.fetchAdd(1, .monotonic);
