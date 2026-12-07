@@ -1,0 +1,52 @@
+---
+.title = "API contract checks",
+.description = "Which API checks belong in source analysis, standards lint and release comparison.",
+.date = .date("2026-12-07T00:00:00"),
+.layout = "page.shtml",
+---
+
+A source check, a design profile and a release compatibility check answer different questions. Run them separately. A clean OpenAPI document does not show that the application implements it, and two compatible documents do not show that either matches the running service.
+
+# Check implementation against the contract
+
+Source checks need proof of the actual framework registration, its contract and what the handler returns or accepts. For FastAPI, a directly returned response can send a status outside the generated OpenAPI operation unless the author [explicitly documents it](https://fastapi.tiangolo.com/advanced/additional-status-codes/#openapi-and-api-docs). Neither a spec linter nor an old-versus-new spec diff can see that omission.
+
+The same division applies to implemented but undocumented operations, documented but unimplemented operations, a body on a 204, a required GET request body, response data that contradicts its schema and request data that bypasses boundary validation. Keep these checks tied to a proven framework fact. Do not make claims about active routes from unresolved router wiring or about the authoritative contract when an application overrides OpenAPI. [RFC 9110 safe methods](https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2.1) and [idempotent methods](https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2.2) concern the requested effect. Handler names, incidental logging and differing response statuses are not proof of an unsafe GET or a non-idempotent PUT.
+
+# Enforce your design profile
+
+Use [Zally](https://github.com/zalando/zally) against the OpenAPI document if your team adopts the [Zalando guidelines](https://opensource.zalando.com/restful-api-guidelines/). The following numbers are Zally rule IDs, not Zanity rules. Coverage refers to the [Zalando ruleset source](https://github.com/zalando/zally/tree/6846db565d5d7508754516b3aad7a25aa603a9f5/server/zally-ruleset-zalando/src/main/kotlin/org/zalando/zally/ruleset/zalando) at the reviewed revision. Keep organisation-specific conventions out of universal defaults.
+
+| Proposed check | Where to enforce it |
+| --- | --- |
+| Plural collection resource names | Zally 134. Review exceptions for singletons and nested resource names. |
+| Normalised paths | Zally 129 for kebab-case segments and 136 for trailing slashes. They do not establish every path-normalisation policy. |
+| Resource nesting depth | Zally 147 limits subresource depth. |
+| Consistent API naming | Zally 118 for JSON property names and 130 for query parameter names. An organisation that uses different naming conventions needs its own profile. |
+| Object response envelopes | Zally 110 checks successful JSON responses. It is not a blanket rule against all arrays. |
+| Consistent problem details | Zally 151 and 176 cover the default error response and problem JSON media type. Validate your own required fields and extensions separately against [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457.html). |
+| API identifier and audience | Zally 215 and 219 check `x-api-id` and `x-audience`. |
+| Nullable booleans and opaque IDs | Defer to an opt-in spec profile. Schema types and names alone do not establish whether a third boolean state is intentional or an ID is opaque. |
+| Pagination | Defer to an opt-in spec profile with an explicit definition of a collection. A bounded collection can legitimately omit pagination. |
+| Immutable external schema references | Defer to an opt-in spec profile tied to your artifact host. A version-shaped URL does not prove immutability. |
+
+# Check changes against the last released contract
+
+Keep the released OpenAPI document as an immutable artifact, and pass it first to [oasdiff](https://github.com/oasdiff/oasdiff):
+
+```sh
+oasdiff breaking --fail-on ERR released-openapi.yaml candidate-openapi.yaml
+```
+
+The severity flag makes errors fail CI. Use the full [changelog](https://www.oasdiff.com/docs/breaking-changes) when deciding which additive changes to announce, and pin the binary and compatibility policy in CI. Compare the same API and audience on both sides; using a freshly generated baseline from the candidate branch defeats the check.
+
+| Proposed check | Where to enforce it |
+| --- | --- |
+| Removed operations or response fields | Delegate to oasdiff's operation and response-property removal checks; removing an optional response property is informational by default. Do not treat a request-field removal as interchangeable with a response-field removal. |
+| Newly required request fields | Delegate to oasdiff's new required property and [optional-to-required](https://www.oasdiff.com/checks/request-property-became-required) checks. A newly required response field is a different change. |
+| Narrowed inputs and changed field types | Delegate schema constraint and type comparisons to oasdiff. Review request narrowing and response widening against the compatibility policy. |
+| Removed enum values | Use oasdiff's separate [request](https://www.oasdiff.com/checks/request-property-enum-value-removed) and [response](https://www.oasdiff.com/checks/response-property-enum-value-removed) checks. A removed request choice rejects a previously accepted input. The corresponding response change has a different compatibility impact, and oasdiff reports that check at information level by default. |
+| Undocumented deprecation | Use oasdiff's [deprecation and sunset checks](https://www.oasdiff.com/docs/breaking-changes) for spec changes and sunset windows. A spec diff cannot tell whether a decision not represented in either spec happened. |
+| New consumption of a deprecated API | Defer until the consumer call can be tied to the exact producer, operation and deprecation metadata. A provider-side spec diff cannot prove which clients call it. |
+
+Use [AIP-180](https://google.aip.dev/180) and your API's published policy to settle ambiguous compatibility cases. These external tools do not constitute a Zanity profile and are not started automatically.
