@@ -38,7 +38,7 @@ Keep the released OpenAPI document as an immutable artifact, and pass it first t
 oasdiff breaking --fail-on ERR released-openapi.yaml candidate-openapi.yaml
 ```
 
-The severity flag makes errors fail CI. Use the full [changelog](https://www.oasdiff.com/docs/breaking-changes) when deciding which additive changes to announce, and pin the binary and compatibility policy in CI. Compare the same API and audience on both sides; using a freshly generated baseline from the candidate branch defeats the check.
+The severity flag makes errors fail CI. Use the full [changelog command](https://www.oasdiff.com/docs/getting-started) when deciding which additive changes to announce, and pin the binary and compatibility policy in CI. Compare the same API and audience on both sides; using a freshly generated baseline from the candidate branch defeats the check.
 
 | Proposed check | Where to enforce it |
 | --- | --- |
