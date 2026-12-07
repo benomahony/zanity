@@ -547,10 +547,10 @@ Every rule runs on every language where it means something; `dynamic-allocation`
 
 <!-- Generated from the Rule definitions by docs/sync.py; edit the code, not this section. -->
 
-All 530 built-in rules are described below. The [rule reference](https://benomahony.github.io/zanity/rules/) also includes each rule's fix, selection tier, aliases and inference question. [Coverage by language](https://benomahony.github.io/zanity/coverage/) shows which rules are tested, unsupported or not applicable.
+All 531 built-in rules are described below. The [rule reference](https://benomahony.github.io/zanity/rules/) also includes each rule's fix, selection tier, aliases and inference question. [Coverage by language](https://benomahony.github.io/zanity/coverage/) shows which rules are tested, unsupported or not applicable.
 
 <details>
-<summary>Core rules (205)</summary>
+<summary>Core rules (206)</summary>
 
 | Rule | Severity | Description |
 |---|---|---|
@@ -637,6 +637,7 @@ All 530 built-in rules are described below. The [rule reference](https://benomah
 | [`long-function`](https://benomahony.github.io/zanity/rules/#long-function) | warning | A function exceeds the configured limit on lines of code. |
 | [`long-parameter-list`](https://benomahony.github.io/zanity/rules/#long-parameter-list) | warning | A function takes more parameters than the configured limit. |
 | [`long-test`](https://benomahony.github.io/zanity/rules/#long-test) | warning | A test exceeds the configured limit on lines of code. |
+| [`lost-request-context`](https://benomahony.github.io/zanity/rules/#lost-request-context) | warning | A forwarded HTTP request starts a fresh context instead of inheriting its request lifetime. |
 | [`manual-test`](https://benomahony.github.io/zanity/rules/#manual-test) | error | A test needs a person to run or judge it. |
 | [`message-chain`](https://benomahony.github.io/zanity/rules/#message-chain) | warning | An expression follows a chain of fields or methods beyond the configured limit. |
 | [`misleading-error`](https://benomahony.github.io/zanity/rules/#misleading-error) | warning | A function has an error message that describes a different failure from the one that happened. |
