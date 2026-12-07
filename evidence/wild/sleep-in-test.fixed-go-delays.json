@@ -1,0 +1,127 @@
+{
+  "rule": "sleep-in-test",
+  "variant": "fixed-go-delays",
+  "scope": "Fixed delays in Go tests that upstream maintainers replaced with deterministic setup, coordination or bounded polling. Count fixed call sites, not total search hits.",
+  "findings": [
+    {
+      "repo": "piotrkardasz/go-profiler",
+      "sha": "914262e9600ec98134e1eb1c78bfdb4a8506c924",
+      "path": "middleware_test.go",
+      "line": 117,
+      "reason": "The test slept for a fixed interval before reading an asynchronous result. The maintainer replaced that delay with bounded polling for the actual profile. [Upstream fix](https://github.com/piotrkardasz/go-profiler/commit/97e45e9122ff6b2ca5552330d4da2b4c835ce437)."
+    },
+    {
+      "repo": "piotrkardasz/go-profiler",
+      "sha": "914262e9600ec98134e1eb1c78bfdb4a8506c924",
+      "path": "middleware_test.go",
+      "line": 231,
+      "reason": "The test slept for a fixed interval before reading an asynchronous result. The maintainer replaced that delay with bounded polling for the actual profile. [Upstream fix](https://github.com/piotrkardasz/go-profiler/commit/97e45e9122ff6b2ca5552330d4da2b4c835ce437)."
+    },
+    {
+      "repo": "piotrkardasz/go-profiler",
+      "sha": "914262e9600ec98134e1eb1c78bfdb4a8506c924",
+      "path": "middleware_test.go",
+      "line": 258,
+      "reason": "The test slept for a fixed interval before reading an asynchronous result. The maintainer replaced that delay with bounded polling for the actual profile. [Upstream fix](https://github.com/piotrkardasz/go-profiler/commit/97e45e9122ff6b2ca5552330d4da2b4c835ce437)."
+    },
+    {
+      "repo": "Shatille/runs-fleet",
+      "sha": "19ff75b94a270130cc30a9525c61ace98d767e2a",
+      "path": "pkg/agent/safety_test.go",
+      "line": 67,
+      "reason": "The pre-fix test waited for elapsed time or for a background check. The maintainer replaced those waits with an expired start time or a channel notification. [Upstream fix](https://github.com/Shatille/runs-fleet/commit/5c74c6b29eccf2e18272bc11f4592a4f216d85b2).",
+      "golden": "tests/golden/tests/sleep_expiration_before_test.expected",
+      "control": "tests/golden/tests/sleep_expiration_after_test.expected"
+    },
+    {
+      "repo": "Shatille/runs-fleet",
+      "sha": "19ff75b94a270130cc30a9525c61ace98d767e2a",
+      "path": "pkg/agent/safety_test.go",
+      "line": 89,
+      "reason": "The pre-fix test waited for elapsed time or for a background check. The maintainer replaced those waits with an expired start time or a channel notification. [Upstream fix](https://github.com/Shatille/runs-fleet/commit/5c74c6b29eccf2e18272bc11f4592a4f216d85b2)."
+    },
+    {
+      "repo": "Shatille/runs-fleet",
+      "sha": "19ff75b94a270130cc30a9525c61ace98d767e2a",
+      "path": "pkg/agent/safety_test.go",
+      "line": 110,
+      "reason": "The pre-fix test waited for elapsed time or for a background check. The maintainer replaced those waits with an expired start time or a channel notification. [Upstream fix](https://github.com/Shatille/runs-fleet/commit/5c74c6b29eccf2e18272bc11f4592a4f216d85b2)."
+    },
+    {
+      "repo": "Shatille/runs-fleet",
+      "sha": "19ff75b94a270130cc30a9525c61ace98d767e2a",
+      "path": "pkg/agent/safety_test.go",
+      "line": 127,
+      "reason": "The pre-fix test waited for elapsed time or for a background check. The maintainer replaced those waits with an expired start time or a channel notification. [Upstream fix](https://github.com/Shatille/runs-fleet/commit/5c74c6b29eccf2e18272bc11f4592a4f216d85b2)."
+    },
+    {
+      "repo": "Shatille/runs-fleet",
+      "sha": "19ff75b94a270130cc30a9525c61ace98d767e2a",
+      "path": "pkg/agent/safety_test.go",
+      "line": 220,
+      "reason": "The pre-fix test waited for elapsed time or for a background check. The maintainer replaced those waits with an expired start time or a channel notification. [Upstream fix](https://github.com/Shatille/runs-fleet/commit/5c74c6b29eccf2e18272bc11f4592a4f216d85b2)."
+    },
+    {
+      "repo": "tstapler/stapler-squad",
+      "sha": "2e29a0c4930c926659e14050258ac5b36959ebf9",
+      "path": "server/services/search_service_streaming_test.go",
+      "line": 142,
+      "reason": "A fixed delay scheduled a synchronization step in a concurrent test. The maintainer replaced it with explicit coordination and bounded checks. [Upstream fix](https://github.com/tstapler/stapler-squad/commit/14ec6d290061b6da755ea02d3e0e6928d100bb54)."
+    }
+  ],
+  "searches": [],
+  "github_audits": [
+    {
+      "date": "2026-12-07",
+      "kind": "commits",
+      "query": "\"replace time.Sleep\" \"test\"",
+      "reviewed": 3,
+      "notes": "Inspected three upstream patches and the untouched before and after test files."
+    }
+  ],
+  "detector_scans": [
+    {
+      "date": "2026-12-07",
+      "command": "zanity check . --rules sleep-in-test --json",
+      "scope": "One unchanged test file per pin, not whole repositories. Zanity revision 2475f1b14b8f4d8c5914bbbb0c356f6d8d65d178. go-profiler still has one unrelated fixed wait in a test.",
+      "snapshots": [
+        {
+          "repo": "piotrkardasz/go-profiler",
+          "sha": "914262e9600ec98134e1eb1c78bfdb4a8506c924",
+          "checked_files": 1,
+          "detector_hits": 4
+        },
+        {
+          "repo": "piotrkardasz/go-profiler",
+          "sha": "97e45e9122ff6b2ca5552330d4da2b4c835ce437",
+          "checked_files": 1,
+          "detector_hits": 1
+        },
+        {
+          "repo": "Shatille/runs-fleet",
+          "sha": "19ff75b94a270130cc30a9525c61ace98d767e2a",
+          "checked_files": 1,
+          "detector_hits": 5
+        },
+        {
+          "repo": "Shatille/runs-fleet",
+          "sha": "5c74c6b29eccf2e18272bc11f4592a4f216d85b2",
+          "checked_files": 1,
+          "detector_hits": 0
+        },
+        {
+          "repo": "tstapler/stapler-squad",
+          "sha": "2e29a0c4930c926659e14050258ac5b36959ebf9",
+          "checked_files": 1,
+          "detector_hits": 1
+        },
+        {
+          "repo": "tstapler/stapler-squad",
+          "sha": "14ec6d290061b6da755ea02d3e0e6928d100bb54",
+          "checked_files": 1,
+          "detector_hits": 0
+        }
+      ]
+    }
+  ]
+}

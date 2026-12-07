@@ -1,0 +1,2 @@
+rules: equals-without-hashcode
+exit: 0

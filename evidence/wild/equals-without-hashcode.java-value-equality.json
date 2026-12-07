@@ -1,0 +1,66 @@
+{
+  "rule": "equals-without-hashcode",
+  "variant": "java-value-equality",
+  "scope": "Java value types that override equals but omit a compatible hashCode. Read upstream fixes and replay the original and corrected files.",
+  "findings": [
+    {
+      "repo": "vassalengine/vassal",
+      "sha": "efe491c1786650e284656994176158ca48dfc057",
+      "path": "vassal-app/src/main/java/VASSAL/configure/Parameter.java",
+      "line": 28,
+      "reason": "A value type had equality but lacked hashCode; upstream added a regression showing equivalent parameters collapse in a HashSet. [Upstream fix](https://github.com/vassalengine/vassal/commit/8d0ef676ec514260679c61a28ad641541b3dcea7).",
+      "golden": "tests/golden/tests/ParameterEqualityBefore.expected",
+      "control": "tests/golden/tests/ParameterEqualityAfter.expected"
+    },
+    {
+      "repo": "apache/accumulo-fluo",
+      "sha": "5ed9f2d8624a4c07f5d22718ca13af5c1f1d2b1d",
+      "path": "modules/api/src/main/java/org/apache/fluo/api/data/Span.java",
+      "line": 27,
+      "reason": "Span overrides equality for its endpoint values. Upstream made its hash depend on those same values. [Upstream fix](https://github.com/apache/accumulo-fluo/commit/c9f41e2ecb0b8b47d0d61487b409bb7f3e1e8c4e)."
+    }
+  ],
+  "searches": [],
+  "github_audits": [
+    {
+      "date": "2026-12-07",
+      "kind": "commits",
+      "query": "\"overrides equals\" \"missing hashCode\"",
+      "reviewed": 2,
+      "notes": "Read the original file and maintainer diff for each recorded candidate."
+    }
+  ],
+  "detector_scans": [
+    {
+      "date": "2026-12-07",
+      "command": "zanity check . --rules equals-without-hashcode --json",
+      "scope": "One unchanged upstream file per pin; not whole repositories. Detector at 2475f1b14b8f4d8c5914bbbb0c356f6d8d65d178.",
+      "snapshots": [
+        {
+          "repo": "vassalengine/vassal",
+          "sha": "efe491c1786650e284656994176158ca48dfc057",
+          "checked_files": 1,
+          "detector_hits": 1
+        },
+        {
+          "repo": "vassalengine/vassal",
+          "sha": "8d0ef676ec514260679c61a28ad641541b3dcea7",
+          "checked_files": 1,
+          "detector_hits": 0
+        },
+        {
+          "repo": "apache/accumulo-fluo",
+          "sha": "5ed9f2d8624a4c07f5d22718ca13af5c1f1d2b1d",
+          "checked_files": 1,
+          "detector_hits": 1
+        },
+        {
+          "repo": "apache/accumulo-fluo",
+          "sha": "c9f41e2ecb0b8b47d0d61487b409bb7f3e1e8c4e",
+          "checked_files": 1,
+          "detector_hits": 0
+        }
+      ]
+    }
+  ]
+}

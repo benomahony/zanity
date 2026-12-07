@@ -1,0 +1,3 @@
+rules: equals-without-hashcode
+exit: 1
+ParameterEqualityBefore.java:4:1: error [equals-without-hashcode]

@@ -1,0 +1,3 @@
+rules: sleep-in-test
+exit: 0
+sleep_expiration_before_test.go:12:2: warning [sleep-in-test]

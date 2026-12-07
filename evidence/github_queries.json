@@ -8,5 +8,17 @@
     {"kind": "code", "query": "\"def verify()\" \"assert\" extension:py language:python in:file"},
     {"kind": "code", "query": "\"suppress(AssertionError)\" \"assert\" extension:py in:file"},
     {"kind": "commits", "query": "\"test silently passed\" \"assertion\""}
+  ],
+  "sleep-in-test": [
+    {"kind": "commits", "query": "\"replace time.Sleep\" \"test\""}
+  ],
+  "struts-public-field": [
+    {"kind": "code", "query": "\"extends ActionForm\" \"public String\" \"org.apache.struts.action.ActionForm\" extension:java"}
+  ],
+  "equals-without-hashcode": [
+    {"kind": "commits", "query": "\"overrides equals\" \"missing hashCode\""}
+  ],
+  "opaque-check": [
+    {"kind": "commits", "query": "\"comparison\" \"assertEqual\" \"assertTrue\" \"diagnostic\""}
   ]
 }

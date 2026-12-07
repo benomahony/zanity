@@ -1,0 +1,47 @@
+{
+  "rule": "opaque-check",
+  "variant": "python-unittest-equality",
+  "scope": "A unittest equality check wrapped in assertTrue loses the compared operand values when a test fails. The reduced mutation confirms assertEqual reports both values.",
+  "findings": [
+    {
+      "repo": "facebookresearch/balance",
+      "sha": "735fd426946e6d5db1cb0d43d71676f61bafc4ab",
+      "path": "tests/test_sample.py",
+      "line": 1500,
+      "reason": "The test wrapped equality in assertTrue. The upstream change uses assertEqual, so an unexpected link count is shown rather than just False. [Upstream fix](https://github.com/facebookresearch/balance/commit/26061b8dc72797c346acf18a21606858618d8f0b).",
+      "golden": "tests/golden/tests/test_link_count_before.expected",
+      "control": "tests/golden/tests/test_link_count_after.expected"
+    }
+  ],
+  "searches": [],
+  "github_audits": [
+    {
+      "date": "2026-12-07",
+      "kind": "commits",
+      "query": "\"comparison\" \"assertEqual\" \"assertTrue\" \"diagnostic\"",
+      "reviewed": 1,
+      "notes": "Read the original file and maintainer diff for each recorded candidate."
+    }
+  ],
+  "detector_scans": [
+    {
+      "date": "2026-12-07",
+      "command": "zanity check . --rules opaque-check --json",
+      "scope": "One unchanged upstream file per pin; not whole repositories. Detector at 2475f1b14b8f4d8c5914bbbb0c356f6d8d65d178. The other 37 findings in this file are unchanged; only the linked assertion was removed.",
+      "snapshots": [
+        {
+          "repo": "facebookresearch/balance",
+          "sha": "735fd426946e6d5db1cb0d43d71676f61bafc4ab",
+          "checked_files": 1,
+          "detector_hits": 38
+        },
+        {
+          "repo": "facebookresearch/balance",
+          "sha": "26061b8dc72797c346acf18a21606858618d8f0b",
+          "checked_files": 1,
+          "detector_hits": 37
+        }
+      ]
+    }
+  ]
+}

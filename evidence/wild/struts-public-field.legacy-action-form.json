@@ -1,0 +1,61 @@
+{
+  "rule": "struts-public-field",
+  "variant": "legacy-action-form",
+  "scope": "Struts 1 ActionForms with non-private instance fields. [Apache ended support for Struts 1](https://struts.apache.org/struts1eol-announcement.html). This result supports reviewing default enablement, not removing coverage for known legacy users.",
+  "findings": [],
+  "searches": [],
+  "github_audits": [
+    {
+      "date": "2026-12-07",
+      "kind": "code",
+      "query": "\"extends ActionForm\" \"public String\" \"org.apache.struts.action.ActionForm\"",
+      "reviewed": 14,
+      "notes": "Read the 14 ranked pinned Java files across 6 repositories, including tutorials. No defective field was confirmed. This query was restricted to a single spelling of the base class and may miss other sources."
+    }
+  ],
+  "detector_scans": [
+    {
+      "date": "2026-12-07",
+      "command": "zanity check . --rules struts-public-field --json",
+      "scope": "Ran the detector on the 14 pinned files returned by code search, not whole repositories. A no-match here is not absence.",
+      "snapshots": [
+        {
+          "repo": "ezScrum/ezScrum",
+          "sha": "16651e1c4f7cc365cc05db08e8d2e870a6c4cca3",
+          "checked_files": 2,
+          "detector_hits": 0
+        },
+        {
+          "repo": "leonardoanalista/java2word",
+          "sha": "3bbb788963d4fa054ad9565ed74f97b46a462e43",
+          "checked_files": 2,
+          "detector_hits": 0
+        },
+        {
+          "repo": "licheng/zoj",
+          "sha": "b0000eeb406b13b079db32ebcdde4c4678ea7acb",
+          "checked_files": 1,
+          "detector_hits": 0
+        },
+        {
+          "repo": "maxliaops/Java_Web_Examples",
+          "sha": "88c4790fc6b7aa85f0cf25a9392a1a91bf0889b0",
+          "checked_files": 5,
+          "detector_hits": 0
+        },
+        {
+          "repo": "prodigasistemas/gsan",
+          "sha": "1a0edcfc6ff28ec7c97b8fc64ec75712789a9415",
+          "checked_files": 3,
+          "detector_hits": 0
+        },
+        {
+          "repo": "scoophealth/oscar",
+          "sha": "0c61438fad7075bb8e17943e41f16caf85c7f52c",
+          "checked_files": 1,
+          "detector_hits": 0
+        }
+      ]
+    }
+  ]
+}
