@@ -168,22 +168,84 @@ fn checkTypedAllocation(self: *File, ctx: Context, name: []const u8) !void {
     _ = try self.report(size, "parameter-allocation-size", try self.say("Function parameter '{s}' controls an allocation size without a visible bound.", .{size.text(self.source)}));
 }
 
-/// Match a method on a receiver whose type is declared in the current function's signature.
+/// Matches a method on a receiver with a declared parameter or field type.
 pub fn typedReceiverCall(self: *File, ctx: Context, name: []const u8, calls: []const []const u8) bool {
     if (calls.len == 0) return false;
     if (ctx.family != .call) assert.panic("{s}: typed receiver lookup needs a call", .{self.work.facts.path});
     if (name.len == 0) assert.panic("{s}: typed receiver lookup needs a method name", .{self.work.facts.path});
     const receiver = ctx.receiver orelse return false;
+    var resolved: ?[]const u8 = null;
     for (calls) |call| {
         const dot = std.mem.lastIndexOfScalar(u8, call, '.') orelse continue;
         if (!std.mem.eql(u8, call[dot + 1 ..], name)) continue;
-        const parameter = readInputBinding(self, receiver) orelse return false;
-        const declared = parameter.type orelse return false;
-        const after_pointer = std.mem.trimStart(u8, std.mem.trimStart(u8, declared.text(self.source), "*"), " \t");
-        const type_name = if (std.mem.startsWith(u8, after_pointer, "const ")) after_pointer["const ".len..] else after_pointer;
-        if (sameText(call[0..dot], type_name)) return true;
+        if (resolved == null) {
+            const declared = receiverType(self, receiver) orelse return false;
+            resolved = typeName(declared.text(self.source));
+        }
+        if (sameText(call[0..dot], resolved.?)) return true;
     }
     return false;
+}
+
+/// Looks through one declared field, as in self.client, not through a field name alone.
+fn receiverType(self: *File, receiver: ts.Node) ?ts.Node {
+    if (ts.ts_node_end_byte(receiver) > self.source.len) assert.panic("{s}: receiver {f} ends outside the file", .{ self.work.facts.path, receiver.where() });
+    if (readInputBinding(self, receiver)) |parameter| return parameter.type;
+    if (!self.index.marks(receiver, self.checker.compiled.id("receiver.field_access"))) return null;
+    if (ts.ts_node_named_child_count(receiver) != 2) assert.panic("{s}: field receiver {f} does not have one owner and one member; capture just the field access", .{ self.work.facts.path, receiver.where() });
+    const base = ts.ts_node_named_child(receiver, 0);
+    const field = ts.ts_node_named_child(receiver, 1);
+    const owner = readInputBinding(self, base) orelse return null;
+    const declared = owner.type orelse return null;
+    const aggregate = visibleAggregate(self, declared) orelse return null;
+    return declaredFieldType(self, aggregate, field.text(self.source));
+}
+
+/// Looks for a type in the lexical namespaces that can see its annotation.
+fn visibleAggregate(self: *File, annotation: ts.Node) ?ts.Node {
+    const query = self.checker.compiled;
+    const type_id = query.id("layout.named_aggregate") orelse return null;
+    const name = typeName(annotation.text(self.source));
+    if (name.len == 0) assert.panic("{s}: type annotation {f} has no base type", .{ self.work.facts.path, annotation.where() });
+    const parents = self.ancestorsOf(annotation) catch return null;
+    if (parents.len == 0) assert.panic("{s}: type annotation {f} has no enclosing scope", .{ self.work.facts.path, annotation.where() });
+    var best: ?ts.Node = null;
+    var depth: usize = 0;
+    for (self.index.triples) |candidate| {
+        if (candidate.id != type_id or !sameText(candidate.node.text(self.source), name)) continue;
+        const declaration = candidate.node.parent() orelse continue;
+        const scope = declaration.parent() orelse continue;
+        for (parents[depth..], depth..) |owner, i| {
+            if (!scope.eql(owner)) continue;
+            const aggregate = self.index.within(declaration, query.id("layout.aggregate")) orelse continue;
+            best = aggregate;
+            depth = i + 1;
+            break;
+        }
+    }
+    return best;
+}
+
+fn declaredFieldType(self: *File, aggregate: ts.Node, name: []const u8) ?ts.Node {
+    const query = self.checker.compiled;
+    const field_id = query.id("receiver.field_name") orelse return null;
+    if (name.len == 0) assert.panic("{s}: field lookup in {f} was given an empty name", .{ self.work.facts.path, aggregate.where() });
+    if (ts.ts_node_end_byte(aggregate) > self.source.len) assert.panic("{s}: receiver container {f} ends outside the file", .{ self.work.facts.path, aggregate.where() });
+    for (self.index.capturesWithin(aggregate)) |candidate| {
+        if (candidate.id != field_id or !sameText(candidate.node.text(self.source), name)) continue;
+        const field = candidate.node.parent() orelse continue;
+        const owner = field.parent() orelse continue;
+        if (owner.eql(aggregate)) return self.index.within(field, query.id("receiver.field_type"));
+    }
+    return null;
+}
+
+fn typeName(declared: []const u8) []const u8 {
+    if (declared.len == 0) assert.panic("cannot normalize an empty type annotation '{s}'", .{declared});
+    const bare = std.mem.trimStart(u8, declared, "* \t");
+    const name = if (std.mem.startsWith(u8, bare, "const ")) bare["const ".len..] else bare;
+    if (name.len == 0) assert.panic("type annotation '{s}' contains qualifiers but no type name", .{declared});
+    return name;
 }
 
 fn checkParameterFormatString(self: *File, ctx: Context, name: []const u8) !void {

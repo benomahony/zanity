@@ -143,9 +143,7 @@ pub fn checkRiskyCall(self: *File, ctx: Context, name: []const u8) !void {
     if (self.calleeIn(ctx, name, t.weak_hashes)) |m| {
         _ = try self.report(at, "weak-hash", try self.say("'{s}' is a broken hash: collisions can be forged, so it can't protect passwords, signatures or integrity.", .{m}));
     }
-    if (self.calleeIn(ctx, name, t.weak_randoms)) |m| {
-        _ = try self.report(at, "weak-random", try self.say("'{s}' is a predictable pseudo-random generator, so its output cannot safely choose secrets, tokens, nonces or security outcomes.", .{m}));
-    }
+    try crypto.checkWeakRandom(self, ctx, name, at);
     if (self.calleeIn(ctx, name, t.unsafe_deserializers)) |m| {
         _ = try self.report(at, "unsafe-deserialization", try self.say("'{s}' can run code chosen by whoever wrote the data it reads.", .{m}));
     }

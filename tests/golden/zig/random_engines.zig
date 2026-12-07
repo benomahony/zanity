@@ -36,6 +36,8 @@ pub fn unrelatedInit() u64 {
 }
 
 test "a reproducible unit test may use a fixed seed" {
+    var deterministic = std.Random.DefaultPrng.init(42);
+    _ = deterministic.random().int(u32);
     var prng = std.Random.DefaultCsprng.init(@splat(0));
     _ = prng.random().int(u32);
     _ = &fixedSeed;

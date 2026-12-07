@@ -68,3 +68,27 @@ test "instantiate each contract without making requests" {
     _ = &fixedDestination;
     _ = &unrelated;
 }
+
+pub const TypedClient = struct {
+    client: std.http.Client,
+
+    pub fn send(self: *TypedClient, url: []const u8) !void {
+        _ = try self.client.fetch(.{ .location = .{ .url = url } });
+    }
+
+    pub fn sendToPlainHttp(self: *TypedClient) !void {
+        _ = try self.client.fetch(.{ .location = .{ .url = "http://service.invalid" } });
+    }
+};
+
+pub const OtherClient = struct {
+    client: Other,
+
+    pub fn send(self: *OtherClient, url: []const u8) void {
+        self.client.fetch(.{ .location = .{ .url = url } });
+    }
+};
+
+pub fn delegated(box: *TypedClient, url: []const u8) !void {
+    _ = try box.client.fetch(.{ .location = .{ .url = url } });
+}

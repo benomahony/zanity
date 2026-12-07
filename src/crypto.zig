@@ -12,6 +12,15 @@ const contains = check.contains;
 /// The longest `nonce=...` option text fixedNonceOption() reads; a longer one is not a literal nonce.
 const max_option_bytes = 512;
 
+/// Weak random generators matter in production, not in intentionally reproducible tests.
+pub fn checkWeakRandom(self: *File, ctx: Context, name: []const u8, at: ts.Node) !void {
+    if (ctx.family != .call) assert.panic("{s}: checking weak randomness at {f}, which is not a call", .{ self.work.facts.path, ctx.node.where() });
+    if (name.len == 0) assert.panic("{s}: a random generator call at {f} has no callee name", .{ self.work.facts.path, ctx.node.where() });
+    const matched = self.calleeIn(ctx, name, self.tables.weak_randoms) orelse return;
+    if (self.inTest() or self.inTestFile()) return;
+    _ = try self.report(at, "weak-random", try self.say("'{s}' is a predictable pseudo-random generator, so its output cannot safely choose secrets, tokens, nonces or security outcomes.", .{matched}));
+}
+
 pub fn checkConstantSeed(self: *File, ctx: Context, name: []const u8, first: ts.Node) !void {
     if (ctx.family != .call) assert.panic("{s}: checking a fixed seed in {f}, which is a {t}; call only from checkRiskyArgument", .{ self.work.facts.path, ctx.node.where(), ctx.family });
     if (name.len == 0) assert.panic("{s}: checking a fixed seed for an unnamed call; capture @call.name in the language query", .{self.work.facts.path});

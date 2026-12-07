@@ -1227,3 +1227,10 @@
   (#eq? @_assert_optional "std.debug.assert")
   (#eq? @_optional @_unwrapped)
   (#any-suffix? @_force_unwrap ".?"))
+
+; A field receiver such as self.client needs its own declared type, not self's.
+(field_expression object: (identifier) member: (identifier)) @receiver.field_access
+
+(container_field
+  name: (identifier) @receiver.field_name
+  type: (_) @receiver.field_type)
