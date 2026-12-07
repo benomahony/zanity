@@ -22,7 +22,7 @@ def rule_evidence(name):
     assert path.resolve().parent == WILD, name
     entry = json.loads(path.read_text())
     assert path.stem == f"{entry['rule']}.{entry['variant']}", path
-    assert entry["scope"] and entry["searches"], path
+    assert entry["scope"] and (entry["searches"] or entry.get("detector_scans")), path
     findings = {}
     for finding in entry["findings"]:
         link = permalink(finding["repo"], finding["sha"], finding["path"], finding["line"])
@@ -62,6 +62,8 @@ def render_detector_scans(entry):
     for scan in entry.get("detector_scans", []):
         print(f"\n### {scan['date']} · Native detector scan\n")
         print(f"Command: `{scan['command']}`\n")
+        if scope := scan.get("scope"):
+            print(scope + "\n")
         print("| Repository | Pinned commit | Checked files | Detector hits |")
         print("| --- | --- | ---: | ---: |")
         for row in scan["snapshots"]:

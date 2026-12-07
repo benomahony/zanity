@@ -1,0 +1,35 @@
+{
+  "rule": "cyclic-import",
+  "variant": "reciprocal-python",
+  "scope": "Top-level reciprocal Python imports. Replayed with [Zanity v0.7.20](https://github.com/benomahony/zanity/releases/tag/v0.7.20). Count each pair once, not once per import. The full-project rule reports one representative edge per strongly connected component, not every pair.",
+  "findings": [
+    {
+      "repo": "pydantic/pydantic",
+      "sha": "421c2fb67d30eea8529198ef3f892830d9f5e653",
+      "path": "pydantic/_internal/_validate_call.py",
+      "line": 13,
+      "reason": "Imports _generate_schema, which [imports back](https://github.com/pydantic/pydantic/blob/421c2fb67d30eea8529198ef3f892830d9f5e653/pydantic/_internal/_generate_schema.py#L100). [Pydantic’s fix](https://github.com/pydantic/pydantic/commit/96876ef7c81999b0cdb8a1edf7599e754e14a78c) moved the shared types into _generate_schema and removed the reverse dependency. Zanity flags the pair in a replay of the original files and is quiet on the same files after the fix."
+    }
+  ],
+  "searches": [],
+  "detector_scans": [
+    {
+      "date": "2026-12-07",
+      "command": "zanity check . --rules cyclic-import --plain",
+      "scope": "Four unchanged upstream files at each pin: pydantic/__init__.py, pydantic/_internal/__init__.py, pydantic/_internal/_generate_schema.py and pydantic/_internal/_validate_call.py. Baseline first, upstream fix second.",
+      "snapshots": [
+        {"repo": "pydantic/pydantic", "sha": "421c2fb67d30eea8529198ef3f892830d9f5e653", "checked_files": 4, "detector_hits": 1},
+        {"repo": "pydantic/pydantic", "sha": "96876ef7c81999b0cdb8a1edf7599e754e14a78c", "checked_files": 4, "detector_hits": 0}
+      ]
+    },
+    {
+      "date": "2026-12-07",
+      "command": "zanity check . --rules cyclic-import --plain",
+      "scope": "Whole public checkouts. Both revisions produce three warnings. The large internal component shrinks from 22 to 21 files, but the diagnostic still points to a different import; the isolated replay above tests the exact upstream bug.",
+      "snapshots": [
+        {"repo": "pydantic/pydantic", "sha": "421c2fb67d30eea8529198ef3f892830d9f5e653", "checked_files": 282, "detector_hits": 3},
+        {"repo": "pydantic/pydantic", "sha": "96876ef7c81999b0cdb8a1edf7599e754e14a78c", "checked_files": 282, "detector_hits": 3}
+      ]
+    }
+  ]
+}
