@@ -228,11 +228,18 @@ fn checkRiskyArgument(self: *File, ctx: Context, name: []const u8, first: ts.Nod
         _ = try self.report(first, "sql-built-from-strings", try self.say("This SQL is built from strings at runtime, so a value containing a quote can change the query: '{s}'.", .{first_shown}));
     }
     const network = self.calleeIn(ctx, name, self.tables.network_calls) != null;
-    if (network and directFunctionParameter(self, first)) {
-        _ = try self.report(first, "parameter-network-target", try self.say("Function parameter '{s}' flows directly into a server-side network target, so a caller can choose the scheme, host or port.", .{first_text}));
-    }
+    if (network and directFunctionParameter(self, first)) try reportDirectDestination(self, first, name);
     if (literal and network) try checkLiteralNetworkEndpoint(self, first);
     if (built and literal and !self.index.marks(first, self.v.string_format)) assert.panic("{s}: {f} is treated both as fixed text and as text put together at runtime, which can't both be true, so the language's query marks it twice; in that language's zanity.scm, keep only one of its two captures (@literal.string for fixed text, @string.built for text built at runtime)", .{ self.work.facts.path, first.where() });
+}
+
+fn reportDirectDestination(self: *File, target: ts.Node, name: []const u8) !void {
+    if (ts.ts_node_end_byte(target) > self.source.len) assert.panic("{s}: network argument {f} ends past {d} bytes of source", .{ self.work.facts.path, target.where(), self.source.len });
+    const parameter = target.text(self.source);
+    if (parameter.len == 0) assert.panic("{s}: network argument {f} has no parameter spelling to explain", .{ self.work.facts.path, target.where() });
+    if (try self.report(target, "parameter-network-target", try self.say("Function parameter '{s}' flows directly into a server-side network target, so a caller can choose the scheme, host or port.", .{parameter}))) {
+        self.s.diagnostics.last().?.fix = try parameter_sinks.networkDestinationFix(self, parameter, name);
+    }
 }
 
 /// A call that stops the process outside the program's entry point.

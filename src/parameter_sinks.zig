@@ -80,7 +80,10 @@ pub fn checkWindowOpener(self: *File, ctx: Context, name: []const u8) !void {
         const normalized = std.ascii.lowerString(lowered[0..text.len], text);
         if (std.mem.indexOf(u8, normalized, "noopener") != null or std.mem.indexOf(u8, normalized, "noreferrer") != null) return;
     }
-    _ = try self.report(url, "parameter-window-opener", try self.say("Function parameter '{s}' opens in a new tab without noopener, so the opened site can navigate or replace the original page.", .{url.text(self.source)}));
+    const url_name = url.text(self.source);
+    if (try self.report(url, "parameter-window-opener", try self.say("Function parameter '{s}' opens in a new tab without noopener, so the opened site can navigate or replace the original page.", .{url_name}))) {
+        self.s.diagnostics.last().?.fix = try self.say("When passing '{s}' to '{s}' with a new-tab target, enable noopener in its window features and preserve existing options.", .{ url_name, name });
+    }
 }
 
 /// An imported browser binding, not just a local function with the same name.
@@ -118,7 +121,16 @@ fn checkTypedDestination(self: *File, ctx: Context, name: []const u8) !void {
         null;
     const target = destination orelse return;
     if (!directFunctionParameter(self, target)) return;
-    _ = try self.report(target, "parameter-network-target", try self.say("Function parameter '{s}' chooses the network destination. Allow only expected schemes, hosts and ports.", .{target.text(self.source)}));
+    const target_name = target.text(self.source);
+    if (try self.report(target, "parameter-network-target", try self.say("Function parameter '{s}' chooses the network destination. Allow only expected schemes, hosts and ports.", .{target_name}))) {
+        self.s.diagnostics.last().?.fix = try networkDestinationFix(self, target_name, name);
+    }
+}
+
+pub fn networkDestinationFix(self: *File, target: []const u8, callee: []const u8) ![]const u8 {
+    if (target.len == 0) assert.panic("{s}: a network destination fix needs the matched parameter name", .{self.work.facts.path});
+    if (callee.len == 0) assert.panic("{s}: a network destination fix for '{s}' needs the matched call name", .{ self.work.facts.path, target });
+    return self.say("Before passing '{s}' as the destination to '{s}', check it against an allowlist of intended schemes, hosts and ports. Apply the same check to redirects if the client follows them.", .{ target, callee });
 }
 
 /// Resolves the options of a known HTTP call before looking at its supplied header fields.
@@ -265,7 +277,10 @@ fn checkParameterFormatString(self: *File, ctx: Context, name: []const u8) !void
         return;
     const format = ctx.arguments[position] orelse return;
     if (!directFunctionParameter(self, format)) return;
-    _ = try self.report(format, "parameter-format-string", try self.say("Function parameter '{s}' is used as the format string, so its format directives control how later values are interpreted.", .{format.text(self.source)}));
+    const format_name = format.text(self.source);
+    if (try self.report(format, "parameter-format-string", try self.say("Function parameter '{s}' is used as the format string, so its format directives control how later values are interpreted.", .{format_name}))) {
+        self.s.diagnostics.last().?.fix = try self.say("Pass '{s}' to '{s}' as a value rather than as its format. Supply a fixed format whose placeholders match the values.", .{ format_name, name });
+    }
 }
 
 fn checkParameterFilePath(self: *File, ctx: Context, name: []const u8) !void {
@@ -280,7 +295,10 @@ fn checkParameterFilePath(self: *File, ctx: Context, name: []const u8) !void {
         null;
     const path = target orelse return;
     if (!directFunctionParameter(self, path)) return;
-    _ = try self.report(path, "parameter-file-path", try self.say("Function parameter '{s}' flows directly into file access, so absolute paths, parent traversal or symlinks can escape the intended directory.", .{path.text(self.source)}));
+    const path_name = path.text(self.source);
+    if (try self.report(path, "parameter-file-path", try self.say("Function parameter '{s}' flows directly into file access, so absolute paths, parent traversal or symlinks can escape the intended directory.", .{path_name}))) {
+        self.s.diagnostics.last().?.fix = try self.say("Resolve '{s}' under a trusted directory before calling '{s}'. Reject absolute paths and paths or symlinks that escape that directory.", .{ path_name, name });
+    }
 }
 
 const ParameterSink = struct {
