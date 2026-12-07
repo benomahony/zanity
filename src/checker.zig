@@ -37,8 +37,10 @@ pub const Checker = struct {
         return checker;
     }
 
-    /// Keeps the active query when unrelated rules change. A watch can switch between two
-    /// immutable pruning modes; tree-sitter cannot re-enable a pattern on the same query.
+    /// Selects the supported rules this checker will run for the language.
+    ///
+    /// A watch keeps its query when unrelated rules change. Padding has two cached query modes
+    /// because tree-sitter cannot re-enable a pattern on the same query.
     pub fn selectRules(self: *Checker, requested: rules.RuleSet) !void {
         if (self.compiled.query != self.loaded.query) assert.panic("{s} checker has different active match and analysis queries; switch both together", .{self.loaded.adapter.name});
         const enabled = supported(self.loaded.adapter, requested);
