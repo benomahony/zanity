@@ -121,7 +121,7 @@ fn checkTypedDestination(self: *File, ctx: Context, name: []const u8) !void {
     _ = try self.report(target, "parameter-network-target", try self.say("Function parameter '{s}' chooses the network destination. Allow only expected schemes, hosts and ports.", .{target.text(self.source)}));
 }
 
-/// Resolves the options of a known HTTP call before looking at its supplied header fields.
+/// The typed HTTP calls carry a supplied header in an options argument, where a function parameter becomes the header value or a redirect target.
 fn checkHttpHeaderOptions(self: *File, ctx: Context, name: []const u8) !void {
     const item_id = self.checker.compiled.id("http.header_item") orelse return;
     const rules = self.checker.enabled;
