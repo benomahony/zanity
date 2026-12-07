@@ -31,7 +31,7 @@ def rule_evidence(name):
     return entry, findings
 
 
-def render(entry, findings):
+def render_rule_evidence(entry, findings):
     """Report exact, confirmed occurrences separately from searches and their limits."""
     assert entry["rule"] and entry["variant"], entry
     assert entry["scope"].strip(), entry["rule"]
@@ -81,7 +81,7 @@ def main():
     for path in entries:
         entry, findings = rule_evidence(path.name)
         if not options.check:
-            render(entry, findings)
+            render_rule_evidence(entry, findings)
             render_detector_scans(entry)
 
 
