@@ -33,7 +33,7 @@ fn programArgument(self: *check.File, ctx: check.Context, callee: []const u8) ?t
     if (check.contains(tables.fixture_process_only, callee)) return if (ctx.argument_count == 1) ctx.arguments[0] else null;
     if (check.contains(tables.fixture_process_first, callee)) return ctx.arguments[0];
     if (check.contains(tables.fixture_process_second, callee)) return ctx.arguments[1];
-    if (check.contains(tables.fixture_process_argv, callee)) return if (ctx.argument_count == 1) argvFirst(ctx.arguments[0]) else null;
+    if (check.contains(tables.fixture_process_argv, callee)) return if (ctx.argument_count == 1) argvFirst(self, ctx.arguments[0]) else null;
     if (!check.contains(&.{ "std.process.run", "std.process.spawn" }, callee)) return null;
     if (!self.index.marks(ctx.node, self.checker.compiled.id("test.fixture_process_options"))) return null;
     if (ctx.argument_count == 0 or ctx.argument_count > ctx.arguments.len) return null;
@@ -41,18 +41,13 @@ fn programArgument(self: *check.File, ctx: check.Context, callee: []const u8) ?t
     return self.index.within(options, self.checker.compiled.id("test.fixture_executable"));
 }
 
-fn argvFirst(argument: ?ts.Node) ?ts.Node {
+fn argvFirst(self: *check.File, argument: ?ts.Node) ?ts.Node {
     const args = argument orelse return null;
     if (ts.ts_node_is_null(args)) assert.panic("argv node with id {d} is null; represent an absent argument as null instead", .{@intFromPtr(args.id)});
-    const kind = std.mem.span(ts.ts_node_type(args));
-    if (kind.len == 0) assert.panic("argv node {f} has no grammar kind", .{args.where()});
-    if (!check.contains(&.{ "list", "tuple", "table_constructor" }, kind)) return null;
-    const first = ts.ts_node_named_child(args, 0);
-    if (ts.ts_node_is_null(first)) return null;
-    if (!std.mem.eql(u8, kind, "table_constructor")) return first;
-    if (ts.ts_node_named_child_count(first) != 1) return null;
-    const value = ts.ts_node_named_child(first, 0);
-    return if (ts.ts_node_is_null(value)) null else value;
+    if (!self.index.marks(args, self.checker.compiled.id("test.fixture_argv"))) return null;
+    const program = self.index.within(args, self.checker.compiled.id("test.fixture_executable"));
+    if (program == null) assert.panic("marked argument vector {f} has no fixture executable; query must capture its first entry", .{args.where()});
+    return program;
 }
 
 /// A quoted executable path must select a repository fixture directly, not search PATH or
