@@ -1,6 +1,14 @@
 const std = @import("std");
 const assert = @import("assert.zig");
-const Io = std.Io;
+const paths = @import("architecture_inputs").paths;
+
+const Source = struct { path: []const u8, text: []const u8 };
+
+const sources = sources: {
+    var embedded: [paths.len]Source = undefined;
+    for (paths, 0..) |path, i| embedded[i] = .{ .path = path, .text = @embedFile(path) };
+    break :sources embedded;
+};
 const adapters = @import("adapters");
 const ts = @import("ts.zig");
 const language = @import("language.zig");
@@ -109,27 +117,13 @@ test "no Zig source names a language or a grammar node kind" {
     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
-    const io = std.testing.io;
     const k = try learn(arena);
     const adapter = language.forPath("build.zig") orelse return error.NoAdapterForZigSource;
     const loaded = try language.loadedOnce(adapter);
     const compiled = try captures.Compiled.initCompiled(arena, loaded.query);
     const probe: Probe = .{ .knowledge = k, .adapter = adapter, .compiled = compiled, .constant = compiled.id("literal.constant"), .path = compiled.id("expression.path") };
     var total: usize = 0;
-    for ([_][]const u8{ "build.zig", "src", "languages" }) |root| {
-        var dir = Io.Dir.cwd().openDir(io, root, .{ .iterate = true }) catch {
-            total += try countLanguageMentions(arena, probe, root, try Io.Dir.cwd().readFileAlloc(io, root, arena, .unlimited));
-            continue;
-        };
-        defer dir.close(io);
-        var walker = try dir.walk(arena);
-        defer walker.deinit();
-        while (try walker.next(io)) |entry| {
-            if (entry.kind != .file or !std.mem.endsWith(u8, entry.basename, ".zig")) continue;
-            const path = try std.fs.path.join(arena, &.{ root, entry.path });
-            total += try countLanguageMentions(arena, probe, path, try dir.readFileAlloc(io, entry.path, arena, .unlimited));
-        }
-    }
+    for (sources) |file| total += try countLanguageMentions(arena, probe, file.path, file.text);
     try std.testing.expectEqual(@as(usize, 0), total);
 }
 
@@ -137,20 +131,15 @@ test "every capture the code looks up is one the query keeps" {
     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
-    const io = std.testing.io;
     var missing: usize = 0;
     for (rules.all) |rule| {
         for (rule.needs) |need| missing += reportUnread("src/rules.zig", need);
     }
-    var dir = try Io.Dir.cwd().openDir(io, "src", .{ .iterate = true });
-    defer dir.close(io);
-    var walker = try dir.walk(arena);
-    defer walker.deinit();
     var seen: usize = 0;
-    while (try walker.next(io)) |entry| {
-        if (entry.kind != .file or !std.mem.endsWith(u8, entry.basename, ".zig")) continue;
-        const path = try std.fs.path.join(arena, &.{ "src", entry.path });
-        const source = try dir.readFileAlloc(io, entry.path, arena, .unlimited);
+    for (sources) |file| {
+        if (!std.mem.startsWith(u8, file.path, "src/")) continue;
+        const path = file.path;
+        const source = file.text;
         // Names looked up whole, `.id("literal.true")`, and names built from a family, `"unless.{s}"`.
         var at: usize = 0;
         while (std.mem.indexOfPos(u8, source, at, ".id(\"")) |start| {
@@ -207,19 +196,11 @@ test "a format string that pads two or more columns counts each" {
 }
 
 test "every table for a person is drawn by zrich's console.table, never padded by hand" {
-    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
-    defer arena_state.deinit();
-    const arena = arena_state.allocator();
-    const io = std.testing.io;
-    var dir = try Io.Dir.cwd().openDir(io, "src", .{ .iterate = true });
-    defer dir.close(io);
-    var walker = try dir.walk(arena);
-    defer walker.deinit();
     var hand_drawn: usize = 0;
-    while (try walker.next(io)) |entry| {
-        if (entry.kind != .file or !std.mem.endsWith(u8, entry.basename, ".zig")) continue;
-        if (std.mem.endsWith(u8, entry.basename, "_test.zig")) continue;
-        const source = try dir.readFileAlloc(io, entry.path, arena, .unlimited);
+    for (sources) |file| {
+        if (!std.mem.startsWith(u8, file.path, "src/")) continue;
+        if (std.mem.endsWith(u8, file.path, "_test.zig")) continue;
+        const source = file.text;
         var lines = std.mem.splitScalar(u8, source, '\n');
         var number: usize = 0;
         while (lines.next()) |line| {
@@ -231,7 +212,7 @@ test "every table for a person is drawn by zrich's console.table, never padded b
                 if (close >= line.len) break;
                 at = close + 1;
                 if (paddedFields(line[open + 1 .. close]) < 2) continue;
-                std.debug.print("\nsrc/{s}:{d}: lines up columns by hand; draw the table with console.table for an interactive terminal, and write one record per row otherwise", .{ entry.path, number });
+                std.debug.print("\n{s}:{d}: lines up columns by hand; draw the table with console.table for an interactive terminal, and write one record per row otherwise", .{ file.path, number });
                 hand_drawn += 1;
             }
         }

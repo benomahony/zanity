@@ -1,0 +1,9 @@
+rules: filesystem-in-test
+exit: 0
+fixture_read_test.zig:10:13: warning [filesystem-in-test]
+fixture_read_test.zig:11:13: warning [filesystem-in-test]
+fixture_read_test.zig:12:13: warning [filesystem-in-test]
+fixture_read_test.zig:13:13: warning [filesystem-in-test]
+fixture_read_test.zig:14:13: warning [filesystem-in-test]
+fixture_read_test.zig:15:9: warning [filesystem-in-test]
+fixture_read_test.zig:9:13: warning [filesystem-in-test]

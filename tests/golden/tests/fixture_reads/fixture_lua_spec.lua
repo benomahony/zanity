@@ -1,0 +1,6 @@
+it("reads repo fixtures", function()
+    io.open("fixtures/case.json")
+    io.open("testdata/case.json", "rb")
+    io.open("settings.toml")
+    io.open("fixtures/case.json", "w")
+end)

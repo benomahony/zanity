@@ -6,7 +6,6 @@ const Io = std.Io;
 const zclig = @import("zclig");
 const language = @import("language.zig");
 const project = @import("project.zig");
-const memory = @import("memory.zig");
 const watch = @import("watch.zig");
 const Workspace = @import("workspace.zig").Workspace;
 
@@ -47,13 +46,11 @@ pub fn collect(ctx: *zclig.Context, ws: *Workspace, path: []const u8) !void {
     defer walker.deinit();
     var walk: Walk = .{ .ws = ws, .walker = &walker, .path = path };
     var absolute_buffer: [std.fs.max_path_bytes]u8 = undefined;
-    for (0..ws.limits.files * 2) |_| {
-        const entry = try walker.next(ws.io) orelse break;
+    // The walker streams entries. Bound stored files and directories, not entries we discard.
+    // Propagate a directory read failure rather than silently returning a partial scan.
+    while (try walker.next(ws.io)) |entry| {
         const absolute = std.fmt.bufPrint(&absolute_buffer, "{s}/{s}", .{ root, entry.path }) catch return ctx.fail(.io, try ws.text.format("Cannot check {s}/{s}: its absolute path is too long.", .{ root, entry.path }), "Move the project to a shorter path, or shorten the nested directory names.");
         try visit(&walk, entry, absolute);
-    } else {
-        memory.setExceededLimit("directory entries");
-        return error.LimitExceeded;
     }
     if (ws.files.len < before) assert.panic("collecting {s} dropped files: {d} before, {d} after; collect() must only add files", .{ path, before, ws.files.len });
 }
