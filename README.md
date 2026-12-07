@@ -743,7 +743,7 @@ All 530 built-in rules are described below. The [rule reference](https://benomah
 | [`unsafe-deserialization`](https://benomahony.github.io/zanity/rules/#unsafe-deserialization) | error | Code invokes a deserializer capable of constructing executable objects or running code from its input. |
 | [`unsafe-jni`](https://benomahony.github.io/zanity/rules/#unsafe-jni) | warning | A native method declaration crosses a boundary where the managed runtime no longer checks memory or types. |
 | [`unscheduled-analysis`](https://benomahony.github.io/zanity/rules/#unscheduled-analysis) | warning | The project files don't run a strict static analyser automatically on every change, or daily, and require it to pass with no warnings. |
-| [`untraced-entry-point`](https://benomahony.github.io/zanity/rules/#untraced-entry-point) | warning | A project uses tracing but leaves request handlers without spans or recognized automatic instrumentation. |
+| [`untraced-entry-point`](https://benomahony.github.io/zanity/rules/#untraced-entry-point) | warning | A project uses tracing but leaves HTTP handlers or supported queue consumers without spans or recognized instrumentation. |
 | [`untrusted-search-path`](https://benomahony.github.io/zanity/rules/#untrusted-search-path) | error | An executable search path includes the current directory, allowing local files to shadow trusted programs. |
 | [`vague-error`](https://benomahony.github.io/zanity/rules/#vague-error) | warning | A function has an error message too vague to find the problem: it doesn't name the input or value that failed, or what was expected. |
 | [`vague-test-name`](https://benomahony.github.io/zanity/rules/#vague-test-name) | warning | A test's name does not describe the behaviour it expects. |

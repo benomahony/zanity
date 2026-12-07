@@ -32,19 +32,19 @@ const analyzer_revision = revisionOfAnalyzer();
 /// analysis.zig and this file. A test fails when an import reaches a file missing here, since
 /// a change to it would otherwise replay findings cached by the build before.
 pub const analyzer_sources = [_][]const u8{
-    "analysis.zig",            "assert.zig",          "cache.zig",           "capture_ids.zig",    "captures.zig",
-    "catalogue_questions.zig", "chains.zig",          "check.zig",           "checker.zig",        "closing.zig",
-    "code_lines.zig",          "constructs.zig",      "crypto.zig",          "data_layout.zig",    "documentation.zig",
-    "extract.zig",             "facts.zig",           "file_scratch.zig",    "guards.zig",         "hazards.zig",
-    "import_notes.zig",        "isolation.zig",       "language.zig",        "loops.zig",          "memory.zig",
-    "messages.zig",            "name_counts.zig",     "name_words.zig",      "naming.zig",         "notes.zig",
-    "padding.zig",             "parameter_sinks.zig", "parameters.zig",      "parser_hazards.zig", "passthrough.zig",
-    "query_compile.zig",       "repeats.zig",         "rewrite.zig",         "rule.zig",           "rules.zig",
-    "scope.zig",               "secrets.zig",         "shapes.zig",          "spans.zig",          "sqlite.zig",
-    "store.zig",               "store_failure.zig",   "store_sql.zig",       "strings.zig",        "suppress.zig",
-    "test_quality.zig",        "tracing.zig",         "ts.zig",              "types.zig",          "unread.zig",
-    "walk.zig",                "weak.zig",            "words.zig",           "array_exposure.zig", "concurrency.zig",
-    "query_text.zig",          "test_callbacks.zig",  "sequence_layout.zig",
+    "analysis.zig",            "assert.zig",          "cache.zig",           "capture_ids.zig",      "captures.zig",
+    "catalogue_questions.zig", "chains.zig",          "check.zig",           "checker.zig",          "closing.zig",
+    "code_lines.zig",          "constructs.zig",      "crypto.zig",          "data_layout.zig",      "documentation.zig",
+    "extract.zig",             "facts.zig",           "file_scratch.zig",    "guards.zig",           "hazards.zig",
+    "import_notes.zig",        "isolation.zig",       "language.zig",        "loops.zig",            "memory.zig",
+    "messages.zig",            "name_counts.zig",     "name_words.zig",      "naming.zig",           "notes.zig",
+    "padding.zig",             "parameter_sinks.zig", "parameters.zig",      "parser_hazards.zig",   "passthrough.zig",
+    "query_compile.zig",       "repeats.zig",         "rewrite.zig",         "rule.zig",             "rules.zig",
+    "scope.zig",               "secrets.zig",         "shapes.zig",          "spans.zig",            "sqlite.zig",
+    "store.zig",               "store_failure.zig",   "store_sql.zig",       "strings.zig",          "suppress.zig",
+    "test_quality.zig",        "tracing.zig",         "ts.zig",              "types.zig",            "unread.zig",
+    "walk.zig",                "weak.zig",            "words.zig",           "array_exposure.zig",   "concurrency.zig",
+    "query_text.zig",          "test_callbacks.zig",  "sequence_layout.zig", "tracing_consumer.zig",
 };
 
 fn revisionOfAnalyzer() [revision_bytes]u8 {
@@ -221,7 +221,7 @@ fn validateHandlers(snapshot: Snapshot, run: Replay) ReplayError!void {
     if (run.path.len == 0) assert.panic("validating handlers without their path; facts always belong to a file", .{});
     if (run.language.len == 0) assert.panic("validating handlers without their language; facts always belong to an adapter", .{});
     for (snapshot.untraced) |handler| {
-        if (!std.mem.eql(u8, handler.path, run.path) or handler.name.len == 0 or !(std.mem.eql(u8, handler.kind, "handler") or std.mem.eql(u8, handler.kind, "route"))) return error.InvalidCache;
+        if (!std.mem.eql(u8, handler.path, run.path) or handler.name.len == 0 or !check.contains(&.{ "handler", "route", "queue-consumer" }, handler.kind)) return error.InvalidCache;
     }
     for (snapshot.routes) |route| {
         if (!std.mem.eql(u8, route.path, run.path) or route.name.len == 0) return error.InvalidCache;
@@ -338,7 +338,7 @@ fn replayTracing(snapshot: Snapshot, run: Replay) error{ OutOfMemory, LimitExcee
             const kind = if (comptime std.mem.eql(u8, list, "routes"))
                 "route"
             else if (comptime std.mem.eql(u8, list, "untraced"))
-                (if (std.mem.eql(u8, fact.kind, "route")) "route" else "handler")
+                (if (std.mem.eql(u8, fact.kind, "queue-consumer")) "queue-consumer" else if (std.mem.eql(u8, fact.kind, "route")) "route" else "handler")
             else
                 (if (std.mem.eql(u8, fact.kind, "tracer")) "tracer" else if (std.mem.eql(u8, fact.kind, "span")) "span" else "instrumentation");
             const name = try c.text.copy(fact.name);

@@ -451,11 +451,11 @@ pub const Facts = struct {
     }
 
     /// Records a request handler that starts no span: a function by its name, kind "handler", or
-    /// one passed inline by its route, kind "route".
+    /// one passed inline by its route, kind "route", or a registered queue consumer.
     pub fn recordUntracedHandler(self: *Facts, kind: []const u8, name: []const u8, at: [2]u32) error{LimitExceeded}!void {
         if (self.path.len == 0 or self.language.len == 0) assert.panic("recording handler '{s}' before the file is known; set facts.path and facts.language first", .{name});
         if (name.len == 0) assert.panic("a handler in {s} at {d}:{d} has an empty name; check the @function.name capture", .{ self.path, at[0] + 1, at[1] + 1 });
-        if (!std.mem.eql(u8, kind, "handler") and !std.mem.eql(u8, kind, "route")) assert.panic("recording a handler of kind '{s}'; it is \"handler\" or \"route\"", .{kind});
+        if (!std.mem.eql(u8, kind, "handler") and !std.mem.eql(u8, kind, "route") and !std.mem.eql(u8, kind, "queue-consumer")) assert.panic("unknown entry-point evidence '{s}'", .{kind});
         try self.untraced.add(.{ .path = self.path, .language = self.language, .name = try self.text.copy(name), .kind = kind, .line = at[0], .column = at[1] });
     }
 

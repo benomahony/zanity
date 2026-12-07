@@ -807,3 +807,70 @@
 (attribute
   object: (identifier) @import.via
   attribute: (identifier) @import.used)
+
+; A directly imported Celery constructor and the module-level binding it constructs.
+((module
+  (import_from_statement
+    module_name: (dotted_name) @_celery_package
+    name: (dotted_name . (identifier) @consumer.factory-import .)))
+  (#eq? @_celery_package "celery")
+  (#eq? @consumer.factory-import "Celery"))
+
+((module
+  (assignment
+    left: (identifier) @consumer.owner
+    right: (call function: (identifier) @consumer.factory)))
+  (#eq? @consumer.factory "Celery"))
+
+; A direct decorated task at module scope. Binding identity is checked against the owner.
+((module
+  (decorated_definition
+    . (decorator
+        [
+          (attribute object: (identifier) @consumer.receiver attribute: (identifier) @_task)
+          (call function: (attribute object: (identifier) @consumer.receiver attribute: (identifier) @_task))
+        ])
+    . definition: (function_definition . "def")) @consumer.task)
+  (#eq? @_task "task"))
+
+; Celery OTel instrumentation attaches to worker process signals, not HTTP clients.
+((module
+  (import_from_statement
+    module_name: (dotted_name) @_celery_otel
+    name: (dotted_name . (identifier) @consumer.instrumentor-import .)))
+  (#eq? @_celery_otel "opentelemetry.instrumentation.celery")
+  (#eq? @consumer.instrumentor-import "CeleryInstrumentor"))
+
+((module
+  (import_from_statement
+    module_name: (dotted_name) @_celery_signals
+    name: (dotted_name . (identifier) @consumer.signal-import .)))
+  (#eq? @_celery_signals "celery.signals")
+  (#eq? @consumer.signal-import "worker_process_init"))
+
+((module
+  (decorated_definition
+    . (decorator
+        (call
+          function: (attribute object: (identifier) @consumer.signal attribute: (identifier) @_connect)
+          arguments: (argument_list
+            . (keyword_argument name: (identifier) @_weak value: (false)) .)))
+    . definition: (function_definition
+        body: (block
+          . (call
+              function: (attribute
+                object: (call function: (identifier) @consumer.instrumentor arguments: (argument_list) @_instrumentor_args)
+                attribute: (identifier) @_instrument)
+              arguments: (argument_list) @_instrument_args) .))))
+  (#eq? @consumer.signal "worker_process_init")
+  (#eq? @_connect "connect")
+  (#eq? @_weak "weak")
+  (#eq? @consumer.instrumentor "CeleryInstrumentor")
+  (#empty? @_instrumentor_args)
+  (#empty? @_instrument_args)
+  (#eq? @_instrument "instrument"))
+
+; Dynamic namespace changes make a local binding unprovable.
+(import_from_statement (wildcard_import)) @consumer.dynamic
+((call function: (identifier) @_namespace)
+  (#any-of? @_namespace "exec" "eval" "globals" "locals")) @consumer.dynamic

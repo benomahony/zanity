@@ -1,0 +1,5 @@
+rules: untraced-entry-point
+exit: 0
+instrumentor_only.py:8:5: warning [untraced-entry-point]
+tasks.py:10:5: warning [untraced-entry-point]
+tasks.py:14:5: warning [untraced-entry-point]

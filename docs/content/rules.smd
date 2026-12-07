@@ -1715,9 +1715,9 @@ Selection describes the rule's default tier. Model questions require `--infer`; 
 <a href="https://github.com/benomahony/zanity/blob/main/src/rules.zig#L168">Rule definition</a> · <a href="#unscheduled-analysis">Link to this rule</a>
 </div></details>
 <details class="rule-entry" id="untraced-entry-point" data-severity="warning">
-<summary><span class="rule-heading"><code>untraced-entry-point</code><span class="rule-severity warning">warning</span></span><span class="rule-description">A project uses tracing but leaves request handlers without spans or recognized automatic instrumentation.</span></summary>
+<summary><span class="rule-heading"><code>untraced-entry-point</code><span class="rule-severity warning">warning</span></span><span class="rule-description">A project uses tracing but leaves HTTP handlers or supported queue consumers without spans or recognized instrumentation.</span></summary>
 <div class="rule-body"><dl>
-<dt>Fix</dt><dd>Register the framework&#x27;s tracing instrumentation once where tracing is set up, such as FastAPIInstrumentor.instrument_app(app), otelhttp.NewHandler or AddAspNetCoreInstrumentation, so every request gets a server span; start spans inside handlers only for the steps worth seeing on their own.</dd>
+<dt>Fix</dt><dd>Register tracing for the serving framework or worker, such as FastAPIInstrumentor.instrument_app(app), otelhttp.NewHandler or CeleryInstrumentor().instrument() in worker_process_init. Start a local span when the handler or consumer needs its own.</dd>
 <dt>Selection</dt><dd>on by default</dd>
 </dl>
 <a href="https://github.com/benomahony/zanity/blob/main/src/rules.zig#L217">Rule definition</a> · <a href="#untraced-entry-point">Link to this rule</a>
