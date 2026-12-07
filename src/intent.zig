@@ -20,6 +20,7 @@ pub const Described = struct {
 };
 
 const parts = [3][]const u8{ "name", "docstring", "body" };
+const verify = " Check its callers and who consumes the values or files it produces. If that is unclear, use git log -S to look for removed consumers. Delete it if nothing depends on it.";
 
 pub fn intentMismatch(scratch: semantic.Room, items: []const Described, margin: f64, out: *memory.Bounded(Insight)) !void {
     if (!(margin > 0 and margin <= 1)) assert.panic("intent-mismatch at a margin of {d}", .{margin});
@@ -35,12 +36,12 @@ pub fn intentMismatch(scratch: semantic.Room, items: []const Described, margin: 
             score = s;
             odd = x;
         }
-        const message = try scratch.text.format("'{s}': its {s} disagrees with its {s} and {s}, which agree with each other ({d:.2} apart).", .{ item.name, parts[odd], parts[(odd + 1) % 3], parts[(odd + 2) % 3], score });
+        const message = try scratch.text.format("'{s}': its {s} may not match its {s} and {s}.", .{ item.name, parts[odd], parts[(odd + 1) % 3], parts[(odd + 2) % 3] });
         const said = try summary(scratch.text, item.doc);
         const fix = switch (odd) {
-            0 => try scratch.text.format("Rename '{s}' to say what its docstring says it does: \"{s}\".", .{ item.name, said }),
-            1 => try scratch.text.format("Rewrite the docstring \"{s}\" to say what '{s}' does, which its body does too.", .{ said, item.name }),
-            else => try scratch.text.format("'{s}' is documented as \"{s}\"; make its body do that, or rename it and rewrite the docstring to say what the body does.", .{ item.name, said }),
+            0 => try scratch.text.format("If confirmed, rename '{s}' to match its docstring: \"{s}\"." ++ verify, .{ item.name, said }),
+            1 => try scratch.text.format("If confirmed, update the docstring \"{s}\" to say what '{s}' does." ++ verify, .{ said, item.name }),
+            else => try scratch.text.format("If confirmed, make '{s}' do what its docstring says: \"{s}\". If the body is right, update the name and docstring." ++ verify, .{ item.name, said }),
         };
         try out.add(.{ .rule = "intent-mismatch", .path = item.path, .line = item.line, .column = item.column, .name = item.name, .score = score, .threshold = margin, .subject = item.subject, .message = message, .fix = fix });
     }
@@ -91,8 +92,9 @@ test "intent-mismatch names the one of name, docstring and body that disagrees" 
     const described = [_]Described{ .{ .name = "send_invoice", .path = "a.py", .vectors = .{ &semantic.north, &semantic.east, &semantic.east_ish }, .doc = "# Charges the card on file.\n# Retries once." }, .{ .name = "charge", .path = "a.py", .vectors = .{ &semantic.east, &semantic.east_ish, &.{ 0.98, 0.2 } }, .doc = "Charges the card." } };
     try intentMismatch(f.scratch(), &described, 0.15, &f.insights);
     try std.testing.expectEqual(@as(usize, 1), f.fired());
-    try std.testing.expect(std.mem.indexOf(u8, f.found[0].message, "its name disagrees with its docstring and body") != null);
-    try std.testing.expectEqualStrings("Rename 'send_invoice' to say what its docstring says it does: \"Charges the card on file.\".", f.found[0].fix);
+    try std.testing.expect(std.mem.indexOf(u8, f.found[0].message, "its name may not match its docstring and body") != null);
+    try std.testing.expect(std.mem.startsWith(u8, f.found[0].fix, "If confirmed, rename 'send_invoice' to match its docstring: \"Charges the card on file.\"."));
+    try std.testing.expect(std.mem.endsWith(u8, f.found[0].fix, "Delete it if nothing depends on it."));
 }
 
 test "intent-mismatch quotes the docstring's first sentence across its wrapped lines" {

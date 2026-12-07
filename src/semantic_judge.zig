@@ -125,7 +125,8 @@ fn report(e: *embed.Embedding, insights: []const semantic.Insight, findings: *me
         const fired = p >= i.threshold;
         try e.store.observe(.{ .path = i.path, .rule = i.rule, .unit = i.subject, .unit_name = i.name, .line = i.line + 1, .language = "", .model = e.model, .question = store.digest(&.{i.rule}), .probability = p, .threshold = i.threshold, .fired = fired });
         if (!fired or try e.store.labelled(i.rule, i.subject) == false) continue;
-        try findings.add(.{ .path = i.path, .line = i.line, .column = i.column, .rule = i.rule, .message = i.message, .fix = i.fix });
+        const message = try e.text.format("{s} Embedding score: {d:.3}; threshold: {d:.3}.", .{ i.message, p, i.threshold });
+        try findings.add(.{ .path = i.path, .line = i.line, .column = i.column, .rule = i.rule, .message = message, .fix = i.fix });
     }
     try store_vectors.batched(&e.store, .commit);
     if (findings.len - before > insights.len) assert.panic("{d} findings from {d} insights", .{ findings.len - before, insights.len });
