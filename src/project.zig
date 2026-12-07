@@ -135,7 +135,8 @@ pub fn checkProjectFiles(run: ProjectRun, paths: []const []const u8) !void {
     if (first == null and whole.len > 0) assert.panic("wrote {d} bytes of project files without reading one; only files read are added", .{whole.len});
     const releases = run.enabled.enabled("ungated-release");
     const deploys = run.enabled.enabled("ungated-deployment");
-    if (releases or deploys) try release_calls.checkWorkflows(.{ .io = run.io, .buffer = run.buffer }, .{ .findings = run.findings, .text = facts.text, .releases = releases, .deploys = deploys }, paths);
+    const snapshots = run.enabled.enabled("snapshot-update-in-ci");
+    if (releases or deploys or snapshots) try release_calls.checkWorkflows(.{ .io = run.io, .buffer = run.buffer }, .{ .findings = run.findings, .text = facts.text, .releases = releases, .deploys = deploys, .snapshots = snapshots }, paths);
 }
 
 test "project files must be readable in full before the check succeeds" {

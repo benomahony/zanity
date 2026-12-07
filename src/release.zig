@@ -6,6 +6,7 @@ const checkingAction = release_checks.checkingAction;
 const isCheck = release_checks.isCheck;
 const Calls = @import("workflow_calls.zig").Calls;
 const release_steps = @import("release_steps.zig");
+const snapshot_command = @import("snapshot_command.zig");
 const release_fix = @import("release_fix.zig");
 const release_text = @import("release_text.zig");
 const command_window_bytes = release_text.command_window_bytes;
@@ -39,7 +40,7 @@ pub const Gating = struct { checks: bool, call_only: bool, releases: bool, deplo
 
 /// Where a workflow's findings go: none are kept without `findings`, and `text` holds their
 /// messages; `releases` and `deploys` say which of ungated-release and ungated-deployment run.
-pub const Report = struct { findings: ?*memory.Bounded(Finding), text: *memory.Text, releases: bool = true, deploys: bool = true };
+pub const Report = struct { findings: ?*memory.Bounded(Finding), text: *memory.Text, releases: bool = true, deploys: bool = true, snapshots: bool = false };
 
 /// Reports each step in the workflow `source` that releases or deploys without the tests having
 /// passed, unless the workflow only runs when called; `calls` says what the workflows it calls do.
@@ -48,7 +49,7 @@ pub fn checkWorkflow(report: Report, path: []const u8, source: []const u8, calls
     var workflow: Workflow = .{ .path = path, .source = source, .calls = calls };
     var lines = std.mem.splitScalar(u8, source, '\n');
     var row: u32 = 0;
-    while (lines.next()) |raw| : (row += 1) try line(&workflow, std.mem.trimEnd(u8, raw, "\r"), row);
+    while (lines.next()) |raw| : (row += 1) try line(report, &workflow, std.mem.trimEnd(u8, raw, "\r"), row);
     var gated: [max_jobs]bool = @splat(false);
     settle(&workflow, &gated);
     var gating: Gating = .{ .checks = false, .call_only = workflow.called and !workflow.triggered, .releases = false, .deploys = false };
@@ -144,7 +145,7 @@ fn passedWorkflowRun(condition: []const u8) bool {
 const SourceLine = struct { raw: []const u8, content: []const u8, indent: usize, row: u32 };
 
 /// Reads one line of the workflow into the jobs parsed so far.
-fn line(workflow: *Workflow, raw: []const u8, row: u32) !void {
+fn line(report: Report, workflow: *Workflow, raw: []const u8, row: u32) !void {
     const indent = std.mem.indexOfNone(u8, raw, " ") orelse return;
     const content = raw[indent..];
     if (content[0] == '#') return;
@@ -176,7 +177,7 @@ fn line(workflow: *Workflow, raw: []const u8, row: u32) !void {
     const key_indent = job.key_indent orelse indent;
     job.key_indent = key_indent;
     if (indent == key_indent) return setting(workflow, job, at);
-    return step(workflow, job, at);
+    return step(report, workflow, job, at);
 }
 
 /// Reads `at` into the block, `needs:` list or `environment:` it continues, if any, and says
@@ -241,8 +242,11 @@ fn setting(workflow: *Workflow, job: *Job, at: SourceLine) !void {
     if (indent == 0) assert.panic("job '{s}' has a setting at indent 0; line() treats those as top-level keys", .{job.id});
     if (workflow.current() != job) assert.panic("reading a setting of job '{s}', which is not the job being parsed", .{job.id});
     const value = std.mem.trim(u8, withoutComment(afterKey(content) orelse return), " ");
+    const empty = value.len == 0;
+    job.in_steps = std.mem.eql(u8, content[0..std.mem.indexOfScalar(u8, content, ':').?], "steps") and empty;
+    job.step_indent = null;
     if (std.mem.startsWith(u8, content, "needs:")) {
-        if (value.len == 0) {
+        if (empty) {
             workflow.needs_indent = indent;
             return;
         }
@@ -257,7 +261,7 @@ fn setting(workflow: *Workflow, job: *Job, at: SourceLine) !void {
     } else if (std.mem.startsWith(u8, content, "uses:")) {
         recordCalledWorkflow(workflow, job, at, std.mem.trim(u8, value, "\"'"));
     } else if (std.mem.startsWith(u8, content, "environment:")) {
-        if (value.len == 0) workflow.environment_indent = indent else environment(job, at, value);
+        if (empty) workflow.environment_indent = indent else environment(job, at, value);
     }
 }
 
@@ -288,19 +292,80 @@ fn recordCalledWorkflow(workflow: *Workflow, job: *Job, at: SourceLine, uses: []
 }
 
 /// A line inside a job's steps: a `run:` command, a step's `uses:` action, or anything else.
-fn step(workflow: *Workflow, job: *Job, at: SourceLine) !void {
+fn step(report: Report, workflow: *Workflow, job: *Job, at: SourceLine) !void {
     const content = at.content;
     if (at.indent == 0) assert.panic("job '{s}' has a step at indent 0", .{job.id});
     if (workflow.current() != job) assert.panic("reading a step of job '{s}', which is not the job being parsed", .{job.id});
     const bare = if (std.mem.startsWith(u8, content, "- ")) content[2..] else content;
+    if (job.in_steps and bare.len < content.len and job.step_indent == null) job.step_indent = at.indent;
     if (bare.len < content.len and at.indent <= job.image_indent) job.image_step = null;
     if (std.mem.startsWith(u8, bare, "push:")) return imagePush(job, withoutComment(bare["push:".len..]));
-    if (std.mem.startsWith(u8, bare, "run:")) {
-        const value = std.mem.trim(u8, bare["run:".len..], " ");
-        if (blockScalar(withoutComment(value))) return openBlock(workflow, at.indent + (content.len - bare.len), false);
-        if (value.len > 0) return command(job, at.raw, value, at.row);
-    }
+    if (std.mem.startsWith(u8, bare, "run:")) return runStep(report, workflow, job, .{
+        .raw = at.raw,
+        .content = std.mem.trim(u8, bare["run:".len..], " "),
+        .indent = at.indent + (content.len - bare.len),
+        .row = at.row,
+    });
     if (std.mem.startsWith(u8, bare, "uses:")) action(job, at, bare["uses:".len..]);
+}
+
+/// Opens a shell step's script block or reads its command.
+fn runStep(report: Report, workflow: *Workflow, job: *Job, at: SourceLine) !void {
+    if (at.indent == 0) assert.panic("shell step at line {d} cannot appear at the workflow root", .{at.row + 1});
+    if (at.content.len > at.raw.len) assert.panic("shell command {d} bytes long cannot come from a {d}-byte step", .{ at.content.len, at.raw.len });
+    if (at.content.len == 0) return;
+    const plain = withoutComment(at.content);
+    const block = blockScalar(plain);
+    if (report.snapshots and job.in_steps and job.step_indent != null and at.indent == job.step_indent.? + 2) {
+        const run = if (block) oneBlockCommand(workflow.source, at) else inlineCommand(at, plain);
+        if (run) |actual| try reportSnapshot(report, workflow.path, actual);
+    }
+    if (block) return openBlock(workflow, at.indent, false);
+    return command(job, at.raw, at.content, at.row);
+}
+
+fn reportSnapshot(report: Report, path: []const u8, at: Shipment) !void {
+    if (path.len == 0) assert.panic("a snapshot command at line {d} has no workflow path", .{at.row + 1});
+    if (at.text.len == 0) assert.panic("snapshot command at {s}:{d} has no command text", .{ path, at.row + 1 });
+    const into = report.findings orelse return;
+    const runner = snapshot_command.updates(at.text) orelse return;
+    try into.add(.{
+        .path = path,
+        .line = at.row,
+        .column = at.column,
+        .rule = "snapshot-update-in-ci",
+        .message = try report.text.format("'{s}' is asked to update snapshots in CI, which can accept a changed result instead of failing.", .{runner}),
+    });
+}
+
+fn inlineCommand(at: SourceLine, plain: []const u8) ?Shipment {
+    if (plain.len > at.content.len) assert.panic("stripping the YAML comment increased the command from {d} to {d} bytes", .{ at.content.len, plain.len });
+    const column = @intFromPtr(at.content.ptr) - @intFromPtr(at.raw.ptr);
+    if (column > at.raw.len) assert.panic("command starts at column {d} on a {d}-byte line", .{ column, at.raw.len });
+    if (plain.len == 0 or std.mem.eql(u8, plain, "''") or std.mem.eql(u8, plain, "\"\"")) return null;
+    const quote = plain[0];
+    const quoted = plain.len > 1 and (quote == '\'' or quote == '"') and quote == plain[plain.len - 1];
+    return .{ .row = at.row, .column = @intCast(column), .text = if (quoted) plain[1 .. plain.len - 1] else plain };
+}
+
+/// A one-command scalar needs no assumptions about earlier shell lines or here-documents.
+fn oneBlockCommand(source: []const u8, parent: SourceLine) ?Shipment {
+    if (parent.indent == 0) assert.panic("run block at line {d} must appear inside a job's steps", .{parent.row + 1});
+    const past_key = @intFromPtr(parent.raw.ptr) - @intFromPtr(source.ptr) + parent.raw.len;
+    if (past_key > source.len) assert.panic("workflow run block starts at byte {d} beyond its {d} bytes of source", .{ past_key, source.len });
+    var lines = std.mem.splitScalar(u8, source[past_key..], '\n');
+    var row = parent.row;
+    _ = lines.next();
+    var found: ?Shipment = null;
+    while (lines.next()) |raw| {
+        row += 1;
+        const first = std.mem.indexOfNone(u8, raw, " \r") orelse continue;
+        if (first <= parent.indent) break;
+        if (raw[first] == '#') continue;
+        if (found != null) return null;
+        found = .{ .row = row, .column = @intCast(first), .text = raw[first..] };
+    }
+    return found;
 }
 
 /// Records what the action a step's `uses:` names does: run the checks, release, deploy, or

@@ -1,0 +1,5 @@
+rules: snapshot-update-in-ci
+exit: 1
+.github/workflows/snapshots.yml:8:14: error [snapshot-update-in-ci]
+.github/workflows/snapshots.yml:9:14: error [snapshot-update-in-ci]
+.github/workflows/snapshots.yml:12:11: error [snapshot-update-in-ci]

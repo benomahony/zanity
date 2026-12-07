@@ -48,9 +48,11 @@ pub fn checkWorkflows(files: WorkflowFiles, report: release.Report, paths: []con
     };
     // Whether a workflow releases or deploys ungated depends on which workflows run the checks, so
     // the checks settle first and stay fixed while the releases and deploys settle.
-    try settle(files, report.text, &calls, .checks);
-    try settle(files, report.text, &calls, .releases);
-    try settle(files, report.text, &calls, .deploys);
+    if (report.releases or report.deploys) {
+        try settle(files, report.text, &calls, .checks);
+        try settle(files, report.text, &calls, .releases);
+        try settle(files, report.text, &calls, .deploys);
+    }
     for (calls.paths[0..calls.len]) |path| _ = try release.checkWorkflow(report, path, try files.read(path), &calls);
     if (calls.len > paths.len) assert.panic("found {d} workflows among {d} paths", .{ calls.len, paths.len });
 }

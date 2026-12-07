@@ -1,0 +1,28 @@
+name: snapshot checks
+on: pull_request
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Compare rather than rewrite snapshots
+        run: npx jest --ci --updateSnapshot
+      - run: 'npm exec -- vitest run --update'
+      - run: |
+          # The browser is not needed for a text snapshot.
+          pnpm exec playwright test --update-snapshots=changed
+      - run: npx jest --ci # --updateSnapshot would rewrite the baseline
+      - run: echo "npx jest --updateSnapshot"
+      - run: npm exec jest --updateSnapshot
+      - run: npx vitest run --update=false
+      - run: npx playwright test --update-snapshots=none
+      - run: npx playwright install --update-snapshots
+      - run: npx jest -- --updateSnapshot
+      - run: npx jest --listTests --updateSnapshot
+      - uses: actions/example@v1
+        with:
+          run: npx jest --updateSnapshot
+      - run: |
+          cat <<'NOTE'
+          npx jest --updateSnapshot
+          NOTE
+      - run: ${{ inputs.test-command }}

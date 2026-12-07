@@ -144,6 +144,8 @@ The action downloads the release binary for the runner and fails the job on any 
           TYPESAFE_API_KEY: ${{ secrets.TYPESAFE_API_KEY }}
 ```
 
+`snapshot-update-in-ci` reports explicit snapshot-update flags on direct Jest, Vitest and Playwright test commands in GitHub Actions `run:` steps. It checks a standalone command, including a one-command block scalar, not package scripts, shell pipelines, here-documents or commands built from expressions.
+
 For [`--semantic`](https://benomahony.github.io/zanity/guide/#comparing-meanings-with---semantic), set `semantic: true`. The action then runs EmbeddingGemma 2 on `llama-server` on the runner, so no code leaves it, and adds `--semantic` to a `check`:
 
 ```yaml

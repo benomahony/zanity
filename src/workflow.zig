@@ -26,6 +26,9 @@ pub const Job = struct {
     row: u32,
     key_line: []const u8,
     key_indent: ?usize = null,
+    /// The active steps list and, once seen, the indent of its `- ` entries.
+    in_steps: bool = false,
+    step_indent: ?usize = null,
     needs: [max_needs][]const u8 = undefined,
     needs_len: u8 = 0,
     /// An inline `needs:` value as written, such as `test` or `[lint, test]`, or the last line of a
