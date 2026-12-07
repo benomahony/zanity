@@ -221,7 +221,8 @@ test "zanity init writes a zanity.toml that check reads, with [rules] last, and 
     try expectOutput(written, &.{"exclude = [\"vendor/\"]"}, &.{});
     const checked = try zanity_cli.runBuiltZanityFixture(arena, io, .{ .argv = &.{ "check", "." }, .cwd = .{ .path = work } });
     try std.testing.expectEqual(std.process.Child.Term{ .exited = 0 }, checked.term);
-    try std.testing.expectEqualStrings("zanity: checked 1 file, skipped 1 file, no issues found\n", checked.stderr);
+    // The generated configuration is checked alongside the source file.
+    try std.testing.expectEqualStrings("zanity: checked 2 files, skipped 1 file, no issues found\n", checked.stderr);
     const again = try zanity_cli.runBuiltZanityFixture(arena, io, .{ .argv = &.{"init"}, .cwd = .{ .path = work } });
     try std.testing.expectEqual(std.process.Child.Term{ .exited = 2 }, again.term);
     const forced = try zanity_cli.runBuiltZanityFixture(arena, io, .{ .argv = &.{ "init", "--force" }, .cwd = .{ .path = work } });
