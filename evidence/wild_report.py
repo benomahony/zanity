@@ -55,6 +55,21 @@ def render(entry, findings):
             print(f"| [{repo}]({url}) | {numbers[0]} | {numbers[1]} | {numbers[2]} | {numbers[3]} |")
 
 
+def render_detector_scans(entry):
+    """Show native detector runs separately from structural search counts."""
+    assert entry["rule"] and entry["variant"], entry
+    assert entry["scope"].strip(), entry["rule"]
+    for scan in entry.get("detector_scans", []):
+        print(f"\n### {scan['date']} · Native detector scan\n")
+        print(f"Command: `{scan['command']}`\n")
+        print("| Repository | Pinned commit | Checked files | Detector hits |")
+        print("| --- | --- | ---: | ---: |")
+        for row in scan["snapshots"]:
+            assert re.fullmatch(r"[a-f0-9]{40}", row["sha"]), row
+            assert 0 <= row["detector_hits"] and 0 < row["checked_files"], row
+            print(f"| {row['repo']} | `{row['sha']}` | {row['checked_files']} | {row['detector_hits']} |")
+
+
 def main():
     """Render the catalogue, or validate it without producing a report."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -67,6 +82,7 @@ def main():
         entry, findings = rule_evidence(path.name)
         if not options.check:
             render(entry, findings)
+            render_detector_scans(entry)
 
 
 if __name__ == "__main__":

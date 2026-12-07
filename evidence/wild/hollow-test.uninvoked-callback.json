@@ -119,5 +119,95 @@
         }
       ]
     }
+  ],
+  "detector_scans": [
+    {
+      "date": "2026-12-07",
+      "pr_head": "010870a5c8719c3ec4840d6d0548fb0aebc9bde5",
+      "main": "8c2c47c24a5e039b40c508c0044e373bc21b9ff3",
+      "merged_tree": "de6b1100841b4368a73ded8388f3106fab393082",
+      "binary_sha256": "3a13221f677ceda4773a4ddefd9de51723326c110cddecfbe06d7d37329e7244",
+      "command": "zanity check --rules hollow-test --plain .",
+      "snapshots": [
+        {
+          "repo": "https://github.com/django/django",
+          "sha": "5af01c5de62d33bbe407e02ece4c8f8f2b7b5dde",
+          "checked_files": 3083,
+          "detector_hits": 0
+        },
+        {
+          "repo": "https://github.com/kubernetes/kubernetes",
+          "sha": "d576041686e15799e3a81389c1164bc1bbff0df7",
+          "checked_files": 18838,
+          "detector_hits": 0
+        },
+        {
+          "repo": "https://github.com/benomahony/lexguard",
+          "sha": "1e5eccbe284ac7629bf5a1d23d9138c2a8c98fff",
+          "checked_files": 43,
+          "detector_hits": 0
+        },
+        {
+          "repo": "https://github.com/neovim/neovim",
+          "sha": "d6dda69f191172c28a16c29c6cc6f299cda8e055",
+          "checked_files": 933,
+          "detector_hits": 0
+        },
+        {
+          "repo": "https://github.com/dotnet/roslyn",
+          "sha": "462757f91372d01f66d658270ccea21ee2fa2e14",
+          "checked_files": 18862,
+          "detector_hits": 0
+        },
+        {
+          "repo": "https://github.com/rust-lang/rust-analyzer",
+          "sha": "38f5b7c189a2a4f75dba75496e8a2ae73bb6331b",
+          "checked_files": 1622,
+          "detector_hits": 0
+        },
+        {
+          "repo": "https://github.com/spring-projects/spring-framework",
+          "sha": "54fb73fdff1ee66ecddc4931ff8c20088698200c",
+          "checked_files": 9366,
+          "detector_hits": 0
+        },
+        {
+          "repo": "https://github.com/swiftlang/swift-syntax",
+          "sha": "0d10c43cdfbbf0554b32b7d37d58dd263dbc7d11",
+          "checked_files": 811,
+          "detector_hits": 0
+        },
+        {
+          "repo": "https://github.com/benomahony/uv.nvim",
+          "sha": "62133bdaabba24e879a8b7fb8a75f24b54c2c9f6",
+          "checked_files": 7,
+          "detector_hits": 0
+        },
+        {
+          "repo": "https://github.com/microsoft/vscode",
+          "sha": "220091f511e616d2ab496baf552361ee890521e4",
+          "checked_files": 16672,
+          "detector_hits": 0
+        },
+        {
+          "repo": "https://github.com/webpack/webpack",
+          "sha": "622af9f1d89f34720382d84152f2784a35fe3c6a",
+          "checked_files": 35640,
+          "detector_hits": 0
+        },
+        {
+          "repo": "https://github.com/benomahony/zig-typesafe-ai",
+          "sha": "4794b11a1a0dc62791b39b6fdc8f69bd4190e9fc",
+          "checked_files": 37,
+          "detector_hits": 0
+        },
+        {
+          "repo": "https://codeberg.org/ziglang/zig",
+          "sha": "b18acf01a575d9c4e960d9dca16cc72921d60571",
+          "checked_files": 1663,
+          "detector_hits": 0
+        }
+      ]
+    }
   ]
 }
