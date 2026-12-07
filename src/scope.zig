@@ -1,5 +1,6 @@
 //! NASA rule 6: a local declared in a wider block than the one it is used in.
 const std = @import("std");
+const profile = @import("rule_profile.zig");
 const assert = @import("assert.zig");
 const ts = @import("ts.zig");
 const captures = @import("captures.zig");
@@ -68,6 +69,9 @@ const Uses = struct { first: ?ts.Node = null, end: u32 = 0 };
 /// would, so the declaration can move into that block.
 pub fn checkWideScope(self: *File) !void {
     if (!self.checker.enabled.enabled("wide-scope")) return;
+    const started = profile.mark(true);
+    const before = if (profile.instrumented) self.s.diagnostics.len else 0;
+    defer profile.record(.wide_scope, started, if (profile.instrumented) self.s.diagnostics.len - before else 0);
     const ids = Ids.fromQuery(self.checker.compiled) orelse assert.panic("{s}: wide-scope is enabled but the query lacks its captures; the language test should have caught this", .{self.work.facts.path});
     if (ids.outer >= self.checker.compiled.captureCount()) assert.panic("{s}: @declaration.outer has id {d}, but the query has {d} captures; pass the checker's own compiled query", .{ self.work.facts.path, ids.outer, self.checker.compiled.captureCount() });
     var checked: usize = 0;

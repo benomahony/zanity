@@ -2,6 +2,7 @@
 //! evaluates itself, and an index from syntax node to the captures that marked it, which the
 //! checks read instead of matching node kinds.
 const std = @import("std");
+const profile = @import("rule_profile.zig");
 const assert = @import("assert.zig");
 const strings = @import("strings.zig");
 const Allocator = std.mem.Allocator;
@@ -241,6 +242,8 @@ pub fn index(scratch: *CaptureScratch, compiled: Compiled, root: ts.Node, source
     const query = compiled.query;
     if (compiled.predicates.len != ts.ts_query_pattern_count(query)) assert.panic("the query has {d} patterns but predicates were compiled for {d}; compile predicates from this query", .{ ts.ts_query_pattern_count(query), compiled.predicates.len });
     if (ts.ts_node_end_byte(root) > source.len) assert.panic("the tree ends at byte {d} but the source has {d}; it was parsed from different text", .{ ts.ts_node_end_byte(root), source.len });
+    const started = profile.mark(true);
+    defer profile.record(.captures, started, 0);
     scratch.triples.clear();
     const cursor = ts.ts_query_cursor_new() orelse return error.OutOfMemory;
     defer ts.ts_query_cursor_delete(cursor);
