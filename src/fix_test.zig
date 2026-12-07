@@ -217,3 +217,22 @@ test "--fix takes a leaked name from the context's exported module only when tha
         try std.testing.expectEqualStrings(expected, try tmp.dir.readFileAlloc(io, f[0], arena, .unlimited));
     }
 }
+
+test "network fixes name the host or query key without echoing credentials or changing the file" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const io = std.testing.io;
+    const zanity = try Io.Dir.cwd().realPathFileAlloc(io, paths.zanity, arena);
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const source = "import requests\nrequests.get('http://fixture-user:fixture-pass@api.example.invalid/data?token=fixture-token')\n";
+    try tmp.dir.writeFile(io, .{ .sub_path = "checks.py", .data = source });
+    const work = try std.fs.path.join(arena, &.{ ".zig-cache", "tmp", &tmp.sub_path });
+    const run = try std.process.run(arena, io, .{
+        .argv = &.{ zanity, "check", "--fix", "--rules", "cleartext-http,cleartext-credential-url,sensitive-query-string", "--plain", "checks.py" },
+        .cwd = .{ .path = work },
+    });
+    try expectOutput(run.stdout, &.{ "Use HTTPS for 'api.example.invalid'", "Remove the query parameter 'token'", "Remove the credential from the URL on line 2" }, &.{ "fixture-user", "fixture-pass", "fixture-token" });
+    try std.testing.expectEqualStrings(source, try tmp.dir.readFileAlloc(io, "checks.py", arena, .unlimited));
+}

@@ -61,11 +61,34 @@ pub fn checkLiteralNetworkEndpoint(self: *File, first: ts.Node) !void {
     if (ts.ts_node_end_byte(first) > self.source.len) assert.panic("{s}: literal network endpoint {f} ends past the {d}-byte source", .{ self.work.facts.path, first.where(), self.source.len });
     const endpoint = first.text(self.source);
     if (sensitiveQueryKey(endpoint)) |key| {
-        _ = try self.report(first, "sensitive-query-string", try self.say("The URL puts secret parameter '{s}' in its query string, where logs, browser history and intermediaries can retain it.", .{key}));
+        if (try self.report(first, "sensitive-query-string", try self.say("The URL puts secret parameter '{s}' in its query string, where logs, browser history and intermediaries can retain it.", .{key}))) {
+            self.s.diagnostics.last().?.fix = try self.say("Remove the query parameter '{s}' and send it through the endpoint's authentication mechanism; rotate the value if it was exposed.", .{key});
+        }
     }
     if (!cleartextHttp(endpoint)) return;
-    _ = try self.report(first, "cleartext-http", try self.say("This request uses plain HTTP to a non-local endpoint, so anyone on the network path can read or alter it.", .{}));
-    if (cleartextCredentialUrl(endpoint)) _ = try self.report(first, "cleartext-credential-url", try self.say("This plain-HTTP URL contains a credential, so anyone on the network path can read it.", .{}));
+    if (try self.report(first, "cleartext-http", try self.say("This request uses plain HTTP to a non-local endpoint, so anyone on the network path can read or alter it.", .{}))) {
+        self.s.diagnostics.last().?.fix = try tlsAdvice(self, endpoint, ts.ts_node_start_point(first).row + 1);
+    }
+    if (cleartextCredentialUrl(endpoint)) {
+        if (try self.report(first, "cleartext-credential-url", try self.say("This plain-HTTP URL contains a credential, so anyone on the network path can read it.", .{}))) {
+            self.s.diagnostics.last().?.fix = try self.say("Remove the credential from the URL on line {d}, use HTTPS and authenticate separately. Rotate the credential if the URL has already been used.", .{ts.ts_node_start_point(first).row + 1});
+        }
+    }
+}
+
+/// Names only the host, never userinfo, a path or a query that could contain a secret.
+fn tlsAdvice(self: *File, literal: []const u8, line: u32) ![]const u8 {
+    if (literal.len == 0) assert.panic("suggesting TLS for an empty URL; pass its captured literal", .{});
+    if (line == 0) assert.panic("suggesting TLS for line zero; diagnostics count lines from one", .{});
+    const fallback = "Use HTTPS for the URL on line {d} once the endpoint supports TLS; keep certificate verification enabled.";
+    const uri = std.Uri.parse(std.mem.trim(u8, literal, "\"'`")) catch return self.say(fallback, .{line});
+    const component = uri.host orelse return self.say(fallback, .{line});
+    const name = switch (component) {
+        .raw, .percent_encoded => |bytes| bytes,
+    };
+    if (name.len == 0 or name.len > 253) return self.say(fallback, .{line});
+    if (std.mem.indexOfNone(u8, name, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-:[]") != null) return self.say(fallback, .{line});
+    return self.say("Use HTTPS for '{s}' once its server supports TLS; keep certificate verification enabled.", .{name});
 }
 
 fn sensitiveQueryKey(literal: []const u8) ?[]const u8 {
