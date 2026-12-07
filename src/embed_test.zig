@@ -112,7 +112,16 @@ test "--semantic reports names that mean the same, names in the wrong context an
     defer project.tmp.cleanup();
     defer project.child.kill(io);
     const first = try project.run(arena, io, &.{ "check", ".", "--semantic", "--plain" });
-    try expectOutput(first.stdout, &.{ "'retrieve_purchase' and 'fetch_order' name the same idea in unrelated words", "'retrieve_purchase' reads like core vocabulary but lives in billing", "'charge_card' reads like billing vocabulary but lives in core", "'charge_invoice' does what 'send_invoice' in src/core/orders.py:20 does", "'order_lines_fetch': its docstring disagrees with its body and name", "fix=\"Rewrite the docstring \\\"Send a charge to a card.\\\" to say what 'order_lines_fetch' does, which its body does too.\"" }, &.{"'main': its"});
+    try expectOutput(first.stdout, &.{
+        "'retrieve_purchase' and 'fetch_order' name the same idea in unrelated words",
+        "'retrieve_purchase' reads like core vocabulary but lives in billing",
+        "'charge_card' reads like billing vocabulary but lives in core",
+        "'charge_invoice' does what 'send_invoice' in src/core/orders.py:20 does",
+        "'order_lines_fetch': its docstring may not match its body and name. Embedding score:",
+        "threshold: 0.150.",
+        "fix=\"If confirmed, update the docstring \\\"Send a charge to a card.\\\" to say what 'order_lines_fetch' does.",
+        "use git log -S to look for removed consumers. Delete it if nothing depends on it.",
+    }, &.{"'main': its"});
     try expectOutput(first.stderr, &.{"0 from the store, 20 embedded by google/embeddinggemma-2"}, &.{});
     const second = try project.run(arena, io, &.{ "check", ".", "--semantic", "--plain" });
     try std.testing.expectEqualStrings(first.stdout, second.stdout);

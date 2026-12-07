@@ -48,6 +48,11 @@ pub fn renderConfig(w: *std.Io.Writer, project: Project) !void {
     try renderInferTemplate(w);
     try w.writeAll(
         \\
+        \\# Compare what names, docstrings and bodies mean using embeddings. Start a local embeddings
+        \\# server, then set enabled = true to run these checks without passing --semantic each time.
+        \\[semantic]
+        \\enabled = false
+        \\
         \\[rules]
         \\# Which rules run. "all" is every rule, as `zanity check --production` runs; leave `select` out
         \\# to run only the defaults. `zanity check --rules a,b` overrides it for one run.
