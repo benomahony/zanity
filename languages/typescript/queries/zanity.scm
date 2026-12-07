@@ -505,6 +505,44 @@
     object: (identifier) @_assert)) @test.check
   (#eq? @_assert "assert"))
 
+; Jest does not wait for its promise matchers unless a test awaits or returns them.
+; Require the named imports and a callback without completion parameters. Permit one
+; literal setup binding that cannot shadow expect, and an optional numeric timeout.
+((program
+  (import_statement
+    (import_clause (named_imports
+      (import_specifier !alias name: (identifier) @_jest_first)
+      (import_specifier !alias name: (identifier) @_jest_second)))
+    source: (string . (string_fragment) @_jest_module .))
+  (expression_statement (call_expression
+    function: (identifier) @_jest_test
+    arguments: (arguments
+      . (string)
+      . (_ parameters: (formal_parameters "(" . ")")
+          body: (statement_block
+            . (lexical_declaration "const"
+                . (variable_declarator
+                    name: (identifier) @_jest_setup
+                    value: [(number) (string) (true) (false) (null)]) .)?
+            . (expression_statement (call_expression
+                function: (member_expression
+                  object: (member_expression
+                    object: (call_expression function: (identifier) @_jest_expect)
+                    property: (property_identifier) @_jest_promise)
+                  property: (property_identifier) @_jest_matcher)) @finding.unawaited-call)
+            .))
+      . (number)?
+      .))))
+ (#eq? @_jest_module "@jest/globals")
+ (#any-of? @_jest_first "test" "expect")
+ (#any-of? @_jest_second "test" "expect")
+ (#not-eq? @_jest_first @_jest_second)
+ (#eq? @_jest_test "test")
+ (#eq? @_jest_expect "expect")
+ (#not-eq? @_jest_setup "expect")
+ (#any-of? @_jest_promise "resolves" "rejects")
+ (#any-of? @_jest_matcher "toBe" "toEqual" "toStrictEqual" "toThrow"))
+
 ; An assignment to the process environment, which changes it for every test after this one.
 ((assignment_expression
   left: [

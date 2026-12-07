@@ -1,0 +1,6 @@
+rules: unawaited-call
+exit: 1
+unawaited_jest_ts.ts:8:3: error [unawaited-call]
+unawaited_jest_ts.ts:28:3: error [unawaited-call]
+unawaited_jest_ts.ts:33:3: error [unawaited-call]
+unawaited_jest_ts.ts:37:3: error [unawaited-call]

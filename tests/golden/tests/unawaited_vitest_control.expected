@@ -1,0 +1,2 @@
+rules: unawaited-call
+exit: 0
