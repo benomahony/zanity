@@ -44,7 +44,7 @@ pub const analyzer_sources = [_][]const u8{
     "store.zig",               "store_failure.zig",   "store_sql.zig",       "strings.zig",        "suppress.zig",
     "test_quality.zig",        "tracing.zig",         "ts.zig",              "types.zig",          "unread.zig",
     "walk.zig",                "weak.zig",            "words.zig",           "array_exposure.zig", "concurrency.zig",
-    "query_text.zig",          "test_callbacks.zig",  "sequence_layout.zig",
+    "query_text.zig",          "test_callbacks.zig",  "sequence_layout.zig", "tracing_go.zig",
 };
 
 fn revisionOfAnalyzer() [revision_bytes]u8 {
@@ -221,10 +221,10 @@ fn validateHandlers(snapshot: Snapshot, run: Replay) ReplayError!void {
     if (run.path.len == 0) assert.panic("validating handlers without their path; facts always belong to a file", .{});
     if (run.language.len == 0) assert.panic("validating handlers without their language; facts always belong to an adapter", .{});
     for (snapshot.untraced) |handler| {
-        if (!std.mem.eql(u8, handler.path, run.path) or handler.name.len == 0 or !(std.mem.eql(u8, handler.kind, "handler") or std.mem.eql(u8, handler.kind, "route"))) return error.InvalidCache;
+        if (!std.mem.eql(u8, handler.path, run.path) or handler.name.len == 0 or !check.contains(&.{ "handler", "route", "direct-route" }, handler.kind)) return error.InvalidCache;
     }
     for (snapshot.routes) |route| {
-        if (!std.mem.eql(u8, route.path, run.path) or route.name.len == 0) return error.InvalidCache;
+        if (!std.mem.eql(u8, route.path, run.path) or route.name.len == 0 or !check.contains(&.{ "route", "direct-route" }, route.kind)) return error.InvalidCache;
     }
     for (snapshot.tracing) |call| {
         if (!std.mem.eql(u8, call.path, run.path) or !(std.mem.eql(u8, call.kind, "tracer") or std.mem.eql(u8, call.kind, "span") or std.mem.eql(u8, call.kind, "instrumentation"))) return error.InvalidCache;
@@ -335,10 +335,8 @@ fn replayTracing(snapshot: Snapshot, run: Replay) error{ OutOfMemory, LimitExcee
         /// it the kind validateHandlers allowed as a string that outlives the row.
         pub fn keep(c: @This(), fact: Definition, comptime list: []const u8) error{LimitExceeded}!Definition {
             if (!std.mem.eql(u8, fact.path, c.path)) assert.panic("replaying a tracing fact of {s} into {s}; validateHandlers rejects a row naming another file", .{ fact.path, c.path });
-            const kind = if (comptime std.mem.eql(u8, list, "routes"))
-                "route"
-            else if (comptime std.mem.eql(u8, list, "untraced"))
-                (if (std.mem.eql(u8, fact.kind, "route")) "route" else "handler")
+            const kind = if (comptime std.mem.eql(u8, list, "routes") or std.mem.eql(u8, list, "untraced"))
+                (if (std.mem.eql(u8, fact.kind, "direct-route")) "direct-route" else if (std.mem.eql(u8, fact.kind, "route")) "route" else "handler")
             else
                 (if (std.mem.eql(u8, fact.kind, "tracer")) "tracer" else if (std.mem.eql(u8, fact.kind, "span")) "span" else "instrumentation");
             const name = try c.text.copy(fact.name);

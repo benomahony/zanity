@@ -10,6 +10,7 @@ const Context = check.Context;
 const contains = check.contains;
 const header = check.header;
 
+const MuxReader = @import("tracing_go.zig").MuxReader;
 const TraceSpan = @import("spans.zig").TraceSpan;
 const memory = @import("memory.zig");
 const language = @import("language.zig");
@@ -212,6 +213,8 @@ fn noteRoute(self: *File, ctx: Context, name: []const u8) !void {
     if (path.len < 2 or std.mem.indexOfScalar(u8, "\"'`", path[0]) == null) return;
     const shown = std.mem.trim(u8, path, "\"'`");
     if (!self.tables.route_paths_unrooted and !rootedPath(shown)) return;
+    const reader: ?MuxReader = if (self.tables.direct_http) |syntax| .{ .syntax = syntax, .source = self.source } else null;
+    const served_naked = if (reader) |mux| mux.servesNakedMux(ctx.node, ctx.receiver.?) else false;
     var i = @min(ctx.argument_count, ctx.arguments.len);
     while (i > 1) {
         i -= 1;
@@ -219,10 +222,10 @@ fn noteRoute(self: *File, ctx: Context, name: []const u8) !void {
         const point = ts.ts_node_start_point(handler);
         if (self.index.marks(handler, self.checker.compiled.id("call.handler"))) {
             if (tracedWithin(self, handler)) return;
-            return self.work.facts.recordUntracedHandler("route", shown, .{ point.row, point.column });
+            return self.work.facts.recordUntracedHandler(if (served_naked) "direct-route" else "route", shown, .{ point.row, point.column });
         }
         const text = handler.text(self.source);
-        if (handlerName(text)) |named| return self.work.facts.route(named, .{ point.row, point.column });
+        if (handlerName(text)) |named| return self.work.facts.route(named, .{ point.row, point.column }, served_naked and reader.?.namesPackageHandler(ctx.node, handler));
     }
 }
 
@@ -285,6 +288,7 @@ const shown_handlers = 3;
 
 /// One language's request handlers that start no span: how many, and the first few in source order.
 const Untraced = struct {
+    direct: bool = false,
     count: u32 = 0,
     first: [shown_handlers]Definition = undefined,
 
@@ -306,17 +310,22 @@ const Untraced = struct {
 pub fn reportUntracedHandlers(facts: *Facts, findings: *memory.Bounded(Finding)) error{LimitExceeded}!void {
     const before = findings.len;
     var by_language: [language.count]Untraced = @splat(.{});
+    var naked_go: Untraced = .{ .direct = true };
     for (facts.untraced.items()) |h| {
         const adapter = language.adapterNamed(h.language) orelse assert.panic("{s}: a handler was recorded in language '{s}', which zanity doesn't know; facts.language comes from the adapter that checked the file", .{ h.path, h.language });
         by_language[language.indexOf(adapter)].add(h);
+        if (std.mem.eql(u8, h.kind, "direct-route")) naked_go.add(h);
     }
     const routes = facts.routes.items();
     std.mem.sort(Definition, routes, {}, byName);
     if (routes.len > 0) for (facts.functions.items()) |f| {
         if (f.traced or firstRoute(routes, f.name) == null) continue;
         const adapter = language.forPath(f.path) orelse continue;
-        if (!routedIn(routes, f.name, adapter.name)) continue;
-        by_language[language.indexOf(adapter)].add(.{ .path = f.path, .language = adapter.name, .name = f.name, .kind = "handler", .line = f.line, .column = f.column });
+        const scope = routeScope(routes, f, adapter.name);
+        if (scope == .absent) continue;
+        const handler: Definition = .{ .path = f.path, .language = adapter.name, .name = f.name, .kind = "handler", .line = f.line, .column = f.column };
+        by_language[language.indexOf(adapter)].add(handler);
+        if (scope == .direct) naked_go.add(handler);
     };
     var counted: usize = 0;
     for (by_language) |untraced| counted += untraced.count;
@@ -325,8 +334,12 @@ pub fn reportUntracedHandlers(facts: *Facts, findings: *memory.Bounded(Finding))
     std.mem.sort(Definition, calls, {}, Definition.sourceOrder);
     for (adapters.all, by_language) |*adapter, untraced| {
         if (untraced.count == 0) continue;
-        const tracer = tracerOf(calls, adapter.name) orelse continue;
-        try reportProject(facts, findings, tracer, untraced);
+        if (tracerOf(calls, adapter, false)) |tracer| {
+            try reportProject(facts, findings, tracer, untraced);
+        } else if (adapter.tables.direct_http != null and naked_go.count > 0) {
+            const tracer = tracerOf(calls, adapter, true) orelse continue;
+            try reportProject(facts, findings, tracer, naked_go);
+        }
     }
     if (findings.len - before > language.count) assert.panic("untraced-entry-point reported {d} findings for {d} languages; it reports each language once", .{ findings.len - before, language.count });
 }
@@ -339,7 +352,7 @@ fn reportProject(facts: *Facts, findings: *memory.Bounded(Finding), tracer: Defi
     const start = facts.text.used;
     for (untraced.first[0..@min(untraced.count, shown_handlers)], 0..) |h, i| {
         const separator = if (i == 0) "" else ", ";
-        _ = if (std.mem.eql(u8, h.kind, "route"))
+        _ = if (std.mem.eql(u8, h.kind, "route") or std.mem.eql(u8, h.kind, "direct-route"))
             try facts.text.format("{s}the handler for '{s}' ({s}:{d})", .{ separator, h.name, h.path, h.line + 1 })
         else
             try facts.text.format("{s}'{s}' ({s}:{d})", .{ separator, h.name, h.path, h.line + 1 });
@@ -347,12 +360,16 @@ fn reportProject(facts: *Facts, findings: *memory.Bounded(Finding), tracer: Defi
     if (untraced.count > shown_handlers) _ = try facts.text.format(" and {d} more", .{untraced.count - shown_handlers});
     const listed = facts.text.buffer[start..facts.text.used];
     const plural = if (untraced.count == 1) "handler starts no span, so its requests are" else "handlers start no span, so their requests are";
+    const message = if (untraced.direct)
+        try facts.text.format("This project traces, but {d} directly served Go HTTP {s} no server span or tracing wrapper: {s}.", .{ untraced.count, if (untraced.count == 1) "handler has" else "handlers have", listed })
+    else
+        try facts.text.format("This project traces, but registers no instrumentation for its web framework, and {d} request {s} missing from every trace: {s}.", .{ untraced.count, plural, listed });
     try findings.add(.{
         .path = tracer.path,
         .line = tracer.line,
         .column = tracer.column,
         .rule = "untraced-entry-point",
-        .message = try facts.text.format("This project traces, but registers no instrumentation for its web framework, and {d} request {s} missing from every trace: {s}.", .{ untraced.count, plural, listed }),
+        .message = message,
         .fix = try facts.text.format("Register the framework's tracing instrumentation once, here where tracing is set up, such as FastAPIInstrumentor.instrument_app(app), otelhttp.NewHandler(mux, \"server\"), registerInstrumentations(...) or AddAspNetCoreInstrumentation(), so every request gets a server span; start spans inside handlers only for the steps worth seeing on their own.", .{}),
     });
 }
@@ -360,14 +377,20 @@ fn reportProject(facts: *Facts, findings: *memory.Bounded(Finding), tracer: Defi
 /// Where a file in `lang` sets up tracing: its first call getting a tracer in source order among
 /// `calls`, or else its first span start; null when no file traces or one registers
 /// instrumentation that traces its handlers.
-fn tracerOf(calls: []const Definition, lang: []const u8) ?Definition {
+fn tracerOf(calls: []const Definition, adapter: *const language.Adapter, direct: bool) ?Definition {
+    const lang = adapter.name;
+    if (direct and adapter.tables.direct_http == null) assert.panic("looked for direct serving evidence in {s}, which only Go muxes support", .{lang});
     if (lang.len == 0) assert.panic("asking whether an unnamed language traces; facts.language comes from the adapter that checked the file", .{});
     var tracer: ?Definition = null;
     var span: ?Definition = null;
     for (calls, 0..) |call, i| {
         if (i > 0 and Definition.sourceOrder({}, call, calls[i - 1])) assert.panic("{s}:{d}: tracing calls are out of source order; reportUntracedHandlers() sorts them first", .{ call.path, call.line + 1 });
         if (!std.mem.eql(u8, call.language, lang)) continue;
-        if (std.mem.eql(u8, call.kind, "instrumentation")) return null;
+        if (std.mem.eql(u8, call.kind, "instrumentation")) {
+            if (!direct) return null;
+            for (adapter.tables.instrumentation_markers) |marker| if (std.mem.startsWith(u8, call.name, marker)) return null;
+            continue;
+        }
         if (std.mem.eql(u8, call.kind, "tracer")) {
             if (tracer == null) tracer = call;
         } else if (std.mem.eql(u8, call.kind, "span")) {
@@ -396,15 +419,20 @@ fn firstRoute(routes: []const Definition, name: []const u8) ?usize {
     return if (low < routes.len and std.mem.eql(u8, routes[low].name, name)) low else null;
 }
 
-/// Whether a route in `lang` names `name`.
-fn routedIn(routes: []const Definition, name: []const u8, lang: []const u8) bool {
-    if (lang.len == 0) assert.panic("looking up routes for '{s}' in an unnamed language", .{name});
-    if (name.len == 0) assert.panic("looking up the routes of an unnamed function in {s}; functions are recorded by name", .{lang});
-    var i = firstRoute(routes, name) orelse return false;
-    while (i < routes.len and std.mem.eql(u8, routes[i].name, name)) : (i += 1) {
-        if (std.mem.eql(u8, routes[i].language, lang)) return true;
+const RouteScope = enum { absent, unresolved, direct };
+
+/// A proved bare listener only joins a named handler declared in the registration's own file.
+fn routeScope(routes: []const Definition, handler: facts_module.Function, lang: []const u8) RouteScope {
+    if (lang.len == 0 or handler.path.len == 0) assert.panic("looking up a handler without a language or source file", .{});
+    if (handler.name.len == 0) assert.panic("looking up an unnamed function in {s}", .{lang});
+    var result: RouteScope = .absent;
+    var i = firstRoute(routes, handler.name) orelse return result;
+    while (i < routes.len and std.mem.eql(u8, routes[i].name, handler.name)) : (i += 1) {
+        if (!std.mem.eql(u8, routes[i].language, lang)) continue;
+        if (std.mem.eql(u8, routes[i].kind, "direct-route") and std.mem.eql(u8, routes[i].path, handler.path)) return .direct;
+        result = .unresolved;
     }
-    return false;
+    return result;
 }
 
 /// Records that a project file attaches instrumentation for each language one of whose markers it

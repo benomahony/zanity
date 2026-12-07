@@ -38,6 +38,37 @@ pub const ImportStyle = enum {
 };
 
 pub const Tables = struct {
+    pub const DirectHttpSyntax = struct {
+        symbol: []const u8,
+        action: []const u8,
+        sequence: []const u8,
+        scope_body: []const u8,
+        callable: []const u8,
+        parameters_node: []const u8,
+        module_root: []const u8,
+        package_item: []const u8,
+        imports: []const u8,
+        import_group: []const u8,
+        import_entry: []const u8,
+        quoted: []const u8,
+        introduces: []const u8,
+        invocation: []const u8,
+        selection: []const u8,
+        member_name: []const u8,
+        argument_group: []const u8,
+        value_decl: []const u8,
+        fixed_decl: []const u8,
+        type_decl: []const u8,
+        type_symbol: []const u8,
+        remark: []const u8,
+        package_alias: []const u8,
+        package_path: []const u8,
+        program_entry: []const u8,
+        construct_mux: []const u8,
+        serve_mux: []const u8,
+        register_methods: []const []const u8,
+    };
+
     ecosystem: []const u8,
     /// Calls, made bare, that run code no one can review, such as Python's `compile(source, ...)`.
     forbidden_calls: []const []const u8 = &.{},
@@ -258,6 +289,9 @@ pub const Tables = struct {
     /// Methods that get a tracer, such as OpenTelemetry's `trace.get_tracer`, so a file calling
     /// one traces even before it starts a span.
     tracer_methods: []const []const u8 = &.{},
+    /// Syntax and standard library calls that prove a route is on a directly served mux.
+    direct_http: ?DirectHttpSyntax = null,
+
     /// Calls and methods that register instrumentation tracing a framework's handlers without
     /// spans of their own, such as `otelhttp.NewHandler` and `FastAPIInstrumentor.instrument_app`.
     instrumentation_calls: []const []const u8 = &.{},
