@@ -917,3 +917,9 @@
 (method_index_expression
   table: (identifier) @import.via
   method: (identifier) @import.used)
+
+; Imports used as project-wide evidence for untraced-entry-point.
+((function_call
+   name: (identifier) @_tracing_require
+   arguments: (arguments . (string content: (string_content) @tracing.import) .))
+ (#eq? @_tracing_require "require"))

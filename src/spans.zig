@@ -17,6 +17,7 @@ pub const Spans = struct {
     traced_at: memory.Bounded(u32),
     /// Whether the file has recorded a call that traces, or one that registers instrumentation.
     traces: bool = false,
+    imports_tracing: bool = false,
     spans_started: bool = false,
     instruments: bool = false,
 
@@ -84,6 +85,7 @@ pub const Spans = struct {
         self.ends.clear();
         self.traced_at.clear();
         self.traces = false;
+        self.imports_tracing = false;
         self.spans_started = false;
         self.instruments = false;
         if (self.started.len != 0) assert.panic("clearing the span lists left {d} starts; clear() must empty both lists", .{self.started.len});

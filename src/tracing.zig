@@ -136,7 +136,7 @@ pub fn noteHandlerFunction(self: *File, ctx: Context, name_node: ts.Node, name: 
     if (!self.checker.enabled.enabled("untraced-entry-point")) return;
     const traced = tracedWithin(self, ctx.node);
     if (traced) if (ctx.fact) |id| self.work.facts.markTraced(id);
-    if (traced) if (self.index.within(ctx.node, self.checker.compiled.id("span.start"))) |start| try tracingCall(self, "span", start);
+    if (traced) if (self.index.within(ctx.node, self.checker.compiled.id("span.start"))) |start| try noteFirstTracingSignal(self, "span", start);
     const routed = decoratedAsRoute(self, ctx) or self.index.marks(ctx.node, self.checker.compiled.id("route.handler"));
     if (traced or !routed) return;
     const at = ts.ts_node_start_point(name_node);
@@ -183,22 +183,39 @@ pub fn noteTracingCall(self: *File, ctx: Context, name: []const u8) !void {
     const at = ctx.callee orelse ctx.name.?;
     if (startsSpan(t, name, receiver) and !unpaired(self, ctx, name)) {
         try self.s.spans.startsAt(ts.ts_node_start_byte(ctx.node));
-        try tracingCall(self, "span", at);
-    } else if (receiver and contains(t.tracer_methods, name)) try tracingCall(self, "tracer", at);
-    if (self.calleeIn(ctx, name, t.instrumentation_calls) != null or (receiver and contains(t.instrumentation_methods, name))) try tracingCall(self, "instrumentation", at);
+        try noteFirstTracingSignal(self, "span", at);
+    } else if (receiver and contains(t.tracer_methods, name)) try noteFirstTracingSignal(self, "tracer", at);
+    if (self.calleeIn(ctx, name, t.instrumentation_calls) != null or (receiver and contains(t.instrumentation_methods, name))) try noteFirstTracingSignal(self, "instrumentation", at);
     if (receiver and contains(t.route_methods, name)) try noteRoute(self, ctx, name);
 }
 
-/// Records the file's first call of `kind`, "tracer", "span" or "instrumentation".
-fn tracingCall(self: *File, comptime kind: []const u8, at: ts.Node) !void {
-    if (ts.ts_node_end_byte(at) > self.source.len) assert.panic("the {s} call at {f} ends past the {d} bytes of source; pass a node from this file's tree", .{ kind, at.where(), self.source.len });
-    if (ts.ts_node_end_byte(at) <= ts.ts_node_start_byte(at)) assert.panic("{s}: the {s} call at {f} is empty; report it at its callee or name", .{ self.work.facts.path, kind, at.where() });
+/// Actual tracing imports establish project intent even before any span is started. A
+/// neighboring package with the same prefix, such as opentelemetry_testing, is not evidence.
+pub fn noteTracingImport(self: *File, node: ts.Node) !void {
+    if (!self.checker.enabled.enabled("untraced-entry-point") or self.s.spans.imports_tracing) return;
+    if (ts.ts_node_end_byte(node) > self.source.len) assert.panic("tracing import {f} ends past the {d} bytes of source; capture it from this file", .{ node.where(), self.source.len });
+    const name = std.mem.trim(u8, node.text(self.source), "\"'`");
+    if (name.len == 0) return;
+    for (self.tables.tracing_import_roots) |root| {
+        if (root.len == 0) assert.panic("a tracing import root in {s} is empty; remove it from languages/tables.zon", .{self.tables.ecosystem});
+        const namespace = std.mem.indexOfScalar(u8, ".:/", root[root.len - 1]) != null;
+        if (!(if (namespace) std.mem.startsWith(u8, name, root) else std.mem.eql(u8, name, root))) continue;
+        try noteFirstTracingSignal(self, "import", node);
+        return;
+    }
+}
+
+/// Adds at most one tracing signal per kind in this file: an API import, tracer call, span, or
+/// instrumentation registration.
+fn noteFirstTracingSignal(self: *File, comptime kind: []const u8, at: ts.Node) !void {
+    if (ts.ts_node_end_byte(at) > self.source.len) assert.panic("the {s} signal at {f} ends past the {d} bytes of source; pass a node from this file's tree", .{ kind, at.where(), self.source.len });
+    if (ts.ts_node_end_byte(at) <= ts.ts_node_start_byte(at)) assert.panic("{s}: the {s} signal at {f} is empty; pass the node that identifies it", .{ self.work.facts.path, kind, at.where() });
     const spans = &self.s.spans;
-    const seen = if (comptime std.mem.eql(u8, kind, "tracer")) &spans.traces else if (comptime std.mem.eql(u8, kind, "span")) &spans.spans_started else &spans.instruments;
+    const seen = if (comptime std.mem.eql(u8, kind, "tracer")) &spans.traces else if (comptime std.mem.eql(u8, kind, "span")) &spans.spans_started else if (comptime std.mem.eql(u8, kind, "import")) &spans.imports_tracing else &spans.instruments;
     if (seen.*) return;
     seen.* = true;
     const point = ts.ts_node_start_point(at);
-    try self.work.facts.tracingCall(kind, header(at.text(self.source)), .{ point.row, point.column });
+    try self.work.facts.appendTracingSignal(kind, header(at.text(self.source)), .{ point.row, point.column });
 }
 
 /// A call registering the handler it is passed last for the route its first argument names, as
@@ -346,24 +363,25 @@ fn reportProject(facts: *Facts, findings: *memory.Bounded(Finding), tracer: Defi
     }
     if (untraced.count > shown_handlers) _ = try facts.text.format(" and {d} more", .{untraced.count - shown_handlers});
     const listed = facts.text.buffer[start..facts.text.used];
-    const plural = if (untraced.count == 1) "handler starts no span, so its requests are" else "handlers start no span, so their requests are";
+    const plural = if (untraced.count == 1) "handler starts" else "handlers start";
+    const where = if (std.mem.eql(u8, tracer.kind, "import")) "where the server is configured" else "where tracing is set up";
     try findings.add(.{
         .path = tracer.path,
         .line = tracer.line,
         .column = tracer.column,
         .rule = "untraced-entry-point",
-        .message = try facts.text.format("This project traces, but registers no instrumentation for its web framework, and {d} request {s} missing from every trace: {s}.", .{ untraced.count, plural, listed }),
-        .fix = try facts.text.format("Register the framework's tracing instrumentation once, here where tracing is set up, such as FastAPIInstrumentor.instrument_app(app), otelhttp.NewHandler(mux, \"server\"), registerInstrumentations(...) or AddAspNetCoreInstrumentation(), so every request gets a server span; start spans inside handlers only for the steps worth seeing on their own.", .{}),
+        .message = try facts.text.format("This project uses a tracing API; no recognized instrumentation covers its web framework, and {d} request {s} no span: {s}.", .{ untraced.count, plural, listed }),
+        .fix = try facts.text.format("Register the framework's tracing instrumentation once {s}, such as FastAPIInstrumentor.instrument_app(app), otelhttp.NewHandler(mux, \"server\"), registerInstrumentations(...) or AddAspNetCoreInstrumentation(), so every request gets a server span; start spans inside handlers only for the steps worth seeing on their own.", .{where}),
     });
 }
 
-/// Where a file in `lang` sets up tracing: its first call getting a tracer in source order among
-/// `calls`, or else its first span start; null when no file traces or one registers
-/// instrumentation that traces its handlers.
+/// The earliest evidence of tracing in `lang`: a tracer call, otherwise a span start, otherwise
+/// an SDK import. Returns null when no such evidence exists or instrumentation covers the handlers.
 fn tracerOf(calls: []const Definition, lang: []const u8) ?Definition {
     if (lang.len == 0) assert.panic("asking whether an unnamed language traces; facts.language comes from the adapter that checked the file", .{});
     var tracer: ?Definition = null;
     var span: ?Definition = null;
+    var traced_import: ?Definition = null;
     for (calls, 0..) |call, i| {
         if (i > 0 and Definition.sourceOrder({}, call, calls[i - 1])) assert.panic("{s}:{d}: tracing calls are out of source order; reportUntracedHandlers() sorts them first", .{ call.path, call.line + 1 });
         if (!std.mem.eql(u8, call.language, lang)) continue;
@@ -372,9 +390,11 @@ fn tracerOf(calls: []const Definition, lang: []const u8) ?Definition {
             if (tracer == null) tracer = call;
         } else if (std.mem.eql(u8, call.kind, "span")) {
             if (span == null) span = call;
-        } else assert.panic("{s}: a tracing call of kind '{s}'; tracingCall() records only tracer, span and instrumentation", .{ call.path, call.kind });
+        } else if (std.mem.eql(u8, call.kind, "import")) {
+            if (traced_import == null) traced_import = call;
+        } else assert.panic("{s}: unexpected tracing evidence '{s}'; check where it was recorded", .{ call.path, call.kind });
     }
-    return tracer orelse span;
+    return tracer orelse span orelse traced_import;
 }
 
 fn byName(_: void, a: Definition, b: Definition) bool {
@@ -420,7 +440,7 @@ pub fn noteInstrumentationMarkers(facts: *Facts, path: []const u8, source: []con
         const line_start = if (std.mem.lastIndexOfScalar(u8, source[0..at], '\n')) |n| n + 1 else 0;
         facts.path = path;
         facts.language = adapter.name;
-        try facts.tracingCall("instrumentation", source[at .. at + @min(source.len - at, 80)], .{ @intCast(line), @intCast(at - line_start) });
+        try facts.appendTracingSignal("instrumentation", source[at .. at + @min(source.len - at, 80)], .{ @intCast(line), @intCast(at - line_start) });
     }
 }
 

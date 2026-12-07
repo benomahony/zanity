@@ -1250,3 +1250,9 @@
   (#eq? @_assert_optional "std.debug.assert")
   (#eq? @_optional @_unwrapped)
   (#any-suffix? @_force_unwrap ".?"))
+
+; Imports used as project-wide evidence for untraced-entry-point.
+((builtin_function
+   (builtin_identifier) @_tracing_import
+   (arguments (string) @tracing.import))
+ (#eq? @_tracing_import "@import"))

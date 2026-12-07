@@ -827,3 +827,6 @@
 (object_creation_expression
   arguments: (argument_list
     (_) @call.argument))
+
+; Imports used as project-wide evidence for untraced-entry-point.
+(import_declaration (scoped_identifier) @tracing.import)

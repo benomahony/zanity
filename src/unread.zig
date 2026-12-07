@@ -38,6 +38,7 @@ pub const looked_up = [_][]const u8{
     "route.handler",
     "literal.fixed_bytes",
     "span.start",
+    "tracing.import",
     "call.paired",
     "chain.link",
     "comment.outer",

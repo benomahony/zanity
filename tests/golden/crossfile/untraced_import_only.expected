@@ -1,0 +1,12 @@
+rules: untraced-entry-point
+exit: 0
+cs/TracingImports.cs:1:7: warning [untraced-entry-point]
+go/telemetry.go:3:10: warning [untraced-entry-point]
+java/TracingImports.java:1:8: warning [untraced-entry-point]
+js/telemetry.js:1:28: warning [untraced-entry-point]
+lua/telemetry.lua:1:23: warning [untraced-entry-point]
+py/telemetry.py:1:6: warning [untraced-entry-point]
+rs/telemetry.rs:1:5: warning [untraced-entry-point]
+swift/Telemetry.swift:1:8: warning [untraced-entry-point]
+ts/telemetry.ts:1:24: warning [untraced-entry-point]
+zig/telemetry.zig:1:21: warning [untraced-entry-point]

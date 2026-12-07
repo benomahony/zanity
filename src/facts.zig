@@ -474,11 +474,10 @@ pub const Facts = struct {
         try self.routes.add(.{ .path = self.path, .language = self.language, .name = try self.text.copy(name), .kind = "route", .line = at[0], .column = at[1] });
     }
 
-    /// Records that the file gets a tracer, kind "tracer", starts a span, kind "span", or registers
-    /// instrumentation, kind "instrumentation", by the call that shows it.
-    pub fn tracingCall(self: *Facts, kind: []const u8, name: []const u8, at: [2]u32) error{LimitExceeded}!void {
-        if (self.path.len == 0 or self.language.len == 0) assert.panic("recording a {s} call before the file is known; set facts.path and facts.language first", .{kind});
-        if (!std.mem.eql(u8, kind, "tracer") and !std.mem.eql(u8, kind, "span") and !std.mem.eql(u8, kind, "instrumentation")) assert.panic("recording a tracing call of kind '{s}'; it is \"tracer\", \"span\" or \"instrumentation\"", .{kind});
+    /// Appends a tracing signal with its kind, source text, and position for the cross-file check.
+    pub fn appendTracingSignal(self: *Facts, kind: []const u8, name: []const u8, at: [2]u32) error{LimitExceeded}!void {
+        if (self.path.len == 0 or self.language.len == 0) assert.panic("appending a {s} tracing signal before the file is known; set facts.path and facts.language first", .{kind});
+        if (!std.mem.eql(u8, kind, "tracer") and !std.mem.eql(u8, kind, "span") and !std.mem.eql(u8, kind, "instrumentation") and !std.mem.eql(u8, kind, "import")) assert.panic("appending a tracing signal of unknown kind '{s}'; use tracer, span, instrumentation or import", .{kind});
         try self.tracing.add(.{ .path = self.path, .language = self.language, .name = try self.text.copy(name), .kind = kind, .line = at[0], .column = at[1] });
     }
 

@@ -1068,3 +1068,6 @@
 
 (property_declaration
   computed_value: (computed_property)) @layout.skip
+
+; Imports used as project-wide evidence for untraced-entry-point.
+(import_declaration (identifier) @tracing.import)

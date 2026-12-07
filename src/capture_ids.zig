@@ -99,6 +99,7 @@ pub const Vocabulary = struct {
     expression_repeatable: ?captures.Id,
     write_target: ?captures.Id,
     reference_name: ?captures.Id,
+    tracing_import: ?captures.Id,
     import_statement: ?captures.Id,
     import_module: ?captures.Id,
     import_binding: ?captures.Id,

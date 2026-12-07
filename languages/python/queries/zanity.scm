@@ -813,3 +813,14 @@
 (attribute
   object: (identifier) @import.via
   attribute: (identifier) @import.used)
+
+; Imports used as project-wide evidence for untraced-entry-point.
+((import_from_statement module_name: (dotted_name) @tracing.import)
+ (#not-eq? @tracing.import "opentelemetry"))
+((import_from_statement
+   module_name: (dotted_name) @tracing.import
+   name: [(dotted_name) @_signal (aliased_import name: (dotted_name) @_signal)])
+ (#eq? @tracing.import "opentelemetry")
+ (#eq? @_signal "trace"))
+(import_statement name: (dotted_name) @tracing.import)
+(import_statement name: (aliased_import name: (dotted_name) @tracing.import))

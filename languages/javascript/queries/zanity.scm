@@ -1116,3 +1116,12 @@
 (member_expression
   object: (identifier) @import.via
   property: (property_identifier) @import.used)
+
+; Imports used as project-wide evidence for untraced-entry-point.
+(import_statement
+  source: (string (string_fragment) @tracing.import))
+
+((call_expression
+   function: (identifier) @_tracing_require
+   arguments: (arguments . (string (string_fragment) @tracing.import) .))
+ (#eq? @_tracing_require "require"))

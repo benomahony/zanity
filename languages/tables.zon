@@ -1,6 +1,7 @@
 .{
     .{
         .ecosystem = "python",
+        .tracing_import_roots = .{ "opentelemetry", "opentelemetry.trace", "opentelemetry.trace.", "opentelemetry.sdk.trace", "opentelemetry.sdk.trace." },
         .instrumentation_markers = .{ "opentelemetry-instrument", "instrumentation.opentelemetry.io/inject-python" },
         .reserved_words = .{ "and", "or", "not", "in", "is", "await", "lambda", "if", "else", "for" },
         .pure_calls = .{ "len", "str", "int", "float", "abs", "min", "max", "round", "lower", "upper", "strip", "lstrip", "rstrip", "casefold", "startswith", "endswith", "re.compile", "re.escape", "os.path.join", "os.path.basename", "os.path.dirname", "os.path.splitext", "math.sqrt", "math.log", "math.floor", "math.ceil" },
@@ -109,6 +110,7 @@
     },
     .{
         .ecosystem = "zig",
+        .tracing_import_roots = .{"opentelemetry-sdk"},
         .aead_nonce_fifth_calls = .{
             "std.crypto.aead.aegis.Aegis128X4.encrypt",
             "std.crypto.aead.aegis.Aegis128X2.encrypt",
@@ -203,6 +205,7 @@
     },
     .{
         .ecosystem = "go",
+        .tracing_import_roots = .{ "go.opentelemetry.io/otel", "go.opentelemetry.io/otel/trace", "go.opentelemetry.io/otel/sdk/trace" },
         .storage_read_methods = .{ "Query", "QueryContext", "QueryRow", "QueryRowContext" },
         .process_exit_calls = .{ "os.Exit", "log.Fatal", "log.Fatalf", "log.Fatalln" },
         .instrumentation_markers = .{"instrumentation.opentelemetry.io/inject-go"},
@@ -269,6 +272,7 @@
     },
     .{
         .ecosystem = "node",
+        .tracing_import_roots = .{ "@opentelemetry/api", "@opentelemetry/sdk-node", "@opentelemetry/sdk-trace-base", "@opentelemetry/sdk-trace-node", "@opentelemetry/sdk-trace-web" },
         .rsa_transformation_calls = .{ "crypto.publicEncrypt", "crypto.privateDecrypt", "publicEncrypt", "privateDecrypt" },
         .insecure_temp_calls = .{ "tmp.tmpNameSync", "tmp.tmpName" },
         .process_exit_calls = .{ "process.exit", "process.abort" },
@@ -354,6 +358,7 @@
     },
     .{
         .ecosystem = "rust",
+        .tracing_import_roots = .{ "opentelemetry", "opentelemetry::trace", "opentelemetry::trace::", "tracing", "tracing::" },
         .rsa_padding_methods = .{ "encrypt", "decrypt" },
         .storage_read_methods = .{ "fetch_one", "fetch_all", "fetch_optional" },
         .process_exit_calls = .{ "std::process::exit", "process::exit", "std::process::abort", "process::abort" },
@@ -412,6 +417,7 @@
     },
     .{
         .ecosystem = "jvm",
+        .tracing_import_roots = .{ "io.opentelemetry.api.trace", "io.opentelemetry.api.trace.", "io.opentelemetry.api.GlobalOpenTelemetry", "io.opentelemetry.sdk.trace", "io.opentelemetry.sdk.trace.", "io.opentelemetry.instrumentation.annotations." },
         .password_salt_second_calls = .{"PBEKeySpec"},
         .template_first_methods = .{"compileInline"},
         .storage_read_methods = .{ "executeQuery", "queryForObject", "queryForList", "queryForMap" },
@@ -480,6 +486,7 @@
     },
     .{
         .ecosystem = "dotnet",
+        .tracing_import_roots = .{"OpenTelemetry.Trace"},
         .xml_entity_calls = .{"XmlReader.Create"},
         .password_salt_second_calls = .{ "Rfc2898DeriveBytes", "Rfc2898DeriveBytes.Pbkdf2" },
         .redirect_first_calls = .{ "Redirect", "RedirectPermanent" },
@@ -558,6 +565,7 @@
     },
     .{
         .ecosystem = "swift",
+        .tracing_import_roots = .{"Tracing"},
         .route_paths_unrooted = true,
         .storage_read_methods = .{ "fetchAll", "fetchOne", "fetchCount" },
         .forbidden_methods = .{"evaluateScript"},
@@ -638,6 +646,7 @@
     },
     .{
         .ecosystem = "lua",
+        .tracing_import_roots = .{ "opentelemetry", "opentelemetry." },
         .storage_read_methods = .{"fetch"},
         .reserved_words = .{ "nil", "true", "false", "and", "or", "not", "function" },
         .pure_calls = .{ "string.lower", "string.upper", "string.len", "string.rep", "math.max", "math.min", "math.abs", "math.floor", "math.ceil", "math.sqrt", "tostring", "tonumber" },

@@ -554,3 +554,6 @@
 
 ; A lone type declaration belongs to the type it declares, so its doc comment does too.
 (type_declaration) @unit.prefix
+
+; Imports used as project-wide evidence for untraced-entry-point.
+(import_spec path: [(interpreted_string_literal) (raw_string_literal)] @tracing.import)

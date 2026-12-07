@@ -31,6 +31,8 @@ pub fn note(self: *File, node: ts.Node, id: captures.Id) !bool {
         try repeats.noteWrite(self, node, text);
     } else if (v.reference_name == id or self.checker.compiled.id("reference.text") == id or self.checker.compiled.id("reference.key") == id) {
         try noteName(self, node, text, id);
+    } else if (v.tracing_import == id) {
+        try @import("tracing.zig").noteTracingImport(self, node);
     } else if (try noteImport(self, node, id)) {
         // the import captures, noted by noteImport().
     } else if (v.abstraction_name == id) {

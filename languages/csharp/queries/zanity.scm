@@ -1313,3 +1313,6 @@
 (assignment_expression
   left: (member_access_expression)
   right: (identifier) @binding.handed_off)
+
+; Imports used as project-wide evidence for untraced-entry-point.
+(using_directive [(identifier) (qualified_name)] @tracing.import .)

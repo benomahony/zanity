@@ -543,3 +543,13 @@
 ((macro_invocation
   macro: (identifier) @_format) @string.built
   (#eq? @_format "format"))
+
+; Imports used as project-wide evidence for untraced-entry-point.
+(use_declaration
+  argument: [(identifier) (scoped_identifier)] @tracing.import)
+(use_declaration
+  argument: (scoped_use_list path: (_) @tracing.import))
+(use_declaration
+  argument: (use_as_clause path: (_) @tracing.import))
+(use_declaration
+  argument: (use_wildcard (_) @tracing.import))

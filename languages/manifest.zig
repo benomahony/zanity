@@ -268,6 +268,8 @@ pub const Tables = struct {
     /// Methods that get a tracer, such as OpenTelemetry's `trace.get_tracer`, so a file calling
     /// one traces even before it starts a span.
     tracer_methods: []const []const u8 = &.{},
+    /// Imported tracing modules or namespaces. An entry ending in a separator matches its children.
+    tracing_import_roots: []const []const u8 = &.{},
     /// Calls and methods that register instrumentation tracing a framework's handlers without
     /// spans of their own, such as `otelhttp.NewHandler` and `FastAPIInstrumentor.instrument_app`.
     instrumentation_calls: []const []const u8 = &.{},

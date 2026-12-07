@@ -22,7 +22,7 @@ const revision_bytes = 8;
 /// Comptime branches allowed for hashing every source file of the analyzer into its revision.
 const analyzer_hash_quota = 10_000_000;
 
-const cache_format = "source-analysis-6";
+const cache_format = "source-analysis-7";
 
 /// The source code that produces local findings and facts. Its compile-time digest makes a rebuilt
 /// zanity miss old rows automatically when checker logic, name tables or parser revisions change.
@@ -227,7 +227,7 @@ fn validateHandlers(snapshot: Snapshot, run: Replay) ReplayError!void {
         if (!std.mem.eql(u8, route.path, run.path) or route.name.len == 0) return error.InvalidCache;
     }
     for (snapshot.tracing) |call| {
-        if (!std.mem.eql(u8, call.path, run.path) or !(std.mem.eql(u8, call.kind, "tracer") or std.mem.eql(u8, call.kind, "span") or std.mem.eql(u8, call.kind, "instrumentation"))) return error.InvalidCache;
+        if (!std.mem.eql(u8, call.path, run.path) or !(std.mem.eql(u8, call.kind, "tracer") or std.mem.eql(u8, call.kind, "span") or std.mem.eql(u8, call.kind, "instrumentation") or std.mem.eql(u8, call.kind, "import"))) return error.InvalidCache;
     }
 }
 
@@ -340,7 +340,7 @@ fn replayTracing(snapshot: Snapshot, run: Replay) error{ OutOfMemory, LimitExcee
             else if (comptime std.mem.eql(u8, list, "untraced"))
                 (if (std.mem.eql(u8, fact.kind, "route")) "route" else "handler")
             else
-                (if (std.mem.eql(u8, fact.kind, "tracer")) "tracer" else if (std.mem.eql(u8, fact.kind, "span")) "span" else "instrumentation");
+                (if (std.mem.eql(u8, fact.kind, "tracer")) "tracer" else if (std.mem.eql(u8, fact.kind, "span")) "span" else if (std.mem.eql(u8, fact.kind, "import")) "import" else "instrumentation");
             const name = try c.text.copy(fact.name);
             if (!std.mem.eql(u8, name, fact.name)) assert.panic("{s}: replayed tracing fact '{s}' as '{s}'; Text.copy() copies the bytes unchanged", .{ c.path, fact.name, name });
             return .{ .path = c.path, .language = c.language, .name = name, .kind = kind, .line = fact.line, .column = fact.column };
