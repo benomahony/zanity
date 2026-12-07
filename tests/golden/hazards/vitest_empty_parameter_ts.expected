@@ -1,0 +1,4 @@
+rules: hollow-test
+exit: 1
+vitest_empty_parameter_ts.ts:3:1: error [hollow-test]
+vitest_empty_parameter_ts.ts:5:1: error [hollow-test]

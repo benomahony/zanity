@@ -175,6 +175,35 @@
     ])) @test.outer
   (#any-of? @_test "it" "test"))
 
+; Capture the import, ordinary registrations, and empty tables separately.
+; The rule joins them in two linear passes rather than pairing every test in the query.
+; https://github.com/vitest-dev/vitest/blob/v4.0.15/packages/runner/src/suite.ts
+((program
+  (import_statement
+    (import_clause (named_imports (import_specifier !alias name: (identifier) @vitest-row.import)))
+    source: (string (string_fragment) @_vitest_module))) @vitest-row.module
+  (#any-of? @vitest-row.import "test" "it")
+  (#eq? @_vitest_module "vitest"))
+
+((program
+  (expression_statement
+    (call_expression
+      function: (identifier) @vitest-row.live
+      arguments: (arguments . (string) . [(arrow_function) (function_expression)] .))))
+  (#any-of? @vitest-row.live "test" "it"))
+
+((program
+  (expression_statement
+    (call_expression
+      function: (call_expression
+        function: (member_expression
+          object: (identifier) @vitest-row.empty-name
+          property: (property_identifier) @_each)
+        arguments: (arguments . (array) @vitest-row.rows .))
+      arguments: (arguments . (string) . [(arrow_function) (function_expression)] .)) @vitest-row.empty))
+  (#any-of? @vitest-row.empty-name "test" "it")
+  (#eq? @_each "each"))
+
 (variable_declarator
   name: (_) @assignment.lhs
   value: (_) @assignment.rhs) @assignment.outer

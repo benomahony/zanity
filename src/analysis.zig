@@ -49,6 +49,7 @@ pub fn checkFile(self: *const Checker, work: Work, source: []const u8) !Result {
     }
     try walk.walk(&file, root);
     try hazards.checkUnawaited(&file);
+    try @import("test_callbacks.zig").checkVitestEmptyRows(&file, root);
     try hazards.checkLength(&file, root);
     try scope.checkWideScope(&file);
     const scratch = work.scratch;

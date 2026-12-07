@@ -49,3 +49,67 @@ fn namedBehaviour(self: *File, argument: ts.Node) !?ts.Node {
     }
     return null;
 }
+
+/// Report a literal empty Vitest table only when another top-level test can run.
+pub fn checkVitestEmptyRows(file: *File, root: ts.Node) !void {
+    if (!file.checker.enabled.enabled("hollow-test")) return;
+    const query = file.checker.compiled;
+    const module = query.id("vitest-row.module") orelse return;
+    if (!file.index.marks(root, module)) return;
+    const empty = query.id("vitest-row.empty") orelse return;
+    const imported = query.id("vitest-row.import") orelse return;
+    const live = query.id("vitest-row.live") orelse return;
+    const erased = query.id("vitest-row.erased");
+    if (imported == live) assert.panic("Vitest imports and registrations share capture {d}", .{live});
+    if (empty == live) assert.panic("Vitest empty tables and active tests share capture {d}", .{empty});
+
+    var bound: u2 = 0;
+    var registered: u2 = 0;
+    for (file.index.triples) |item| {
+        if (item.id == imported and !typeOnlyImport(file, item.node, erased)) bound |= testExportBit(item.node.text(file.source));
+        if (item.id == live) registered |= testExportBit(item.node.text(file.source));
+    }
+    if (bound & registered == 0) return;
+    try reportEmptyVitestRows(file, bound, empty);
+}
+
+/// The two supported exports get distinct bits; recording them cannot allocate.
+fn testExportBit(name: []const u8) u2 {
+    if (name.len != 2 and name.len != 4) assert.panic("Vitest export {s} must be test or it", .{name});
+    const is_test = std.mem.eql(u8, name, "test");
+    if (!is_test and !std.mem.eql(u8, name, "it")) assert.panic("Vitest query captured unexpected test name {s}", .{name});
+    return if (is_test) 1 else 2;
+}
+
+fn typeOnlyImport(file: *File, name: ts.Node, erased: ?@import("captures.zig").Id) bool {
+    if (erased == null) return false;
+    if (ts.ts_node_is_null(name)) assert.panic("the type-only Vitest import has node {d}; capture the export name", .{@intFromPtr(name.id)});
+    if (ts.ts_node_end_byte(name) > file.source.len) assert.panic("import name {f} ends outside its file", .{name.where()});
+    const specifier = name.parent() orelse assert.panic("Vitest import {f} has no import specifier", .{name.where()});
+    if (file.index.marks(specifier, erased)) return true;
+    const group = specifier.parent() orelse assert.panic("Vitest specifier {f} has no import group", .{specifier.where()});
+    const clause = group.parent() orelse return false;
+    const statement = clause.parent() orelse return false;
+    return file.index.marks(statement, erased);
+}
+
+fn reportEmptyVitestRows(file: *File, bound: u2, empty: @import("captures.zig").Id) !void {
+    const query = file.checker.compiled;
+    const callee = query.id("vitest-row.empty-name") orelse return;
+    const rows = query.id("vitest-row.rows") orelse return;
+    if (callee == empty) assert.panic("Vitest empty table and its callee share capture {d}", .{callee});
+    if (rows == callee) assert.panic("Vitest rows and callee share capture {d}", .{callee});
+    for (file.index.triples) |item| {
+        if (item.id != empty) continue;
+        const name = file.index.within(item.node, callee) orelse continue;
+        if (bound & testExportBit(name.text(file.source)) == 0) continue;
+        const table = file.index.within(item.node, rows) orelse continue;
+        const literal = table.text(file.source);
+        if (literal.len < 2 or literal[0] != '[' or literal[literal.len - 1] != ']') continue;
+        if (std.mem.trim(u8, literal[1 .. literal.len - 1], " \t\r\n").len != 0) continue;
+        if (try file.report(item.node, "hollow-test", "Vitest registers no cases for this empty parameter table.")) {
+            const scratch = file.s;
+            scratch.diagnostics.last().?.fix = "Add the intended cases to this table, or explicitly skip the test if it should not run.";
+        }
+    }
+}
