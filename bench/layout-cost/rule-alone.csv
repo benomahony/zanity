@@ -1,0 +1,13 @@
+rule,scope,phase,process_cpu_ms,wall_ms,rss_mib,finding_lines
+allocation-in-loop,Rust expr_store,cold,479.04,483.47,407.05,25
+allocation-in-loop,Rust expr_store,warm,165.66,165.99,393.67,25
+field-chain-in-loop,Go deployment,cold,167.07,173.43,395.55,0
+field-chain-in-loop,Go deployment,warm,159.56,163.62,393.30,0
+invariant-in-loop,Go deployment,cold,481.40,485.52,399.80,0
+invariant-in-loop,Go deployment,warm,155.65,160.09,393.30,0
+padded-struct,Zanity src,cold,3572.75,3888.15,407.05,0
+padded-struct,Zanity src,warm,158.03,160.50,394.05,0
+pointer-collection,Go deployment,cold,431.38,439.11,400.17,189
+pointer-collection,Go deployment,warm,144.46,144.74,393.67,189
+wide-hot-struct,Go deployment (deterministic only),cold,375.79,383.81,399.80,0
+wide-hot-struct,Go deployment (deterministic only),warm,144.58,144.86,393.30,0
