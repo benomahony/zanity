@@ -290,6 +290,8 @@ pub const Tables = struct {
     /// Generic types written as values, as `dict[str, Any]` is in a `cast()`: a type, not a computation.
     generic_types: []const []const u8 = &.{},
     allocating_calls: []const []const u8 = &.{},
+    /// Fully qualified calls that reuse shared storage rather than allocating.
+    retaining_calls: []const []const u8 = &.{},
     initializer_prefixes: []const []const u8 = &.{},
     /// Calls that add one element to a collection, such as `push` or `append`, which
     /// allocation-in-loop leaves out because growing costs little spread over the elements.

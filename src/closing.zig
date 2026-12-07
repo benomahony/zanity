@@ -125,6 +125,7 @@ pub fn checkAllocation(self: *File, ctx: Context, callee: []const u8) !void {
     const function = self.enclosingFunction() orelse return;
     const owner = function.name.?.text(self.source);
     for (self.tables.initializer_prefixes) |prefix| if (std.mem.startsWith(u8, owner, prefix)) return;
+    if (self.calleeIn(ctx, callee, self.tables.retaining_calls) != null) return;
     const shown = if (ctx.callee) |c| c.text(self.source) else callee;
     _ = try self.report(ctx.node, "dynamic-allocation", try self.say("'{s}' allocates memory after initialization in '{s}', so memory use depends on input and can fail at any point.", .{ shown, owner }));
     const reserves = contains(self.tables.reserve_calls, callee) and if (ctx.receiver) |r| !std.ascii.isUpper(r.text(self.source)[0]) else false;
