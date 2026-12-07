@@ -1,7 +1,7 @@
 const std = @import("std");
 const assert = @import("assert.zig");
 const strings = @import("strings.zig");
-const zanity_cli = @import("integration_zanity.zig");
+const zanity_cli = @import("zanity_cli");
 const rules = @import("rules.zig");
 const schema = @import("schema.zig");
 const memory = @import("memory.zig");
@@ -173,7 +173,7 @@ test "zanity.schema.json matches the rules and settings in the code" {
     const arena = arena_state.allocator();
     var rendered: std.Io.Writer.Allocating = .init(arena);
     try schema.renderSchema(&rendered.writer);
-    const committed = try Io.Dir.cwd().readFileAlloc(std.testing.io, "zanity.schema.json", arena, .unlimited);
+    const committed = @embedFile("committed_schema");
     std.testing.expectEqualStrings(rendered.written(), committed) catch |e| {
         std.debug.print("\nzanity.schema.json is out of date with the rules or settings; run zig build schema and commit the result\n", .{});
         return e;

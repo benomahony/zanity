@@ -326,6 +326,8 @@ zanity check . --junit test-results.xml --slow-test-ms 1000
 
 `slow-test` reports each measured test exceeding the threshold (default 1000 ms), at its line in the report. Missing durations and skipped tests are excluded. Reports describe that run; regenerate them after changing tests. Zanity does not execute tests itself. `constant-test-assertion` deterministically flags assertions containing only constants and operators; broader judgments about test value remain inference questions.
 
+The `filesystem-in-test` rule allows recognised read-only calls on literal paths under `tests/golden`, `tests/fixtures`, `testdata`, `fixtures`, or `golden`. Writes, ambient paths, and ambiguous open modes still report.
+
 And every test case:
 
 | Rule | Asks whether a test | Not asked where this already reported |
@@ -525,6 +527,8 @@ value = eval(text)  # zanity: ignore[forbidden-call]
 ```
 
 `zanity: ignore` with no list silences every rule on that line. A rule can be named by its name or by its code, such as `NASA01-A`.
+
+Recognised calls in `tests/e2e/` and `tests/integration/` may launch an explicit executable under `./tests/fixtures/`, `./fixtures/`, or `./testdata/` without a `process-in-test` finding. Unit-test paths, ambient programs, dynamic paths, and ambiguous spawn options are not exempt.
 
 ## Languages
 

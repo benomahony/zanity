@@ -1,7 +1,7 @@
 //! End-to-end test of `zanity lsp`: the diagnostics it publishes and the code actions it offers.
 const std = @import("std");
 const assert = @import("assert.zig");
-const zanity_cli = @import("integration_zanity.zig");
+const zanity_cli = @import("zanity_cli");
 const golden = @import("golden_test.zig");
 const expectOutput = golden.expectOutput;
 

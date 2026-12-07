@@ -2,7 +2,7 @@
 //! agent that sets AI_AGENT unless asked otherwise, and environment variables zanity did not set.
 const std = @import("std");
 const assert = @import("assert.zig");
-const zanity_cli = @import("integration_zanity.zig");
+const zanity_cli = @import("zanity_cli");
 const infer_test = @import("infer_test.zig");
 const Io = std.Io;
 const golden_test = @import("golden_test.zig");

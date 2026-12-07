@@ -5,7 +5,7 @@ const assert = @import("assert.zig");
 const golden = @import("golden_test.zig");
 const expectOutput = golden.expectOutput;
 const exited = golden.exited;
-const zanity_cli = @import("integration_zanity.zig");
+const zanity_cli = @import("zanity_cli");
 
 const Io = std.Io;
 
