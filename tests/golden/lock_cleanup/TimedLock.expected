@@ -1,0 +1,3 @@
+rules: java-unconditional-trylock-cleanup
+exit: 0
+TimedLock.java:8:13: warning [java-unconditional-trylock-cleanup]

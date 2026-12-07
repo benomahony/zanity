@@ -827,3 +827,35 @@
 (object_creation_expression
   arguments: (argument_list
     (_) @call.argument))
+
+; A timed JDK acquisition can fail or throw before it acquires. The first action in
+; finally is not safe merely because the matching attempt was made inside try.
+((method_declaration
+  parameters: (formal_parameters
+    (formal_parameter
+      type: (scoped_type_identifier) @_reentrant_lock
+      name: (identifier) @_lock_parameter))
+  body: (block
+    .
+    (try_statement
+      body: (block
+        .
+        (expression_statement
+          (method_invocation
+            object: (identifier) @_attempted_lock
+            name: (identifier) @_try_lock
+            arguments: (argument_list . (_) . (_) .))))
+      (finally_clause
+        (block
+          .
+          (expression_statement
+            (method_invocation
+              object: (identifier) @_released_lock
+              name: (identifier) @_unlock
+              arguments: (argument_list) @_unlock_args) @finding.java-unconditional-trylock-cleanup))))))
+ (#eq? @_reentrant_lock "java.util.concurrent.locks.ReentrantLock")
+ (#eq? @_lock_parameter @_attempted_lock)
+ (#eq? @_attempted_lock @_released_lock)
+ (#eq? @_try_lock "tryLock")
+ (#eq? @_unlock "unlock")
+ (#eq? @_unlock_args "()"))

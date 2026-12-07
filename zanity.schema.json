@@ -442,6 +442,7 @@
         { "const": "insecure-temp-file", "description": "error, on by default. Create and open the temporary file atomically with the platform's secure temporary-file API." },
         { "const": "process-exit", "description": "warning, on by default. Return an error to the application boundary and let the owner decide how to stop or recover." },
         { "const": "obsolete-call", "description": "warning, on by default. Replace it with the supported standard-library API documented for the current language version." },
+        { "const": "java-unconditional-trylock-cleanup", "description": "warning, on by default. Check the result of tryLock before entering the try/finally that unlocks the lock." },
         { "const": "explicit-finalizer", "description": "warning, on by default. Release the resource explicitly with close/deinit, or leave finalization to the runtime." },
         { "const": "shell-command", "description": "warning, on by default. Pass the program and its arguments as a list, without a shell, so no value is parsed as shell syntax." },
         { "const": "sql-built-from-strings", "description": "error, on by default. Pass values as query parameters, such as ? or %s placeholders, instead of building the SQL text." },
