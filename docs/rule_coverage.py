@@ -99,5 +99,5 @@ def render_coverage(rules: list[dict]) -> list[str]:
         "# [Closing a gap]($heading.id('closing-a-gap'))", "",
         "For a test gap, add a case under `tests/golden/` that expects the rule in that language. For an unsupported rule, implement its captures or analysis, add the golden case, and remove the omission from `languages/manifest.zon`. Then regenerate the gap list and this page:", "",
         "```sh", "zig build coverage", "python3 docs/sync.py", "zig build test", "```", "",
-        "Existing languages cannot gain new test gaps: the coverage ratchet rejects them. `python3 docs/sync.py --check` also checks this page against the rules, the language manifest, the gap list and the golden expectations, so the published report stays tied to the code.",
+        "Existing languages cannot gain new test gaps: the coverage ratchet rejects them. `python3 docs/sync.py --check` validates the rule definitions, language manifest, gap list and golden expectations used to render this page, so the published report stays tied to the code.",
     ]

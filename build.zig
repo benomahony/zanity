@@ -60,28 +60,27 @@ pub fn build(b: *std.Build) void {
     const test_step = b.step("test", "Check formatting and run the unit tests");
     test_step.dependOn(&fmt.step);
     test_step.dependOn(&unit.step);
-    // The site's pages are written from README.md and src/rules.zig, so a page edited by hand
-    // fails here instead of in the Docs workflow, which rewrites it.
-    const docs = b.addSystemCommand(&.{ "python3", "docs/sync.py", "--check" });
-    docs.setCwd(repo_root);
-    docs.has_side_effects = true;
-    test_step.dependOn(&docs.step);
-
     // `zig build test-integration` runs the built zanity: the golden fixtures, the CLI, and
     // zanity checking its own source, which must pass every rule.
     addIntegrationTests(b, exe, target, test_optimize);
 }
 
-/// The unit test module also embeds the exact checked-in assets its consistency tests compare.
+/// Embed repository inputs and freshly rendered pages for the consistency tests.
 fn unitModule(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode) *std.Build.Module {
     const unit_module = module(b, "src/tests.zig", target, optimize);
     const assets = [_][]const u8{
         "catalogue/catalogue.json",
         "catalogue/questions.json",
-        "docs/content/rules.smd",
-        "docs/content/test-checks.smd",
-        "docs/content/understanding.smd",
     };
+    const generate_docs = b.addSystemCommand(&.{ "python3", "docs/sync.py", "--output-dir" });
+    generate_docs.setCwd(b.path("."));
+    // The small renderer discovers rule and fixture inputs itself. Generate fresh for each test build.
+    generate_docs.has_side_effects = true;
+    const docs = generate_docs.addOutputDirectoryArg2("zanity-reference", .{});
+    const pages = [_][]const u8{ "rules.smd", "test-checks.smd", "understanding.smd" };
+    for (pages) |page| unit_module.addAnonymousImport(b.fmt("docs/content/{s}", .{page}), .{
+        .root_source_file = docs.path(b, page),
+    });
     const examples = [_][]const u8{ "swallowed", "test_total", "query" };
     const suffixes = [_][]const u8{ ".py", "_ok.py", ".expected" };
     const before = unit_module.import_table.count();

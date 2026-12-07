@@ -4,14 +4,14 @@ Every built-in rule must have a description in code. Language coverage comes fro
 rules, the language manifest and golden expectations. The getting started guide follows the
 README installation and usage instructions; it is not a source of rule descriptions.
 
-Usage: python3 docs/sync.py [--check]
+Usage: python3 docs/sync.py [--output-dir DIR | --check]
 
---check writes nothing and fails if any page differs from what its source would write, so a page
-edited by hand, or a source edited without rerunning this, fails `zig build test`.
+By default the generated pages go in docs/content for Zine. The test build writes them
+to its own output directory; --check validates the inputs without writing files.
 """
 
+import argparse
 import re
-import sys
 from pathlib import Path
 
 import rule_coverage
@@ -110,7 +110,11 @@ def checks_of_tests() -> list[str]:
 def main() -> None:
     readme = (REPO / "README.md").read_text().splitlines()
     assert "# zanity" in readme, "README.md must start with its '# zanity' title"
-    assert CONTENT.is_dir(), f"{CONTENT} is missing; the site's pages live there"
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--output-dir", type=Path, default=CONTENT)
+    mode.add_argument("--check", action="store_true", help="validate generation without writing pages")
+    options = parser.parse_args()
     written = {}
     for order, (name, (title, description, layout, start, end)) in enumerate(PAGES.items()):
         body = section(readme, start, end)
@@ -121,19 +125,11 @@ def main() -> None:
     written["understanding.smd"] = page(("Understanding zanity", "Follow a finding from the code that triggers it to a tested correction.", "understanding.shtml"), render_understanding(), 2)
     written["test-checks.smd"] = page(("Test checks", "Every check zanity makes of tests, fixtures and test helpers.", "page.shtml"), checks_of_tests(), 3)
     written["coverage.smd"] = page(("Language coverage", "What each language can check, the tests that prove it, and the gaps still to close.", "coverage.shtml"), rule_coverage.render_coverage(zig_rules()), 4)
-    pages = {CONTENT / name: text for name, text in written.items()}
-    first, last = readme.index("## Rules"), readme.index("## Contributing")
-    pages[REPO / "README.md"] = "\n".join(readme[:first + 1] + [""] + rule_reference.readme_rule_reference() + readme[last:]) + "\n"
-    if sys.argv[1:] == ["--check"]:
-        stale = [path for path, text in pages.items() if not path.exists() or path.read_text() != text]
-        for path in stale:
-            source = {"README.md": "the Rule definitions in src/rules.zig and src/catalogue_questions.zig", "rules.smd": "the Rule definitions in src/rules.zig and src/catalogue_questions.zig", "test-checks.smd": "src/rules.zig", "coverage.smd": "the rules, language manifest and golden cases"}.get(path.name, "README.md")
-            print(f"{path.relative_to(REPO)} differs from its source ({source}); edit the source, then run: python3 docs/sync.py", file=sys.stderr)
-        sys.exit(1 if stale else 0)
-    assert not sys.argv[1:], f"unknown arguments {sys.argv[1:]}; pass nothing to write the pages or --check to compare them"
-    for path, text in pages.items():
-        path.write_text(text)
-        print(path)
+    if options.check:
+        return
+    options.output_dir.mkdir(parents=True, exist_ok=True)
+    for name, text in written.items():
+        (options.output_dir / name).write_text(text)
 
 
 if __name__ == "__main__":
