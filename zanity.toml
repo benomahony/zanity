@@ -80,11 +80,6 @@ disable = ["filesystem-in-test"]
 [paths."src/language_parity_test.zig"]
 disable = ["filesystem-in-test"]
 
-# The algorithm names quantum-vulnerable-crypto looks for are written here as strings, which is
-# how the rule knows them, not a use of the algorithms.
-[paths."src/crypto.zig"]
-disable = ["quantum-vulnerable-crypto"]
-
 # zanity's own words, one meaning each across the whole repo, so a reader who meets one knows
 # what it means. With --semantic, term-meaning reports documented functions that use a described
 # word in another sense.
