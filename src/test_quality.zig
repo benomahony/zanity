@@ -209,13 +209,21 @@ pub fn checkTestCall(self: *File, ctx: Context, name: []const u8) !void {
     if (ctx.family != .call) assert.panic("{s}: checking {f} as a test call, but it is a {t}; call checkTestCall() only from closeCall()", .{ self.work.facts.path, ctx.node.where(), ctx.family });
     if (name.len == 0) assert.panic("{s}: the test call {f} has an empty name; capture the callee as @call.name in the language's zanity.scm", .{ self.work.facts.path, ctx.node.where() });
     if (self.calleeIn(ctx, name, self.tables.sleeps)) |callee| {
-        _ = try self.report(ctx.node, "sleep-in-test", try self.say("'{s}' makes this test wait on the clock, which slows the suite and hides timing bugs.", .{callee}));
+        if (try self.report(ctx.node, "sleep-in-test", try self.say("'{s}' makes this test wait on the clock, which slows the suite and hides timing bugs.", .{callee}))) {
+            const call = header(ctx.node.text(self.source));
+            self.s.diagnostics.last().?.fix = if (self.innermost(.loop) != null)
+                try self.say("Replace polling via `{s}` with a wait on the event that ends this loop, using a deadline to bound the wait.", .{call})
+            else
+                try self.say("Replace `{s}` with waiting for the event this test needs; if the test exercises elapsed time itself, drive it with a fake clock.", .{call});
+        }
         for (self.s.contexts.items()) |*open_ctx| if (open_ctx.family == .loop) {
             open_ctx.has_sleep = true;
         };
     }
     if (self.calleeIn(ctx, name, self.tables.nondeterministic)) |callee| {
-        _ = try self.report(ctx.node, "nondeterministic-test", try self.say("'{s}' returns a different value on every run, so this test can pass or fail by chance.", .{callee}));
+        if (try self.report(ctx.node, "nondeterministic-test", try self.say("'{s}' returns a different value on every run, so this test can pass or fail by chance.", .{callee}))) {
+            self.s.diagnostics.last().?.fix = try self.say("Give this test control of the value from `{s}`: supply a fixed return value, use a fake clock for time, or inject a seeded generator for randomness.", .{header(ctx.node.text(self.source))});
+        }
     }
     try checkTestDouble(self, ctx, name);
     try checkBranchingDouble(self, ctx, name);
@@ -389,7 +397,12 @@ pub fn checkTestName(self: *File, at: ts.Node, name: []const u8) !void {
         try self.say("'{s}' doesn't say what it tests, so when it fails nobody knows what broke.", .{shown})
     else
         try self.say("'{s}' names what it tests but not what should happen, so when it fails nobody knows which behaviour broke.", .{shown});
-    _ = try self.report(at, "vague-test-name", message);
+    if (try self.report(at, "vague-test-name", message)) {
+        self.s.diagnostics.last().?.fix = if (words == 0)
+            try self.say("Replace `{s}` with a name that says what the test does and the result its assertion expects.", .{shown})
+        else
+            try self.say("Keep the subject in `{s}` and add the expected outcome the assertion checks, so the name tells you what should happen.", .{shown});
+    }
 }
 
 /// Whether a word of a test's name says nothing about what it checks, once a trailing number is dropped.

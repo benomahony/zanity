@@ -24,7 +24,7 @@ pub fn behaviour(arena: std.mem.Allocator, output: []const u8) ![]const u8 {
     return joined;
 }
 
-const Record = struct { path: []const u8, line: u32, column: u32, severity: []const u8, rule: []const u8 };
+const Record = struct { path: []const u8, line: u32, column: u32, severity: []const u8, rule: []const u8, fix: []const u8 = "" };
 
 /// zanity's `--json` records in the same normalised form as the expected files.
 fn behaviourOfJson(arena: std.mem.Allocator, output: []const u8) ![]const u8 {
@@ -142,6 +142,37 @@ test "golden cases reproduce the source tools' findings through the CLI" {
     if (failures > 0) std.debug.print("\n{d} of {d} golden cases failed\n", .{ failures, jobs.items.len });
     try std.testing.expect(jobs.items.len > 0);
     try std.testing.expectEqual(@as(usize, 0), failures);
+}
+
+test "test findings name the specific wait, varying call and test name to change" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const io = std.testing.io;
+    const exe = try Io.Dir.cwd().realPathFileAlloc(io, paths.zanity, arena);
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const work = try tmp.dir.realPathFileAlloc(io, ".", arena);
+    var environ = std.process.Environ.Map.init(arena);
+    try environ.put("ZANITY_STORE", try std.fs.path.join(arena, &.{ work, "guidance.sqlite" }));
+    const result = try std.process.run(arena, io, .{
+        .argv = &.{ exe, "check", "--json", "--rules", "sleep-in-test,nondeterministic-test,vague-test-name", "test_specific_guidance.py" },
+        .cwd = .{ .path = "tests/golden/tests" },
+        .environ_map = &environ,
+    });
+    if (!result.term.success()) std.debug.print("{s}", .{result.stderr});
+    try std.testing.expectEqual(std.process.Child.Term{ .exited = 0 }, result.term);
+    const records = try std.json.parseFromSliceLeaky([]const Record, arena, result.stdout, .{ .ignore_unknown_fields = true });
+    const expected = [_]struct { rule: []const u8, fix: []const u8 }{
+        .{ .rule = "vague-test-name", .fix = "Replace `test_1` with a name that says what the test does and the result its assertion expects." },
+        .{ .rule = "sleep-in-test", .fix = "Replace `time.sleep(2)` with waiting for the event this test needs; if the test exercises elapsed time itself, drive it with a fake clock." },
+        .{ .rule = "nondeterministic-test", .fix = "Give this test control of the value from `random.random()`: supply a fixed return value, use a fake clock for time, or inject a seeded generator for randomness." },
+    };
+    try std.testing.expectEqual(expected.len, records.len);
+    for (expected, records) |wanted, actual| {
+        try std.testing.expectEqualStrings(wanted.rule, actual.rule);
+        try std.testing.expectEqualStrings(wanted.fix, actual.fix);
+    }
 }
 
 test "zanity passes its own checks" {
