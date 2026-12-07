@@ -1,0 +1,5 @@
+rules: sleep-in-test,nondeterministic-test,vague-test-name
+exit: 0
+test_specific_guidance.py:5:5: warning [vague-test-name]
+test_specific_guidance.py:6:5: warning [sleep-in-test]
+test_specific_guidance.py:7:14: warning [nondeterministic-test]
