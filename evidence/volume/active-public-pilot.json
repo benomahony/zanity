@@ -132,7 +132,10 @@
       "id": 1080303945,
       "repo": "lightly-ai/lightly-studio",
       "sha": "d71201c12511852c29f0774ddc8c96fcf1ca77bf",
-      "status": "compressed archive over limit"
+      "status": "checked",
+      "flagged_source_lines": {
+        "sleep-in-test": 25
+      }
     },
     {
       "id": 1418969110,
@@ -171,7 +174,8 @@
       "id": 1330526910,
       "repo": "pbtcodelabs-pbt/Hifz-progress",
       "sha": "02273fad4e85692024e5be946ee5b95379b6c5c4",
-      "status": "compressed archive over limit"
+      "status": "checked",
+      "flagged_source_lines": {}
     },
     {
       "id": 1475005936,
@@ -239,6 +243,484 @@
       "repo": "Safe-Mask/SafeMask",
       "sha": "e0b0643483d5d0b570395b235becba62a45c5d47",
       "status": "compressed archive over limit"
+    },
+    {
+      "id": 1257381148,
+      "repo": "radhakrishna1594/Saraswat_Academy",
+      "sha": "c096e62123f186dade1fe476eecec5c8ce39eacc",
+      "status": "compressed archive over limit"
+    },
+    {
+      "id": 1228332296,
+      "repo": "simontx1983/bcc-frontend",
+      "sha": "a25482d33f953a3d11b2e1cea177d5cffb19a8bc",
+      "status": "checked",
+      "flagged_source_lines": {
+        "sleep-in-test": 1
+      }
+    },
+    {
+      "id": 1482052094,
+      "repo": "ulydot555-cyber/computer-network-technologies",
+      "sha": "f5253b63b6fb7f5079a3b774cf3063e2961b9b75",
+      "status": "checked",
+      "flagged_source_lines": {}
+    },
+    {
+      "id": 454920498,
+      "repo": "vtex/shoreline",
+      "sha": "e4cda4124509b4db7ae8fdd4484edf5f417b614f",
+      "status": "compressed archive over limit"
+    },
+    {
+      "id": 1262823108,
+      "repo": "qkrxodud/crypto-radar-public",
+      "sha": "d8135ce129f3c515daf4b0bcfbcb534a69ad5247",
+      "status": "checked",
+      "flagged_source_lines": {}
+    },
+    {
+      "id": 232076340,
+      "repo": "BIBSYSDEV/nva-cristin-service",
+      "sha": "5d7c417c3d4f7e2fba881eed1eff6ae75e0a15db",
+      "status": "checked",
+      "flagged_source_lines": {}
+    },
+    {
+      "id": 1441004325,
+      "repo": "ALCM-bit/SlimeGoals",
+      "sha": "9951b209c8447639b8cd395645111e6032a3d02a",
+      "status": "checked",
+      "flagged_source_lines": {
+        "sleep-in-test": 15
+      }
+    },
+    {
+      "id": 1464800972,
+      "repo": "dieterbaier/letterwright",
+      "sha": "0f1dad84218f82b60b38fa50eebb0b0e67fe212b",
+      "status": "checked",
+      "flagged_source_lines": {}
+    },
+    {
+      "id": 1466662525,
+      "repo": "pabitra-senpai/Nexbyte",
+      "sha": "c79d817fe2b29a863050e28fec21a222783a049b",
+      "status": "checked",
+      "flagged_source_lines": {}
+    },
+    {
+      "id": 1480828893,
+      "repo": "dmb08083-ux/WORK",
+      "sha": "d3f159457a3b7d97aa267b54da1d6d7b3acc77c7",
+      "status": "checked",
+      "flagged_source_lines": {}
+    },
+    {
+      "id": 1350588717,
+      "repo": "team-hippodrome/pokestadiumgs",
+      "sha": "e35a8432bb68b5c84e95a179d93081a75d26ae52",
+      "status": "checked",
+      "flagged_source_lines": {}
+    },
+    {
+      "id": 1427607410,
+      "repo": "Machine-reader17/northgate-booking_1",
+      "sha": "a036273df9ee77007240784a5089bc4cfff39e42",
+      "status": "checked",
+      "flagged_source_lines": {}
+    },
+    {
+      "id": 11008207,
+      "repo": "vitessio/vitess",
+      "sha": "6a2df5f81e89d3bda4de8e45e904520db87053f7",
+      "status": "checked",
+      "flagged_source_lines": {
+        "equals-without-hashcode": 2,
+        "sleep-in-test": 426
+      }
+    },
+    {
+      "id": 1482051618,
+      "repo": "rddsenterprises-tech/OPTIMUS-PRIME-RELEASES",
+      "sha": "e603952a6e87472bfebad96f20bc22656accb99f",
+      "status": "checked",
+      "flagged_source_lines": {}
+    },
+    {
+      "id": 1409221811,
+      "repo": "khicken/games",
+      "sha": "e81ac675423631218d3fb270231f6ef5ebfcf183",
+      "status": "compressed archive over limit"
+    },
+    {
+      "id": 1135620430,
+      "repo": "Collectionr/collectionr_epitech",
+      "sha": "507aae004ea6495ef13fe7add652a3fecbf0c61e",
+      "status": "checked",
+      "flagged_source_lines": {
+        "sleep-in-test": 3
+      }
+    },
+    {
+      "id": 442258381,
+      "repo": "Joacohbc/goto",
+      "sha": "ae8453df55e385bd6772d21ccca19f484c68f5b8",
+      "status": "checked",
+      "flagged_source_lines": {}
+    },
+    {
+      "id": 536320276,
+      "repo": "thalesfsp/randomness",
+      "sha": "9fb15d95c985969e2ee93961ac8bce98a87842c0",
+      "status": "checked",
+      "flagged_source_lines": {}
+    },
+    {
+      "id": 1477816112,
+      "repo": "olafkfreund/agent-mcp",
+      "sha": "21e57321d9ab325a5a39eeb1c661820792fab6ec",
+      "status": "checked",
+      "flagged_source_lines": {
+        "sleep-in-test": 10
+      }
+    },
+    {
+      "id": 1474976364,
+      "repo": "ehsanmok/open-math-agents",
+      "sha": "cc5298636e50fc09fb3f0e2cfd86322131a7e4ec",
+      "status": "compressed archive over limit"
+    },
+    {
+      "id": 1418992714,
+      "repo": "romulorjr/Engenharia-de-Sistemas",
+      "sha": "ff29082e18e9c0a6f822ab563f4aaf8c38ae8ae5",
+      "status": "checked",
+      "flagged_source_lines": {}
+    },
+    {
+      "id": 1430596593,
+      "repo": "evera1980-ux/hungry_shark",
+      "sha": "cfe8b6410fae815ac9c8fe27ccd009c55c0d1906",
+      "status": "compressed archive over limit"
+    },
+    {
+      "id": 1479797392,
+      "repo": "seeARMS/keystone",
+      "sha": "d1da1d961cd72a8d75b3e787910902699efe85fd",
+      "status": "checked",
+      "flagged_source_lines": {
+        "sleep-in-test": 1
+      }
+    },
+    {
+      "id": 1247631436,
+      "repo": "akira-toriyama/chord",
+      "sha": "fd3ffd924d018be1be65790a68368dad3f921c76",
+      "status": "checked",
+      "flagged_source_lines": {}
+    },
+    {
+      "id": 1288848861,
+      "repo": "mangue-dev/minddy",
+      "sha": "9139ebf43225c36cfcf3f3afba78d5a2f5578d7d",
+      "status": "compressed archive over limit"
+    },
+    {
+      "id": 1472887694,
+      "repo": "Elwavetech/liga-popiolu-w13-releases",
+      "sha": "3f0577fd914dca00c9200309497b939a7f67fb42",
+      "status": "checked",
+      "flagged_source_lines": {}
+    },
+    {
+      "id": 1441826826,
+      "repo": "Sheavly/harness",
+      "sha": "26a94230efb989795d344b1c48ba890e8ffad296",
+      "status": "checked",
+      "flagged_source_lines": {
+        "opaque-check": 4,
+        "sleep-in-test": 81
+      }
+    },
+    {
+      "id": 1471315256,
+      "repo": "mahdi2028git/imed-manager",
+      "sha": "0e72726c6edf3f3d27b71097a585028c009fa6f9",
+      "status": "checked",
+      "flagged_source_lines": {}
+    },
+    {
+      "id": 1406762735,
+      "repo": "EnsoulK/antigravity-quota",
+      "sha": "56e27fe5bb27071a7cea54568be43c65f953e6a4",
+      "status": "checked",
+      "flagged_source_lines": {}
+    },
+    {
+      "id": 1467356029,
+      "repo": "loichua/kinhthanh1925r",
+      "sha": "88278e33f2dbe9529bcebb406ec7a6d3dee6c98d",
+      "status": "checked",
+      "flagged_source_lines": {}
+    },
+    {
+      "id": 1310118229,
+      "repo": "dan-petty/devops-cli",
+      "sha": "d143141db09a5f6202090a10d0ccf63a05c9135a",
+      "status": "checked",
+      "flagged_source_lines": {}
+    },
+    {
+      "id": 1371889737,
+      "repo": "mathewmusango/my-workflows",
+      "sha": "2cc4204cfcabd504cc726c4e60bcaf5ed8ad697c",
+      "status": "checked",
+      "flagged_source_lines": {}
+    },
+    {
+      "id": 1480549361,
+      "repo": "krishna2khare-ai/universal_smart_report",
+      "sha": "62d390ec04c15469ba0792bb095abe9f570497cd",
+      "status": "checked",
+      "flagged_source_lines": {}
+    },
+    {
+      "id": 1419229911,
+      "repo": "TrigrD3/meeting-transcriber",
+      "sha": "3b447563a9773782ea51adc89a000067360bffce",
+      "status": "checked",
+      "flagged_source_lines": {
+        "opaque-check": 12,
+        "sleep-in-test": 77
+      }
+    },
+    {
+      "id": 1482454019,
+      "repo": "krishSinghPanwar/Python-Assignment-5-760000101012",
+      "sha": "becdeb250a3f60b219ac7652ae19143926c0772b",
+      "status": "checked",
+      "flagged_source_lines": {}
+    },
+    {
+      "id": 250892562,
+      "repo": "osvaldokalvaitir/reactjs-gostack9-module13",
+      "sha": "6ea1e097757fad09546015102c8be4a8142eac5b",
+      "status": "checked",
+      "flagged_source_lines": {}
+    },
+    {
+      "id": 1144713298,
+      "repo": "joegrafe/np-practice-resource",
+      "sha": "f8449d0bb7a2f97f1f346140c6d41d0d31db8282",
+      "status": "checked",
+      "flagged_source_lines": {}
+    },
+    {
+      "id": 161620104,
+      "repo": "novelrt/NovelRT",
+      "sha": "603d93cf1f8b835db1cc0c7e11570446e540fe9f",
+      "status": "checked",
+      "flagged_source_lines": {}
+    },
+    {
+      "id": 1431207471,
+      "repo": "csotov/codecats",
+      "sha": "c567376c2f58231e1e7d2ae727594b6d91f77cfa",
+      "status": "compressed archive over limit"
+    },
+    {
+      "id": 1475457371,
+      "repo": "541885201314/feiyu-admin",
+      "sha": "c8087ebb11972b1e7f0696d15e49d93824b2c003",
+      "status": "checked",
+      "flagged_source_lines": {}
+    },
+    {
+      "id": 1433011836,
+      "repo": "CesarRL/meteo",
+      "sha": "cca7e921ce44cff94202ef8f12de9b9f0c1460cd",
+      "status": "checked",
+      "flagged_source_lines": {}
+    },
+    {
+      "id": 275946212,
+      "repo": "openshift/assisted-installer",
+      "sha": "6d19334c8915c38fe7d5eb84ea7d3de30973efdb",
+      "status": "checked",
+      "flagged_source_lines": {}
+    },
+    {
+      "id": 1472057237,
+      "repo": "onatm/manifatura",
+      "sha": "13320600895a43959ec2e12a73e520cebe1392fb",
+      "status": "checked",
+      "flagged_source_lines": {
+        "sleep-in-test": 5
+      }
+    },
+    {
+      "id": 1436721854,
+      "repo": "HRuiCcc/RuiC-PoseAtlas",
+      "sha": "154f28c1bd59e3872eb13b470a8e40be46b0fb13",
+      "status": "compressed archive over limit"
+    },
+    {
+      "id": 1467747965,
+      "repo": "ferloom/Wireless-Device-Battery-Monitor",
+      "sha": "17de4f8e08466ce011b7d50d0e076f317b86a10c",
+      "status": "checked",
+      "flagged_source_lines": {
+        "sleep-in-test": 4
+      }
+    },
+    {
+      "id": 1302916952,
+      "repo": "alexander710dan-ui/polymark",
+      "sha": "7ce906dd25b57500e2b9a6f4e25b32a9e9a57a71",
+      "status": "checked",
+      "flagged_source_lines": {}
+    },
+    {
+      "id": 1370008517,
+      "repo": "Monterro-External/beefcake-platform",
+      "sha": "4e1c458a748ba1548488a76ebb6ace1ac068e41d",
+      "status": "checked",
+      "flagged_source_lines": {
+        "opaque-check": 12
+      }
+    },
+    {
+      "id": 1442704496,
+      "repo": "hrdkj/learnharness",
+      "sha": "e69e85269c064c6c9c49a8b06ae78c06e79c4a63",
+      "status": "checked",
+      "flagged_source_lines": {
+        "opaque-check": 2,
+        "sleep-in-test": 15
+      }
+    },
+    {
+      "id": 1429898610,
+      "repo": "zgeoff/pepys",
+      "sha": "7e10dbce5cea698e2b369bfaeb1f89eeaefeffd4",
+      "status": "checked",
+      "flagged_source_lines": {
+        "sleep-in-test": 1
+      }
+    },
+    {
+      "id": 1477039511,
+      "repo": "MarkiZZZ3459/RDD",
+      "sha": "a835e6383654f20135d7aa35a200bdb86ee73a91",
+      "status": "checked",
+      "flagged_source_lines": {}
+    },
+    {
+      "id": 1416229683,
+      "repo": "legionir/sweetmelon",
+      "sha": "23739ca4193c384a0ee183399d3abe9a9283d530",
+      "status": "checked",
+      "flagged_source_lines": {}
+    },
+    {
+      "id": 1472453181,
+      "repo": "NullMonkeys/Wisp",
+      "sha": "d16a7e8c36c285d79ecdd5ebe5dd47b754813f61",
+      "status": "checked",
+      "flagged_source_lines": {}
+    },
+    {
+      "id": 1333172108,
+      "repo": "MEGAMAFIYA/student-ai",
+      "sha": "2eba0a3d63a62b017d04c3f086888041421a8f44",
+      "status": "checked",
+      "flagged_source_lines": {
+        "opaque-check": 2,
+        "sleep-in-test": 1
+      }
+    },
+    {
+      "id": 55534429,
+      "repo": "getsentry/sentry-cocoa",
+      "sha": "4e12eab71f844cdcfb566e77c17e87815c2ebb63",
+      "status": "checked",
+      "flagged_source_lines": {
+        "opaque-check": 150,
+        "sleep-in-test": 16
+      }
+    },
+    {
+      "id": 1394789769,
+      "repo": "kevinqdmagic-png/Robin-Stock-Assistant",
+      "sha": "5b2a3298a5ded665e45bdcdef6f88fba395e8894",
+      "status": "compressed archive over limit"
+    },
+    {
+      "id": 1179999788,
+      "repo": "blacklanternsecurity/agentsee",
+      "sha": "e2366d170acbd00ae4ceeed8339d160a77a52184",
+      "status": "checked",
+      "flagged_source_lines": {}
+    },
+    {
+      "id": 1445427357,
+      "repo": "Foriva/foriva-website",
+      "sha": "e0bba28e021e9bf5709dbb9d663f2c0dc2ff61f3",
+      "status": "checked",
+      "flagged_source_lines": {}
+    },
+    {
+      "id": 1409495859,
+      "repo": "Santiramirez2025/acopio-saludable",
+      "sha": "36cf28c6704b97b9db6dab43b4c8ac114c21f2e3",
+      "status": "compressed archive over limit"
+    },
+    {
+      "id": 1398749220,
+      "repo": "riffansari/customer-feedback-analysis-tableau",
+      "sha": "aae7d1c4427f9407025c8422f4a7145ce98d39a1",
+      "status": "checked",
+      "flagged_source_lines": {}
+    },
+    {
+      "id": 857629318,
+      "repo": "DevAnasKhalid/Canzonsport",
+      "sha": "a2885a92fb01ee79e8f2bcd92eb8c558e0afce27",
+      "status": "compressed archive over limit"
+    },
+    {
+      "id": 702468325,
+      "repo": "ansys/pyedb",
+      "sha": "a97fd854eed6078796ae632df765f7e4f00c3b8a",
+      "status": "checked",
+      "flagged_source_lines": {
+        "sleep-in-test": 7
+      }
+    },
+    {
+      "id": 1482781269,
+      "repo": "enieffac/dock-3d-map",
+      "sha": "26861b0bb8f90c8b106b9aa20f531825511228fb",
+      "status": "checked",
+      "flagged_source_lines": {}
+    },
+    {
+      "id": 221217135,
+      "repo": "jdanil/skunkworks",
+      "sha": "bf6dee66c07ba97446e168cca1136134981f6532",
+      "status": "checked",
+      "flagged_source_lines": {}
+    },
+    {
+      "id": 1479747205,
+      "repo": "jhennessy-pharm3r/TradeIntelligence",
+      "sha": "23586c1a05a7c93a1fa2fdf6827f723e2cbbf332",
+      "status": "checked",
+      "flagged_source_lines": {
+        "opaque-check": 3,
+        "sleep-in-test": 4
+      }
     }
   ],
   "detector": {

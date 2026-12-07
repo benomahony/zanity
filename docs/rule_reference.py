@@ -25,6 +25,9 @@ def public_flag_counts() -> dict[str, str]:
         assert all(isinstance(count, int) and count >= 0 for count in counts), (name, path)
         sites, affected = sum(counts), sum(count > 0 for count in counts)
         labels[name] = f"{sites:,} flagged source lines in {affected:,} of {checked_count:,} checked public repositories ({drawn_count:,} drawn)."
+        largest = max(counts)
+        if largest > 0 and largest * 2 > sites:
+            labels[name] += f" One repository accounts for {largest:,} of those lines."
     return labels
 
 
