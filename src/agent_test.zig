@@ -115,3 +115,41 @@ test "--all lists every finding on its own line after the totals, with or withou
     const both = try checkForAgent(arena, std.testing.io, &agent, &.{ "--all", "--json" });
     try std.testing.expectEqual(std.process.Child.Term{ .exited = 2 }, both.term);
 }
+
+test "error fixes name the checked condition, missing values and existing error code" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const io = std.testing.io;
+    const exe = try Io.Dir.cwd().realPathFileAlloc(io, paths.zanity, arena);
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const work = try tmp.dir.realPathFileAlloc(io, ".", arena);
+    var environ = std.process.Environ.Map.init(arena);
+    try environ.put("ZANITY_STORE", try std.fs.path.join(arena, &.{ work, "guidance.sqlite" }));
+    const result = try std.process.run(arena, io, .{
+        .argv = &.{ exe, "check", "--json", "--rules", "vague-error,cryptic-error,unconstructive-error", "messages_py.py" },
+        .cwd = .{ .path = "tests/golden/messages" },
+        .environ_map = &environ,
+    });
+    try std.testing.expectEqual(std.process.Child.Term{ .exited = 0 }, result.term);
+    const Fix = struct { line: u32, rule: []const u8, fix: []const u8, edit_start: ?u32 = null };
+    const records = try std.json.parseFromSliceLeaky([]const Fix, arena, result.stdout, .{ .ignore_unknown_fields = true });
+    const expected = [_]struct { line: u32, rule: []const u8, clue: []const u8 }{
+        .{ .line = 5, .rule = "unconstructive-error", .clue = "what depends on `a > b`" },
+        .{ .line = 5, .rule = "vague-error", .clue = "values of 'a', 'b'" },
+        .{ .line = 8, .rule = "vague-error", .clue = "failed check `b`" },
+        .{ .line = 12, .rule = "cryptic-error", .clue = "Keep `ERR_NEGATIVE`" },
+    };
+    var matched: usize = 0;
+    for (records) |record| {
+        try std.testing.expectEqual(@as(?u32, null), record.edit_start);
+        for (expected) |want| {
+            if (record.line == want.line and std.mem.eql(u8, record.rule, want.rule)) {
+                try std.testing.expect(std.mem.indexOf(u8, record.fix, want.clue) != null);
+                matched += 1;
+            }
+        }
+    }
+    try std.testing.expectEqual(expected.len, matched);
+}

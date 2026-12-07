@@ -24,21 +24,43 @@ pub fn checkMessage(self: *File, node: ts.Node, condition: ?ts.Node) !void {
     const has_values = self.index.marks(node, self.v.string_format) or (words.placeholders > 0 and anyIn(content, self.tables.format_markers));
     const shown = content[0..@min(content.len, 80)];
     if (words.len == 0) {
-        if (!has_values) _ = try self.report(node, "vague-error", try self.say("This error message is empty, so whoever hits it learns nothing about what failed.", .{}));
+        if (!has_values and try self.report(node, "vague-error", "This error message is empty, so whoever hits it learns nothing about what failed.")) {
+            self.s.diagnostics.last().?.fix = try vagueLiteralFix(self, node, condition, null);
+        }
         return;
     }
     if (!has_values and looksLikeCode(content)) {
-        _ = try self.report(node, "cryptic-error", try self.say("'{s}' is a code or an internal name, not an explanation, so whoever hits it can't tell what went wrong.", .{shown}));
+        if (try self.report(node, "cryptic-error", try self.say("'{s}' is a code or an internal name, not an explanation, so whoever hits it can't tell what went wrong.", .{shown}))) {
+            self.s.diagnostics.last().?.fix = try self.say("Keep `{s}` as the error identifier and add a sentence that explains what failed and what the caller can do next.", .{shown});
+        }
         return;
     }
     if (!has_values and words.allIn(&rules.vague_words)) {
-        _ = try self.report(node, "vague-error", try self.say("'{s}' doesn't say which input or value failed, or what was expected.", .{shown}));
+        if (try self.report(node, "vague-error", try self.say("'{s}' doesn't say which input or value failed, or what was expected.", .{shown}))) {
+            self.s.diagnostics.last().?.fix = try vagueLiteralFix(self, node, condition, shown);
+        }
         return;
     }
     const tested = condition orelse return;
     words.has_values = has_values;
     try checkAgainstCondition(self, node, tested, &words);
     if (words.len > MessageWords.max) assert.panic("{s}: kept {d} words of the message {f} in room for {d}; split() must stop adding at the list's capacity", .{ self.work.facts.path, words.len, node.where(), MessageWords.max });
+}
+
+/// Suggest what a literal message should say using only information this check has.
+fn vagueLiteralFix(self: *File, node: ts.Node, condition: ?ts.Node, message: ?[]const u8) ![]const u8 {
+    if (ts.ts_node_end_byte(node) > self.source.len) assert.panic("{s}: error message {f} runs past the {d}-byte file; pass the literal from this file", .{ self.work.facts.path, node.where(), self.source.len });
+    if (message) |literal| {
+        if (literal.len == 0 or literal.len > 80) assert.panic("suggesting a fix for a stock message of {d} bytes; pass a nonempty excerpt up to 80 bytes, or null for an empty message", .{literal.len});
+    }
+    if (condition) |tested| {
+        const text = testedText(self, tested, node);
+        const shown = text[0..@min(text.len, 80)];
+        if (message) |literal| return self.say("Replace `{s}` with what the failed check `{s}` was meant to ensure and which input or state it observed.", .{ literal, shown });
+        return self.say("Replace the empty message with the action that failed when `{s}` was false and the value it received.", .{shown});
+    }
+    if (message) |literal| return self.say("Replace `{s}` with the operation that failed and the relevant input or state.", .{literal});
+    return "Replace the empty message with the operation that failed and the input that caused it.";
 }
 
 pub fn checkAgainstCondition(self: *File, node: ts.Node, condition: ts.Node, words: *const MessageWords) !void {
@@ -48,7 +70,10 @@ pub fn checkAgainstCondition(self: *File, node: ts.Node, condition: ts.Node, wor
     var condition_words: MessageWords = .{};
     condition_words.split(tested);
     if (words.restates(&condition_words)) {
-        _ = try self.report(node, "unconstructive-error", try self.say("This message only restates the condition '{s}', so it says what broke but not why it must hold or what to change.", .{tested[0..@min(tested.len, 80)]}));
+        const shown = tested[0..@min(tested.len, 80)];
+        if (try self.report(node, "unconstructive-error", try self.say("This message only restates the condition '{s}', so it says what broke but not why it must hold or what to change.", .{shown}))) {
+            self.s.diagnostics.last().?.fix = try self.say("Explain what depends on `{s}` and which input or state the caller can change to satisfy it.", .{shown});
+        }
     }
     const null_check = self.index.marks(condition, self.v.compare_not_null);
     if (has_values or null_check or self.index.marks(condition, self.v.compare_equal) or settlesItsValues(tested)) return;
@@ -58,7 +83,9 @@ pub fn checkAgainstCondition(self: *File, node: ts.Node, condition: ts.Node, wor
     const start = self.work.text.used;
     for (values, 0..) |v, i| _ = try self.work.text.format("{s}'{s}'", .{ if (i == 0) "" else ", ", v });
     const listed = self.work.text.buffer[start..self.work.text.used];
-    _ = try self.report(node, "vague-error", try self.say("This message shows none of the values its condition reads ({s}), so a failure can't be diagnosed from the message alone.", .{listed}));
+    if (try self.report(node, "vague-error", try self.say("This message shows none of the values its condition reads ({s}), so a failure can't be diagnosed from the message alone.", .{listed}))) {
+        self.s.diagnostics.last().?.fix = try self.say("Include the values of {s} in this message using the existing locals. Redact any sensitive values instead of printing them.", .{listed});
+    }
     if (listed.len < values.len) assert.panic("{s}: listing {d} values wrote only {d} bytes; checkAgainstCondition() must write each value's name", .{ self.work.facts.path, values.len, listed.len });
 }
 
