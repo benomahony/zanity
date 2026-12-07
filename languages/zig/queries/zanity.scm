@@ -2,6 +2,27 @@
   name: (identifier) @function.name
   body: (block))
 
+; A local callable is the whole test, but nothing invokes it.
+((test_declaration (block
+  . (variable_declaration
+      . (identifier) @_discard "="
+      . (field_expression
+          object: (struct_declaration
+            . (function_declaration name: (identifier) @_decl
+                (parameters)
+                body: (block
+                  . (expression_statement (try_expression (call_expression
+                      function: (field_expression object: (_) @_testing member: (identifier) @_equal))))
+                  .))
+            .)
+          member: (identifier) @_target)
+      .)
+  .)) @test.uninvoked_check
+ (#eq? @_discard "_")
+ (#eq? @_decl @_target)
+ (#any-of? @_testing "std.testing" "testing")
+ (#any-of? @_equal "expect" "expectEqual" "expectEqualStrings"))
+
 (call_expression
   function: (_) @call.callee)
 

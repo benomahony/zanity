@@ -9,6 +9,19 @@
     name: (identifier) @function.name)
 ]
 
+; A local callable is the whole test, but nothing invokes it.
+((method_declaration body: (block
+  . (local_declaration_statement (variable_declaration
+      type: (identifier) @_callable
+      . (variable_declarator name: (identifier)
+          (lambda_expression parameters: (parameter_list "(" . ")")
+            body: (invocation_expression
+              function: (member_access_expression expression: (identifier) @_assert name: (identifier) @_check)))) .))
+  .)) @test.uninvoked_check
+ (#eq? @_callable "Action")
+ (#eq? @_assert "Assert")
+ (#any-of? @_check "Equal" "NotEqual" "True" "False"))
+
 ; A lambda's parameters are its own, not the enclosing method's. `params int[] rest`: the grammar
 ; puts a params parameter's type and name on the list itself.
 [

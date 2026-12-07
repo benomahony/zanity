@@ -1,6 +1,16 @@
 (method_declaration
   name: (identifier) @function.name)
 
+; A local callable is the whole test, but nothing invokes it.
+((method_declaration body: (block
+  . (local_variable_declaration type: (type_identifier) @_callable
+      . declarator: (variable_declarator
+          value: (lambda_expression parameters: (formal_parameters "(" . ")")
+            body: (method_invocation name: (identifier) @_assert))) .)
+  .)) @test.uninvoked_check
+ (#eq? @_callable "Runnable")
+ (#any-of? @_assert "assertEquals" "assertNotEquals" "assertTrue" "assertFalse"))
+
 (constructor_declaration
   name: (identifier) @function.name)
 

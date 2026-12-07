@@ -1,6 +1,12 @@
 (function_definition
   name: (identifier) @function.name)
 
+; A local callable is the whole test, but nothing invokes it.
+(function_definition body: (block
+  . (function_definition parameters: (parameters "(" . ")")
+      body: (block . (assert_statement) .))
+  .)) @test.uninvoked_check
+
 (call
   function: (_) @call.callee)
 

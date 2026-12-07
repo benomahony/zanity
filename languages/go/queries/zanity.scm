@@ -1,6 +1,38 @@
 (function_declaration
   name: (identifier) @function.name)
 
+; A local callable is the whole test, but nothing invokes it.
+((function_declaration
+  parameters: (parameter_list
+    . (parameter_declaration name: (identifier) @_tester
+        type: (pointer_type
+          (qualified_type package: (package_identifier) @_package name: (type_identifier) @_type))) .)
+  body: (block
+    (statement_list
+      . (assignment_statement
+          left: (expression_list . (identifier) @_discard .)
+          operator: "="
+          right: (expression_list
+            . (func_literal
+                parameters: (parameter_list "(" . ")")
+                body: (block
+                  (statement_list
+                    (if_statement
+                      !alternative
+                      consequence: (block
+                        (statement_list
+                          . (expression_statement
+                              (call_expression function: (selector_expression
+                                operand: (identifier) @_receiver field: (field_identifier) @_failure)))
+                          .))))))
+            .))
+      .))) @test.uninvoked_check
+ (#eq? @_discard "_")
+ (#eq? @_package "testing")
+ (#eq? @_type "T")
+ (#eq? @_tester @_receiver)
+ (#any-of? @_failure "Fatal" "Fatalf" "Error" "Errorf"))
+
 (method_declaration
   name: (field_identifier) @function.name)
 

@@ -1,6 +1,15 @@
 (function_item
   name: (identifier) @function.name)
 
+; A local callable is the whole test, but nothing invokes it.
+((function_item body: (block
+  . (let_declaration
+      pattern: "_"
+      value: (closure_expression parameters: (closure_parameters "|" . "|")
+        body: (macro_invocation macro: (identifier) @_assert)))
+  .)) @test.uninvoked_check
+ (#any-of? @_assert "assert" "assert_eq" "assert_ne"))
+
 (function_item
   parameters: (parameters
     [

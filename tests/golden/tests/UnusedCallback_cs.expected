@@ -1,0 +1,3 @@
+rules: hollow-test
+exit: 1
+UnusedCallback_cs.cs:10:17: error [hollow-test]

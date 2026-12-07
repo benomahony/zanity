@@ -1,6 +1,26 @@
 (function_declaration
   name: (identifier) @function.name)
 
+; A local callable is the whole test, but nothing invokes it.
+((call_expression
+  function: (identifier) @_runner
+  arguments: (arguments
+    . (string)
+    . (_ parameters: (formal_parameters "(" . ")")
+        body: (statement_block
+          . (lexical_declaration "const"
+              . (variable_declarator name: (identifier)
+                  value: (_ parameters: (formal_parameters "(" . ")")
+                    body: (statement_block
+                      . (expression_statement (call_expression
+                         function: (member_expression object: (identifier) @_assert property: (property_identifier) @_equal)))
+                      .))) .)
+          .))
+    .)) @test.uninvoked_check
+ (#any-of? @_runner "test" "it")
+ (#eq? @_assert "assert")
+ (#any-of? @_equal "equal" "strictEqual" "deepEqual" "deepStrictEqual"))
+
 (method_definition
   name: (property_identifier) @function.name)
 

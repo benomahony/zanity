@@ -1,6 +1,18 @@
 (function_declaration
   name: (identifier) @function.name)
 
+; A local callable is the whole test, but nothing invokes it.
+((function_declaration body: (block
+  . local_declaration: (function_declaration
+      name: (identifier)
+      parameters: (parameters "(" . ")")
+      body: (block
+        . (function_call name: (dot_index_expression table: (identifier) @_framework field: (identifier) @_equal))
+        .))
+  .)) @test.uninvoked_check
+ (#any-of? @_framework "lu" "luaunit")
+ (#any-of? @_equal "assertEquals" "assertNotEquals" "assertItemsEquals" "assertAlmostEquals"))
+
 (function_declaration
   name: (dot_index_expression
     field: (identifier) @function.name))

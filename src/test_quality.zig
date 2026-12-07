@@ -75,6 +75,9 @@ fn checkRuns(self: *File, ctx: Context) Runs {
 pub fn checkTestDocumented(self: *File, ctx: Context, at: ts.Node, shown: []const u8) !void {
     if (shown.len == 0) assert.panic("{s}: looking for the docstring of an unnamed test {f}; pass its name or first line", .{ self.work.facts.path, ctx.node.where() });
     if (ctx.family != .@"test" and !ctx.is_test) assert.panic("{s}: looking for a test's docstring on {f}, which is neither a test construct nor test-named", .{ self.work.facts.path, ctx.node.where() });
+    if (ctx.checks == 1 and self.index.marks(ctx.node, self.checker.compiled.id("test.uninvoked_check"))) {
+        _ = try self.report(at, "hollow-test", "The only check is inside a local callable that this test never invokes.");
+    }
     const lines = self.countCodeLines(ctx.span);
     if (lines >= rules.max_undocumented_test_lines and ctx.checks > 0 and !documented(self, ctx)) try reportUndocumented(self, at, shown, lines);
 }

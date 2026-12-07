@@ -8,6 +8,17 @@
     "deinit" @function.name)
 ]
 
+; A local callable is the whole test, but nothing invokes it.
+((function_declaration body: (function_body (statements
+  . (property_declaration
+      . (value_binding_pattern "let")
+      name: (pattern . (wildcard_pattern) .)
+      value: (lambda_literal
+        . (statements . (call_expression . (simple_identifier) @_equal (call_suffix) .) .)
+        .))
+  .))) @test.uninvoked_check
+ (#any-of? @_equal "XCTAssertEqual" "XCTAssertNotEqual" "XCTAssertTrue" "XCTAssertFalse"))
+
 ; A closure's parameters are its own, not the enclosing function's.
 [
   (function_declaration
