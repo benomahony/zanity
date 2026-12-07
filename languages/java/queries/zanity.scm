@@ -827,3 +827,23 @@
 (object_creation_expression
   arguments: (argument_list
     (_) @call.argument))
+
+; A present-result guard can bypass the only assertion in this test.
+((method_declaration body: (block
+  . (local_variable_declaration
+      declarator: (variable_declarator name: (identifier) value: [(string_literal) (decimal_integer_literal) (true) (false) (null_literal)]) .)*
+  . (local_variable_declaration
+      declarator: (variable_declarator name: (identifier) @_result value: (method_invocation)) .)
+  . (if_statement
+      !alternative
+      condition: (parenthesized_expression
+        (binary_expression left: (identifier) @_present operator: "!=" right: (null_literal)))
+      consequence: (block
+        . (expression_statement (method_invocation
+            name: (identifier) @_equal
+            arguments: (argument_list . (_) (identifier) @_checked .)))
+        .))
+  .)) @test.conditional_result
+ (#any-of? @_equal "assertEquals" "assertNotEquals" "assertSame" "assertNotSame")
+ (#eq? @_result @_present)
+ (#eq? @_present @_checked))

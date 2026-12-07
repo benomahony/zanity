@@ -1250,3 +1250,22 @@
   (#eq? @_assert_optional "std.debug.assert")
   (#eq? @_optional @_unwrapped)
   (#any-suffix? @_force_unwrap ".?"))
+
+; A present-result guard can bypass the only assertion in this test.
+((test_declaration (block
+  . (variable_declaration "const" . (identifier) . [(string) (integer) (float) (boolean)] .)*
+  . (variable_declaration "const" . (identifier) @_result . (call_expression) .)
+  . (if_statement
+      !alternative
+      condition: (identifier) @_present
+      (payload . (identifier) @_payload .)
+      body: (block_expression (block
+        . (expression_statement (try_expression (call_expression
+            function: (field_expression object: (_) @_testing member: (identifier) @_equal)
+            arguments: (arguments . (_) (identifier) @_checked .))))
+        .)))
+  .)) @test.conditional_result
+ (#any-of? @_testing "std.testing" "testing")
+ (#any-of? @_equal "expectEqual" "expectEqualStrings" "expectEqualSlices")
+ (#eq? @_result @_present)
+ (#eq? @_payload @_checked))

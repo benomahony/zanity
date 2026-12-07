@@ -543,3 +543,25 @@
 ((macro_invocation
   macro: (identifier) @_format) @string.built
   (#eq? @_format "format"))
+
+; A present-result guard can bypass the only assertion in this test.
+((function_item body: (block
+  . (let_declaration pattern: (identifier) value: [(string_literal) (raw_string_literal) (integer_literal) (float_literal) (boolean_literal)])*
+  . (let_declaration pattern: (identifier) @_result value: (call_expression))
+  . (expression_statement
+      (if_expression
+        !alternative
+        condition: (let_condition
+          pattern: (tuple_struct_pattern type: (identifier) @_some . (identifier) @_payload .)
+          value: (identifier) @_present)
+        consequence: (block
+          . (expression_statement
+              (macro_invocation
+                macro: (identifier) @_assert
+                (token_tree . (identifier) @_checked "," [(integer_literal) (float_literal) (string_literal) (boolean_literal)] .)))
+          .)))
+  .)) @test.conditional_result
+ (#eq? @_some "Some")
+ (#any-of? @_assert "assert_eq" "assert_ne")
+ (#eq? @_result @_present)
+ (#eq? @_payload @_checked))

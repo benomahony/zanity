@@ -344,6 +344,8 @@ And every test case:
 | `self-mocking-test` | mocks the behaviour it claims to check | |
 | `trivial-test` | checks something trivial or only the easy path | `constant-test-assertion` |
 
+`hollow-test` also reports a narrow pattern without inference: the only recognised check is inside a guard that runs only when the result is present. It handles direct null or nil checks in C#, Go, Java, JavaScript, Lua and TypeScript, and optional bindings in Rust, Swift and Zig. Other patterns still go to inference.
+
 And each non-test function in a test file, including fixtures, setup and teardown hooks, and shared helpers:
 
 | Rule | Asks whether test support code |

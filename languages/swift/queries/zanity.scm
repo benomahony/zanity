@@ -1068,3 +1068,29 @@
 
 (property_declaration
   computed_value: (computed_property)) @layout.skip
+
+; A present-result guard can bypass the only assertion in this test.
+((function_declaration body: (function_body (statements
+  . (property_declaration
+      . (value_binding_pattern "let")
+      name: (pattern bound_identifier: (simple_identifier))
+      value: [(line_string_literal . (line_str_text)* .) (integer_literal) (boolean_literal) (nil_literal)] .)*
+  . (property_declaration
+      . (value_binding_pattern "let")
+      name: (pattern bound_identifier: (simple_identifier) @_result)
+      value: (call_expression) .)
+  . (if_statement
+      . (value_binding_pattern "let")
+      . bound_identifier: (simple_identifier) @_payload "="
+      . (simple_identifier) @_present "{"
+      . (statements
+          . (call_expression
+              . (simple_identifier) @_equal
+              . (call_suffix (value_arguments
+                  . (value_argument value: (simple_identifier) @_checked) (value_argument) .)))
+          .) "}"
+      .)
+  .))) @test.conditional_result
+ (#any-of? @_equal "XCTAssertEqual" "XCTAssertNotEqual" "XCTAssertIdentical" "XCTAssertNotIdentical")
+ (#eq? @_result @_present)
+ (#eq? @_payload @_checked))

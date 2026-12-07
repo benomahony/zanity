@@ -1116,3 +1116,30 @@
 (member_expression
   object: (identifier) @import.via
   property: (property_identifier) @import.used)
+
+; A present-result guard can bypass the only assertion in this test.
+((call_expression
+  function: (identifier) @_guarded_test
+  arguments: (arguments
+    . (string)
+    . (_ body: (statement_block
+          . (lexical_declaration "const"
+              . (variable_declarator name: (identifier) value: [(string) (number) (true) (false) (null)]) .)*
+          . (lexical_declaration "const"
+              . (variable_declarator name: (identifier) @_result value: (call_expression)) .)
+          . (if_statement
+              !alternative
+              condition: (parenthesized_expression
+                (binary_expression left: (identifier) @_present operator: ["!=" "!=="] right: (null)))
+              consequence: (statement_block
+                . (expression_statement
+                    (call_expression
+                      function: (member_expression object: (identifier) @_assert property: (property_identifier) @_equal)
+                      arguments: (arguments . (identifier) @_checked (_) .)))
+                .))
+          .)) .)) @test.conditional_result
+ (#any-of? @_guarded_test "test" "it")
+ (#eq? @_assert "assert")
+ (#any-of? @_equal "equal" "strictEqual" "deepEqual" "deepStrictEqual")
+ (#eq? @_result @_present)
+ (#eq? @_present @_checked))

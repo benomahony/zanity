@@ -1,0 +1,3 @@
+rules: hollow-test
+exit: 1
+guarded_optional_zig.zig:7:1: error [hollow-test]

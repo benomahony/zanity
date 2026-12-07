@@ -1,0 +1,3 @@
+rules: hollow-test
+exit: 1
+guarded_optional_go_test.go:13:6: error [hollow-test]

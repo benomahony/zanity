@@ -1,0 +1,3 @@
+rules: hollow-test
+exit: 1
+guarded_optional_lua_test.lua:8:10: error [hollow-test]

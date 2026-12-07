@@ -917,3 +917,24 @@
 (method_index_expression
   table: (identifier) @import.via
   method: (identifier) @import.used)
+
+; LuaUnit's sole comparison is bypassed when the result is nil.
+((function_declaration body: (block
+  . (variable_declaration (assignment_statement
+      (variable_list . name: (identifier) .)
+      (expression_list . value: [(string) (number) (true) (false) (nil)] .)))*
+  . (variable_declaration (assignment_statement
+      (variable_list . name: (identifier) @_result .)
+      (expression_list . value: (function_call) .)))
+  . (if_statement
+      !alternative
+      condition: (binary_expression left: (identifier) @_present operator: "~=" right: (nil))
+      consequence: (block
+        . (function_call name: (dot_index_expression table: (identifier) @_framework field: (identifier) @_equal)
+            arguments: (arguments . (identifier) @_checked (_) .))
+        .))
+  .)) @test.conditional_result
+ (#any-of? @_framework "lu" "luaunit")
+ (#any-of? @_equal "assertEquals" "assertNotEquals" "assertItemsEquals" "assertAlmostEquals")
+ (#eq? @_result @_present)
+ (#eq? @_present @_checked))

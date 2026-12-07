@@ -1313,3 +1313,23 @@
 (assignment_expression
   left: (member_access_expression)
   right: (identifier) @binding.handed_off)
+
+; A present-result guard can bypass the only assertion in this test.
+((method_declaration body: (block
+  . (local_declaration_statement (variable_declaration
+      (variable_declarator name: (identifier) [(string_literal) (integer_literal) (boolean_literal) (null_literal)]) .))*
+  . (local_declaration_statement (variable_declaration
+      (variable_declarator name: (identifier) @_result (invocation_expression)) .))
+  . (if_statement
+      !alternative
+      condition: (binary_expression left: (identifier) @_present operator: "!=" right: (null_literal))
+      consequence: (block
+        . (expression_statement (invocation_expression
+            function: (member_access_expression expression: (identifier) @_assert name: (identifier) @_equal)
+            arguments: (argument_list . (argument) (argument . (identifier) @_checked .) .)))
+        .))
+  .)) @test.conditional_result
+ (#eq? @_assert "Assert")
+ (#any-of? @_equal "Equal" "NotEqual" "Same" "NotSame")
+ (#eq? @_result @_present)
+ (#eq? @_present @_checked))

@@ -554,3 +554,38 @@
 
 ; A lone type declaration belongs to the type it declares, so its doc comment does too.
 (type_declaration) @unit.prefix
+
+; A present-result guard can bypass the only assertion in this test.
+((function_declaration
+  parameters: (parameter_list
+    . (parameter_declaration
+        name: (identifier) @_tester
+        type: (pointer_type (qualified_type package: (package_identifier) @_package name: (type_identifier) @_type))) .)
+  body: (block (statement_list
+    . (short_var_declaration
+        left: (expression_list . (identifier) .)
+        right: (expression_list . [(int_literal) (float_literal) (interpreted_string_literal) (raw_string_literal) (true) (false) (nil)] .))*
+    . (short_var_declaration
+        left: (expression_list . (identifier) @_result .)
+        right: (expression_list . (call_expression) .))
+    . (if_statement
+        !initializer !alternative
+        condition: (binary_expression left: (identifier) @_present operator: "!=" right: (nil))
+        consequence: (block (statement_list
+          . (if_statement
+              !initializer !alternative
+              condition: (binary_expression
+                left: (unary_expression operator: "*" operand: (identifier) @_checked)
+                operator: ["==" "!=" "<" ">" "<=" ">="] right: (int_literal))
+              consequence: (block (statement_list
+                . (expression_statement (call_expression
+                    function: (selector_expression operand: (identifier) @_receiver field: (field_identifier) @_failure)))
+                .)))
+          .)))
+    .))) @test.conditional_result
+ (#eq? @_package "testing")
+ (#eq? @_type "T")
+ (#any-of? @_failure "Fatal" "Fatalf" "Error" "Errorf")
+ (#eq? @_tester @_receiver)
+ (#eq? @_result @_present)
+ (#eq? @_present @_checked))

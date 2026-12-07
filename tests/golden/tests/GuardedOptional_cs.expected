@@ -1,0 +1,3 @@
+rules: hollow-test
+exit: 1
+GuardedOptional_cs.cs:9:17: error [hollow-test]
