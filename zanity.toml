@@ -66,11 +66,7 @@ disable = ["filesystem-in-test", "process-in-test"]
 [paths."src/architecture_test.zig"]
 disable = ["filesystem-in-test"]
 
-[paths."src/catalogue_test.zig"]
-disable = ["filesystem-in-test"]
-
-[paths."src/docs_test.zig"]
-disable = ["filesystem-in-test"]
+# Catalogue and docs consistency tests embed their fixtures at build time.
 
 # The parity test reads the golden fixtures it verifies, as the other repository tests do.
 [paths."src/test_parity.zig"]

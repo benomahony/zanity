@@ -48,7 +48,7 @@ pub fn build(b: *std.Build) void {
     const repo_root = b.path(".");
 
     // `zig build test` is the fast loop: the code's own tests, with no zanity binary to build.
-    const unit = b.addRunArtifact(b.addTest(.{ .root_module = module(b, "src/tests.zig", target, test_optimize) }));
+    const unit = b.addRunArtifact(b.addTest(.{ .root_module = unitModule(b, target, test_optimize) }));
     unit.setCwd(repo_root);
     unit.has_side_effects = true;
     // The same check CI runs first, so an unformatted file fails here before it is pushed.
@@ -77,6 +77,34 @@ pub fn build(b: *std.Build) void {
     // Under a coding agent, check would speak to it; the tests expect the output anyone else gets.
     integration.removeEnvironmentVariable("AI_AGENT");
     b.step("test-integration", "Run the built zanity end to end, on the golden fixtures and on its own source").dependOn(&integration.step);
+}
+
+/// The unit test module also embeds the exact checked-in assets its consistency tests compare.
+fn unitModule(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode) *std.Build.Module {
+    const unit_module = module(b, "src/tests.zig", target, optimize);
+    const assets = [_][]const u8{
+        "catalogue/catalogue.json",
+        "catalogue/questions.json",
+        "docs/content/rules.smd",
+        "docs/content/test-checks.smd",
+        "docs/content/understanding.smd",
+    };
+    const examples = [_][]const u8{ "swallowed", "test_total", "query" };
+    const suffixes = [_][]const u8{ ".py", "_ok.py", ".expected" };
+    const before = unit_module.import_table.count();
+    for (assets) |path| {
+        if (unit_module.import_table.contains(path)) std.debug.panic("consistency asset '{s}' would replace an existing unit test import", .{path});
+        unit_module.addAnonymousImport(path, .{ .root_source_file = b.path(path) });
+    }
+    for (examples) |example| {
+        for (suffixes) |suffix| {
+            const path = b.fmt("tests/golden/docs/{s}{s}", .{ example, suffix });
+            unit_module.addAnonymousImport(path, .{ .root_source_file = b.path(path) });
+        }
+    }
+    const added = assets.len + examples.len * suffixes.len;
+    if (unit_module.import_table.count() != before + added) std.debug.panic("expected to add {d} distinct consistency asset imports; check for duplicate paths", .{added});
+    return unit_module;
 }
 
 /// The platforms a release ships for. Linux builds link musl statically, so one binary runs on
