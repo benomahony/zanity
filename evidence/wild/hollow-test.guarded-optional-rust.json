@@ -1,0 +1,45 @@
+{
+  "rule": "hollow-test",
+  "variant": "guarded-optional-rust",
+  "scope": "Rust tests whose only assertion is inside an if let Some branch. This is not the uninvoked-callback variant.",
+  "findings": [
+    {
+      "repo": "cupen/sebas",
+      "sha": "767e5a0c61b6b03f36fad8dc440226e62a5274a2",
+      "path": "feishu/tests/event_parse_test.rs",
+      "line": 141,
+      "reason": "The test passed without an assertion when into_event returned None. The [upstream fix](https://github.com/cupen/sebas/commit/b969bffe61ca97337d928075f47d890aee3a7916) makes a missing value fail with let-else. The [reduced golden and fixed control in #128](https://github.com/benomahony/zanity/blob/c8e8bdfea87293644d430179f1c5ff9ffb7dc47c/tests/golden/tests/guarded_struct_result_rust.rs) are verified but not yet merged."
+    }
+  ],
+  "searches": [],
+  "github_audits": [
+    {
+      "date": "2026-12-07",
+      "kind": "commits",
+      "query": "\"test silently passed\" \"assertion\"",
+      "reviewed": 1,
+      "notes": "Inspected the pre-fix source and the upstream patch of this returned candidate."
+    }
+  ],
+  "detector_scans": [
+    {
+      "date": "2026-12-07",
+      "command": "zanity check <original-test-directory> --rules hollow-test --json",
+      "scope": "Replay of the unmodified upstream test file at each pin with Zanity #128 at c8e8bdfea87293644d430179f1c5ff9ffb7dc47c. This is not a whole-repository scan.",
+      "snapshots": [
+        {
+          "repo": "cupen/sebas",
+          "sha": "767e5a0c61b6b03f36fad8dc440226e62a5274a2",
+          "checked_files": 1,
+          "detector_hits": 1
+        },
+        {
+          "repo": "cupen/sebas",
+          "sha": "b969bffe61ca97337d928075f47d890aee3a7916",
+          "checked_files": 1,
+          "detector_hits": 0
+        }
+      ]
+    }
+  ]
+}
