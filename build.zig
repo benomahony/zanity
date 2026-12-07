@@ -51,6 +51,7 @@ pub fn build(b: *std.Build) void {
     const unit = b.addRunArtifact(b.addTest(.{ .root_module = module(b, "src/tests.zig", target, test_optimize) }));
     unit.setCwd(repo_root);
     unit.has_side_effects = true;
+    unit.producer.?.root_module.addAnonymousImport("coverage_baseline", .{ .root_source_file = b.path("tests/golden/untested.txt") });
     // The same check CI runs first, so an unformatted file fails here before it is pushed.
     const fmt = b.addFmt(.{ .paths = &.{ b.path("build.zig"), b.path("build.zig.zon"), b.path("src"), b.path("languages") }, .check = true });
     const test_step = b.step("test", "Check formatting and run the unit tests");

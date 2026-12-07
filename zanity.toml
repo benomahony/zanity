@@ -77,8 +77,7 @@ disable = ["filesystem-in-test"]
 disable = ["filesystem-in-test"]
 
 # The language parity tests read the golden fixtures and the untested list they verify.
-[paths."src/language_parity_test.zig"]
-disable = ["filesystem-in-test"]
+# The build embeds that coverage baseline so the unit test needs no path suppression.
 
 # The algorithm names quantum-vulnerable-crypto looks for are written here as strings, which is
 # how the rule knows them, not a use of the algorithms.
