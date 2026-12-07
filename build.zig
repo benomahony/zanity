@@ -169,8 +169,73 @@ fn module(b: *std.Build, root: []const u8, target: std.Build.ResolvedTarget, opt
     if (std.mem.eql(u8, root, "src/query_analysis_gen.zig")) std.debug.panic("{s} is query_analysis_gen, which cannot import the analysis it writes; build it with baseModule()", .{root});
     const mod = baseModule(b, root, target, optimize);
     mod.addAnonymousImport("query_analysis", .{ .root_source_file = queryAnalysis(b) });
+    if (std.mem.eql(u8, root, "src/tests.zig")) addArchitectureInputs(b, mod) catch |err| {
+        std.debug.panic("cannot collect the architecture test sources: {t}", .{err});
+    };
     if (mod.import_table.get("query_analysis") == null) std.debug.panic("{s} has no query_analysis import to compile its queries with", .{root});
     return mod;
+}
+
+/// Embed the exact source corpus the architecture tests use, including files added after a build.
+fn addArchitectureInputs(b: *std.Build, test_module: *std.Build.Module) !void {
+    if (test_module.import_table.contains("architecture_inputs")) std.debug.panic("architecture inputs are already registered on the unit test module", .{});
+    var paths: ArchitecturePaths = .{};
+    try paths.keep("build.zig");
+    for ([_][]const u8{ "src", "languages" }) |directory| try appendArchitectureSources(b, &paths, directory);
+    if (paths.len < 3) std.debug.panic("architecture input discovery found {d} files; expected build.zig and source files", .{paths.len});
+    const names = paths.names[0..paths.len];
+    std.mem.sort([]const u8, names, {}, architecturePathLess);
+    for (names) |path| test_module.addAnonymousImport(path, .{ .root_source_file = b.path(path) });
+    const options = b.addOptions();
+    options.addOption([]const []const u8, "paths", names);
+    test_module.addOptions("architecture_inputs", options);
+}
+
+const ArchitecturePaths = struct {
+    names: [512][]const u8 = undefined,
+    bytes: [128 * 1024]u8 = undefined,
+    len: usize = 0,
+    used: usize = 0,
+
+    fn keep(self: *ArchitecturePaths, path: []const u8) !void {
+        if (path.len == 0) std.debug.panic("cannot embed an architecture file with an empty path", .{});
+        if (self.len > self.names.len or self.used > self.bytes.len) std.debug.panic("architecture paths are past storage ({d} names, {d} bytes)", .{ self.len, self.used });
+        if (self.len == self.names.len or path.len > self.bytes.len - self.used) return error.ArchitectureSourceLimitExceeded;
+        const stored = self.bytes[self.used..][0..path.len];
+        @memcpy(stored, path);
+        self.names[self.len] = stored;
+        self.len += 1;
+        self.used += path.len;
+    }
+};
+
+fn architecturePathLess(_: void, first: []const u8, second: []const u8) bool {
+    if (first.len == 0) std.debug.panic("first architecture path is empty; not comparable with '{s}'", .{second});
+    if (second.len == 0) std.debug.panic("second architecture path is empty; not comparable with '{s}'", .{first});
+    return std.mem.order(u8, first, second) == .lt;
+}
+
+fn appendArchitectureSources(b: *std.Build, paths: *ArchitecturePaths, relative: []const u8) !void {
+    if (relative.len == 0) std.debug.panic("architecture source directory cannot be the whole build root", .{});
+    const io = b.graph.io;
+    var dir = try b.root.openDir(io, relative, .{ .iterate = true });
+    defer dir.close(io);
+    var walker = try dir.walk(b.allocator);
+    defer walker.deinit();
+    b.dependOnDirectoryContents(b.path(relative));
+    const before = paths.len;
+    var path_buffer: [std.Io.Dir.max_path_bytes]u8 = undefined;
+    while (try walker.next(io)) |entry| {
+        if (entry.kind != .directory and (entry.kind != .file or !std.mem.endsWith(u8, entry.basename, ".zig"))) continue;
+        const path = try std.fmt.bufPrint(&path_buffer, "{s}/{s}", .{ relative, entry.path });
+        std.mem.replaceScalar(u8, path, '\\', '/');
+        if (entry.kind == .directory) {
+            b.dependOnDirectoryContents(b.path(path));
+            continue;
+        }
+        try paths.keep(path);
+    }
+    if (paths.len == before) std.debug.panic("architecture source directory '{s}' contained no Zig files", .{relative});
 }
 
 fn baseModule(b: *std.Build, root: []const u8, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode) *std.Build.Module {

@@ -63,8 +63,7 @@ disable = ["filesystem-in-test", "process-in-test"]
 [paths."src/agent_test.zig"]
 disable = ["filesystem-in-test", "process-in-test"]
 
-[paths."src/architecture_test.zig"]
-disable = ["filesystem-in-test"]
+# Architecture tests embed the checked source files at build time.
 
 [paths."src/catalogue_test.zig"]
 disable = ["filesystem-in-test"]
