@@ -11,7 +11,7 @@ fn checkWithStore(arena: std.mem.Allocator, work: []const u8, store_path: []cons
     var environ = std.process.Environ.Map.init(arena);
     try environ.put("OTEL_SDK_DISABLED", "true");
     try environ.put("ZANITY_STORE", store_path);
-    return std.process.run(arena, std.testing.io, .{ .argv = &.{ exe, "check", "--no-color", "." }, .cwd = .{ .path = work }, .environ_map = &environ });
+    return std.process.run(arena, std.testing.io, .{ .argv = &.{ exe, "check", "--no-color", "--plain", "." }, .cwd = .{ .path = work }, .environ_map = &environ });
 }
 
 test "a check whose analysis cache can't be written fails and says why" {
@@ -76,8 +76,8 @@ test "canonical HTTP resolves imports, exempts the wrapper and invalidates cache
     try tmp.dir.writeFile(io, .{ .sub_path = settings, .data = enabled });
     const routed = try checkWithStore(arena, work, store_path);
     try std.testing.expectEqual(std.process.Child.Term{ .exited = 0 }, routed.term);
-    try std.testing.expect(std.mem.indexOf(u8, routed.stdout, "app/orders.py:5:") != null);
-    try std.testing.expect(std.mem.indexOf(u8, routed.stdout, "app/orders.py:6:") != null);
+    try std.testing.expect(std.mem.indexOf(u8, routed.stdout, "path=\"app/orders.py\"\tline=5\t") != null);
+    try std.testing.expect(std.mem.indexOf(u8, routed.stdout, "path=\"app/orders.py\"\tline=6\t") != null);
     try std.testing.expectEqual(@as(usize, 2), std.mem.count(u8, routed.stdout, "boundary-bypass"));
     try std.testing.expect(std.mem.indexOf(u8, routed.stdout, "Use 'app.http.get' instead of 'httpx.get'") != null);
     try tmp.dir.writeFile(io, .{ .sub_path = settings, .data = policy });
