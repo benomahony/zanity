@@ -1,0 +1,3 @@
+rules: blocking-in-async
+exit: 0
+BlockingInAsync.cs:3:9: warning [blocking-in-async]

@@ -458,6 +458,27 @@
   name: (identifier) @async.name)
   (#eq? @_async "async"))
 
+; Thread.Sleep suspends the current thread, unlike Task.Delay. A direct statement
+; in an async body blocks that thread; do not descend into an offloaded lambda.
+; https://learn.microsoft.com/en-us/dotnet/api/system.threading.thread.sleep
+([(method_declaration
+    (modifier) @_blocking_async
+    body: (block
+      (expression_statement
+        (invocation_expression
+          function: (member_access_expression) @_blocking_callee
+          arguments: (argument_list . (argument (_) @_blocking_delay) .)) @finding.blocking-in-async)))
+  (local_function_statement
+    (modifier) @_blocking_async
+    body: (block
+      (expression_statement
+        (invocation_expression
+          function: (member_access_expression) @_blocking_callee
+          arguments: (argument_list . (argument (_) @_blocking_delay) .)) @finding.blocking-in-async)))]
+  (#eq? @_blocking_async "async")
+  (#eq? @_blocking_callee "global::System.Threading.Thread.Sleep")
+  (#not-any-of? @_blocking_delay "0" "global::System.TimeSpan.Zero" "System.TimeSpan.Zero"))
+
 ((local_function_statement
   (modifier) @_async
   name: (identifier) @async.name)

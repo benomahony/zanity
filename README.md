@@ -547,10 +547,10 @@ Every rule runs on every language where it means something; `dynamic-allocation`
 
 <!-- Generated from the Rule definitions by docs/sync.py; edit the code, not this section. -->
 
-All 530 built-in rules are described below. The [rule reference](https://benomahony.github.io/zanity/rules/) also includes each rule's fix, selection tier, aliases and inference question. [Coverage by language](https://benomahony.github.io/zanity/coverage/) shows which rules are tested, unsupported or not applicable.
+All 531 built-in rules are described below. The [rule reference](https://benomahony.github.io/zanity/rules/) also includes each rule's fix, selection tier, aliases and inference question. [Coverage by language](https://benomahony.github.io/zanity/coverage/) shows which rules are tested, unsupported or not applicable.
 
 <details>
-<summary>Core rules (205)</summary>
+<summary>Core rules (206)</summary>
 
 | Rule | Severity | Description |
 |---|---|---|
@@ -560,6 +560,7 @@ All 530 built-in rules are described below. The [rule reference](https://benomah
 | [`assertion-side-effect`](https://benomahony.github.io/zanity/rules/#assertion-side-effect) | error | An assertion changes the state it checks, so disabling assertions would change the program's behaviour. |
 | [`assignment-in-condition`](https://benomahony.github.io/zanity/rules/#assignment-in-condition) | warning | An assignment occurs inside a condition, where it can be mistaken for a comparison. |
 | [`authentication-lockout-disabled`](https://benomahony.github.io/zanity/rules/#authentication-lockout-disabled) | error | Configuration disables throttling or lockout for repeated authentication attempts. |
+| [`blocking-in-async`](https://benomahony.github.io/zanity/rules/#blocking-in-async) | warning | A known blocking API is called directly inside an async body. |
 | [`boundary-error`](https://benomahony.github.io/zanity/rules/#boundary-error) | error | A function has a range limit or comparison that looks wrong for what it is trying to do. |
 | [`branching-double`](https://benomahony.github.io/zanity/rules/#branching-double) | warning | A test double branches on its arguments to choose its response, reimplementing the behaviour it replaces. |
 | [`broad-expected-error`](https://benomahony.github.io/zanity/rules/#broad-expected-error) | warning | A test accepts any error, so an unexpected failure can make it pass. |

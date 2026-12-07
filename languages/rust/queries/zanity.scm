@@ -8,6 +8,21 @@
       (self_parameter)
     ] @function.parameter))
 
+; The standard sleep blocks the executing thread. Only direct async-body statements
+; are matched, not closures passed to spawn_blocking or other deferred work.
+; https://doc.rust-lang.org/std/thread/fn.sleep.html
+; https://docs.rs/tokio/latest/tokio/task/fn.spawn_blocking.html
+((function_item
+  (function_modifiers "async")
+  body: (block
+    (expression_statement
+      (call_expression
+        function: (scoped_identifier) @_blocking_callee
+        arguments: (arguments . (_) @_blocking_delay .)) @finding.blocking-in-async)))
+  (#eq? @_blocking_callee "::std::thread::sleep")
+  (#not-any-of? @_blocking_delay "::std::time::Duration::ZERO" "std::time::Duration::ZERO"))
+
+
 (function_item
   body: (block
     .

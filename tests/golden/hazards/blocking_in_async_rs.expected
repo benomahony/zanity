@@ -1,0 +1,3 @@
+rules: blocking-in-async
+exit: 0
+blocking_in_async_rs.rs:2:5: warning [blocking-in-async]

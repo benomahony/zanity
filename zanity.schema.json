@@ -455,6 +455,7 @@
         { "const": "untraced-entry-point", "description": "warning, on by default. Register the framework's tracing instrumentation once where tracing is set up, such as FastAPIInstrumentor.instrument_app(app), otelhttp.NewHandler or AddAspNetCoreInstrumentation, so every request gets a server span; start spans inside handlers only for the steps worth seeing on their own." },
         { "const": "deep-nesting", "description": "warning, on by default. Return early for the edge cases, or move the inner block into its own function." },
         { "const": "complex-function", "description": "warning, on by default. Split the function so each part makes fewer decisions, or replace a chain of branches with a table." },
+        { "const": "blocking-in-async", "description": "warning, on by default. Use the async runtime's timer, or explicitly offload work that must block." },
         { "const": "wide-scope", "description": "warning, on by default. Declare it inside that block, where it is used." },
         { "const": "NASA06", "description": "The NASA code for wide-scope: warning, on by default. Declare it inside that block, where it is used." },
         { "const": "long-file", "description": "warning, on by default. Split the file by responsibility into modules of a few hundred lines." },
