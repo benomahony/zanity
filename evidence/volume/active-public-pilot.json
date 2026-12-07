@@ -1,0 +1,249 @@
+{
+  "archive_hours_utc": [
+    "2026-12-01-20",
+    "2026-12-03-11",
+    "2026-12-03-17",
+    "2026-12-03-23"
+  ],
+  "seed": "zanity-prevalence-pilot-v1",
+  "population_repositories": 16578,
+  "rules": [
+    "sleep-in-test",
+    "equals-without-hashcode",
+    "opaque-check"
+  ],
+  "repositories": [
+    {
+      "id": 1477696369,
+      "repo": "MattVIRA/maomind",
+      "sha": "0474f970c5b8c163ee7890112f60c2fd0095ab5a",
+      "status": "checked",
+      "flagged_source_lines": {}
+    },
+    {
+      "id": 1136691870,
+      "repo": "objectstack-ai/objectstack",
+      "sha": "fcfe54b2966d7131dfd24ab51287ae34bfa13fb9",
+      "status": "compressed archive over limit"
+    },
+    {
+      "id": 1439397548,
+      "repo": "jayasundaratech/stocks",
+      "sha": "75464e0b6cf17495411760e91192590d5383c25e",
+      "status": "checked",
+      "flagged_source_lines": {
+        "opaque-check": 1
+      }
+    },
+    {
+      "id": 1283909479,
+      "repo": "sabbour/agentweaver",
+      "sha": "fa1a8c5cf125acd82be92ed573b4f092826747cd",
+      "status": "compressed archive over limit"
+    },
+    {
+      "id": 1230498812,
+      "repo": "anthropics/cwc-workshops",
+      "sha": "2c65d16c6de16f8f24117d539a712ea706b5dee7",
+      "status": "checked",
+      "flagged_source_lines": {}
+    },
+    {
+      "id": 1476212341,
+      "repo": "eseiker/ps5-bootc",
+      "sha": "2ffa2c06f9bcdcc30576901957bebeeb0f444556",
+      "status": "checked",
+      "flagged_source_lines": {
+        "sleep-in-test": 1
+      }
+    },
+    {
+      "id": 1237529376,
+      "repo": "nikoladlubaczdev/MyDiet",
+      "sha": "aafceeb0ae64b4d5c24af11db8a496f72486f0a5",
+      "status": "checked",
+      "flagged_source_lines": {}
+    },
+    {
+      "id": 60377070,
+      "repo": "vespa-engine/vespa",
+      "sha": "fb9c0bdcd24217b598605d6f5373dc3804f0fc07",
+      "status": "compressed archive over limit"
+    },
+    {
+      "id": 1151931832,
+      "repo": "ID-Robots/clawbox",
+      "sha": "50e8c061b41c928953215255bd4af66f9f6940b2",
+      "status": "compressed archive over limit"
+    },
+    {
+      "id": 1481105497,
+      "repo": "a0931771367-byte/gesture-magic",
+      "sha": "405f99a836f14793a8d3db9c72a42c645788ca5f",
+      "status": "checked",
+      "flagged_source_lines": {
+        "sleep-in-test": 7
+      }
+    },
+    {
+      "id": 1416509583,
+      "repo": "matanravitsky-crypto/assignment-checker",
+      "sha": "54bda853e9ebc96bfe221cf8297e36773370616b",
+      "status": "checked",
+      "flagged_source_lines": {
+        "sleep-in-test": 15
+      }
+    },
+    {
+      "id": 263585980,
+      "repo": "dukecroc/dukecroc.github.io",
+      "sha": "48e91808b5977fbce5d1e4d684b3fdb150fa52d4",
+      "status": "checked",
+      "flagged_source_lines": {}
+    },
+    {
+      "id": 1064989550,
+      "repo": "rajbos/ai-engineering-fluency",
+      "sha": "738849ed3e17ffd97d8d3b1592965b23eb267139",
+      "status": "checked",
+      "flagged_source_lines": {
+        "sleep-in-test": 74
+      }
+    },
+    {
+      "id": 1454724484,
+      "repo": "ZhigZhog/GoblinMind",
+      "sha": "d5adc17764438cd0e9f37b9d0a2195e77b3a591a",
+      "status": "checked",
+      "flagged_source_lines": {}
+    },
+    {
+      "id": 1421985830,
+      "repo": "andreajulien/dear-data-",
+      "sha": "937423aeb63633e47792012c9484b50430b466ad",
+      "status": "compressed archive over limit"
+    },
+    {
+      "id": 1166149953,
+      "repo": "Brands14/bolao-f1-2026",
+      "status": "default revision unavailable"
+    },
+    {
+      "id": 1080303945,
+      "repo": "lightly-ai/lightly-studio",
+      "sha": "d71201c12511852c29f0774ddc8c96fcf1ca77bf",
+      "status": "compressed archive over limit"
+    },
+    {
+      "id": 1418969110,
+      "repo": "agence-webup/beacon-pit-api",
+      "sha": "60c9b3b3c8cab9c7ffd00486c6fc9ad237728666",
+      "status": "checked",
+      "flagged_source_lines": {}
+    },
+    {
+      "id": 1439783319,
+      "repo": "he18718143986-design/IDE",
+      "sha": "348e6e32bfc59679d91b3b9db31907c40663cefe",
+      "status": "checked",
+      "flagged_source_lines": {
+        "opaque-check": 16,
+        "sleep-in-test": 35
+      }
+    },
+    {
+      "id": 969302809,
+      "repo": "hesreallyhim/awesome-claude-code",
+      "sha": "7611676498573ef89e23aec4e557547c3a03515b",
+      "status": "checked",
+      "flagged_source_lines": {}
+    },
+    {
+      "id": 1166302891,
+      "repo": "PedroDnT/SILO-BZ",
+      "sha": "5898dd5bd83263fc201a2ee18424d8cd2286369b",
+      "status": "checked",
+      "flagged_source_lines": {
+        "sleep-in-test": 7
+      }
+    },
+    {
+      "id": 1330526910,
+      "repo": "pbtcodelabs-pbt/Hifz-progress",
+      "sha": "02273fad4e85692024e5be946ee5b95379b6c5c4",
+      "status": "compressed archive over limit"
+    },
+    {
+      "id": 1475005936,
+      "repo": "Samarty-1/DataSentinel",
+      "sha": "5d093cd2135c712e0808586306532e3a6a2a1392",
+      "status": "checked",
+      "flagged_source_lines": {}
+    },
+    {
+      "id": 1472738747,
+      "repo": "DiegoZerm/bordes-k8s",
+      "sha": "2d453bf9c4bacb235ba2dfe88f1cdc52d85ece09",
+      "status": "checked",
+      "flagged_source_lines": {}
+    },
+    {
+      "id": 296358635,
+      "repo": "derivingalpha/test-",
+      "sha": "73c6611681fc1e6acd3c4f692b87188efa6f8686",
+      "status": "checked",
+      "flagged_source_lines": {}
+    },
+    {
+      "id": 1474426782,
+      "repo": "TiagoPescara10/Preventa",
+      "sha": "8668f40cf06bc3330549b214695e8cbd23b7cd85",
+      "status": "checked",
+      "flagged_source_lines": {}
+    },
+    {
+      "id": 1388118454,
+      "repo": "BJ-max-crypto/Educational-App",
+      "status": "default revision unavailable"
+    },
+    {
+      "id": 1460548435,
+      "repo": "ViniciusAlvino282/Vinicius-Alvino",
+      "status": "default revision unavailable"
+    },
+    {
+      "id": 1096974800,
+      "repo": "Shahryartariq/listzero",
+      "sha": "621d457e9950ef3c21fc46ee34963e075bbaac21",
+      "status": "checked",
+      "flagged_source_lines": {
+        "sleep-in-test": 7
+      }
+    },
+    {
+      "id": 1152273513,
+      "repo": "digitalSloth/nom-webwallet",
+      "sha": "b9d5499787dfc8849f063b5abab61d07d1e1297e",
+      "status": "checked",
+      "flagged_source_lines": {}
+    },
+    {
+      "id": 954781628,
+      "repo": "MFSGA/Proxy_WIKI",
+      "sha": "eeac0b2a20f617d46054106d0f4c46b47fa1e122",
+      "status": "checked",
+      "flagged_source_lines": {}
+    },
+    {
+      "id": 1171899436,
+      "repo": "Safe-Mask/SafeMask",
+      "sha": "e0b0643483d5d0b570395b235becba62a45c5d47",
+      "status": "compressed archive over limit"
+    }
+  ],
+  "detector": {
+    "release": "v0.7.20",
+    "asset": "zanity-linux-x86_64",
+    "sha256": "a00353c44c83a57794da8fd3a0cba423fc19d9f8ccc27a3f58559a7ff5287f1c"
+  }
+}
