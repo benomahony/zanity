@@ -98,8 +98,7 @@
             .{ .rule = "goto-statement", .reason = "Zig has no goto." },
             .{ .rule = "discarded-span-context", .reason = "Starting a span in Zig returns only the span; its context travels implicitly, so there is no returned context to discard." },
         },
-        .unsupported = .{
-        },
+        .unsupported = .{},
     },
     .{
         .name = "go",
