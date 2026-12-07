@@ -2,6 +2,7 @@
     .{
         .name = "python",
         .not_applicable = .{
+            .{ .rule = "discarded-lua-file", .reason = "This check requires Lua’s standard-library io.open file handle." },
             .{ .rule = "padded-struct", .reason = "Python's runtime decides object layout, so field order does not place fields in memory." },
             .{ .rule = "pointer-collection", .reason = "Every Python object is a reference, so a collection has no inline alternative to choose." },
             .{ .rule = "dynamic-allocation", .reason = "Python allocates through its runtime and garbage collector, so code has no allocation calls to move into an init function." },
@@ -51,6 +52,7 @@
         .scanner = false,
         .queries = .{ "locals", "textobjects", "zanity" },
         .not_applicable = .{
+            .{ .rule = "discarded-lua-file", .reason = "This check requires Lua’s standard-library io.open file handle." },
             .{ .rule = "broad-expected-error", .reason = "Zig's expectError names the exact error it expects." },
             .{ .rule = "dead-parameter", .reason = "The Zig compiler rejects an unused parameter unless it is discarded with _." },
             .{ .rule = "single-impl-abstraction", .reason = "Zig has no interfaces or abstract types to implement." },
@@ -103,6 +105,7 @@
     .{
         .name = "go",
         .not_applicable = .{
+            .{ .rule = "discarded-lua-file", .reason = "This check requires Lua’s standard-library io.open file handle." },
             .{ .rule = "dynamic-allocation", .reason = "Go allocates through its runtime and garbage collector, so code has no allocation calls to move into an init function." },
             .{ .rule = "restated-type", .reason = "The Go compiler enforces declared parameter types, so a check restating one cannot fail." },
             .{ .rule = "constant-assertion", .reason = "Go has no assert statement." },
@@ -164,6 +167,7 @@
     .{
         .name = "typescript",
         .not_applicable = .{
+            .{ .rule = "discarded-lua-file", .reason = "This check requires Lua’s standard-library io.open file handle." },
             .{ .rule = "padded-struct", .reason = "TypeScript's runtime decides object layout, so field order does not place fields in memory." },
             .{ .rule = "pointer-collection", .reason = "Every TypeScript object is a reference, so a collection has no inline alternative to choose." },
             .{ .rule = "dynamic-allocation", .reason = "TypeScript allocates through its runtime and garbage collector, so code has no allocation calls to move into an init function." },
@@ -210,6 +214,7 @@
     .{
         .name = "javascript",
         .not_applicable = .{
+            .{ .rule = "discarded-lua-file", .reason = "This check requires Lua’s standard-library io.open file handle." },
             .{ .rule = "padded-struct", .reason = "JavaScript's runtime decides object layout, so field order does not place fields in memory." },
             .{ .rule = "pointer-collection", .reason = "Every JavaScript object is a reference, so a collection has no inline alternative to choose." },
             .{ .rule = "single-impl-abstraction", .reason = "JavaScript has no interfaces or abstract types to implement." },
@@ -256,6 +261,7 @@
     .{
         .name = "rust",
         .not_applicable = .{
+            .{ .rule = "discarded-lua-file", .reason = "This check requires Lua’s standard-library io.open file handle." },
             .{ .rule = "restated-type", .reason = "The Rust compiler enforces declared parameter types, so a check restating one cannot fail." },
             .{ .rule = "redundant-null-check", .reason = "Rust has no null; absence is an Option, which the type system tracks." },
             .{ .rule = "conversion-assertion", .reason = "The Rust compiler fixes a conversion's result type, so checking it at run time cannot fail." },
@@ -317,6 +323,7 @@
     .{
         .name = "java",
         .not_applicable = .{
+            .{ .rule = "discarded-lua-file", .reason = "This check requires Lua’s standard-library io.open file handle." },
             .{ .rule = "padded-struct", .reason = "Java's runtime decides object layout, so field order does not place fields in memory." },
             .{ .rule = "dynamic-allocation", .reason = "Java allocates through its runtime and garbage collector, so code has no allocation calls to move into an init function." },
             .{ .rule = "restated-type", .reason = "The Java compiler enforces declared parameter types, so a check restating one cannot fail." },
@@ -352,6 +359,7 @@
         .name = "csharp",
         .symbol = "c_sharp",
         .not_applicable = .{
+            .{ .rule = "discarded-lua-file", .reason = "This check requires Lua’s standard-library io.open file handle." },
             .{ .rule = "dynamic-allocation", .reason = "C# allocates through its runtime and garbage collector, so code has no allocation calls to move into an init function." },
             .{ .rule = "restated-type", .reason = "The C# compiler enforces declared parameter types, so a check restating one cannot fail." },
             .{ .rule = "conversion-assertion", .reason = "The C# compiler fixes a conversion's result type, so checking it at run time cannot fail." },
@@ -386,6 +394,7 @@
     .{
         .name = "swift",
         .not_applicable = .{
+            .{ .rule = "discarded-lua-file", .reason = "This check requires Lua’s standard-library io.open file handle." },
             .{ .rule = "dynamic-allocation", .reason = "Swift allocates through its runtime and reference counting, so code has no allocation calls to move into an init function." },
             .{ .rule = "restated-type", .reason = "The Swift compiler enforces declared parameter types, so a check restating one cannot fail." },
             .{ .rule = "redundant-null-check", .reason = "Swift values that can be nil are typed Optional, and comparing anything else with nil is a compiler warning." },

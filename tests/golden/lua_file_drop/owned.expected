@@ -1,0 +1,3 @@
+rules: discarded-lua-file
+exit: 0
+owned.lua:2:5: warning [discarded-lua-file]

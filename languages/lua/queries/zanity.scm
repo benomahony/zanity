@@ -913,3 +913,38 @@
 (method_index_expression
   table: (identifier) @import.via
   method: (identifier) @import.used)
+
+; A statement call to Lua's io.open drops its successful file handle.
+([
+  (block (function_call name: (dot_index_expression
+    table: (identifier) @_lua_open_library field: (identifier) @_lua_open_member)) @lua-resource.dropped)
+  (chunk (function_call name: (dot_index_expression
+    table: (identifier) @_lua_open_library field: (identifier) @_lua_open_member)) @lua-resource.dropped)
+]
+ (#eq? @_lua_open_library "io")
+ (#eq? @_lua_open_member "open"))
+
+; Local assignments are covered by local.definition. Also account for writes
+; to the standard field or globals table that would replace the builtin.
+((assignment_statement
+  (variable_list name: (dot_index_expression
+    table: (identifier) @_lua_open_library field: (identifier) @_lua_open_member))) @lua-resource.changed
+ (#eq? @_lua_open_library "io")
+ (#eq? @_lua_open_member "open"))
+((assignment_statement
+  (variable_list name: (bracket_index_expression
+    table: (identifier) @_lua_open_library field: (string) @_lua_open_key))) @lua-resource.changed
+ (#eq? @_lua_open_library "io")
+ (#any-of? @_lua_open_key "\"open\"" "'open'"))
+((function_declaration
+  name: (dot_index_expression
+    table: (identifier) @_lua_open_library field: (identifier) @_lua_open_member)) @lua-resource.changed
+ (#eq? @_lua_open_library "io")
+ (#eq? @_lua_open_member "open"))
+((assignment_statement
+  (variable_list name: [
+    (dot_index_expression table: (identifier) @_lua_globals field: (identifier) @_lua_io_key)
+    (bracket_index_expression table: (identifier) @_lua_globals field: (string) @_lua_io_key)
+  ])) @lua-resource.changed
+ (#any-of? @_lua_globals "_ENV" "_G")
+ (#any-of? @_lua_io_key "io" "\"io\"" "'io'"))
