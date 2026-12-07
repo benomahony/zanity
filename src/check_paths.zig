@@ -133,7 +133,7 @@ pub fn checkPaths(ctx: *zclig.Context, ws: *Workspace, options: CheckOptions, se
     };
     if (ws.inference) |*inference| try inference.summarise(ctx);
     if (ws.embedding) |*embedding| try judgeEmbeddings(ctx, ws, embedding, selected);
-    try dropDisabled(ws);
+    try dropDisabled(ws, selected);
     report.sortFindings(ws.findings.items(), ws.finding_order);
     if (options.fix) try applyEdits(ctx, ws);
     const findings = ws.findings.items();
@@ -325,24 +325,36 @@ fn anchorOf(ws: *Workspace) !?config.Anchor {
     return .{ .config = settings, .below = try ws.text.copy(std.mem.trimStart(u8, cwd[settings.dir.len..], "/")) };
 }
 
-/// Drops the findings of rules that a [paths] section of zanity.toml turns off for their file,
-/// before they are reported or fixed.
-fn dropDisabled(ws: *Workspace) !void {
-    const settings = ws.settings orelse return;
-    if (settings.pathRules().len == 0) return;
-    const anchor = (try anchorOf(ws)) orelse return;
-    if (anchor.config != settings) assert.panic("the anchor holds the config from {s}, not the one in use from {s}; anchorOf() must anchor ws.settings", .{ anchor.config.dir, settings.dir });
+/// Apply path settings after analysis or cache replay and before any report or fix.
+fn dropDisabled(ws: *Workspace, selected: rules.RuleSet) !void {
+    const settings = ws.settings;
+    const scoped = if (settings) |current| current.pathRules().len > 0 else false;
+    const contract = selected.enabled("ambiguous-failure-value") or selected.enabled("fallback-masks-failure");
+    if (!scoped and !contract) return;
+    const anchor = if (scoped) try anchorOf(ws) else null;
+    if (anchor) |known| if (known.config != settings.?) assert.panic("the anchor holds the config from {s}, not the one in use from {s}; anchorOf() must anchor ws.settings", .{ known.config.dir, settings.?.dir });
     const findings = ws.findings.items();
     var kept: usize = 0;
     var buffer: [std.fs.max_path_bytes]u8 = undefined;
     for (findings) |f| {
-        const relative = anchor.relative(f.path, &buffer);
-        if (relative.len > 0 and settings.disabledAt(relative, f.rule)) continue;
+        const policy_rule = if (contract) (rules.find(f.rule) orelse unreachable).requires_failure_policy else false;
+        if (anchor) |known| {
+            if (!pathPermitsFinding(known, f, &buffer, policy_rule)) continue;
+        } else if (policy_rule) continue;
         findings[kept] = f;
         kept += 1;
     }
-    if (kept > findings.len) assert.panic("kept {d} of {d} findings; dropping findings in place can only shrink the list, so the loop wrote past what it read", .{ kept, findings.len });
+    if (kept > findings.len) assert.panic("kept {d} of {d} findings; filtering in place can only shrink the list", .{ kept, findings.len });
     ws.findings.len = kept;
+}
+
+fn pathPermitsFinding(anchor: config.Anchor, finding: Finding, buffer: []u8, policy_rule: bool) bool {
+    if (finding.path.len == 0) assert.panic("finding {s} has no path to match to a project contract", .{finding.rule});
+    if (finding.rule.len == 0) assert.panic("finding at '{s}' has no rule name to match to a project contract", .{finding.path});
+    const relative = anchor.relative(finding.path, buffer);
+    if (relative.len == 0) return !policy_rule;
+    if (anchor.config.disabledAt(relative, finding.rule)) return false;
+    return !policy_rule or anchor.config.failurePolicyAt(relative) == .propagate;
 }
 
 /// Warns that a deprecated spelling was used, saying what to write instead; the run goes on.

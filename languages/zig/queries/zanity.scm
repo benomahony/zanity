@@ -246,6 +246,18 @@
     "}"
     .) @catch.swallowed)
 
+(catch_expression
+  (block
+    (expression_statement
+      (return_expression
+        [(anonymous_struct_initializer (initializer_list) @fallback.value)
+         (unary_expression "&" argument: [
+           (anonymous_struct_initializer (initializer_list) @fallback.value)
+           (struct_initializer (array_type) (initializer_list) @fallback.value)
+         ])]) @finding.ambiguous-failure-value @finding.fallback-masks-failure)))
+(initializer_list) @fallback.group
+[(integer) (float) (boolean) (string)] @fallback.atom
+
 ; A function named as an error handler whose body is empty drops every error passed to it.
 ((function_declaration
   name: (identifier) @_handler

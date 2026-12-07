@@ -155,7 +155,7 @@
         }
       }
     },    "paths": {
-      "description": "Rules that don't report in some files, one table per pattern, such as [paths.\"tests/e2e/\"]. Patterns are .gitignore syntax, relative to this file.",
+      "description": "Rule exceptions and optional failure contracts, one table per pattern, such as [paths.\"tests/e2e/\"]. Patterns are .gitignore syntax, relative to this file.",
       "type": "object",
       "maxProperties": 32,
       "propertyNames": { "minLength": 1 },
@@ -168,6 +168,10 @@
             "type": "array",
             "uniqueItems": true,
             "items": { "$ref": "#/definitions/rule" }
+          },
+          "failure_policy": {
+            "description": "Whether handlers in these files may return ordinary fallback values; the last matching explicit policy wins.",
+            "enum": ["allow", "propagate"]
           }
         }
       }
@@ -457,6 +461,8 @@
         { "const": "complex-function", "description": "warning, on by default. Split the function so each part makes fewer decisions, or replace a chain of branches with a table." },
         { "const": "wide-scope", "description": "warning, on by default. Declare it inside that block, where it is used." },
         { "const": "NASA06", "description": "The NASA code for wide-scope: warning, on by default. Declare it inside that block, where it is used." },
+        { "const": "ambiguous-failure-value", "description": "warning, on by default. Propagate the failure or return a distinct failure result." },
+        { "const": "fallback-masks-failure", "description": "warning, on by default. Propagate the failure or return a visibly degraded result." },
         { "const": "long-file", "description": "warning, on by default. Split the file by responsibility into modules of a few hundred lines." },
         { "const": "oversized-file", "description": "error, on by default. Split it into modules of a few hundred lines, or add it to exclude in zanity.toml if it is generated, vendored or copied." },
         { "const": "cwe-15", "description": "warning, on by default. Allow only a fixed set of settings and values, and reject everything else." },

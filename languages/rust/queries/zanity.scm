@@ -87,6 +87,18 @@
     .)) @catch.swallowed
   (#eq? @_err "Err"))
 
+; The documented standard-library calls return Result, so an Err arm is a failure.
+((match_expression
+  value: (call_expression function: (scoped_identifier) @_fallible)
+  body: (match_block
+    (match_arm
+      pattern: (match_pattern (tuple_struct_pattern type: (identifier) @_error))
+      value: (array_expression) @fallback.value) @finding.ambiguous-failure-value @finding.fallback-masks-failure))
+  (#any-of? @_fallible "std::fs::read" "std::fs::read_to_string" "::std::fs::read" "::std::fs::read_to_string")
+  (#eq? @_error "Err"))
+(array_expression) @fallback.group
+[(integer_literal) (float_literal) (boolean_literal) (char_literal) (string_literal)] @fallback.atom
+
 ; A function named as an error handler whose body is empty drops every error passed to it.
 ((function_item
   name: (identifier) @_handler

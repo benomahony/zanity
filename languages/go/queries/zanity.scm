@@ -121,6 +121,34 @@
     .)) @catch.swallowed
   (#eq? @_err "err"))
 
+; Check a function parameter declared as error, not an arbitrary nil test.
+((function_declaration
+  parameters: (parameter_list
+    (parameter_declaration name: (identifier) @_failure type: (type_identifier) @_error_type))
+  body: (block
+    (statement_list
+      (if_statement
+        condition: (binary_expression left: (identifier) @_test operator: "!=" right: (nil))
+        consequence: (block
+          (statement_list
+            (return_statement
+              [
+                (expression_list
+                  . (composite_literal
+                      type: [(array_type) (slice_type) (map_type)]
+                      body: (literal_value) @fallback.value) .)
+                (expression_list
+                  . (composite_literal
+                      type: [(array_type) (slice_type) (map_type)]
+                      body: (literal_value) @fallback.value)
+                  . (nil) .)
+              ]) @finding.ambiguous-failure-value @finding.fallback-masks-failure))))))
+  (#eq? @_error_type "error")
+  (#eq? @_failure @_test))
+[(literal_value) (literal_element) (keyed_element)] @fallback.group
+[(int_literal) (float_literal) (imaginary_literal) (rune_literal) (interpreted_string_literal)
+ (raw_string_literal) (true) (false) (nil)] @fallback.atom
+
 ; A function named as an error handler whose body is empty drops every error passed to it.
 ([
   (function_declaration

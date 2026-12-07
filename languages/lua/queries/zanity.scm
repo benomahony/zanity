@@ -165,6 +165,26 @@
 ]
   (#any-of? @_protected "pcall" "xpcall"))
 
+; The next statement tests whether the protected call actually failed. With no
+; intervening code, the false status is still the one that pcall just returned.
+((block
+  (variable_declaration
+    (assignment_statement
+      (variable_list . name: (identifier) @_status . name: (identifier) .)
+      (expression_list . value: (function_call
+        name: (dot_index_expression table: (identifier) @_global field: (identifier) @_protected)) .)))
+  .
+  (if_statement
+    condition: (unary_expression operator: "not" operand: (identifier) @_tested)
+    consequence: (block
+      (return_statement
+        (expression_list . (table_constructor) @fallback.value .)) @finding.ambiguous-failure-value @finding.fallback-masks-failure)))
+  (#eq? @_global "_G")
+  (#eq? @_protected "pcall")
+  (#eq? @_status @_tested))
+[(table_constructor) (field)] @fallback.group
+[(string) (number) (true) (false) (nil)] @fallback.atom
+
 ; An xpcall whose handler does nothing, and a function named as an error handler whose body is
 ; empty: each drops every error passed to it.
 ((function_call

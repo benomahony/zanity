@@ -1,0 +1,14 @@
+[paths."strict/**"]
+failure_policy = "propagate"
+
+[paths."strict/legacy/**"]
+failure_policy = "allow"
+
+[paths."strict/legacy/reopt/**"]
+failure_policy = "propagate"
+
+[paths."strict/ignored/**"]
+disable = ["ambiguous-failure-value", "fallback-masks-failure"]
+
+[paths."*.py"]
+disable = ["name-drift"]

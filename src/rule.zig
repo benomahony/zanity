@@ -35,6 +35,8 @@ pub const Rule = struct {
     /// Entries of the engineering error catalogue (catalogue/catalogue.json) this rule detects.
     catalogue: []const []const u8 = &.{},
     tests: bool = false,
+    /// A finding requires an explicit [paths] failure propagation contract.
+    requires_failure_policy: bool = false,
     /// The message for findings a query captures as `@finding.<name>`; `$code` is the code's first line.
     pattern: []const u8 = "",
     /// The question `check --infer` asks a model about each function, for what no deterministic check can decide.

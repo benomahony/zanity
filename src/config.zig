@@ -101,10 +101,13 @@ pub const Scope = struct {
     }
 };
 
-/// A `[paths."<glob>"]` section: rules that don't report in the files the pattern matches.
+pub const FailurePolicy = enum { allow, propagate };
+
+/// A `[paths."<glob>"]` section: the rules and failure contract of the files its pattern matches.
 pub const PathRules = struct {
     glob: []const u8,
     disable: rules.RuleSet = .{},
+    failure_policy: ?FailurePolicy = null,
 };
 
 pub const Semantic = struct {
@@ -228,6 +231,18 @@ pub const Config = struct {
             if (pathMatches(section.glob, relative)) return true;
         }
         return false;
+    }
+
+    /// A later overlapping section overrides only when it specifies a failure policy.
+    pub fn failurePolicyAt(self: *const Config, relative: []const u8) FailurePolicy {
+        if (relative.len == 0) assert.panic("looking up a failure policy for a path of {d} bytes; anchor it to zanity.toml first", .{relative.len});
+        if (std.fs.path.isAbsolute(relative)) assert.panic("looking up path '{s}'; make it relative to zanity.toml first", .{relative});
+        var policy: FailurePolicy = .allow;
+        for (self.pathRules()) |section| {
+            const selected = section.failure_policy orelse continue;
+            if (pathMatches(section.glob, relative)) policy = selected;
+        }
+        return policy;
     }
 
     pub fn excludes(self: *const Config) []const []const u8 {

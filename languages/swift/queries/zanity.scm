@@ -259,6 +259,14 @@
   (#eq? @_discard "_")
   (#eq? @_try "try?"))
 
+(catch_block
+  (statements
+    (control_transfer_statement "return"
+      result: [(array_literal) (dictionary_literal)] @fallback.value) @finding.ambiguous-failure-value @finding.fallback-masks-failure))
+[(array_literal) (dictionary_literal)] @fallback.group
+[(integer_literal) (real_literal) (boolean_literal) (nil_literal) (line_string_literal)] @fallback.atom
+(interpolated_expression) @fallback.dynamic
+
 ; A function named as an error handler whose body is empty drops every error passed to it.
 ((function_declaration
   name: (simple_identifier) @_handler

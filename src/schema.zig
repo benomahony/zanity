@@ -94,7 +94,7 @@ fn renderSettingsTables(w: *std.Io.Writer) !void {
     try renderQuestions(w);
     try w.print(
         \\    "paths": {{
-        \\      "description": "Rules that don't report in some files, one table per pattern, such as [paths.\"tests/e2e/\"]. Patterns are .gitignore syntax, relative to this file.",
+        \\      "description": "Rule exceptions and optional failure contracts, one table per pattern, such as [paths.\"tests/e2e/\"]. Patterns are .gitignore syntax, relative to this file.",
         \\      "type": "object",
         \\      "maxProperties": {d},
         \\      "propertyNames": {{ "minLength": 1 }},
@@ -107,6 +107,10 @@ fn renderSettingsTables(w: *std.Io.Writer) !void {
         \\            "type": "array",
         \\            "uniqueItems": true,
         \\            "items": {{ "$ref": "#/definitions/rule" }}
+        \\          }},
+        \\          "failure_policy": {{
+        \\            "description": "Whether handlers in these files may return ordinary fallback values; the last matching explicit policy wins.",
+        \\            "enum": ["allow", "propagate"]
         \\          }}
         \\        }}
         \\      }}

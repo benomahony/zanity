@@ -148,6 +148,15 @@
     "}"
     .)) @catch.swallowed
 
+(catch_clause
+  body: (statement_block
+    (return_statement
+      [(array) (object)] @fallback.value) @finding.ambiguous-failure-value @finding.fallback-masks-failure))
+[(array) (object) (pair)] @fallback.group
+[(string) (number) (true) (false) (null) (property_identifier)] @fallback.atom
+((pair key: [(property_identifier) (string)] @_degraded value: (true)) @fallback.degraded
+  (#any-of? @_degraded "degraded" "\"degraded\"" "'degraded'"))
+
 ; A function named as an error handler whose body is empty drops every error passed to it.
 ([
   (function_declaration

@@ -232,8 +232,14 @@ pub const TomlReader = struct {
 
     fn readPathSetting(self: *TomlReader, config: *Config, key: []const u8) Error!void {
         if (self.table != .paths or config.paths_len == 0) assert.panic("reading '{s}' as a [paths] setting outside a [paths] section; readSetting() must hand [paths] settings over only inside a section", .{key});
-        if (!std.mem.eql(u8, key, "disable")) return self.cursor.fail("'{s}' isn't a [paths] setting; the only one is disable.", .{key});
         const section = &config.paths[config.paths_len - 1];
+        if (std.mem.eql(u8, key, "failure_policy")) {
+            const value = try toml_values.readString(&self.cursor, key);
+            section.failure_policy = std.meta.stringToEnum(config_module.FailurePolicy, value) orelse
+                return self.cursor.fail("'{s}' isn't a failure policy; use \"propagate\" or \"allow\".", .{value});
+            return;
+        }
+        if (!std.mem.eql(u8, key, "disable")) return self.cursor.fail("'{s}' isn't a [paths] setting; use disable or failure_policy.", .{key});
         for (try toml_values.readStrings(&self.cursor, key)) |name| section.disable.include((rules.find(name) orelse return self.cursor.fail("'{s}' isn't a rule; the rules are listed in the README, and 'zanity check --rules' takes the same names.", .{name})).name);
         if (section.disable.len > rules.all.len) assert.panic("[paths.\"{s}\"] disables {d} rules of {d}; RuleSet.include() must add each rule once", .{ section.glob, section.disable.len, rules.all.len });
     }

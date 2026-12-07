@@ -63,6 +63,14 @@
     "}"
     .)) @catch.swallowed
 
+(catch_clause
+  body: (block
+    (return_statement
+      (array_creation_expression value: (array_initializer) @fallback.value)) @finding.ambiguous-failure-value @finding.fallback-masks-failure))
+(array_initializer) @fallback.group
+[(string_literal) (character_literal) (decimal_integer_literal) (hex_integer_literal)
+ (decimal_floating_point_literal) (true) (false) (null_literal)] @fallback.atom
+
 ; A function named as an error handler whose body is empty drops every error passed to it.
 ((method_declaration
   name: (identifier) @_handler

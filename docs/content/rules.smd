@@ -5,7 +5,7 @@
 .layout = "rules.shtml",
 ---
 
-All **530 rules** are documented here from their definitions in code: 205 core rules and 325 catalogue questions. Expand a rule for its fix and settings, or see [coverage by language]($link.page('coverage')) for its support and test gaps.
+All **532 rules** are documented here from their definitions in code: 207 core rules and 325 catalogue questions. Expand a rule for its fix and settings, or see [coverage by language]($link.page('coverage')) for its support and test gaps.
 
 Selection describes the rule's default tier. Model questions require `--infer`; embedding comparisons require `--semantic`, as their descriptions specify. A rule with a model question may also have deterministic checks that run without a model.
 
@@ -14,10 +14,10 @@ Selection describes the rule's default tier. Model questions require `--infer`; 
 <label>Find a rule<input type="search" id="rule-search" placeholder="Search names, descriptions or fixes" autocomplete="off" aria-controls="rule-list"></label>
 <label>Severity<select id="rule-severity" aria-controls="rule-list"><option value="all">All severities</option><option value="error">Error</option><option value="warning">Warning</option><option value="information">Information</option></select></label>
 <button type="reset">Reset</button></form>
-<p id="rule-results" class="rule-results" role="status">530 rules</p>
+<p id="rule-results" class="rule-results" role="status">532 rules</p>
 <div id="rule-list">
 <section class="rule-group" id="core-rules">
-<h2>Core rules <span>205</span></h2>
+<h2>Core rules <span>207</span></h2>
 <details class="rule-entry" id="allocation-in-loop" data-severity="warning">
 <summary><span class="rule-heading"><code>allocation-in-loop</code><span class="rule-severity warning">warning</span></span><span class="rule-description">An allocation occurs inside a loop, adding allocation work on every iteration.</span></summary>
 <div class="rule-body"><dl>
@@ -25,6 +25,14 @@ Selection describes the rule's default tier. Model questions require `--infer`; 
 <dt>Selection</dt><dd>on with --production</dd>
 </dl>
 <a href="https://github.com/benomahony/zanity/blob/main/src/rules.zig#L29">Rule definition</a> · <a href="#allocation-in-loop">Link to this rule</a>
+</div></details>
+<details class="rule-entry" id="ambiguous-failure-value" data-severity="warning">
+<summary><span class="rule-heading"><code>ambiguous-failure-value</code><span class="rule-severity warning">warning</span></span><span class="rule-description">A failure handler returns an empty collection where the project requires failures to propagate.</span></summary>
+<div class="rule-body"><dl>
+<dt>Fix</dt><dd>Propagate the failure or return a distinct failure result.</dd>
+<dt>Selection</dt><dd>on by default</dd>
+</dl>
+<a href="https://github.com/benomahony/zanity/blob/main/src/rules.zig#L221">Rule definition</a> · <a href="#ambiguous-failure-value">Link to this rule</a>
 </div></details>
 <details class="rule-entry" id="assertion-density" data-severity="error">
 <summary><span class="rule-heading"><code>assertion-density</code><span class="rule-severity error">error</span></span><span class="rule-description">A function has fewer meaningful assertions than the configured minimum; assertions that cannot fail do not count.</span></summary>
@@ -514,6 +522,14 @@ Selection describes the rule's default tier. Model questions require `--infer`; 
 </dl>
 <a href="https://github.com/benomahony/zanity/blob/main/src/rules.zig#L46">Rule definition</a> · <a href="#extractable-block">Link to this rule</a>
 </div></details>
+<details class="rule-entry" id="fallback-masks-failure" data-severity="warning">
+<summary><span class="rule-heading"><code>fallback-masks-failure</code><span class="rule-severity warning">warning</span></span><span class="rule-description">A failure handler returns fabricated ordinary data where the project requires failures to propagate.</span></summary>
+<div class="rule-body"><dl>
+<dt>Fix</dt><dd>Propagate the failure or return a visibly degraded result.</dd>
+<dt>Selection</dt><dd>on by default</dd>
+</dl>
+<a href="https://github.com/benomahony/zanity/blob/main/src/rules.zig#L222">Rule definition</a> · <a href="#fallback-masks-failure">Link to this rule</a>
+</div></details>
 <details class="rule-entry" id="field-chain-in-loop" data-severity="warning">
 <summary><span class="rule-heading"><code>field-chain-in-loop</code><span class="rule-severity warning">warning</span></span><span class="rule-description">A loop repeatedly follows nested fields from each element instead of reading adjacent data.</span></summary>
 <div class="rule-body"><dl>
@@ -734,7 +750,7 @@ Selection describes the rule's default tier. Model questions require `--infer`; 
 <dt>Selection</dt><dd>on by default</dd>
 <dt>Catalogue families</dt><dd>CWE-1080</dd>
 </dl>
-<a href="https://github.com/benomahony/zanity/blob/main/src/rules.zig#L221">Rule definition</a> · <a href="#long-file">Link to this rule</a>
+<a href="https://github.com/benomahony/zanity/blob/main/src/rules.zig#L223">Rule definition</a> · <a href="#long-file">Link to this rule</a>
 </div></details>
 <details class="rule-entry" id="long-function" data-severity="warning">
 <summary><span class="rule-heading"><code>long-function</code><span class="rule-severity warning">warning</span></span><span class="rule-description">A function exceeds the configured limit on lines of code.</span></summary>
@@ -985,7 +1001,7 @@ Selection describes the rule's default tier. Model questions require `--infer`; 
 <dt>Fix</dt><dd>Split it into modules of a few hundred lines, or add it to exclude in zanity.toml if it is generated, vendored or copied.</dd>
 <dt>Selection</dt><dd>on by default</dd>
 </dl>
-<a href="https://github.com/benomahony/zanity/blob/main/src/rules.zig#L222">Rule definition</a> · <a href="#oversized-file">Link to this rule</a>
+<a href="https://github.com/benomahony/zanity/blob/main/src/rules.zig#L224">Rule definition</a> · <a href="#oversized-file">Link to this rule</a>
 </div></details>
 <details class="rule-entry" id="padded-struct" data-severity="warning">
 <summary><span class="rule-heading"><code>padded-struct</code><span class="rule-severity warning">warning</span></span><span class="rule-description">A struct&#x27;s field order introduces padding that a different order would avoid.</span></summary>

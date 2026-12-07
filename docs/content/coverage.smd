@@ -7,13 +7,13 @@
 
 ```=html
 <div class="coverage-stats">
-<div class="coverage-stat primary"><span class="coverage-eyebrow">Backed by a golden test</span><strong>88.5<span>%</span></strong><span>1,021 of 1,154 applicable language–rule pairs</span></div>
-<div class="coverage-stat"><span class="coverage-eyebrow">In this report</span><strong>10<span> languages</span></strong><span>142 language-sensitive rules</span></div>
+<div class="coverage-stat primary"><span class="coverage-eyebrow">Backed by a golden test</span><strong>88.7<span>%</span></strong><span>1,041 of 1,174 applicable language–rule pairs</span></div>
+<div class="coverage-stat"><span class="coverage-eyebrow">In this report</span><strong>10<span> languages</span></strong><span>144 language-sensitive rules</span></div>
 <div class="coverage-stat"><span class="coverage-eyebrow">Test gaps</span><strong class="coverage-amber">34</strong><span>Supported pairs still needing a golden test</span></div>
 <div class="coverage-stat"><span class="coverage-eyebrow">Implementation gaps</span><strong class="coverage-red">99</strong><span>Applicable pairs not yet supported</span></div>
 </div>
 <figure class="coverage-chart" aria-labelledby="language-chart-title">
-<figcaption id="language-chart-title"><strong>Coverage by language</strong><span>142 rules per language</span></figcaption>
+<figcaption id="language-chart-title"><strong>Coverage by language</strong><span>144 rules per language</span></figcaption>
 <ul class="coverage-legend">
 <li title="Runs here, with a golden test that expects a finding."><span class="coverage-key covered" aria-hidden="true">✓</span>Tested</li>
 <li title="Runs here, but no golden test expects a finding yet."><span class="coverage-key untested" aria-hidden="true">?</span>Test gap</li>
@@ -21,71 +21,71 @@
 <li title="The language lacks the construct, or already prevents the mistake."><span class="coverage-key not-applicable" aria-hidden="true">—</span>Not applicable</li>
 </ul>
 <div class="coverage-chart-head" aria-hidden="true"><span>Language</span><span>Share of all rules</span><span>Tested / applicable</span></div>
-<div class="coverage-language"><a class="coverage-language-name" data-select-language="zig" href="#rule-matrix">Zig</a><div class="coverage-track" role="img" aria-label="Zig: 100 tested, 0 test gaps, 0 unsupported, 42 not applicable">
-<span class="covered" style="width:70.4225%" title="100 tested"></span>
-<span class="not-applicable" style="width:29.5775%" title="42 not applicable"></span>
-</div><div class="coverage-ratio"><strong>100.0%</strong><span>100 / 100</span></div>
-<p class="coverage-breakdown">100 tested, 0 test gaps, 0 unsupported, 42 not applicable</p></div>
-<div class="coverage-language"><a class="coverage-language-name" data-select-language="javascript" href="#rule-matrix">JavaScript</a><div class="coverage-track" role="img" aria-label="JavaScript: 111 tested, 0 test gaps, 7 unsupported, 24 not applicable">
-<span class="covered" style="width:78.1690%" title="111 tested"></span>
-<span class="unsupported" style="width:4.9296%" title="7 unsupported"></span>
-<span class="not-applicable" style="width:16.9014%" title="24 not applicable"></span>
-</div><div class="coverage-ratio"><strong>94.1%</strong><span>111 / 118</span></div>
-<p class="coverage-breakdown">111 tested, 0 test gaps, 7 unsupported, 24 not applicable</p></div>
-<div class="coverage-language"><a class="coverage-language-name" data-select-language="python" href="#rule-matrix">Python</a><div class="coverage-track" role="img" aria-label="Python: 112 tested, 0 test gaps, 10 unsupported, 20 not applicable">
-<span class="covered" style="width:78.8732%" title="112 tested"></span>
-<span class="unsupported" style="width:7.0423%" title="10 unsupported"></span>
-<span class="not-applicable" style="width:14.0845%" title="20 not applicable"></span>
-</div><div class="coverage-ratio"><strong>91.8%</strong><span>112 / 122</span></div>
-<p class="coverage-breakdown">112 tested, 0 test gaps, 10 unsupported, 20 not applicable</p></div>
-<div class="coverage-language"><a class="coverage-language-name" data-select-language="csharp" href="#rule-matrix">C#</a><div class="coverage-track" role="img" aria-label="C#: 113 tested, 7 test gaps, 5 unsupported, 17 not applicable">
-<span class="covered" style="width:79.5775%" title="113 tested"></span>
-<span class="untested" style="width:4.9296%" title="7 test gap"></span>
-<span class="unsupported" style="width:3.5211%" title="5 unsupported"></span>
-<span class="not-applicable" style="width:11.9718%" title="17 not applicable"></span>
-</div><div class="coverage-ratio"><strong>90.4%</strong><span>113 / 125</span></div>
-<p class="coverage-breakdown">113 tested, 7 test gaps, 5 unsupported, 17 not applicable</p></div>
-<div class="coverage-language"><a class="coverage-language-name" data-select-language="typescript" href="#rule-matrix">TypeScript</a><div class="coverage-track" role="img" aria-label="TypeScript: 108 tested, 3 test gaps, 10 unsupported, 21 not applicable">
-<span class="covered" style="width:76.0563%" title="108 tested"></span>
-<span class="untested" style="width:2.1127%" title="3 test gap"></span>
-<span class="unsupported" style="width:7.0423%" title="10 unsupported"></span>
-<span class="not-applicable" style="width:14.7887%" title="21 not applicable"></span>
-</div><div class="coverage-ratio"><strong>89.3%</strong><span>108 / 121</span></div>
-<p class="coverage-breakdown">108 tested, 3 test gaps, 10 unsupported, 21 not applicable</p></div>
-<div class="coverage-language"><a class="coverage-language-name" data-select-language="lua" href="#rule-matrix">Lua</a><div class="coverage-track" role="img" aria-label="Lua: 93 tested, 2 test gaps, 10 unsupported, 37 not applicable">
-<span class="covered" style="width:65.4930%" title="93 tested"></span>
-<span class="untested" style="width:1.4085%" title="2 test gap"></span>
-<span class="unsupported" style="width:7.0423%" title="10 unsupported"></span>
-<span class="not-applicable" style="width:26.0563%" title="37 not applicable"></span>
-</div><div class="coverage-ratio"><strong>88.6%</strong><span>93 / 105</span></div>
-<p class="coverage-breakdown">93 tested, 2 test gaps, 10 unsupported, 37 not applicable</p></div>
-<div class="coverage-language"><a class="coverage-language-name" data-select-language="java" href="#rule-matrix">Java</a><div class="coverage-track" role="img" aria-label="Java: 115 tested, 4 test gaps, 11 unsupported, 12 not applicable">
-<span class="covered" style="width:80.9859%" title="115 tested"></span>
-<span class="untested" style="width:2.8169%" title="4 test gap"></span>
-<span class="unsupported" style="width:7.7465%" title="11 unsupported"></span>
-<span class="not-applicable" style="width:8.4507%" title="12 not applicable"></span>
-</div><div class="coverage-ratio"><strong>88.5%</strong><span>115 / 130</span></div>
-<p class="coverage-breakdown">115 tested, 4 test gaps, 11 unsupported, 12 not applicable</p></div>
-<div class="coverage-language"><a class="coverage-language-name" data-select-language="swift" href="#rule-matrix">Swift</a><div class="coverage-track" role="img" aria-label="Swift: 95 tested, 0 test gaps, 13 unsupported, 34 not applicable">
-<span class="covered" style="width:66.9014%" title="95 tested"></span>
-<span class="unsupported" style="width:9.1549%" title="13 unsupported"></span>
-<span class="not-applicable" style="width:23.9437%" title="34 not applicable"></span>
-</div><div class="coverage-ratio"><strong>88.0%</strong><span>95 / 108</span></div>
-<p class="coverage-breakdown">95 tested, 0 test gaps, 13 unsupported, 34 not applicable</p></div>
-<div class="coverage-language"><a class="coverage-language-name" data-select-language="rust" href="#rule-matrix">Rust</a><div class="coverage-track" role="img" aria-label="Rust: 87 tested, 9 test gaps, 15 unsupported, 31 not applicable">
-<span class="covered" style="width:61.2676%" title="87 tested"></span>
-<span class="untested" style="width:6.3380%" title="9 test gap"></span>
-<span class="unsupported" style="width:10.5634%" title="15 unsupported"></span>
-<span class="not-applicable" style="width:21.8310%" title="31 not applicable"></span>
-</div><div class="coverage-ratio"><strong>78.4%</strong><span>87 / 111</span></div>
-<p class="coverage-breakdown">87 tested, 9 test gaps, 15 unsupported, 31 not applicable</p></div>
-<div class="coverage-language"><a class="coverage-language-name" data-select-language="go" href="#rule-matrix">Go</a><div class="coverage-track" role="img" aria-label="Go: 87 tested, 9 test gaps, 18 unsupported, 28 not applicable">
-<span class="covered" style="width:61.2676%" title="87 tested"></span>
-<span class="untested" style="width:6.3380%" title="9 test gap"></span>
-<span class="unsupported" style="width:12.6761%" title="18 unsupported"></span>
-<span class="not-applicable" style="width:19.7183%" title="28 not applicable"></span>
-</div><div class="coverage-ratio"><strong>76.3%</strong><span>87 / 114</span></div>
-<p class="coverage-breakdown">87 tested, 9 test gaps, 18 unsupported, 28 not applicable</p></div>
+<div class="coverage-language"><a class="coverage-language-name" data-select-language="zig" href="#rule-matrix">Zig</a><div class="coverage-track" role="img" aria-label="Zig: 102 tested, 0 test gaps, 0 unsupported, 42 not applicable">
+<span class="covered" style="width:70.8333%" title="102 tested"></span>
+<span class="not-applicable" style="width:29.1667%" title="42 not applicable"></span>
+</div><div class="coverage-ratio"><strong>100.0%</strong><span>102 / 102</span></div>
+<p class="coverage-breakdown">102 tested, 0 test gaps, 0 unsupported, 42 not applicable</p></div>
+<div class="coverage-language"><a class="coverage-language-name" data-select-language="javascript" href="#rule-matrix">JavaScript</a><div class="coverage-track" role="img" aria-label="JavaScript: 113 tested, 0 test gaps, 7 unsupported, 24 not applicable">
+<span class="covered" style="width:78.4722%" title="113 tested"></span>
+<span class="unsupported" style="width:4.8611%" title="7 unsupported"></span>
+<span class="not-applicable" style="width:16.6667%" title="24 not applicable"></span>
+</div><div class="coverage-ratio"><strong>94.2%</strong><span>113 / 120</span></div>
+<p class="coverage-breakdown">113 tested, 0 test gaps, 7 unsupported, 24 not applicable</p></div>
+<div class="coverage-language"><a class="coverage-language-name" data-select-language="python" href="#rule-matrix">Python</a><div class="coverage-track" role="img" aria-label="Python: 114 tested, 0 test gaps, 10 unsupported, 20 not applicable">
+<span class="covered" style="width:79.1667%" title="114 tested"></span>
+<span class="unsupported" style="width:6.9444%" title="10 unsupported"></span>
+<span class="not-applicable" style="width:13.8889%" title="20 not applicable"></span>
+</div><div class="coverage-ratio"><strong>91.9%</strong><span>114 / 124</span></div>
+<p class="coverage-breakdown">114 tested, 0 test gaps, 10 unsupported, 20 not applicable</p></div>
+<div class="coverage-language"><a class="coverage-language-name" data-select-language="csharp" href="#rule-matrix">C#</a><div class="coverage-track" role="img" aria-label="C#: 115 tested, 7 test gaps, 5 unsupported, 17 not applicable">
+<span class="covered" style="width:79.8611%" title="115 tested"></span>
+<span class="untested" style="width:4.8611%" title="7 test gap"></span>
+<span class="unsupported" style="width:3.4722%" title="5 unsupported"></span>
+<span class="not-applicable" style="width:11.8056%" title="17 not applicable"></span>
+</div><div class="coverage-ratio"><strong>90.6%</strong><span>115 / 127</span></div>
+<p class="coverage-breakdown">115 tested, 7 test gaps, 5 unsupported, 17 not applicable</p></div>
+<div class="coverage-language"><a class="coverage-language-name" data-select-language="typescript" href="#rule-matrix">TypeScript</a><div class="coverage-track" role="img" aria-label="TypeScript: 110 tested, 3 test gaps, 10 unsupported, 21 not applicable">
+<span class="covered" style="width:76.3889%" title="110 tested"></span>
+<span class="untested" style="width:2.0833%" title="3 test gap"></span>
+<span class="unsupported" style="width:6.9444%" title="10 unsupported"></span>
+<span class="not-applicable" style="width:14.5833%" title="21 not applicable"></span>
+</div><div class="coverage-ratio"><strong>89.4%</strong><span>110 / 123</span></div>
+<p class="coverage-breakdown">110 tested, 3 test gaps, 10 unsupported, 21 not applicable</p></div>
+<div class="coverage-language"><a class="coverage-language-name" data-select-language="lua" href="#rule-matrix">Lua</a><div class="coverage-track" role="img" aria-label="Lua: 95 tested, 2 test gaps, 10 unsupported, 37 not applicable">
+<span class="covered" style="width:65.9722%" title="95 tested"></span>
+<span class="untested" style="width:1.3889%" title="2 test gap"></span>
+<span class="unsupported" style="width:6.9444%" title="10 unsupported"></span>
+<span class="not-applicable" style="width:25.6944%" title="37 not applicable"></span>
+</div><div class="coverage-ratio"><strong>88.8%</strong><span>95 / 107</span></div>
+<p class="coverage-breakdown">95 tested, 2 test gaps, 10 unsupported, 37 not applicable</p></div>
+<div class="coverage-language"><a class="coverage-language-name" data-select-language="java" href="#rule-matrix">Java</a><div class="coverage-track" role="img" aria-label="Java: 117 tested, 4 test gaps, 11 unsupported, 12 not applicable">
+<span class="covered" style="width:81.2500%" title="117 tested"></span>
+<span class="untested" style="width:2.7778%" title="4 test gap"></span>
+<span class="unsupported" style="width:7.6389%" title="11 unsupported"></span>
+<span class="not-applicable" style="width:8.3333%" title="12 not applicable"></span>
+</div><div class="coverage-ratio"><strong>88.6%</strong><span>117 / 132</span></div>
+<p class="coverage-breakdown">117 tested, 4 test gaps, 11 unsupported, 12 not applicable</p></div>
+<div class="coverage-language"><a class="coverage-language-name" data-select-language="swift" href="#rule-matrix">Swift</a><div class="coverage-track" role="img" aria-label="Swift: 97 tested, 0 test gaps, 13 unsupported, 34 not applicable">
+<span class="covered" style="width:67.3611%" title="97 tested"></span>
+<span class="unsupported" style="width:9.0278%" title="13 unsupported"></span>
+<span class="not-applicable" style="width:23.6111%" title="34 not applicable"></span>
+</div><div class="coverage-ratio"><strong>88.2%</strong><span>97 / 110</span></div>
+<p class="coverage-breakdown">97 tested, 0 test gaps, 13 unsupported, 34 not applicable</p></div>
+<div class="coverage-language"><a class="coverage-language-name" data-select-language="rust" href="#rule-matrix">Rust</a><div class="coverage-track" role="img" aria-label="Rust: 89 tested, 9 test gaps, 15 unsupported, 31 not applicable">
+<span class="covered" style="width:61.8056%" title="89 tested"></span>
+<span class="untested" style="width:6.2500%" title="9 test gap"></span>
+<span class="unsupported" style="width:10.4167%" title="15 unsupported"></span>
+<span class="not-applicable" style="width:21.5278%" title="31 not applicable"></span>
+</div><div class="coverage-ratio"><strong>78.8%</strong><span>89 / 113</span></div>
+<p class="coverage-breakdown">89 tested, 9 test gaps, 15 unsupported, 31 not applicable</p></div>
+<div class="coverage-language"><a class="coverage-language-name" data-select-language="go" href="#rule-matrix">Go</a><div class="coverage-track" role="img" aria-label="Go: 89 tested, 9 test gaps, 18 unsupported, 28 not applicable">
+<span class="covered" style="width:61.8056%" title="89 tested"></span>
+<span class="untested" style="width:6.2500%" title="9 test gap"></span>
+<span class="unsupported" style="width:12.5000%" title="18 unsupported"></span>
+<span class="not-applicable" style="width:19.4444%" title="28 not applicable"></span>
+</div><div class="coverage-ratio"><strong>76.7%</strong><span>89 / 116</span></div>
+<p class="coverage-breakdown">89 tested, 9 test gaps, 18 unsupported, 28 not applicable</p></div>
 <p class="coverage-chart-note">Percentages = tested ÷ applicable. Unsupported rules count as gaps; not-applicable rules are excluded from the percentage.</p>
 </figure>
 ```
@@ -115,7 +115,7 @@ Find your language, inspect the gaps, or follow a tested rule to its golden expe
 <option value="unsupported">Unsupported</option>
 <option value="not-applicable">Not applicable</option>
 </select></label><button type="reset">Reset</button></form>
-<p class="coverage-results" id="coverage-results" role="status">142 rules · 10 languages</p>
+<p class="coverage-results" id="coverage-results" role="status">144 rules · 10 languages</p>
 <aside class="coverage-detail" id="coverage-detail" aria-live="polite" aria-atomic="true" hidden><span class="coverage-eyebrow" id="coverage-detail-status">Rule details</span><strong id="coverage-detail-title">Select a cell to see the rule, its test or the reason for its gap.</strong><p id="coverage-detail-description" hidden></p><p id="coverage-detail-note">Every status links back to the repository.</p><a id="coverage-detail-source" hidden>View source ↗</a> <a id="coverage-detail-rule" hidden>Full rule reference ↗</a></aside>
 <div class="coverage-table-wrap" role="region" aria-label="Rule coverage matrix, scroll for more rules and languages" tabindex="0">
 <table id="coverage-table"><caption class="coverage-sr-only">Language-sensitive rules, including production rules. Tested, test gap, unsupported or not applicable for each language.</caption><thead><tr><th scope="col">Rule</th>
@@ -141,6 +141,18 @@ Find your language, inspect the gaps, or follow a tested rule to its golden expe
 <td data-language="swift" data-status="covered"><a class="coverage-cell covered" href="https://github.com/benomahony/zanity/blob/main/tests/golden/data_layout/allocation_in_loop_swift.expected#L3" title="Runs here, with a golden test that expects a finding." aria-label="Swift: allocation-in-loop — Tested"><span aria-hidden="true">✓</span></a></td>
 <td data-language="typescript" data-status="covered"><a class="coverage-cell covered" href="https://github.com/benomahony/zanity/blob/main/tests/golden/data_layout/allocation_in_loop_ts.expected#L3" title="Runs here, with a golden test that expects a finding." aria-label="TypeScript: allocation-in-loop — Tested"><span aria-hidden="true">✓</span></a></td>
 <td data-language="zig" data-status="covered"><a class="coverage-cell covered" href="https://github.com/benomahony/zanity/blob/main/tests/golden/data_layout/allocation_in_loop_zig.expected#L3" title="Runs here, with a golden test that expects a finding." aria-label="Zig: allocation-in-loop — Tested"><span aria-hidden="true">✓</span></a></td>
+</tr>
+<tr data-rule="ambiguous-failure-value"><th scope="row"><a href="../rules/#ambiguous-failure-value" title="A failure handler returns an empty collection where the project requires failures to propagate.">ambiguous-failure-value</a><small>warning · default</small></th>
+<td data-language="csharp" data-status="covered"><a class="coverage-cell covered" href="https://github.com/benomahony/zanity/blob/main/tests/golden/crossfile/failure_policy.expected#L5" title="Runs here, with a golden test that expects a finding." aria-label="C#: ambiguous-failure-value — Tested"><span aria-hidden="true">✓</span></a></td>
+<td data-language="go" data-status="covered"><a class="coverage-cell covered" href="https://github.com/benomahony/zanity/blob/main/tests/golden/crossfile/failure_policy.expected#L7" title="Runs here, with a golden test that expects a finding." aria-label="Go: ambiguous-failure-value — Tested"><span aria-hidden="true">✓</span></a></td>
+<td data-language="java" data-status="covered"><a class="coverage-cell covered" href="https://github.com/benomahony/zanity/blob/main/tests/golden/crossfile/failure_policy.expected#L3" title="Runs here, with a golden test that expects a finding." aria-label="Java: ambiguous-failure-value — Tested"><span aria-hidden="true">✓</span></a></td>
+<td data-language="javascript" data-status="covered"><a class="coverage-cell covered" href="https://github.com/benomahony/zanity/blob/main/tests/golden/crossfile/failure_policy.expected#L9" title="Runs here, with a golden test that expects a finding." aria-label="JavaScript: ambiguous-failure-value — Tested"><span aria-hidden="true">✓</span></a></td>
+<td data-language="lua" data-status="covered"><a class="coverage-cell covered" href="https://github.com/benomahony/zanity/blob/main/tests/golden/crossfile/failure_policy.expected#L11" title="Runs here, with a golden test that expects a finding." aria-label="Lua: ambiguous-failure-value — Tested"><span aria-hidden="true">✓</span></a></td>
+<td data-language="python" data-status="covered"><a class="coverage-cell covered" href="https://github.com/benomahony/zanity/blob/main/tests/golden/crossfile/failure_policy.expected#L13" title="Runs here, with a golden test that expects a finding." aria-label="Python: ambiguous-failure-value — Tested"><span aria-hidden="true">✓</span></a></td>
+<td data-language="rust" data-status="covered"><a class="coverage-cell covered" href="https://github.com/benomahony/zanity/blob/main/tests/golden/crossfile/failure_policy.expected#L15" title="Runs here, with a golden test that expects a finding." aria-label="Rust: ambiguous-failure-value — Tested"><span aria-hidden="true">✓</span></a></td>
+<td data-language="swift" data-status="covered"><a class="coverage-cell covered" href="https://github.com/benomahony/zanity/blob/main/tests/golden/crossfile/failure_policy.expected#L17" title="Runs here, with a golden test that expects a finding." aria-label="Swift: ambiguous-failure-value — Tested"><span aria-hidden="true">✓</span></a></td>
+<td data-language="typescript" data-status="covered"><a class="coverage-cell covered" href="https://github.com/benomahony/zanity/blob/main/tests/golden/crossfile/failure_policy.expected#L19" title="Runs here, with a golden test that expects a finding." aria-label="TypeScript: ambiguous-failure-value — Tested"><span aria-hidden="true">✓</span></a></td>
+<td data-language="zig" data-status="covered"><a class="coverage-cell covered" href="https://github.com/benomahony/zanity/blob/main/tests/golden/crossfile/failure_policy.expected#L21" title="Runs here, with a golden test that expects a finding." aria-label="Zig: ambiguous-failure-value — Tested"><span aria-hidden="true">✓</span></a></td>
 </tr>
 <tr data-rule="assertion-density"><th scope="row"><a href="../rules/#assertion-density" title="A function has fewer meaningful assertions than the configured minimum; assertions that cannot fail do not count.">assertion-density</a><small>error · production</small></th>
 <td data-language="csharp" data-status="covered"><a class="coverage-cell covered" href="https://github.com/benomahony/zanity/blob/main/tests/golden/languages/Rules_cs.expected#L4" title="Runs here, with a golden test that expects a finding." aria-label="C#: assertion-density — Tested"><span aria-hidden="true">✓</span></a></td>
@@ -621,6 +633,18 @@ Find your language, inspect the gaps, or follow a tested rule to its golden expe
 <td data-language="swift" data-status="covered"><a class="coverage-cell covered" href="https://github.com/benomahony/zanity/blob/main/tests/golden/test_parity/extractable_block.expected#L5" title="Runs here, with a golden test that expects a finding." aria-label="Swift: extractable-block — Tested"><span aria-hidden="true">✓</span></a></td>
 <td data-language="typescript" data-status="covered"><a class="coverage-cell covered" href="https://github.com/benomahony/zanity/blob/main/tests/golden/test_parity/extractable_block.expected#L8" title="Runs here, with a golden test that expects a finding." aria-label="TypeScript: extractable-block — Tested"><span aria-hidden="true">✓</span></a></td>
 <td data-language="zig" data-status="covered"><a class="coverage-cell covered" href="https://github.com/benomahony/zanity/blob/main/tests/golden/test_parity/extractable_block.expected#L9" title="Runs here, with a golden test that expects a finding." aria-label="Zig: extractable-block — Tested"><span aria-hidden="true">✓</span></a></td>
+</tr>
+<tr data-rule="fallback-masks-failure"><th scope="row"><a href="../rules/#fallback-masks-failure" title="A failure handler returns fabricated ordinary data where the project requires failures to propagate.">fallback-masks-failure</a><small>warning · default</small></th>
+<td data-language="csharp" data-status="covered"><a class="coverage-cell covered" href="https://github.com/benomahony/zanity/blob/main/tests/golden/crossfile/failure_policy.expected#L6" title="Runs here, with a golden test that expects a finding." aria-label="C#: fallback-masks-failure — Tested"><span aria-hidden="true">✓</span></a></td>
+<td data-language="go" data-status="covered"><a class="coverage-cell covered" href="https://github.com/benomahony/zanity/blob/main/tests/golden/crossfile/failure_policy.expected#L8" title="Runs here, with a golden test that expects a finding." aria-label="Go: fallback-masks-failure — Tested"><span aria-hidden="true">✓</span></a></td>
+<td data-language="java" data-status="covered"><a class="coverage-cell covered" href="https://github.com/benomahony/zanity/blob/main/tests/golden/crossfile/failure_policy.expected#L4" title="Runs here, with a golden test that expects a finding." aria-label="Java: fallback-masks-failure — Tested"><span aria-hidden="true">✓</span></a></td>
+<td data-language="javascript" data-status="covered"><a class="coverage-cell covered" href="https://github.com/benomahony/zanity/blob/main/tests/golden/crossfile/failure_policy.expected#L10" title="Runs here, with a golden test that expects a finding." aria-label="JavaScript: fallback-masks-failure — Tested"><span aria-hidden="true">✓</span></a></td>
+<td data-language="lua" data-status="covered"><a class="coverage-cell covered" href="https://github.com/benomahony/zanity/blob/main/tests/golden/crossfile/failure_policy.expected#L12" title="Runs here, with a golden test that expects a finding." aria-label="Lua: fallback-masks-failure — Tested"><span aria-hidden="true">✓</span></a></td>
+<td data-language="python" data-status="covered"><a class="coverage-cell covered" href="https://github.com/benomahony/zanity/blob/main/tests/golden/crossfile/failure_policy.expected#L14" title="Runs here, with a golden test that expects a finding." aria-label="Python: fallback-masks-failure — Tested"><span aria-hidden="true">✓</span></a></td>
+<td data-language="rust" data-status="covered"><a class="coverage-cell covered" href="https://github.com/benomahony/zanity/blob/main/tests/golden/crossfile/failure_policy.expected#L16" title="Runs here, with a golden test that expects a finding." aria-label="Rust: fallback-masks-failure — Tested"><span aria-hidden="true">✓</span></a></td>
+<td data-language="swift" data-status="covered"><a class="coverage-cell covered" href="https://github.com/benomahony/zanity/blob/main/tests/golden/crossfile/failure_policy.expected#L18" title="Runs here, with a golden test that expects a finding." aria-label="Swift: fallback-masks-failure — Tested"><span aria-hidden="true">✓</span></a></td>
+<td data-language="typescript" data-status="covered"><a class="coverage-cell covered" href="https://github.com/benomahony/zanity/blob/main/tests/golden/crossfile/failure_policy.expected#L20" title="Runs here, with a golden test that expects a finding." aria-label="TypeScript: fallback-masks-failure — Tested"><span aria-hidden="true">✓</span></a></td>
+<td data-language="zig" data-status="covered"><a class="coverage-cell covered" href="https://github.com/benomahony/zanity/blob/main/tests/golden/crossfile/failure_policy.expected#L22" title="Runs here, with a golden test that expects a finding." aria-label="Zig: fallback-masks-failure — Tested"><span aria-hidden="true">✓</span></a></td>
 </tr>
 <tr data-rule="field-chain-in-loop"><th scope="row"><a href="../rules/#field-chain-in-loop" title="A loop repeatedly follows nested fields from each element instead of reading adjacent data.">field-chain-in-loop</a><small>warning · production</small></th>
 <td data-language="csharp" data-status="unsupported"><a class="coverage-cell unsupported" href="https://github.com/benomahony/zanity/blob/main/languages/manifest.zon#L376" title="The query doesn&#x27;t capture field chains (@chain.link) in C# yet." aria-label="C#: field-chain-in-loop — Unsupported"><span aria-hidden="true">×</span></a></td>
@@ -1844,7 +1868,7 @@ A **tested** pair has at least one golden case whose expected output names that 
 
 A **test gap** means the rule runs in that language but has no golden expectation yet. **Unsupported** means the rule applies, but its implementation is missing in that language. **Not applicable** means the language lacks the relevant construct or already prevents the mistake. The manifest records the reason for each omission.
 
-The matrix covers all **142 language-sensitive rules**, including those enabled with `--production`. It uses the same boundary as `src/coverage.zig`: rules with capture requirements or a finding pattern, excluding model questions. The other 63 core rules and 325 catalogue inference questions are outside this measure; see [every rule]($link.page('rules')) for those checks and when they run.
+The matrix covers all **144 language-sensitive rules**, including those enabled with `--production`. It uses the same boundary as `src/coverage.zig`: rules with capture requirements or a finding pattern, excluding model questions. The other 63 core rules and 325 catalogue inference questions are outside this measure; see [every rule]($link.page('rules')) for those checks and when they run.
 
 # [Closing a gap]($heading.id('closing-a-gap'))
 

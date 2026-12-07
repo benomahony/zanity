@@ -208,6 +208,18 @@
     ]
     .)) @catch.swallowed
 
+; A return from an exception handler supplies ordinary collection data. The
+; project contract decides whether that fallback is allowed for this file.
+(except_clause
+  (block
+    (return_statement
+      [(list) (dictionary) (tuple) (set)] @fallback.value) @finding.ambiguous-failure-value @finding.fallback-masks-failure))
+[(list) (dictionary) (tuple) (set) (pair)] @fallback.group
+[(string) (integer) (float) (true) (false) (none)] @fallback.atom
+(interpolation) @fallback.dynamic
+((pair key: (string) @_degraded value: (true)) @fallback.degraded
+  (#any-of? @_degraded "\"degraded\"" "'degraded'"))
+
 ; A function named as an error handler whose body is empty drops every error passed to it.
 ; A decorated one, such as an abstract method, is wrapped in decorated_definition and left alone.
 ([

@@ -509,6 +509,15 @@ forbidden = ["discount"]
 [contexts.billing.synonyms]
 invoice = ["bill", "statement"]
 
+# Opt in to rejecting ordinary literal fallbacks on failure paths. The last
+# matching explicit policy wins; a nested path can allow intentional fallbacks.
+# No policy means no fallback findings. A matching disable still wins.
+[paths."src/catalog/**"]
+failure_policy = "propagate"
+
+[paths."src/catalog/legacy/**"]
+failure_policy = "allow"
+
 [rules]
 # Run only these rules; "all" is every rule, as --production runs. Leave it out to run the
 # defaults.

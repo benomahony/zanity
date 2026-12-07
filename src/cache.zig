@@ -44,7 +44,7 @@ pub const analyzer_sources = [_][]const u8{
     "store.zig",               "store_failure.zig",   "store_sql.zig",       "strings.zig",        "suppress.zig",
     "test_quality.zig",        "tracing.zig",         "ts.zig",              "types.zig",          "unread.zig",
     "walk.zig",                "weak.zig",            "words.zig",           "array_exposure.zig", "concurrency.zig",
-    "query_text.zig",          "test_callbacks.zig",  "sequence_layout.zig",
+    "query_text.zig",          "test_callbacks.zig",  "sequence_layout.zig", "failure_values.zig",
 };
 
 fn revisionOfAnalyzer() [revision_bytes]u8 {

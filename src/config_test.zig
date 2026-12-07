@@ -138,7 +138,7 @@ test "mistakes in zanity.toml name the line and what to write" {
     try expectProblem("[domains.commerce]\nexports = [\"src/api.py\"]\n", "zanity.toml:2: [domains.commerce] can't have exports; only a context has a public surface, so declare it as [contexts.commerce].");
     try expectProblem("[paths]\n", "zanity.toml:1: '[paths]' needs a pattern for the files it covers, such as [paths.\"tests/**\"].");
     try expectProblem("[paths.\"\"]\n", "zanity.toml:1: a [paths] pattern is empty; name the files it covers, such as \"tests/**\".");
-    try expectProblem("[paths.\"tests/\"]\nrules = [\"recursion\"]\n", "zanity.toml:2: 'rules' isn't a [paths] setting; the only one is disable.");
+    try expectProblem("[paths.\"tests/\"]\nrules = [\"recursion\"]\n", "zanity.toml:2: 'rules' isn't a [paths] setting; use disable or failure_policy.");
     try expectProblem("[infer]\nconcurrency = 500\n", "zanity.toml:2: concurrency is 500; it must be between 1 and 64.");
     try expectProblem("[infer]\nthreshold = 1.5\n", "zanity.toml:2: threshold is 1.5; it must be above 0 and at most 1, such as 0.9 to report only what the model is at least 90% sure of.");
     try expectProblem("[infer]\nthreshold = high\n", "zanity.toml:2: 'threshold' needs a number, such as threshold = 0.9.");
@@ -298,4 +298,37 @@ test "a term table refuses another setting, an empty or second description, and 
     try expectProblem("[vocabulary.terms.order]\ndescription = \"a\"\ndescription = \"b\"\n", "zanity.toml:3: 'order' has two descriptions; keep the one the project means.");
     try expectProblem("[vocabulary.terms.order]\ndescription = \"a\"\n[vocabulary.terms.order]\n", "zanity.toml:3: [vocabulary.terms.order] appears twice; describe each word in one table.");
     try expectProblem("[contexts.billing.terms]\n", "zanity.toml:1: '[contexts.terms]' isn't a table zanity knows; the only one inside [contexts] is synonyms, and words are described once, in [vocabulary.terms.<word>].");
+}
+
+test "failure policies are explicit, and the last matching policy wins" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    var c = try parsed(arena_state.allocator(),
+        \\[paths."strict/"]
+        \\failure_policy = "propagate"
+        \\
+        \\[paths."strict/legacy/"]
+        \\failure_policy = "allow"
+        \\
+        \\[paths."strict/legacy/reopt/"]
+        \\failure_policy = "propagate"
+        \\
+        \\[paths."*.py"]
+        \\disable = ["name-drift"]
+        \\
+    );
+    c.dir = "/repo";
+    try std.testing.expectEqual(config.FailurePolicy.propagate, c.failurePolicyAt("strict/adapter.py"));
+    try std.testing.expectEqual(config.FailurePolicy.allow, c.failurePolicyAt("strict/legacy/adapter.py"));
+    try std.testing.expectEqual(config.FailurePolicy.propagate, c.failurePolicyAt("strict/legacy/reopt/adapter.py"));
+    try std.testing.expectEqual(config.FailurePolicy.allow, c.failurePolicyAt("ordinary/adapter.py"));
+    try std.testing.expect(c.disabledAt("strict/adapter.py", "name-drift"));
+}
+
+test "an unknown failure policy names the accepted values" {
+    try expectProblem(
+        \\[paths."strict/**"]
+        \\failure_policy = "warn"
+        \\
+    , "zanity.toml:2: 'warn' isn't a failure policy; use \"propagate\" or \"allow\".");
 }

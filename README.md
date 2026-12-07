@@ -506,6 +506,15 @@ forbidden = ["discount"]
 [contexts.billing.synonyms]
 invoice = ["bill", "statement"]
 
+# Opt in to rejecting ordinary literal fallbacks on failure paths. The last
+# matching explicit policy wins; a nested path can allow intentional fallbacks.
+# No policy means no fallback findings. A matching disable still wins.
+[paths."src/catalog/**"]
+failure_policy = "propagate"
+
+[paths."src/catalog/legacy/**"]
+failure_policy = "allow"
+
 [rules]
 # Run only these rules; "all" is every rule, as --production runs. Leave it out to run the
 # defaults.
@@ -547,14 +556,15 @@ Every rule runs on every language where it means something; `dynamic-allocation`
 
 <!-- Generated from the Rule definitions by docs/sync.py; edit the code, not this section. -->
 
-All 530 built-in rules are described below. The [rule reference](https://benomahony.github.io/zanity/rules/) also includes each rule's fix, selection tier, aliases and inference question. [Coverage by language](https://benomahony.github.io/zanity/coverage/) shows which rules are tested, unsupported or not applicable.
+All 532 built-in rules are described below. The [rule reference](https://benomahony.github.io/zanity/rules/) also includes each rule's fix, selection tier, aliases and inference question. [Coverage by language](https://benomahony.github.io/zanity/coverage/) shows which rules are tested, unsupported or not applicable.
 
 <details>
-<summary>Core rules (205)</summary>
+<summary>Core rules (207)</summary>
 
 | Rule | Severity | Description |
 |---|---|---|
 | [`allocation-in-loop`](https://benomahony.github.io/zanity/rules/#allocation-in-loop) | warning | An allocation occurs inside a loop, adding allocation work on every iteration. |
+| [`ambiguous-failure-value`](https://benomahony.github.io/zanity/rules/#ambiguous-failure-value) | warning | A failure handler returns an empty collection where the project requires failures to propagate. |
 | [`assertion-density`](https://benomahony.github.io/zanity/rules/#assertion-density) | error | A function has fewer meaningful assertions than the configured minimum; assertions that cannot fail do not count. |
 | [`assertion-message`](https://benomahony.github.io/zanity/rules/#assertion-message) | warning | An assertion has no message explaining what must hold and why a failure matters. |
 | [`assertion-side-effect`](https://benomahony.github.io/zanity/rules/#assertion-side-effect) | error | An assertion changes the state it checks, so disabling assertions would change the program's behaviour. |
@@ -610,6 +620,7 @@ All 530 built-in rules are described below. The [rule reference](https://benomah
 | [`equals-without-hashcode`](https://benomahony.github.io/zanity/rules/#equals-without-hashcode) | error | A type defines value equality without a corresponding hash code. |
 | [`explicit-finalizer`](https://benomahony.github.io/zanity/rules/#explicit-finalizer) | warning | Code calls a finalizer explicitly instead of using an explicit resource-release operation. |
 | [`extractable-block`](https://benomahony.github.io/zanity/rules/#extractable-block) | information | A contiguous block inside a function has its own inputs and outputs and could become a named helper. |
+| [`fallback-masks-failure`](https://benomahony.github.io/zanity/rules/#fallback-masks-failure) | warning | A failure handler returns fabricated ordinary data where the project requires failures to propagate. |
 | [`field-chain-in-loop`](https://benomahony.github.io/zanity/rules/#field-chain-in-loop) | warning | A loop repeatedly follows nested fields from each element instead of reading adjacent data. |
 | [`filesystem-in-test`](https://benomahony.github.io/zanity/rules/#filesystem-in-test) | warning | A test reads or changes real files outside its own isolated temporary directory. |
 | [`fixture-hides-behaviour`](https://benomahony.github.io/zanity/rules/#fixture-hides-behaviour) | warning | A test fixture or helper replaces the behaviour its tests appear to check, so they pass without exercising it. |
