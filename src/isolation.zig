@@ -78,7 +78,7 @@ fn readsDirectFixture(self: *File, ctx: Context, callee: []const u8) bool {
     }
     const default_read = contains(tables.fixture_default_read, callee);
     if (!default_read and !contains(tables.fixture_explicit_read, callee)) return false;
-    return fixtureReadMode(self, ctx, default_read) and fixturePath(path.text(self.source));
+    return fixtureReadMode(self, ctx, default_read) and isFixtureReadPath(path.text(self.source));
 }
 
 fn fixtureReadMode(self: *File, ctx: Context, default_read: bool) bool {
@@ -92,12 +92,12 @@ fn fixtureReadMode(self: *File, ctx: Context, default_read: bool) bool {
 
 fn fixtureArgument(argument: []const u8, wrapper: []const u8) bool {
     if (argument.len > max_name_text_bytes) return false;
-    if (wrapper.len == 0) return fixturePath(argument);
+    if (wrapper.len == 0) return isFixtureReadPath(argument);
     if (wrapper[wrapper.len - 1] != '(') assert.panic("fixture path wrapper '{s}' must end with its opening parenthesis", .{wrapper});
     if (std.mem.indexOfScalar(u8, wrapper, ')') != null) assert.panic("fixture path wrapper '{s}' contains a closing parenthesis before its argument", .{wrapper});
     if (argument.len <= wrapper.len + 1 or argument[argument.len - 1] != ')') return false;
     if (!std.mem.startsWith(u8, argument, wrapper)) return false;
-    return fixturePath(std.mem.trim(u8, argument[wrapper.len .. argument.len - 1], " \t"));
+    return isFixtureReadPath(std.mem.trim(u8, argument[wrapper.len .. argument.len - 1], " \t"));
 }
 
 /// Only a directly chained read can excuse the current-directory handle, and only when
@@ -112,21 +112,16 @@ fn readsFixtureCwd(self: *File, directory: ts.Node) bool {
     if (ts.ts_node_is_null(path)) return false;
     if (ts.ts_node_start_byte(path) < ts.ts_node_end_byte(directory)) assert.panic("fixture path {f} is before its directory call {f}; use the argument of the outer read", .{ path.where(), directory.where() });
     if (ts.ts_node_end_byte(path) > ts.ts_node_end_byte(call)) assert.panic("fixture path {f} goes past its call {f}; use the argument of the outer read", .{ path.where(), call.where() });
-    return self.index.marks(path, self.checker.compiled.id("test.fixture_path")) and fixturePath(path.text(self.source));
+    return self.index.marks(path, self.checker.compiled.id("test.fixture_path")) and isFixtureReadPath(path.text(self.source));
 }
 
 /// A literal path below a test-data directory, without escapes or parent traversal.
-fn fixturePath(quoted: []const u8) bool {
-    if (quoted.len < 3 or quoted.len > max_name_text_bytes) return false;
-    const quote = quoted[0];
-    if ((quote != '"' and quote != '\'') or quoted[quoted.len - 1] != quote) return false;
-    const raw = quoted[1 .. quoted.len - 1];
-    if (raw.len >= quoted.len) assert.panic("a {d}-byte fixture path retained both quotes from {d} bytes; strip the delimiters", .{ raw.len, quoted.len });
-    if (raw.len == 0) assert.panic("a fixture path has no text between its quotes", .{});
-    for (raw) |byte| if (!std.ascii.isAlphanumeric(byte) and std.mem.indexOfScalar(u8, "/_.-", byte) == null) return false;
+fn isFixtureReadPath(quoted: []const u8) bool {
+    if (quoted.len > max_name_text_bytes) return false;
+    const raw = test_process.literalFixturePath(quoted) orelse return false;
+    if (raw.len >= quoted.len) assert.panic("fixture read path {s} retained its source quotes", .{raw});
     const name = if (std.mem.startsWith(u8, raw, "./")) raw[2..] else raw;
-    var parts = std.mem.splitScalar(u8, name, '/');
-    while (parts.next()) |part| if (part.len == 0 or contains(&.{ ".", ".." }, part)) return false;
+    if (name.len == 0) assert.panic("fixture read path {s} has no directory component", .{raw});
     return insideFixtureDirectory(name);
 }
 

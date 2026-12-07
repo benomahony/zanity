@@ -10,7 +10,9 @@ pub fn launchesFixture(self: *check.File, ctx: check.Context, callee: []const u8
     if (callee.len == 0) assert.panic("pass the matched process API when checking its fixture program", .{});
     if (!inIntegrationSuite(self.work.facts.path)) return false;
     const executable = programArgument(self, ctx, callee) orelse return false;
-    return fixtureExecutable(executable.text(self.source));
+    const quoted = executable.text(self.source);
+    const path = literalFixturePath(quoted) orelse return false;
+    return underProgramDirectory(path);
 }
 
 /// An explicit repository test suite marker, not a substring in a file or directory name.
@@ -50,20 +52,19 @@ fn argvFirst(self: *check.File, argument: ?ts.Node) ?ts.Node {
     return program;
 }
 
-/// A quoted executable path must select a repository fixture directly, not search PATH or
-/// allow shell syntax, environment expansion, absolute paths or parent traversal.
-fn fixtureExecutable(quoted: []const u8) bool {
-    if (quoted.len < 5) return false;
+/// Decode only a literal repository-relative path with ordinary components.
+pub fn literalFixturePath(quoted: []const u8) ?[]const u8 {
+    if (quoted.len < 3) return null;
     const quote = quoted[0];
-    if ((quote != '"' and quote != '\'') or quoted[quoted.len - 1] != quote) return false;
-    const path = quoted[1 .. quoted.len - 1];
-    if (path.len >= quoted.len) assert.panic("the {d}-byte program retained delimiters from {d} bytes", .{ path.len, quoted.len });
-    if (path.len == 0) assert.panic("the program path has no text between its quotes", .{});
-    for (path) |byte| if (!std.ascii.isAlphanumeric(byte) and std.mem.indexOfScalar(u8, "/_.-", byte) == null) return false;
-    if (!underProgramDirectory(path)) return false;
-    var parts = std.mem.splitScalar(u8, path[2..], '/');
-    while (parts.next()) |part| if (part.len == 0 or check.contains(&.{ ".", ".." }, part)) return false;
-    return true;
+    if ((quote != '"' and quote != '\'') or quoted[quoted.len - 1] != quote) return null;
+    const raw = quoted[1 .. quoted.len - 1];
+    if (raw.len + 2 != quoted.len) assert.panic("the decoded fixture path has {d} bytes from {d} quoted bytes; remove exactly both delimiters", .{ raw.len, quoted.len });
+    if (raw.len == 0) assert.panic("a fixture path has no text between its quotes", .{});
+    for (raw) |byte| if (!std.ascii.isAlphanumeric(byte) and std.mem.indexOfScalar(u8, "/_.-", byte) == null) return null;
+    const relative = if (std.mem.startsWith(u8, raw, "./")) raw[2..] else raw;
+    var parts = std.mem.splitScalar(u8, relative, '/');
+    while (parts.next()) |part| if (part.len == 0 or check.contains(&.{ ".", ".." }, part)) return null;
+    return raw;
 }
 
 fn underProgramDirectory(path: []const u8) bool {
