@@ -5,7 +5,7 @@ const Io = std.Io;
 
 pub const instrumented = @import("profile_options").enabled;
 pub const mode_env = "ZANITY_BENCH_PROFILE";
-pub const Rule = enum { @"long-file", @"wide-scope" };
+pub const ProfiledRule = enum { @"long-file", @"wide-scope" };
 pub const Phase = enum { parse, captures, long_file, wide_scope };
 const phases = std.enums.values(Phase);
 pub const Marker = if (instrumented) ?Io.Timestamp else void;

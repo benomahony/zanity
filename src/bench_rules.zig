@@ -7,7 +7,7 @@ const builtin = @import("builtin");
 const Io = std.Io;
 const Allocator = std.mem.Allocator;
 const pairs = 4;
-const focus = std.enums.values(config.Rule);
+const focus = std.enums.values(config.ProfiledRule);
 const phases = std.enums.values(config.Phase);
 
 const Totals = struct {
