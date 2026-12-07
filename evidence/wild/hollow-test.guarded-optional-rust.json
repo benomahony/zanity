@@ -1,0 +1,24 @@
+{
+  "rule": "hollow-test",
+  "variant": "guarded-optional-rust",
+  "scope": "Rust tests whose only assertion is inside an if let Some branch. This is not the uninvoked-callback variant.",
+  "findings": [
+    {
+      "repo": "cupen/sebas",
+      "sha": "767e5a0c61b6b03f36fad8dc440226e62a5274a2",
+      "path": "feishu/tests/event_parse_test.rs",
+      "line": 141,
+      "reason": "The test passed without an assertion when into_event returned None. The [upstream fix](https://github.com/cupen/sebas/commit/b969bffe61ca97337d928075f47d890aee3a7916) makes a missing value fail with let-else. Confirmed in source; no Zanity golden linked yet."
+    }
+  ],
+  "searches": [],
+  "github_audits": [
+    {
+      "date": "2026-12-07",
+      "kind": "commits",
+      "query": "\"test silently passed\" \"assertion\"",
+      "reviewed": 1,
+      "notes": "Inspected the pre-fix source and the upstream patch of this returned candidate."
+    }
+  ]
+}

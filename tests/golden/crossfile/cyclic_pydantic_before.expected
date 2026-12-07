@@ -1,0 +1,3 @@
+rules: cyclic-import
+exit: 0
+pkg/_validate_call.py:2:15: warning [cyclic-import]

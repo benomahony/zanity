@@ -209,5 +209,35 @@
         }
       ]
     }
+  ],
+  "github_audits": [
+    {
+      "date": "2026-12-07",
+      "kind": "code",
+      "query": "\"def check()\" \"assert\" \"def test_\"",
+      "reviewed": 18,
+      "returned": 30,
+      "notes": "The first 30 ranked GitHub results yielded 18 Python files. Parsed every returned Python file: 528 conventionally named tests and zero exact or broader candidates. Other helper names and unreturned results remain unsearched.",
+      "reviewed_urls": [
+        "https://github.com/rohitg00/ai-engineering-from-scratch/blob/ff9028823544dc11dfd16162f65d2052acadcbf9/manuals/a2a-101/capture/run.py",
+        "https://github.com/ReactiveX/RxPY/blob/85dddf2db786068c21849259083817d58fe44fe7/reactivex/testing/marbles.py",
+        "https://github.com/OSGeo/gdal/blob/34b78dc899e77b8a78a88eb8017cb9e3a357120e/autotest/gdrivers/zarr_kerchunk_json.py",
+        "https://github.com/OSGeo/gdal/blob/34b78dc899e77b8a78a88eb8017cb9e3a357120e/autotest/gcore/libertiff.py",
+        "https://github.com/OSGeo/gdal/blob/34b78dc899e77b8a78a88eb8017cb9e3a357120e/autotest/ogr/ogr_gml.py",
+        "https://github.com/OSGeo/gdal/blob/34b78dc899e77b8a78a88eb8017cb9e3a357120e/autotest/gdrivers/zarr_driver.py",
+        "https://github.com/OSGeo/gdal/blob/34b78dc899e77b8a78a88eb8017cb9e3a357120e/autotest/gdrivers/netcdf_multidim.py",
+        "https://github.com/espressomd/espresso/blob/1f40a1ac9170550547645f0b4c9b992b80fc769a/testsuite/python/auto_exclusions.py",
+        "https://github.com/espressomd/espresso/blob/1f40a1ac9170550547645f0b4c9b992b80fc769a/testsuite/python/p3m_madelung.py",
+        "https://github.com/SunnyBoy-y/LearnGraph/blob/99f8c66686652153497abbc11d9aac60ba56b3f9/backend/scripts/verify_asr_filler.py",
+        "https://github.com/espressomd/espresso/blob/1f40a1ac9170550547645f0b4c9b992b80fc769a/testsuite/python/propagation_langevin.py",
+        "https://github.com/quartiq/bscan_spi_bitstreams/blob/07cc90782873463922e0a0ed1432ce3ed593ec41/xilinx_bscan_spi.py",
+        "https://github.com/EchterAlsFake/Porn_Fetch/blob/b315e0ee48097b249d88cb1834146703b0d9a8f0/src/backend/profile_diagnostics.py",
+        "https://github.com/LycheeOrg/LycheeOrg.github.io/blob/e7e3a79f0d5fb9ba07668c3a97018a90bac0ea7f/gen.py",
+        "https://github.com/nuprl/MultiPL-E/blob/5d60ac014ea0e8567d7f24b8c733f129c6c5891c/dataset_builder/generic_translator.py",
+        "https://github.com/rottingresearch/rottingresearch/blob/6ad18efcec105583787c923ed016fceb652754ba/app.py",
+        "https://github.com/nasimrahaman/antipasti-tf/blob/b1767e089f470b1874fa339ac1170b356f27aa0e/UnitTests/Antipasti/backend.py",
+        "https://github.com/memgraph/best-practices/blob/f8603957f95be0b46d876db67f431139ea09721a/ha/docker_compose_deployment/connect.py"
+      ]
+    }
   ]
 }

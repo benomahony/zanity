@@ -1,0 +1,35 @@
+name: Rule evidence
+
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      rule:
+        description: Canonical rule ID to search on public GitHub
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  public-evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Search public GitHub and require a golden for new rules
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: python3 -m evidence.github_discovery --base "$BASE"
+      - name: Search public GitHub for a backfill candidate
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RULE: ${{ inputs.rule }}
+        run: python3 -m evidence.github_discovery --rule "$RULE"

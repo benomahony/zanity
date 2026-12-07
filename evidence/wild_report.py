@@ -22,12 +22,13 @@ def rule_evidence(name):
     assert path.resolve().parent == WILD, name
     entry = json.loads(path.read_text())
     assert path.stem == f"{entry['rule']}.{entry['variant']}", path
-    assert entry["scope"] and (entry["searches"] or entry.get("detector_scans")), path
+    assert entry["scope"] and (entry["searches"] or entry.get("detector_scans") or entry.get("github_audits")), path
     findings = {}
     for finding in entry["findings"]:
         link = permalink(finding["repo"], finding["sha"], finding["path"], finding["line"])
         assert link not in findings and finding["reason"], finding
-        findings[link] = finding["reason"]
+        replay = [f"[{key.title()}]({finding[key]})" for key in ("golden", "control") if finding.get(key)]
+        findings[link] = finding["reason"] + (" " + " · ".join(replay) if replay else "")
     return entry, findings
 
 
@@ -40,6 +41,9 @@ def render_rule_evidence(entry, findings):
     print(f"Confirmed occurrences: **{len(findings)}**\n")
     for link, reason in findings.items():
         print(f"- [Source]({link}): {reason}")
+    for audit in entry.get("github_audits", []):
+        print(f"- {audit['date']} · GitHub {audit['kind']} search: `{audit['query']}`")
+        print(f"  Reviewed {audit['reviewed']} candidate(s). {audit['notes']}")
     for search in entry["searches"]:
         snapshots = search["snapshots"]
         assert snapshots, search
