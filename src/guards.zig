@@ -56,12 +56,19 @@ pub fn after(self: *File, ctx: Context) Guards {
     if (ctx.guards.len > Guards.capacity) assert.panic("{s}: the statement {f} starts with {d} guards in room for {d}; Guards.add() drops the oldest", .{ self.work.facts.path, ctx.node.where(), ctx.guards.len, Guards.capacity });
     var guards = ctx.guards;
     if (self.index.marks(ctx.node, self.v.guard_outer)) {
-        if (self.index.within(ctx.node, self.v.guard_condition)) |condition| guards.add(.{ .condition = condition, .holds = false });
+        if (self.index.within(ctx.node, self.v.guard_condition)) |condition| {
+            if (self.index.within(condition, self.v.proof_unstable) != null) return .{};
+            guards.add(.{ .condition = condition, .holds = false });
+        }
         return guards;
     }
     switch (ctx.summary) {
         .assertion => |a| {
-            guards.add(.{ .condition = a.condition, .holds = !self.index.marks(a.node, self.v.logic_failure) });
+            const restricted = self.v.proof_assert != null;
+            const panic = self.index.marks(a.node, self.v.logic_failure);
+            if (restricted and !self.index.marks(a.node, if (panic) self.v.proof_panic else self.v.proof_assert)) return .{};
+            if (self.index.within(a.condition, self.v.proof_unstable) != null) return .{};
+            guards.add(.{ .condition = a.condition, .holds = !panic, .only_in_assertions = restricted and !panic });
             return guards;
         },
         .assignment => |a| if (leavesSettled(self, ctx, a.lhs, a.rhs)) return guards,
@@ -78,6 +85,7 @@ fn leavesSettled(self: *File, ctx: Context, lhs: ts.Node, rhs: ts.Node) bool {
     if (ts.ts_node_start_byte(lhs) < ts.ts_node_start_byte(statement)) assert.panic("{s}: the assignment target {f} starts before its statement {f}; capture @assignment.lhs inside the statement", .{ self.work.facts.path, lhs.where(), statement.where() });
     if (ts.ts_node_end_byte(rhs) > ts.ts_node_end_byte(statement)) assert.panic("{s}: the assigned value {f} ends after its statement {f}; capture @assignment.rhs inside the statement", .{ self.work.facts.path, rhs.where(), statement.where() });
     if (guards.len == 0) return false;
+    if (self.index.within(rhs, self.v.proof_unstable) != null or self.index.within(lhs, self.v.proof_unstable) != null) return false;
     const calls = self.s.calls.items();
     var i = calls.len;
     while (i > 0) {
@@ -106,9 +114,15 @@ const name_bytes = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ01234567
 pub fn checkGuarded(self: *File, here: Assertion, guards: []const Known) !void {
     if (guards.len > Guards.capacity) assert.panic("{s}: checking {f} against {d} guards, more than the {d} a statement holds", .{ self.work.facts.path, here.node.where(), guards.len, Guards.capacity });
     if (ts.ts_node_start_byte(here.condition) < ts.ts_node_start_byte(here.node)) assert.panic("{s}: the condition {f} starts before its assertion {f}; capture @assertion.condition inside @assertion.outer", .{ self.work.facts.path, here.condition.where(), here.node.where() });
-    if (guards.len == 0) return;
+    if (guards.len == 0 or self.index.within(here.condition, self.v.proof_unstable) != null) return;
+    const panic = self.index.marks(here.node, self.v.logic_failure);
+    if (self.v.proof_assert != null and !self.index.marks(here.node, self.v.proof_panic) and
+        !self.index.marks(here.node, self.v.proof_assert)) return;
     var facts: Literals = .{};
-    for (guards) |known| split(self, &facts, .{ .node = known.condition, .value = known.holds });
+    for (guards) |known| {
+        if (panic and known.only_in_assertions) continue;
+        split(self, &facts, .{ .node = known.condition, .value = known.holds });
+    }
     var goals: Literals = .{};
     split(self, &goals, .{ .node = here.condition, .value = !self.index.marks(here.node, self.v.logic_failure) });
     if (goals.overflowed or goals.len == 0) return;
@@ -242,9 +256,10 @@ const Children = struct { nodes: [2]ts.Node = undefined, count: usize = 0 };
 fn children(self: *File, node: ts.Node) Children {
     if (ts.ts_node_is_null(node)) assert.panic("{s}: listing the children of a null node; pass a node the query captured", .{self.work.facts.path});
     var found: Children = .{};
-    const count = ts.ts_node_named_child_count(node);
+    const count = ts.ts_node_child_count(node);
     for (0..count) |i| {
-        const child = ts.ts_node_named_child(node, @intCast(i));
+        const child = ts.ts_node_child(node, @intCast(i));
+        if (!ts.ts_node_is_named(child) and !self.index.marks(child, self.v.proof_operand)) continue;
         if (self.index.marks(child, self.v.comment)) continue;
         if (found.count == 2) return .{ .nodes = found.nodes, .count = 3 };
         found.nodes[found.count] = child;

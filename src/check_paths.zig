@@ -41,7 +41,7 @@ const console = workspace.console;
 /// Reads zanity.toml, opens the cache, and applies the file's excludes to the walk.
 pub fn loadSettings(ctx: *zclig.Context, ws: *Workspace, gpa: Allocator) !config.Config {
     const settings = config_file.initConfig(gpa, ws.io) catch |e| switch (e) {
-        error.InvalidConfig => return ctx.fail(.usage, config.problem[0..config.problem_len], "Fix that line of zanity.toml, or remove the setting to use zanity's default."),
+        error.InvalidConfig => return ctx.fail(.usage, config.lastConfigProblem(), "Fix that line of zanity.toml, or remove the setting to use zanity's default."),
         else => return e,
     };
     if (ws.environ) |environ| {
@@ -93,9 +93,10 @@ fn checkTimings(ctx: *zclig.Context, ws: *Workspace, options: CheckOptions, sele
 pub fn failCheck(ctx: *zclig.Context, ws: *Workspace, err: anyerror) error{UserFailure} {
     if (err == error.UserFailure) return error.UserFailure;
     const limit = err == error.LimitExceeded;
-    if (limit and memory.exceeded.len == 0) assert.panic("checkPaths() ran out of room, but memory.exceeded doesn't say which limit; every Bounded and Text sets it before returning error.LimitExceeded", .{});
+    const exceeded = if (limit) memory.exceededLimit() else "";
+    if (limit and exceeded.len == 0) assert.panic("checkPaths() stopped with error.{t} and limit name '{s}'; record which limit ran out before reporting it", .{ err, exceeded });
     const message = if (limit)
-        std.fmt.bufPrint(&ws.failure, "This run has more {s} than zanity is built to hold.", .{memory.exceeded})
+        std.fmt.bufPrint(&ws.failure, "This run has more {s} than zanity is built to hold.", .{exceeded})
     else
         std.fmt.bufPrint(&ws.failure, "zanity check stopped with error.{t}.", .{err});
     const text = message catch assert.panic("the message for error.{t} doesn't fit Workspace.failure's {d} bytes; make it shorter or the buffer larger", .{ err, ws.failure.len });
@@ -123,7 +124,10 @@ pub fn checkPaths(ctx: *zclig.Context, ws: *Workspace, options: CheckOptions, se
     };
     const units = ws.facts.units;
     if (ws.inference) |*inference| inference.judge(units.items(), &ws.findings, selected) catch |e| switch (e) {
-        error.AskFailed => return ctx.fail(.io, infer.failure, infer.advice),
+        error.AskFailed => {
+            const diagnostic = infer.failureMessage();
+            return ctx.fail(.io, diagnostic.detail, diagnostic.recovery);
+        },
         error.StoreUnavailable => return ctx.fail(.io, try storeProblem(ws, infer_store), "Check that the cache directory is writable and not full, then run again."),
         else => return e,
     };
@@ -178,7 +182,7 @@ fn failBatch(ctx: *zclig.Context, ws: *Workspace, cache: ?*const store.Store, fa
         const used = cache orelse assert.panic("{s} failed on the analysis cache, but the run had none; only a store call returns error.StoreUnavailable", .{path});
         return ctx.fail(.io, try ws.text.format("Could not use the analysis cache for {s} in {s}: {s}.", .{ path, used.path, failure.reason }), "Check the disk is not full and the store is writable, or set ZANITY_STORE to a file zanity can write.");
     }
-    memory.exceeded = failure.exceeded;
+    if (failure.err == error.LimitExceeded) memory.setExceededLimit(failure.exceeded);
     return failure.err;
 }
 
@@ -232,7 +236,10 @@ fn judgeEmbeddings(ctx: *zclig.Context, ws: *Workspace, embedding: *embed.Embedd
     const definitions = ws.facts.definitions;
     const units = ws.facts.units;
     semantic_judge.judge(embedding, .{ .units = units.items(), .definitions = definitions.items(), .findings = &ws.findings, .enabled = selected, .thresholds = thresholds(ws.settings), .descriptions = if (ws.settings) |s| s.termDescriptions() else &.{} }) catch |e| switch (e) {
-        error.EmbedFailed => return ctx.fail(.io, embed.failure, embed.advice),
+        error.EmbedFailed => {
+            const diagnostic = embed.failureMessage();
+            return ctx.fail(.io, diagnostic.detail, diagnostic.recovery);
+        },
         error.StoreUnavailable => return ctx.fail(.io, try storeProblem(ws, embedding_store), "Check that the cache directory is writable and not full, then run again."),
         else => return e,
     };

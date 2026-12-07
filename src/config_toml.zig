@@ -1,6 +1,6 @@
 //! Reads `zanity.toml` into a Config: a reader for the TOML zanity understands, each table's
 //! settings, and the checks on their values. The first thing it doesn't recognise is an error
-//! naming the line, written to `config.problem`.
+//! naming the line, available from `config.lastConfigProblem()`.
 const std = @import("std");
 const toml_values = @import("toml_values.zig");
 const config_terms = @import("config_terms.zig");
@@ -44,7 +44,7 @@ fn firstOutside(text: []const u8, extra: []const u8) ?usize {
     return at;
 }
 
-/// Parses the TOML zanity understands, reporting the first problem in `problem`. Strings are
+/// Parses the TOML zanity understands, reporting the first problem in `config.lastConfigProblem()`. Strings are
 /// decoded in place, so `bytes` must outlive the config.
 pub fn parseConfig(bytes: []u8) Error!Config {
     if (bytes.len > max_file_bytes) assert.panic("{s} is {d} bytes; initConfig reads at most {d}", .{ file_name, bytes.len, max_file_bytes });
@@ -376,8 +376,7 @@ pub const TomlReader = struct {
         const q = config.questions[config.questions_len - 1];
         if (q.name.len == 0) assert.panic("the question table at line {d} has no name; readQuestionHeader() names it", .{self.question_line});
         const missing: []const u8 = if (q.question.len == 0) "question" else if (q.judgement.len == 0) "finding" else if (q.advice.len == 0) "fix" else return;
-        const written = std.fmt.bufPrint(&config_module.problem, "{s}:{d}: [questions.\"{s}\"] has no {s}; a question of your own needs a question, a finding and a fix.", .{ file_name, self.question_line, q.name, missing }) catch config_module.problem[0..];
-        config_module.problem_len = written.len;
+        _ = config_module.reportConfigProblem("{s}:{d}: [questions.\"{s}\"] has no {s}; a question of your own needs a question, a finding and a fix.", .{ file_name, self.question_line, q.name, missing });
         return error.InvalidConfig;
     }
 

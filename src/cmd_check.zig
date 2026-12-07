@@ -55,8 +55,8 @@ pub fn runCheck(ctx: *zclig.Context, requested: CheckOptions) ![]const Published
     errdefer ws.notice.cancel(ws.io);
     ws.settings = &settings;
     defer ws.settings = null;
-    rules.custom = settings.questionRules();
-    defer rules.custom = &.{};
+    rules.useProjectQuestions(settings.questionRules());
+    defer rules.useProjectQuestions(&.{});
     var selected = if (options.rules) |list| try parseRules(ctx, ws, list) else settings.selection(options.production);
     if (options.rules != null and options.production) selected.includeTier(.production);
     if (options.infer) try connectInference(ctx, ws, &selected, options.rules == null);

@@ -8,6 +8,7 @@ const rules = @import("rules.zig");
 const repeats = @import("repeats.zig");
 const captures = @import("captures.zig");
 const scope = @import("scope.zig");
+const sequence_layout = @import("sequence_layout.zig");
 const File = check.File;
 const Context = check.Context;
 
@@ -283,6 +284,7 @@ pub fn checkFieldChain(self: *File, node: ts.Node, links: u32, root: []const u8)
     const function = self.enclosingFunction() orelse return;
     const loop = passLoop(self, node, function) orelse return;
     if (!boundByLoop(self, loop, root)) return;
+    if (!try sequence_layout.followsPointer(self, loop, node, root)) return;
     _ = try self.report(node, "field-chain-in-loop", try self.say("'{s}' reaches from each element of the loop on line {d} into another object, so every pass follows a pointer to memory that sits somewhere else.", .{ check.header(node.text(self.source)), ts.ts_node_start_point(loop.node).row + 1 }));
 }
 

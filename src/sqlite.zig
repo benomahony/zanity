@@ -45,13 +45,14 @@ pub const transient: isize = -1;
 pub const column_null = 5;
 
 /// Process-lifetime ownership of SQLite's accepted heap and the lock guarding its initialization.
-pub const ProcessHeap = struct { configured: bool = false, mutex: Io.Mutex = .init };
-pub var process_heap: ProcessHeap = .{};
+const ProcessHeap = struct { configured: bool = false, mutex: Io.Mutex = .init };
+var process_heap: ProcessHeap = .{};
 pub const minimum_heap_bytes = 1 << 20;
 pub const sqlite_heap_alignment = 64;
 
 /// Serializes SQLite's global heap setup. SQLite owns an accepted heap until process exit.
-pub fn initializeSqliteHeap(owner: *ProcessHeap, gpa: Allocator, io: Io, heap_bytes: usize) !void {
+pub fn initializeSqliteHeap(gpa: Allocator, io: Io, heap_bytes: usize) !void {
+    const owner = &process_heap;
     if (heap_bytes < minimum_heap_bytes) assert.panic("SQLite was given a {d}-byte heap; it needs at least {d} bytes", .{ heap_bytes, minimum_heap_bytes });
     if (heap_bytes > std.math.maxInt(c_int)) {
         store_failure.describeStoreFailure("SQLite heap size {d} exceeds its {d}-byte limit; reduce memory.Limits.store_bytes", .{ heap_bytes, std.math.maxInt(c_int) });
@@ -125,15 +126,13 @@ pub fn bindInt(stmt: *sqlite3_stmt, index: c_int, value: u64) !void {
 /// Converts a failed SQLite operation into the store's stable error, retaining its detailed cause.
 /// The failure reason belongs to this calling thread, not to all connections in the process.
 pub fn captureDatabaseFailure(db: *sqlite3) error{StoreUnavailable} {
-    // failure and failure_len are threadlocal, so a different worker cannot replace this cause.
+    // The diagnostic belongs to the calling thread, so another worker cannot replace it.
     // Callers still own the connection here, so its message is copied before any next operation.
     const code = sqlite3_errcode(db);
     if (code == ok or code == row or code == done) assert.panic("capturing SQLite failure after successful status {d}; call captureDatabaseFailure() only after an operation reports an error", .{code});
     const message = std.mem.span(sqlite3_errmsg(db));
     if (message.len == 0) assert.panic("SQLite reported a failure with no message; check the store file with the sqlite3 command-line tool", .{});
-    store_failure.failure_len = @min(message.len, store_failure.failure.len);
-    @memcpy(store_failure.failure[0..store_failure.failure_len], message[0..store_failure.failure_len]);
-    if (store_failure.failure_len == 0) assert.panic("kept none of SQLite's {d}-byte failure message; captureDatabaseFailure() must copy at least part of SQLite's message", .{message.len});
+    store_failure.restoreFailureReason(message[0..@min(message.len, store_failure.max_failure_reason_bytes)]);
     // SQLite error kinds deliberately share this public error; failure retains the specific cause.
     return error.StoreUnavailable;
 }

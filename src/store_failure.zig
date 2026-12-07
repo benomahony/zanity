@@ -7,8 +7,8 @@ const Io = std.Io;
 
 /// Why the calling thread's last store operation failed, as SQLite put it.
 /// A worker using another connection cannot overwrite the caller's failure reason.
-pub threadlocal var failure: [512]u8 = undefined;
-pub threadlocal var failure_len: usize = 0;
+threadlocal var failure: [512]u8 = undefined;
+threadlocal var failure_len: usize = 0;
 
 /// Sets an actionable failure reason for the calling thread's store-error path.
 pub fn describeStoreFailure(comptime template: []const u8, args: anytype) void {

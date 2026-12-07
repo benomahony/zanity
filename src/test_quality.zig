@@ -279,24 +279,7 @@ fn modulePath(self: *File, ctx: Context) ?[]const u8 {
     return inner;
 }
 
-/// A test double given behaviour that branches on what it is called with, such as
-/// `vi.fn((url) => url.includes("/users") ? users : orders)`: the stand-in routes requests the way
-/// the thing it replaces does, so the test checks that copy, and a fake that answers every call
-/// hides the code calling the wrong one.
-pub fn checkBranchingDouble(self: *File, ctx: Context, name: []const u8) !void {
-    if (ctx.family != .call) assert.panic("{s}: checking {f} for a branching double, but it is a {t}; call checkBranchingDouble() only from closeCall(), with a call context", .{ self.work.facts.path, ctx.node.where(), ctx.family });
-    if (name.len == 0) assert.panic("{s}: the call {f} has an empty name; capture the callee as @call.name in the language's zanity.scm", .{ self.work.facts.path, ctx.node.where() });
-    const double = self.calleeIn(ctx, name, self.tables.test_doubles) orelse
-        (if (ctx.receiver != null and contains(self.tables.double_behaviour_methods, name)) name else null);
-    const callee = double orelse return;
-    for (ctx.arguments) |maybe| {
-        const argument = maybe orelse continue;
-        if (!self.index.marks(argument, self.v.double_behaviour)) continue;
-        const branch = self.index.within(argument, self.v.double_branch) orelse continue;
-        _ = try self.report(branch, "branching-double", try self.say("The stand-in given to '{s}' picks its answer by what it is called with, at '{s}', so it re-implements what it replaces and the test checks that copy.", .{ callee, header(branch.text(self.source)) }));
-        return;
-    }
-}
+pub const checkBranchingDouble = @import("test_callbacks.zig").checkBranchingDouble;
 
 /// A test, or a helper in a test file, that reads the database directly to check what the code
 /// did, through an ORM, such as Drizzle's `db.query.users.findFirst()` or

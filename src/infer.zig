@@ -60,9 +60,16 @@ pub const Reporter = struct {
 pub const Stats = struct { functions: usize = 0, asked: usize = 0, seconds: i64 = 0 };
 
 /// Why the last `judge` failed, with the detail the server returned.
-pub var failure: []const u8 = "";
+var failure: []const u8 = "";
 /// What to do about `failure`.
-pub var advice: []const u8 = "";
+var advice: []const u8 = "";
+
+/// The diagnostic text and suggested recovery for the last failed operation.
+pub fn failureMessage() struct { detail: []const u8, recovery: []const u8 } {
+    if (failure.len == 0) assert.panic("the inference failure detail is '{s}'; record the failed operation before returning error.AskFailed", .{failure});
+    if (advice.len == 0) assert.panic("the inference failure '{s}' has no recovery advice; record what the caller should do next", .{failure});
+    return .{ .detail = failure, .recovery = advice };
+}
 
 /// Which System One server to ask, from [infer] in zanity.toml. Each unset field falls back to
 /// TypeSafe's variable in `environ`, then to TypeSafe's API and model.
@@ -160,7 +167,7 @@ pub const Inference = struct {
             const rule = rules.customNamed(builtin.name) orelse builtin;
             try self.queue(target, rule);
         }
-        for (rules.custom) |*rule| if (rules.ruleIndex(rule.name) == null) try self.queue(target, rule);
+        for (rules.projectQuestions()) |*rule| if (rules.ruleIndex(rule.name) == null) try self.queue(target, rule);
         job.count = self.slots.len - job.first;
         if (job.count == 0) return;
         job.state = try self.stateOf(unit);
@@ -396,7 +403,7 @@ pub const Inference = struct {
             .cluster => json.write(.{ .language = unit.language, .repeated = unit.source }),
         };
         written catch {
-            memory.exceeded = "bytes of --infer requests; raise memory.Limits.judgement_bytes";
+            memory.setExceededLimit("bytes of --infer requests; raise memory.Limits.judgement_bytes");
             return error.LimitExceeded;
         };
         self.json.used += writer.end;

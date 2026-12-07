@@ -48,7 +48,21 @@ pub const Limits = struct {
 };
 
 /// Which limit ran out, for the thread whose add() or copy() returned error.LimitExceeded.
-pub threadlocal var exceeded: []const u8 = "";
+threadlocal var exceeded: []const u8 = "";
+
+/// Sets the current worker's resource-limit label for its failure message.
+pub fn setExceededLimit(limit: []const u8) void {
+    if (limit.len == 0) assert.panic("recorded an empty exceeded limit '{s}'; name the resource the worker ran out of", .{limit});
+    if (std.mem.indexOfScalar(u8, limit, '\n') != null) assert.panic("exceeded limit '{s}' spans more than one line; give the resource a single-line name", .{limit});
+    exceeded = limit;
+}
+
+/// Returns the last limit exceeded by the current worker.
+pub fn exceededLimit() []const u8 {
+    if (std.mem.indexOfScalar(u8, exceeded, '\n') != null) assert.panic("exceeded limit '{s}' spans more than one line; keep its name on one line", .{exceeded});
+    if (std.mem.indexOfScalar(u8, exceeded, 0) != null) assert.panic("exceeded limit '{s}' contains a NUL; pass its text without a terminator", .{exceeded});
+    return exceeded;
+}
 
 /// Room for `n` items, left as the allocator returned it. `Allocator.alloc` fills memory in Debug
 /// builds, touching every page; zanity's buffers are sized for the largest input it accepts, so that

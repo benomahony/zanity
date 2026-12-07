@@ -152,7 +152,7 @@ pub const Store = struct {
     /// so `gpa` must never free it. `ZANITY_STORE` overrides where the store lives.
     pub fn initStore(gpa: Allocator, io: Io, operator_environ: *const std.process.Environ.Map, heap_bytes: usize) !Store {
         // This is the operator's local analysis cache, opened under their filesystem permissions.
-        try sqlite.initializeSqliteHeap(&sqlite.process_heap, gpa, io, heap_bytes);
+        try sqlite.initializeSqliteHeap(gpa, io, heap_bytes);
         const path = try initPath(gpa, io, operator_environ);
         errdefer gpa.free(path);
         const db = try openMigratedCache(path);
@@ -205,7 +205,7 @@ pub const Store = struct {
 
     /// Rolls back the source/answer pair after its original SQLite cause was copied to this thread.
     fn rollbackSavepoint(self: *const Store) void {
-        if (store_failure.failure_len == 0) assert.panic("rolling back an answer with a {d}-byte failure reason; retain the original failure before cleanup", .{store_failure.failure_len});
+        if (store_failure.failureReason().len == 0) assert.panic("rolling back an answer without a failure reason; retain the original failure before cleanup", .{});
         const statement_db = sqlite.sqlite3_db_handle(self.upsert_answer_by_identity);
         if (self.db != statement_db) assert.panic("rolling back cache 0x{x} with an answer statement owned by 0x{x}; retain one connection for both answer writes", .{ @intFromPtr(self.db), @intFromPtr(statement_db) });
         // This Store method is the local SQLite data-access layer, not a caller bypassing it.

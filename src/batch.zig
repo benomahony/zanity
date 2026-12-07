@@ -172,7 +172,7 @@ pub const Batch = struct {
                 self.recordFailure(.{ .index = index, .err = err, .exceeded = "", .unreadable = true });
                 continue;
             };
-            self.checkFile(worker, index, source) catch |err| self.recordFailure(.{ .index = index, .err = err, .exceeded = memory.exceeded, .unreadable = false });
+            self.checkFile(worker, index, source) catch |err| self.recordFailure(.{ .index = index, .err = err, .exceeded = memory.exceededLimit(), .unreadable = false });
         }
         if (self.next.load(.monotonic) < self.files.len) assert.panic("a worker stopped with file {d} of {d} still to hand out; it may only stop once every file is taken", .{ self.next.load(.monotonic), self.files.len });
     }
@@ -184,7 +184,7 @@ pub const Batch = struct {
         const checker = &(self.checkers[language.indexOf(adapter)] orelse unreachable);
         if (checker.enabled.len == 0) return;
         if (source.len > self.file_bytes) {
-            memory.exceeded = "bytes in one file";
+            memory.setExceededLimit("bytes in one file");
             return self.commitOversized(worker, path, checker);
         }
         const cache_context: cache_module.AnalysisContext = .{ .language = adapter.name, .query = adapter.query, .revision = adapter.revision, .enabled = checker.enabled, .collect_units = self.facts.collect_units };
@@ -198,7 +198,7 @@ pub const Batch = struct {
         };
         const encoded: ?[]const u8 = if (self.caching) cache_module.encode(worker.analysis, cache_context, &worker.facts, result.diagnostics) catch |err| switch (err) {
             error.WriteFailed => {
-                memory.exceeded = analysis_room;
+                memory.setExceededLimit(analysis_room);
                 return error.LimitExceeded;
             },
         } else null;
@@ -234,7 +234,7 @@ pub const Batch = struct {
         cache_module.fillFromCache(.{ .payload = json, .scratch = worker.analysis[middle..], .path = file.path, .language = file.language, .text = &worker.text, .facts = &worker.facts, .diagnostics = diagnostics }) catch |err| switch (err) {
             error.InvalidCache => return false,
             error.OutOfMemory => {
-                memory.exceeded = analysis_room;
+                memory.setExceededLimit(analysis_room);
                 return error.LimitExceeded;
             },
             error.LimitExceeded => return error.LimitExceeded,
@@ -257,13 +257,13 @@ pub const Batch = struct {
         return try source_cache.cachedAnalysis(buffer, file.key, file.source);
     }
 
-    /// Reports a file that ran past one of a file's limits, `memory.exceeded`, as oversized-file,
+    /// Reports a file that ran past one of a file's limits, `memory.exceededLimit()`, as oversized-file,
     /// unless that rule is off, and keeps nothing else from it, so one generated or copied file
     /// doesn't stop the run.
     fn commitOversized(self: *Batch, worker: *Worker, path: []const u8, checker: *const check.Checker) !void {
         const adapter = language.forPath(path) orelse assert.panic("{s} is too large to check but has no language; checkFile() returns before then", .{path});
-        const exceeded = memory.exceeded;
-        if (exceeded.len == 0) assert.panic("{s} ran out of room, but memory.exceeded doesn't say which limit; every Bounded and Text sets it before returning error.LimitExceeded", .{path});
+        const exceeded = memory.exceededLimit();
+        if (exceeded.len == 0) assert.panic("{s} ran out of room, but memory.exceededLimit() doesn't say which limit; every Bounded and Text sets it before returning error.LimitExceeded", .{path});
         worker.startFile(path, adapter.name, self.facts.collect_units);
         if (!std.mem.eql(u8, worker.facts.path, path)) assert.panic("starting {s} left the worker on {s}; startFile() sets the path it is given", .{ path, worker.facts.path });
         const message = try worker.text.format("This file is too large for zanity to check: it has more {s} than zanity can hold, so no rule checked it.", .{exceeded});

@@ -7,6 +7,9 @@
 //! the same way, so the report shows what a change did to its time and memory. One more run,
 //! untimed, asks `zanity check --statistics` how many findings each rule made, so the report also
 //! shows how much each rule says about real code, and, with `--compare`, what a change did to that.
+//! A language filter names the same source files explicitly in every CLI run, from the original
+//! corpus directory. It excludes project-file checks and directory-walk ignores. Filtered CLI
+//! timings render rule statistics rather than individual findings, so they measure analysis.
 
 const std = @import("std");
 const analysis = @import("analysis.zig");
@@ -53,7 +56,7 @@ const Corpus = struct {
         };
     }
 
-    fn read(self: *Corpus, io: Io) !void {
+    fn read(self: *Corpus, io: Io, selected: ?*const language.Adapter) !void {
         if (self.paths.len != 0) assert.panic("reading the corpus into {d} files already read; read() fills a fresh corpus once", .{self.paths.len});
         var dir = try Io.Dir.cwd().openDir(io, self.dir, .{ .iterate = true });
         defer dir.close(io);
@@ -61,12 +64,19 @@ const Corpus = struct {
         defer walker.deinit();
         for (0..max_entries) |_| {
             const entry = try walker.next(io) orelse break;
-            if (entry.kind != .file or language.forPath(entry.basename) == null) continue;
+            if (entry.kind != .file) continue;
+            const adapter = language.forPath(entry.basename) orelse continue;
+            if (selected) |wanted| if (adapter != wanted) continue;
             const source = try dir.readFile(io, entry.path, self.bytes[self.used..]);
             if (self.used + source.len == self.bytes.len) return error.CorpusTooLarge;
             if (source.len > (memory.Limits{}).file_bytes) continue;
             self.used += source.len;
-            try self.paths.add(try self.names.copy(entry.path));
+            // A top-level '-' is a flag unless these explicit paths start with './'.
+            const path = if (selected != null and entry.path[0] == '-')
+                try self.names.format("./{s}", .{entry.path})
+            else
+                try self.names.copy(entry.path);
+            try self.paths.add(path);
             try self.sources.add(source);
         } else return error.CorpusTooLarge;
         if (self.paths.len == 0) return error.EmptyCorpus;
@@ -79,10 +89,11 @@ pub fn main(init: std.process.Init) !void {
     const io = init.io;
     const minimal = init.minimal;
     const args = try minimal.args.toSlice(arena);
-    if (args.len < 3 or args.len > 6) std.process.fatal("bench takes the zanity binary, the compiler, and optional --corpus=DIR, --compare=REF and --rules=LIST, but got {d} arguments; run it with zig build bench", .{args.len - 1});
+    if (args.len < 3 or args.len > 3 + flags.len) std.process.fatal("bench takes the zanity binary, the compiler, and optional --corpus=DIR, --compare=REF, --rules=LIST and --language=NAME, but got {d} arguments; run it with zig build bench", .{args.len - 1});
     const limits: memory.Limits = .{};
     if (limits.files == 0 or limits.file_bytes == 0) assert.panic("the default limits allow {d} files of {d} bytes, so bench could check nothing; restore them in memory.Limits", .{ limits.files, limits.file_bytes });
     const given = args[3..];
+    const selected = if (option(given, "--language=")) |name| requireLanguage(name) else null;
     const corpus_dir = option(given, "--corpus=") orelse try stdDir(arena, io, args[2]);
     var corpus = try Corpus.initCorpus(arena, corpus_dir, limits);
     var scratch = try check.FileScratch.initCheckScratch(arena, limits);
@@ -90,11 +101,11 @@ pub fn main(init: std.process.Init) !void {
     var facts = try Facts.initFacts(arena, limits, &text);
     // zanity runs from inside the corpus, so a path relative to here would no longer find it.
     const zanity = try Io.Dir.cwd().realPathFileAlloc(io, args[1], arena);
-    const compared = if (option(given, "--compare=")) |ref| try buildRef(arena, io, args[2], ref) else null;
 
     var timer: Timer = .{ .io = io, .started = Io.Timestamp.now(io, .awake) };
-    corpus.read(io) catch |e| {
-        if (e == error.LimitExceeded) std.debug.print("bench: the corpus has more {s} than bench can hold\n", .{memory.exceeded});
+    corpus.read(io, selected) catch |e| {
+        if (e == error.EmptyCorpus) if (selected) |adapter| std.process.fatal("bench: no {s} files in {s}; choose a corpus containing that language", .{ adapter.name, corpus.dir });
+        if (e == error.LimitExceeded) std.debug.print("bench: the corpus has more {s} than bench can hold\n", .{memory.exceededLimit()});
         return e;
     };
     const read = timer.lap();
@@ -102,11 +113,13 @@ pub fn main(init: std.process.Init) !void {
     var oversized: usize = 0;
     const checked = try fastest(io, checkAll, .{ arena, &corpus, check.Work{ .scratch = &scratch, .text = &text, .facts = &facts }, &oversized });
     const selection = option(given, "--rules=") orelse "all";
-    const here: Target = .{ .zanity = zanity, .dir = corpus.dir, .environ = init.environ_map, .rules = selection, .store = try std.fmt.allocPrint(arena, "{s}.bench.db", .{zanity}) };
+    const compared = if (option(given, "--compare=")) |ref| try buildRef(arena, io, args[2], ref) else null;
+    const paths: []const []const u8 = if (selected != null) corpus.paths.items() else &.{"."};
+    const here: Target = .{ .zanity = zanity, .dir = corpus.dir, .environ = init.environ_map, .rules = selection, .paths = paths, .store = try std.fmt.allocPrint(arena, "{s}.bench.db", .{zanity}) };
     try init.environ_map.put("ZANITY_STORE", here.store);
-    const this = try measureZanity(io, here);
+    const this = try measureZanity(arena, io, here);
     if (corpus.paths.len == 0) assert.panic("timed a corpus of no files; Corpus.read() rejects an empty corpus", .{});
-    try printTimings(io, &corpus, .{ .read = read, .parse = parse, .check = checked, .oversized = oversized, .cold = this.cold.ns, .warm = this.warm.ns, .cores = try std.Thread.getCpuCount(), .rules = selection });
+    try printTimings(io, &corpus, .{ .read = read, .parse = parse, .check = checked, .oversized = oversized, .cold = this.cold.ns, .warm = this.warm.ns, .cores = try std.Thread.getCpuCount(), .rules = selection, .language_name = if (selected) |adapter| adapter.name else null });
     const these = try countFindings(arena, io, here) orelse return error.ZanityFailed;
     var report_text = try memory.Text.initText(arena, 1 << 16);
     const output: bench_report.Output = .{ .io = io, .allocator = arena, .options = zrich.Options.detect(io, .stdout(), init.environ_map) catch .{}, .text = &report_text };
@@ -114,11 +127,19 @@ pub fn main(init: std.process.Init) !void {
         try bench_report.printMemory(output, this, null);
         return bench_report.printFindings(output, &these, null, false);
     };
-    const there: Target = .{ .zanity = c.zanity, .dir = corpus.dir, .environ = init.environ_map, .rules = selection, .store = try std.fmt.allocPrint(arena, "{s}.bench.db", .{c.zanity}) };
+    const there: Target = .{ .zanity = c.zanity, .dir = corpus.dir, .environ = init.environ_map, .rules = selection, .paths = paths, .store = try std.fmt.allocPrint(arena, "{s}.bench.db", .{c.zanity}) };
     try init.environ_map.put("ZANITY_STORE", there.store);
-    try bench_report.printMemory(output, this, .{ .label = c.label, .runs = try measureZanity(io, there) });
+    try bench_report.printMemory(output, this, .{ .label = c.label, .runs = try measureZanity(arena, io, there) });
     const those = try countFindings(arena, io, there);
     try bench_report.printFindings(output, &these, if (those) |*t| t else null, true);
+}
+
+fn requireLanguage(name: []const u8) *const language.Adapter {
+    if (name.len == 0) std.process.fatal("bench: --language needs an adapter name, such as zig or python", .{});
+    const adapter = language.adapterNamed(name) orelse std.process.fatal("bench: unknown language '{s}'; pass an adapter name, such as zig or python", .{name});
+    if (!std.mem.eql(u8, name, adapter.name)) assert.panic("asked for adapter '{s}', but found '{s}'; use the matching adapter name", .{ name, adapter.name });
+    if (adapter.extensions.len == 0) assert.panic("adapter '{s}' accepts no extensions; the manifest must give bench a way to find its files", .{name});
+    return adapter;
 }
 
 /// Runs one more full check, untimed, with --statistics --plain, and reads its line per rule. A
@@ -126,11 +147,11 @@ pub fn main(init: std.process.Init) !void {
 fn countFindings(arena: Allocator, io: Io, target: Target) !?FindingCounts {
     if (!std.fs.path.isAbsolute(target.zanity)) assert.panic("counting findings with zanity at '{s}', a relative path; resolve it before changing directory", .{target.zanity});
     if (target.dir.len == 0) assert.panic("counting findings in an empty corpus path; Corpus.initCorpus() rejects one", .{});
-    const result = try std.process.run(arena, io, .{
-        .argv = &.{ target.zanity, "check", "--quiet", "--no-color", "--statistics", "--plain", "--rules", target.rules, "." },
+    const result = std.process.run(arena, io, .{
+        .argv = try target.initArgs(arena, true),
         .cwd = .{ .path = target.dir },
         .environ_map = target.environ,
-    });
+    }) catch |err| return spawnFailure(target, err);
     switch (result.term) {
         .exited => |code| if (code == 2) return null else if (code > 1) return error.ZanityFailed,
         else => return error.ZanityFailed,
@@ -156,16 +177,44 @@ fn fieldText(line: []const u8, key: []const u8, end: u8) ?[]const u8 {
     return line[start .. std.mem.indexOfScalarPos(u8, line, start, end) orelse line.len];
 }
 
-const Timings = struct { read: u64, parse: u64, check: u64, oversized: usize, cold: u64, warm: u64, cores: usize, rules: []const u8 };
+const Timings = struct { read: u64, parse: u64, check: u64, oversized: usize, cold: u64, warm: u64, cores: usize, rules: []const u8, language_name: ?[]const u8 };
 
 /// The zanity built at the commit `--compare` names, and how to name it in the report.
 const Compared = struct { zanity: []const u8, label: []const u8 };
 
 /// A zanity to run, the corpus it checks, and the store of its own that ZANITY_STORE names.
-const Target = struct { zanity: []const u8, dir: []const u8, environ: *const std.process.Environ.Map, rules: []const u8, store: []const u8 };
+const Target = struct {
+    zanity: []const u8,
+    dir: []const u8,
+    environ: *const std.process.Environ.Map,
+    rules: []const u8,
+    paths: []const []const u8,
+    store: []const u8,
+
+    fn initArgs(target: Target, arena: Allocator, statistics: bool) Allocator.Error![]const []const u8 {
+        if (target.paths.len == 0) assert.panic("cannot check {s} without any paths; pass '.' or the language-filtered file list", .{target.dir});
+        if (!std.fs.path.isAbsolute(target.zanity)) assert.panic("building arguments for '{s}', a relative binary path; resolve it before changing directory", .{target.zanity});
+        const head = [_][]const u8{ target.zanity, "check", "--quiet", "--no-color", "--rules", target.rules };
+        // Filtered runs compare analysis, not the cost or limitations of formatting every finding.
+        const report_counts = statistics or !std.mem.eql(u8, target.paths[0], ".");
+        const extra: []const []const u8 = if (report_counts) &.{ "--statistics", "--plain" } else &.{};
+        return std.mem.concat(arena, []const u8, &.{ &head, extra, target.paths });
+    }
+};
+
+/// POSIX E2BIG is exposed by Zig as SystemResources, also used for other process failures.
+fn spawnFailure(target: Target, err: anyerror) anyerror {
+    if (target.paths.len == 0) assert.panic("starting zanity with no paths; Target.initArgs() rejects an empty list", .{});
+    if (target.dir.len == 0) assert.panic("starting zanity in an empty directory path; Corpus.initCorpus() rejects one", .{});
+    const explicit = !std.mem.eql(u8, target.paths[0], ".");
+    if (explicit and (err == error.SystemResources or err == error.NameTooLong or err == error.Unexpected)) {
+        std.process.fatal("bench: could not start zanity for {d} explicitly named files in {s} ({t}); if the file list exceeds the OS argument limit, choose a smaller --corpus", .{ target.paths.len, target.dir, err });
+    }
+    return err;
+}
 
 /// The flags bench takes after the zanity binary and the compiler.
-const flags = [_][]const u8{ "--corpus=", "--compare=", "--rules=" };
+const flags = [_][]const u8{ "--corpus=", "--compare=", "--rules=", "--language=" };
 
 /// The value of the flag that starts with `prefix`, such as `--corpus=`, among `args`.
 fn option(args: []const []const u8, prefix: []const u8) ?[]const u8 {
@@ -176,18 +225,19 @@ fn option(args: []const []const u8, prefix: []const u8) ?[]const u8 {
         const known = for (flags) |flag| {
             if (std.mem.startsWith(u8, arg, flag)) break true;
         } else false;
-        if (!known) std.process.fatal("bench doesn't know the argument '{s}'; it takes --corpus=DIR, --compare=REF and --rules=LIST", .{arg});
+        if (!known) std.process.fatal("bench doesn't know the argument '{s}'; it takes --corpus=DIR, --compare=REF, --rules=LIST and --language=NAME", .{arg});
     }
     return null;
 }
 
 /// Runs a zanity cold and then warm, then deletes the store it used.
-fn measureZanity(io: Io, target: Target) !Runs {
+fn measureZanity(arena: Allocator, io: Io, target: Target) !Runs {
+    const argv = try target.initArgs(arena, false);
     if (!std.fs.path.isAbsolute(target.zanity)) assert.panic("measuring zanity at '{s}', a relative path; resolve it before measuring", .{target.zanity});
     const named = target.environ.get("ZANITY_STORE") orelse "";
     if (!std.mem.eql(u8, named, target.store)) assert.panic("measuring {s} with ZANITY_STORE at '{s}', not its own '{s}'; main() sets it for each zanity", .{ target.zanity, named, target.store });
-    const cold = try timeZanity(io, target, true);
-    const warm = try timeZanity(io, target, false);
+    const cold = try timeZanity(io, target, argv, true);
+    const warm = try timeZanity(io, target, argv, false);
     try forget(io, target.store);
     return .{ .cold = cold, .warm = warm };
 }
@@ -254,6 +304,7 @@ fn printTimings(io: Io, corpus: *const Corpus, t: Timings) !void {
     var writer: Io.File.Writer = .initStreaming(.stdout(), io, &buffer);
     const out = &writer.interface;
     try out.print("corpus   {s}: {d} files, {d:.1} MB\n", .{ corpus.dir, corpus.paths.len, mb });
+    if (t.language_name) |name| try out.print("language {s} (explicit files, CLI statistics output, no directory-walk ignores)\n", .{name});
     try out.print("read     {d:>7.3} s\n", .{@as(f64, @floatFromInt(t.read)) / ns});
     try out.print("parse    {d:>7.3} s   {d:.1} MB/s on one core: the work no check can skip\n", .{ parse, mb / parse });
     try out.print("check    {d:>7.3} s   {d:.1}x the parse, on one core, without the cross-file rules; {d} oversized files unchecked\n", .{ check_s, check_s / parse, t.oversized });
@@ -296,14 +347,14 @@ fn fastest(io: Io, comptime measure: anytype, args: anytype) !u64 {
 
 /// The fastest of `runs` full checks and the most memory any of them used: each from an empty
 /// store when `cold`, or reusing what the run before kept.
-fn timeZanity(io: Io, target: Target, cold: bool) !Measurement {
+fn timeZanity(io: Io, target: Target, argv: []const []const u8, cold: bool) !Measurement {
     comptime if (runs == 0) @compileError("runs is 0, so nothing would be measured; set it to at least 1");
     if (target.store.len == 0) assert.panic("timing {s} without a store of its own; main() names one beside it so bench never deletes the user's own", .{target.zanity});
     var best: Measurement = .{ .ns = std.math.maxInt(u64), .peak = 0 };
     for (0..runs) |_| {
         if (cold) try forget(io, target.store);
         var timer: Timer = .{ .io = io, .started = Io.Timestamp.now(io, .awake) };
-        const peak = try runZanity(io, target);
+        const peak = try runZanity(io, target, argv);
         best = .{ .ns = @min(best.ns, timer.lap()), .peak = @max(best.peak, peak) };
     }
     if (best.ns == std.math.maxInt(u64)) assert.panic("none of the {d} runs finished; the loop must time each run", .{runs});
@@ -373,20 +424,20 @@ fn checkAll(arena: Allocator, corpus: *const Corpus, work: check.Work, oversized
 
 /// Runs one full check of `dir` and returns the most memory it held, in bytes. Exit 1 means
 /// zanity found something, which is a finished run here; a higher code or a signal is a failure.
-fn runZanity(io: Io, target: Target) !usize {
+fn runZanity(io: Io, target: Target, argv: []const []const u8) !usize {
     const zanity = target.zanity;
     const dir = target.dir;
     if (!std.fs.path.isAbsolute(zanity)) assert.panic("running zanity from '{s}', a relative path, inside {s}; resolve it before changing directory", .{ zanity, dir });
     if (dir.len == 0) assert.panic("running zanity on an empty corpus path; Corpus.initCorpus() rejects one", .{});
-    var child = try std.process.spawn(io, .{
-        .argv = &.{ zanity, "check", "--quiet", "--no-color", "--rules", target.rules, "." },
+    var child = std.process.spawn(io, .{
+        .argv = argv,
         .cwd = .{ .path = dir },
         .environ_map = target.environ,
         .stdout = .ignore,
         // --quiet leaves stderr empty on a finished run, so anything there says why zanity failed.
         .stderr = .inherit,
         .request_resource_usage_statistics = true,
-    });
+    }) catch |err| return spawnFailure(target, err);
     const term = try child.wait(io);
     switch (term) {
         .exited => |code| if (code <= 1) return child.resource_usage_statistics.getMaxRss() orelse 0,

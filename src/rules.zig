@@ -78,7 +78,7 @@ pub const core = [_]Rule{
     .{ .name = "term-meaning", .description = "With --semantic, a function uses a project vocabulary term in a different sense from its configured meaning.", .advice = "Use the project's word only in the project's sense: rename the function to the word whose description its docstring reads like, or, when a description in zanity.toml is out of date, change it there.", .severity = .information, .tier = .default },
     .{ .name = "restated-type", .description = "An assertion checks a type property already guaranteed by the parameter's declared type.", .alias = "NASA05-M1", .advice = "Assert something about its value instead.", .severity = .warning, .tier = .production, .needs = &.{ "assertion.condition", "call.argument", "parameter.name", "parameter.type" }, .catalogue = &.{"EXT-VERIFY-002"} },
     .{ .name = "constant-assertion", .description = "An assertion checks a value already fixed by the code, so it cannot reveal a defect.", .alias = "NASA05-M2", .advice = "Assert something that depends on the input.", .severity = .@"error", .tier = .production, .needs = &.{ "statement.outer", "assignment.lhs", "assignment.rhs", "literal.constant", "expression.path", "compare.not_null", "compare.equal" }, .catalogue = &.{"EXT-VERIFY-002"} },
-    .{ .name = "redundant-null-check", .description = "A null check repeats a guarantee already established by an earlier use or check of the value.", .alias = "NASA05-M3", .advice = "Remove this check.", .severity = .warning, .tier = .production, .needs = &.{ "statement.outer", "compare.not_null", "compare.subject", "call.argument" }, .catalogue = &.{"EXT-VERIFY-002"} },
+    .{ .name = "redundant-null-check", .description = "A null check repeats a guarantee already established by an earlier use or check of the value.", .alias = "NASA05-M3", .pattern = "'$code' repeats a null guarantee already supplied by a forced unwrap of the same value.", .advice = "Remove this check.", .severity = .warning, .tier = .production, .needs = &.{ "statement.outer", "compare.not_null", "compare.subject", "call.argument" }, .catalogue = &.{"EXT-VERIFY-002"} },
     .{ .name = "conversion-assertion", .description = "An assertion restates the result type or property guaranteed by an explicit conversion.", .alias = "NASA05-M4", .advice = "Assert the property you need it to have.", .severity = .information, .tier = .production, .needs = &.{ "statement.outer", "assignment.lhs", "assignment.rhs", "expression.path" }, .catalogue = &.{"EXT-VERIFY-002"} },
     .{ .name = "guaranteed-length", .description = "A length comparison checks a condition that the value's construction or type already guarantees.", .alias = "NASA05-M5", .advice = "Assert the length you actually require.", .severity = .information, .tier = .production, .needs = &.{ "statement.outer", "assignment.lhs", "assignment.rhs", "compare.non_negative", "compare.subject" }, .catalogue = &.{"EXT-VERIFY-002"} },
     .{ .name = "guarded-assertion", .description = "An assertion repeats a condition already established by a preceding guard or assertion.", .alias = "NASA05-M6", .advice = "Delete it; the guard or assertion before it already settles this.", .severity = .warning, .tier = .production, .needs = &.{ "statement.outer", "assertion.condition", "guard.outer", "guard.condition", "logic.not", "logic.or", "logic.relation" }, .catalogue = &.{"EXT-VERIFY-002"} },
@@ -210,7 +210,7 @@ pub const core = [_]Rule{
     .{ .name = "secret-in-log", .description = "A logging call includes a value whose name identifies it as a secret.", .advice = "Log that the secret was used, or a redacted form, never its value.", .severity = .@"error", .tier = .default, .catalogue = &.{ "CWE-209", "CWE-215", "CWE-532", "CWE-1295" }, .needs = &.{ "call.outer", "call.name", "expression.path" } },
     .{ .name = "parameter-log-message", .description = "A function parameter is used directly as a log message, allowing its text to shape the log entry.", .advice = "Use a fixed log message and record caller-controlled data in a structured field after removing line breaks and control characters.", .severity = .warning, .tier = .default, .catalogue = &.{"CWE-117"}, .needs = &.{ "call.outer", "call.name", "call.argument", "expression.path", "function.outer", "function.parameter" } },
     .{ .name = "wall-clock-duration", .description = "Code measures elapsed time with a wall clock that can jump instead of a monotonic clock.", .advice = "Measure durations with a monotonic clock, such as time.monotonic(), performance.now() or Instant::now().", .severity = .warning, .tier = .default, .catalogue = &.{"EXT-TIME-001"}, .needs = &.{ "call.outer", "call.name", "arith.difference" } },
-    .{ .name = "unawaited-call", .description = "An asynchronous call's result is discarded instead of being awaited or retained.", .advice = "Await it, or keep the task and await it later, so it runs and its errors are seen.", .severity = .@"error", .tier = .default, .catalogue = &.{ "EXT-ASYNC-002", "EXT-ASYNC-003" }, .needs = &.{ "async.name", "statement.call" } },
+    .{ .name = "unawaited-call", .description = "An asynchronous call's result is discarded instead of being awaited or retained.", .advice = "Await it, or keep the task and await it later, so it runs and its errors are seen.", .severity = .@"error", .tier = .default, .catalogue = &.{ "EXT-ASYNC-002", "EXT-ASYNC-003" }, .needs = &.{"statement.call"} },
     .{ .name = "unended-span", .description = "A manually started tracing span is neither ended, returned nor stored for another owner to end.", .advice = "End the span on every path, with a with block, defer span.end() or a finally, or start it with the scoped form, such as start_as_current_span or withSpan.", .severity = .warning, .tier = .default, .needs = &.{ "call.outer", "call.name", "call.receiver", "call.argument", "call.discarded", "call.handed_off", "binding.name", "binding.value", "binding.handed_off", "reference.name", "expression.returned", "function.outer", "function.name" } },
     .{ .name = "dynamic-span-name", .description = "A tracing span's name is constructed from runtime values, creating a separate name for each value.", .advice = "Name the span for the operation with fixed text, and record the varying value as a span attribute.", .severity = .warning, .tier = .default, .needs = &.{ "call.outer", "call.name", "call.argument", "string.built" } },
     .{ .name = "discarded-span-context", .description = "Code starts a span and discards its returned context, preventing later work from inheriting that span.", .advice = "Keep the context the span start returns and pass it to the calls the span covers, such as ctx, span := tracer.Start(ctx, name).", .severity = .warning, .tier = .default, .needs = &.{ "call.outer", "call.name", "call.receiver", "call.context_discarded" } },
@@ -222,9 +222,28 @@ pub const core = [_]Rule{
     .{ .name = "oversized-file", .description = "A source file exceeds the byte limit the checker can read and analyze.", .advice = "Split it into modules of a few hundred lines, or add it to exclude in zanity.toml if it is generated, vendored or copied.", .severity = .@"error", .tier = .default },
 };
 
+/// Maximum number of project-defined or retuned inference questions.
+pub const max_project_questions = 64;
+
 /// The questions zanity.toml defines or retunes under [questions."<name>"], set once the file is
 /// read; a retuned question here takes the place of the one in `all`.
-pub var custom: []const Rule = &.{};
+var custom: []const Rule = &.{};
+
+/// Installs the current project's inference questions, or clears them at command exit.
+pub fn useProjectQuestions(questions: []const Rule) void {
+    if (questions.len > max_project_questions) assert.panic("installing {d} project questions, above the limit of {d}; the settings reader must refuse more", .{ questions.len, max_project_questions });
+    for (questions, 0..) |question, i| {
+        if (question.name.len == 0 or question.question.len == 0) assert.panic("project question {d} has name '{s}' and prompt '{s}'; each configured question needs both", .{ i, question.name, question.question });
+    }
+    custom = questions;
+}
+
+/// Returns the current project's inference questions without exposing the registry binding.
+pub fn projectQuestions() []const Rule {
+    if (custom.len > max_project_questions) assert.panic("found {d} installed project questions, above the limit of {d}; install only a validated list", .{ custom.len, max_project_questions });
+    if (custom.len > 0 and custom[0].question.len == 0) assert.panic("installed project question '{s}' has no prompt; the project must supply one before installation", .{custom[0].name});
+    return custom;
+}
 
 /// The question zanity.toml defines or retunes under `name`, if it does.
 pub fn customNamed(name: []const u8) ?*const Rule {

@@ -232,7 +232,7 @@ fn conflicts(run: Run) error{LimitExceeded}!void {
     const before = findings.len;
     var buffer: [std.fs.max_path_bytes]u8 = undefined;
     const path = try text.copy(anchor.configPath(&buffer) catch {
-        memory.exceeded = "bytes in the path from here to zanity.toml";
+        memory.setExceededLimit("bytes in the path from here to zanity.toml");
         return error.LimitExceeded;
     });
     const settings = anchor.config;

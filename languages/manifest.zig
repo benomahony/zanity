@@ -74,6 +74,8 @@ pub const Tables = struct {
     /// and Prisma's `findMany`.
     storage_read_methods: []const []const u8 = &.{},
     storage_sql_second_calls: []const []const u8 = &.{},
+    /// SQL calls taking raw, assembled query text in their second argument.
+    raw_sql_second_calls: []const []const u8 = &.{},
     /// Tags for a raw SQL template, such as `sql`; a test that runs a SELECT through one reads the
     /// database directly.
     sql_tags: []const []const u8 = &.{},
@@ -102,7 +104,9 @@ pub const Tables = struct {
     /// Calls that make a real network request or connection.
     network_calls: []const []const u8 = &.{},
     http_options_calls: []const []const u8 = &.{},
-    raw_html_response_calls: []const []const u8 = &.{},
+    /// Typed requests whose second argument is a destination URI.
+    http_uri_second_calls: []const []const u8 = &.{},
+    http_response_option_calls: []const []const u8 = &.{},
     /// Calls that connect to a real database.
     database_calls: []const []const u8 = &.{},
     /// Database names that live only in memory, so a connection to one is isolated.
@@ -153,9 +157,12 @@ pub const Tables = struct {
     /// `Nonce::from_slice`, whose own documentation shows it with a literal, so a fixed value there
     /// is a fixed nonce.
     aead_nonce_first_calls: []const []const u8 = &.{},
-    /// Password derivation calls whose second or third argument is the salt.
+    /// Encryption APIs whose fifth argument is the nonce.
+    aead_nonce_fifth_calls: []const []const u8 = &.{},
+    /// Password derivation calls whose second, third or fourth argument is the salt.
     password_salt_second_calls: []const []const u8 = &.{},
     password_salt_third_calls: []const []const u8 = &.{},
+    password_salt_fourth_calls: []const []const u8 = &.{},
     /// RSA encryption/decryption APIs that select PKCS#1 v1.5 directly or by transformation text.
     rsa_pkcs1_calls: []const []const u8 = &.{},
     rsa_transformation_calls: []const []const u8 = &.{},
@@ -220,6 +227,10 @@ pub const Tables = struct {
     wall_clocks: []const []const u8 = &.{},
     /// Calls that return something to await, which does nothing unless awaited.
     async_calls: []const []const u8 = &.{},
+    /// Explicitly discarded call results that are future handles, not asynchronous functions.
+    future_calls: []const []const u8 = &.{},
+    /// Typed lock acquisition methods for a matched empty critical section.
+    lock_acquires: []const []const u8 = &.{},
     /// Tracing calls and methods that start a span the caller must end, such as OpenTelemetry's
     /// `tracer.start_span`, and the methods that end one; a span started in a `with` block or a
     /// closure the library runs ends itself, so its calls are not listed.

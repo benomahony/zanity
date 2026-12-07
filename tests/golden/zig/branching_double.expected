@@ -1,0 +1,4 @@
+rules: branching-double
+exit: 0
+branching_double.zig:13:12: warning [branching-double]
+branching_double.zig:17:12: warning [branching-double]

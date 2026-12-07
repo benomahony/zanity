@@ -1,0 +1,4 @@
+rules: sql-built-from-strings
+exit: 1
+sql_composition.zig:9:36: error [sql-built-from-strings]
+sql_composition.zig:14:36: error [sql-built-from-strings]

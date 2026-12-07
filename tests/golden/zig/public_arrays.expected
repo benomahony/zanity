@@ -1,0 +1,13 @@
+rules: public-static-array
+exit: 0
+public_arrays.zig:5:1: warning [public-static-array]
+public_arrays.zig:6:1: warning [public-static-array]
+public_arrays.zig:7:1: warning [public-static-array]
+public_arrays.zig:8:1: warning [public-static-array]
+public_arrays.zig:9:1: warning [public-static-array]
+public_arrays.zig:10:1: warning [public-static-array]
+public_arrays.zig:14:5: warning [public-static-array]
+public_arrays.zig:28:5: warning [public-static-array]
+public_arrays.zig:38:1: warning [public-static-array]
+public_arrays.zig:42:1: warning [public-static-array]
+public_arrays.zig:43:1: warning [public-static-array]

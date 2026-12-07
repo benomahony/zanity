@@ -766,3 +766,464 @@
       (initializer_list . (identifier) @log.message .)) @log.arguments
     .))
   (#eq? @_log_format "\"{s}\""))
+
+; Comparing reflected type names as text is not the same as comparing the types.
+((call_expression
+  function: (field_expression) @_type_name_eql
+  arguments: (arguments
+    .
+    (builtin_type) @_type_name_bytes
+    .
+    (builtin_function (builtin_identifier) @_left_type_name)
+    .
+    (builtin_function (builtin_identifier) @_right_type_name)
+    .)) @finding.class-name-comparison
+  (#eq? @_type_name_eql "std.mem.eql")
+  (#eq? @_type_name_bytes "u8")
+  (#eq? @_left_type_name "@typeName")
+  (#eq? @_right_type_name "@typeName"))
+
+; Proofs use only standalone assertions with a known failure path.
+((expression_statement
+  (call_expression function: (_) @_assert_target) @proof.assert)
+  (#eq? @_assert_target "std.debug.assert"))
+
+((if_statement
+  condition: (_) @guard.condition
+  .
+  body: [
+    (return_expression)
+    (block_expression
+      . (block (expression_statement (return_expression)) .) .)
+  ]
+  .) @guard.outer)
+
+((if_statement
+  body: [
+    (call_expression function: (field_expression) @_failure)
+    (builtin_function (builtin_identifier) @_failure)
+    (block_expression
+      . (block
+          . (expression_statement [
+              (call_expression function: (field_expression) @_failure)
+              (builtin_function (builtin_identifier) @_failure)
+            ]) .) .)
+  ]
+  .) @proof.panic @logic.failure
+  (#any-of? @_failure "std.debug.panic" "@panic" "@compileError"))
+
+[
+  (call_expression)
+  (builtin_function)
+  (field_expression)
+  (index_expression)
+  (dereference_expression)
+] @proof.unstable
+
+(error_union_type !error "!" ok: (_)) @logic.not
+(parenthesized_expression) @logic.group
+(binary_expression operator: "and") @logic.and
+(binary_expression operator: "or") @logic.or
+(binary_expression
+  left: _ @proof.operand
+  operator: ["==" "!="]
+  right: _ @proof.operand) @logic.relation
+
+; Zig container-level const and var are namespace declarations. Only pub var gives importers
+; write access to the binding, including a binding that is stored separately for each thread.
+(variable_declaration
+  "pub"
+  "var") @finding.public-static-field
+
+; A public constant can still expose writable slots. Capture the view's type, rather than a
+; nested pointee, so []*const T is writable while []const *const T is not.
+(variable_declaration
+  "pub" "const"
+  type: [
+    (slice_type) @array-exposure.view
+    (pointer_type (array_type)) @array-exposure.view
+    (nullable_type [
+      (slice_type) @array-exposure.view
+      (pointer_type (array_type)) @array-exposure.view
+    ])
+  ]) @finding.public-static-array
+
+((variable_declaration
+   "pub" "const"
+   (identifier)
+   .
+   "="
+   .
+   (builtin_function
+     (builtin_identifier) @_cast
+     (arguments . [
+       (slice_type) @array-exposure.view
+       (pointer_type (array_type)) @array-exposure.view
+       (nullable_type [
+         (slice_type) @array-exposure.view
+         (pointer_type (array_type)) @array-exposure.view
+       ])
+     ]))) @finding.public-static-array
+ (#eq? @_cast "@as"))
+
+[
+  (slice_type "const")
+  (pointer_type "const")
+] @array-exposure.readonly
+
+; With no type annotation, verify that the referent is a mutable array in this namespace.
+(variable_declaration
+  "pub" "const"
+  (identifier)
+  .
+  "="
+  .
+  [
+    (unary_expression operator: "&" argument: (identifier) @array-exposure.reference)
+    (index_expression object: (identifier) @array-exposure.reference index: (range_expression))
+  ]) @finding.public-static-array
+
+(variable_declaration
+  "var"
+  .
+  (identifier) @array-exposure.storage
+  type: (array_type))
+
+
+(variable_declaration
+  "var"
+  .
+  (identifier) @array-exposure.storage
+  .
+  "="
+  .
+  (struct_initializer (array_type)))
+
+; Zig requires a non-void result to be explicitly assigned to the discard target.
+((variable_declaration
+  (identifier) @_future_discard
+  "="
+  .
+  [
+    (call_expression function: (_) @statement.call) @call.discarded
+    (try_expression (call_expression function: (_) @statement.call) @call.discarded)
+  ])
+  (#eq? @_future_discard "_"))
+
+; An empty critical section takes and immediately releases the same lock with the same Io.
+; A deferred release qualifies only at the end of the block. The caller checks the receiver type.
+((block
+  (expression_statement [
+    (call_expression
+      function: (field_expression object: (identifier) @_lock_receiver member: (identifier) @_lock_take)
+      arguments: (arguments . (identifier) @_lock_io .)) @finding.empty-synchronized
+    (try_expression
+     (call_expression
+      function: (field_expression object: (identifier) @_lock_receiver member: (identifier) @_lock_take)
+      arguments: (arguments . (identifier) @_lock_io .)) @finding.empty-synchronized)
+  ])
+  .
+  (comment)*
+  .
+  (expression_statement (call_expression
+      function: (field_expression object: (identifier) @_release_receiver member: (identifier) @_lock_release)
+      arguments: (arguments . (identifier) @_release_io .))))
+  (#eq? @_lock_receiver @_release_receiver)
+  (#eq? @_lock_io @_release_io)
+  (#any-of? @_lock_take "lock" "lockUncancelable")
+  (#eq? @_lock_release "unlock"))
+
+((block
+  (expression_statement [
+    (call_expression
+      function: (field_expression object: (identifier) @_lock_receiver member: (identifier) @_lock_take)
+      arguments: (arguments . (identifier) @_lock_io .)) @finding.empty-synchronized
+    (try_expression
+     (call_expression
+      function: (field_expression object: (identifier) @_lock_receiver member: (identifier) @_lock_take)
+      arguments: (arguments . (identifier) @_lock_io .)) @finding.empty-synchronized)
+  ])
+  .
+  (comment)*
+  .
+  (defer_statement
+    (expression_statement (call_expression
+      function: (field_expression object: (identifier) @_release_receiver member: (identifier) @_lock_release)
+      arguments: (arguments . (identifier) @_release_io .))))
+  .)
+  (#eq? @_lock_receiver @_release_receiver)
+  (#eq? @_lock_io @_release_io)
+  (#any-of? @_lock_take "lock" "lockUncancelable")
+  (#eq? @_lock_release "unlock"))
+
+((block
+  (expression_statement [
+    (call_expression
+      function: (field_expression object: (identifier) @_lock_receiver member: (identifier) @_lock_take)
+      arguments: (arguments . (identifier) @_lock_io .)) @finding.empty-synchronized
+    (try_expression
+     (call_expression
+      function: (field_expression object: (identifier) @_lock_receiver member: (identifier) @_lock_take)
+      arguments: (arguments . (identifier) @_lock_io .)) @finding.empty-synchronized)
+  ])
+  .
+  (comment)*
+  .
+  (expression_statement (call_expression
+      function: (field_expression object: (identifier) @_release_receiver member: (identifier) @_lock_release)
+      arguments: (arguments . (identifier) @_release_io .))))
+  (#eq? @_lock_receiver @_release_receiver)
+  (#eq? @_lock_io @_release_io)
+  (#any-of? @_lock_take "lockShared" "lockSharedUncancelable")
+  (#eq? @_lock_release "unlockShared"))
+
+((block
+  (expression_statement [
+    (call_expression
+      function: (field_expression object: (identifier) @_lock_receiver member: (identifier) @_lock_take)
+      arguments: (arguments . (identifier) @_lock_io .)) @finding.empty-synchronized
+    (try_expression
+     (call_expression
+      function: (field_expression object: (identifier) @_lock_receiver member: (identifier) @_lock_take)
+      arguments: (arguments . (identifier) @_lock_io .)) @finding.empty-synchronized)
+  ])
+  .
+  (comment)*
+  .
+  (defer_statement
+    (expression_statement (call_expression
+      function: (field_expression object: (identifier) @_release_receiver member: (identifier) @_lock_release)
+      arguments: (arguments . (identifier) @_release_io .))))
+  .)
+  (#eq? @_lock_receiver @_release_receiver)
+  (#eq? @_lock_io @_release_io)
+  (#any-of? @_lock_take "lockShared" "lockSharedUncancelable")
+  (#eq? @_lock_release "unlockShared"))
+
+; A Zig byte seed written as a fixed broadcast, for example @splat(0).
+((builtin_function
+  (builtin_identifier) @_seed_bytes
+  (arguments . (integer) .)) @literal.fixed_bytes
+  (#eq? @_seed_bytes "@splat"))
+
+; An actual formatting substitution, not allocating a copy of a statement with no arguments.
+((call_expression
+  function: (_) @_sql_formatter
+  arguments: (arguments
+    . (_) . (_)
+    . (anonymous_struct_initializer (initializer_list (_) )))) @sql.format
+  (#any-of? @_sql_formatter "std.fmt.allocPrint" "std.fmt.allocPrintSentinel" "std.fmt.bufPrint" "std.fmt.bufPrintZ"))
+
+(variable_declaration
+  "const" . (identifier) @sql.binding
+  "=" . (_) @sql.initializer)
+
+; Only the command slot is parsed as shell source. Later argv entries to sh -c are data.
+
+((call_expression
+  function: (_) @_launcher
+  arguments: (arguments
+    (anonymous_struct_initializer
+      (initializer_list
+        (assignment_expression
+          left: (field_expression member: (identifier) @_argv)
+          right: (unary_expression operator: "&"
+            argument: (anonymous_struct_initializer
+              (initializer_list
+                . (string) @_shell
+                . (string) @_switch
+                . (_) @finding.shell-command))))))))
+  (#any-of? @_launcher "std.process.run" "std.process.spawn" "std.process.spawnPath")
+  (#eq? @_argv "argv")
+  (#any-of? @_shell "\"sh\"" "\"/bin/sh\"" "\"/usr/bin/sh\"" "\"bash\"" "\"/bin/bash\"" "\"/usr/bin/bash\"" "\"zsh\"" "\"/bin/zsh\"" "\"dash\"" "\"ksh\"" "\"fish\"")
+  (#any-of? @_switch "\"-c\"" "\"-lc\"" "\"-ec\"" "\"-xc\"")
+  (#not-kind-eq? @finding.shell-command "string" "multiline_string"))
+
+((call_expression
+  function: (_) @_launcher
+  arguments: (arguments
+    (anonymous_struct_initializer
+      (initializer_list
+        (assignment_expression
+          left: (field_expression member: (identifier) @_argv)
+          right: (unary_expression operator: "&"
+            argument: (anonymous_struct_initializer
+              (initializer_list
+                . (string) @_shell
+                . (string) @_switch
+                . (_) @finding.shell-command))))))))
+  (#any-of? @_launcher "std.process.run" "std.process.spawn" "std.process.spawnPath")
+  (#eq? @_argv "argv")
+  (#any-of? @_shell "\"cmd\"" "\"cmd.exe\"" "\"CMD\"" "\"CMD.EXE\"")
+  (#any-of? @_switch "\"/C\"" "\"/c\"" "\"/K\"" "\"/k\"")
+  (#not-kind-eq? @finding.shell-command "string" "multiline_string"))
+
+((call_expression
+  function: (_) @_launcher
+  arguments: (arguments
+    (anonymous_struct_initializer
+      (initializer_list
+        (assignment_expression
+          left: (field_expression member: (identifier) @_argv)
+          right: (unary_expression operator: "&"
+            argument: (anonymous_struct_initializer
+              (initializer_list
+                . (string) @_shell
+                . (string) @_switch
+                . (_) @finding.shell-command))))))))
+  (#any-of? @_launcher "std.process.run" "std.process.spawn" "std.process.spawnPath")
+  (#eq? @_argv "argv")
+  (#any-of? @_shell "\"powershell\"" "\"powershell.exe\"" "\"pwsh\"" "\"pwsh.exe\"")
+  (#any-of? @_switch "\"-Command\"" "\"-command\"" "\"-c\"" "\"-EncodedCommand\"" "\"-encodedcommand\"")
+  (#not-kind-eq? @finding.shell-command "string" "multiline_string"))
+
+; The TLS client documents both unauthenticated certificate modes and a disabled host check.
+((call_expression
+  function: (_) @_tls_client
+  arguments: (arguments
+    . (_) . (_)
+    . (anonymous_struct_initializer
+      (initializer_list
+        (assignment_expression
+          left: (field_expression member: (identifier) @_verification)
+          right: (_) @finding.tls-verification-disabled)))))
+  (#eq? @_tls_client "std.crypto.tls.Client.init")
+  (#any-of? @_verification "host" "ca")
+  (#any-of? @finding.tls-verification-disabled ".no_verification" ".self_signed"))
+
+((anonymous_struct_initializer
+  (initializer_list
+    (assignment_expression
+      left: (field_expression member: (identifier) @_fetch_location)
+      right: (anonymous_struct_initializer
+        (initializer_list
+          (assignment_expression
+            left: (field_expression member: (identifier) @_fetch_target)
+            right: (_) @http.destination))))))
+  (#eq? @_fetch_location "location")
+  (#any-of? @_fetch_target "url" "uri"))
+
+; Capture each header separately so header names and values never cross-pair.
+((anonymous_struct_initializer
+  (initializer_list
+    (assignment_expression
+      left: (field_expression member: (identifier) @_header_list)
+      right: (unary_expression operator: "&"
+        argument: (anonymous_struct_initializer
+          (initializer_list
+             (anonymous_struct_initializer) @http.header_item))))))
+  (#any-of? @_header_list "extra_headers" "privileged_headers"))
+
+((assignment_expression
+  left: (field_expression member: (identifier) @_header_property)
+  right: (string) @http.header_name)
+  (#eq? @_header_property "name"))
+
+((assignment_expression
+  left: (field_expression member: (identifier) @_header_property)
+  right: (_) @http.header_value)
+  (#eq? @_header_property "value"))
+
+((anonymous_struct_initializer
+  (initializer_list
+    (assignment_expression
+      left: (field_expression member: (identifier) @_http_status)
+      right: (_) @_redirect_status))) @http.redirect_options
+  (#eq? @_http_status "status")
+  (#any-of? @_redirect_status ".moved_permanently" ".found" ".see_other" ".temporary_redirect" ".permanent_redirect"))
+
+; Zig passes callbacks as function names or pointers. Only a branch whose selector reads a
+; declared argument proves the callback is routing by what it was called with.
+((function_declaration
+  name: (identifier) @double.named
+  (parameters (parameter name: (identifier) @_double_input))
+  body: (block
+    [
+      (if_statement condition: [
+        (identifier) @_double_selector
+        (binary_expression left: (identifier) @_double_selector)
+        (binary_expression right: (identifier) @_double_selector)
+      ]) @double.branch
+      (expression_statement
+        (return_expression
+          [
+            (if_expression condition: [
+              (identifier) @_double_selector
+              (binary_expression left: (identifier) @_double_selector)
+              (binary_expression right: (identifier) @_double_selector)
+            ]) @double.branch
+            (switch_expression . (identifier) @_double_selector) @double.branch
+          ]))
+    ])) @double.behaviour
+  (#eq? @_double_input @_double_selector))
+
+(unary_expression operator: "&" argument: (identifier) @double.reference)
+
+; Inline Zig fields don't indirect. Tie a loop element back to a named aggregate and prove
+; that the first member read has a pointer type before diagnosing a chain.
+(for_statement
+  (payload . (identifier) @layout.loop_binding))
+
+(parameter
+  name: (identifier) @layout.sequence_parameter
+  type: [
+    (slice_type (identifier) @layout.element_type)
+    (array_type (identifier) @layout.element_type)
+  ])
+
+(variable_declaration
+  "const" . (identifier) @layout.sequence_local
+  type: [
+    (slice_type (identifier) @layout.element_type)
+    (array_type (identifier) @layout.element_type)
+  ])
+
+(variable_declaration
+  "const" . (identifier) @layout.named_aggregate
+  "=" . (struct_declaration) @layout.aggregate)
+
+(container_field
+  name: (identifier) @layout.pointer_field
+  type: (pointer_type))
+
+; No operation can change the bare binding between an assertion and its forced unwrap.
+
+((block
+  (expression_statement
+    (call_expression
+      function: (_) @_assert_optional
+      arguments: (arguments
+        . [
+          (binary_expression left: (identifier) @_optional operator: "!=" right: "null")
+          (binary_expression left: "null" operator: "!=" right: (identifier) @_optional)
+        ] .))) @finding.redundant-null-check
+  . (comment)* .
+  [
+    (variable_declaration
+      "=" . (null_coercion_expression . (identifier) @_unwrapped .) @_force_unwrap)
+    (expression_statement
+      (return_expression (null_coercion_expression . (identifier) @_unwrapped .) @_force_unwrap))
+  ])
+  (#eq? @_assert_optional "std.debug.assert")
+  (#eq? @_optional @_unwrapped)
+  (#any-suffix? @_force_unwrap ".?"))
+
+((block
+  [
+    (variable_declaration
+      "=" . (null_coercion_expression . (identifier) @_unwrapped .) @_force_unwrap)
+    (expression_statement
+      (return_expression (null_coercion_expression . (identifier) @_unwrapped .) @_force_unwrap))
+  ]
+  . (comment)* .
+  (expression_statement
+    (call_expression
+      function: (_) @_assert_optional
+      arguments: (arguments
+        . [
+          (binary_expression left: (identifier) @_optional operator: "!=" right: "null")
+          (binary_expression left: "null" operator: "!=" right: (identifier) @_optional)
+        ] .))) @finding.redundant-null-check)
+  (#eq? @_assert_optional "std.debug.assert")
+  (#eq? @_optional @_unwrapped)
+  (#any-suffix? @_force_unwrap ".?"))

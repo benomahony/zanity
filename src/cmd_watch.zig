@@ -161,7 +161,7 @@ pub fn checkAgain(ctx: *zclig.Context, resident: *Resident, options: CheckOption
     if (settings.infer and !options.infer) return error.InferenceEnabled;
     if (settings.semantic.enabled and !options.semantic) return error.EmbeddingEnabled;
     checks.settings = settings;
-    rules.custom = settings.questionRules();
+    rules.useProjectQuestions(settings.questionRules());
     var selected = if (options.rules) |list| try parseRules(ctx, checks, list) else settings.selection(options.production);
     if (options.rules != null and options.production) selected.includeTier(.production);
     resident.live = Live.initLive(console(ctx, ctx.runtime.err), checks.io, !ctx.quiet);

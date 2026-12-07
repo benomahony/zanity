@@ -363,7 +363,7 @@ fn capturesOf(match: ts.QueryMatch, id: u32, buf: []ts.Node) []ts.Node {
 fn satisfies(scratch: *CaptureScratch, predicates: []const Predicate, match: ts.QueryMatch, text: []const u8) error{LimitExceeded}!bool {
     if (predicates.len == 0) return true;
     if (match.capture_count > scratch.first.capacity()) {
-        memory.exceeded = scratch.first.what;
+        memory.setExceededLimit(scratch.first.what);
         return error.LimitExceeded;
     }
     const buffers: Buffers = .{ .a = scratch.first.buffer[0..match.capture_count], .b = scratch.second.buffer[0..match.capture_count] };

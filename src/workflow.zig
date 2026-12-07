@@ -56,7 +56,7 @@ pub const Job = struct {
         const id = std.mem.trim(u8, name, " \t\"'");
         if (id.len == 0) return;
         if (self.needs_len == max_needs) {
-            memory.exceeded = "jobs one GitHub Actions job needs";
+            memory.setExceededLimit("jobs one GitHub Actions job needs");
             return error.LimitExceeded;
         }
         self.needs[self.needs_len] = id;
@@ -104,7 +104,7 @@ pub const Workflow = struct {
     pub fn addJob(self: *Workflow, id: []const u8, key_line: []const u8, row: u32) !void {
         if (id.len == 0) assert.panic("a job key at line {d} has no name; line() passes only keys before a colon", .{row + 1});
         if (self.len == max_jobs) {
-            memory.exceeded = "jobs in one GitHub Actions workflow";
+            memory.setExceededLimit("jobs in one GitHub Actions workflow");
             return error.LimitExceeded;
         }
         self.jobs[self.len] = .{ .id = std.mem.trim(u8, id, "\"'"), .row = row, .key_line = key_line };

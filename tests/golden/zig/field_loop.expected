@@ -1,0 +1,4 @@
+rules: field-chain-in-loop
+exit: 0
+field_loop.zig:8:18: warning [field-chain-in-loop]
+field_loop.zig:26:18: warning [field-chain-in-loop]

@@ -1,0 +1,6 @@
+rules: weak-random,constant-random-seed
+exit: 1
+random_engines.zig:4:16: error [weak-random]
+random_engines.zig:4:44: error [constant-random-seed]
+random_engines.zig:9:16: error [weak-random]
+random_engines.zig:23:46: error [constant-random-seed]

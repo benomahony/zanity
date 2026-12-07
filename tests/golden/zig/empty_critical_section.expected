@@ -1,0 +1,5 @@
+rules: empty-synchronized
+exit: 0
+empty_critical_section.zig:4:5: warning [empty-synchronized]
+empty_critical_section.zig:11:13: warning [empty-synchronized]
+empty_critical_section.zig:17:9: warning [empty-synchronized]

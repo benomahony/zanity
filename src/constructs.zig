@@ -43,7 +43,7 @@ pub const Summary = union(enum) {
 
 /// A condition known to hold or not where a statement starts: false after a guard, an `if C` whose
 /// body always leaves, and true after an assertion of it.
-pub const Known = struct { condition: ts.Node, holds: bool };
+pub const Known = struct { condition: ts.Node, holds: bool, only_in_assertions: bool = false };
 
 /// What the guards and assertions before a statement in its block settle, when nothing since
 /// could have changed what they read.

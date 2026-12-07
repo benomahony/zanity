@@ -3,6 +3,7 @@
 const std = @import("std");
 const assert = @import("assert.zig");
 const ts = @import("ts.zig");
+const captures = @import("captures.zig");
 const check = @import("check.zig");
 const File = check.File;
 const Context = check.Context;
@@ -21,6 +22,8 @@ pub fn checkDirectParameterSinks(self: *File, ctx: Context, name: []const u8) !v
     });
     try checkParameterFilePath(self, ctx, name);
     try checkTypedResponse(self, ctx, name);
+    try checkTypedDestination(self, ctx, name);
+    try checkHttpHeaderOptions(self, ctx, name);
     try checkTypedAllocation(self, ctx, name);
     try checkDirectSinkParameter(self, ctx, name, .{
         .sink = .{ .first_calls = t.xpath_first_calls, .second_calls = t.xpath_second_calls, .first_methods = t.xpath_first_methods },
@@ -96,10 +99,65 @@ fn checkTypedResponse(self: *File, ctx: Context, name: []const u8) !void {
     if (ctx.family != .call) assert.panic("{s}: the typed response check needs a call", .{self.work.facts.path});
     if (name.len == 0) assert.panic("{s}: the typed response check needs a named callee", .{self.work.facts.path});
     if (!self.index.marks(ctx.node, self.v.http_html_response)) return;
-    if (!typedReceiverCall(self, ctx, name, self.tables.raw_html_response_calls)) return;
+    if (!typedReceiverCall(self, ctx, name, self.tables.http_response_option_calls)) return;
     const body = ctx.arguments[0] orelse return;
     if (!directFunctionParameter(self, body)) return;
     _ = try self.report(body, "parameter-raw-html", try self.say("Function parameter '{s}' is sent as an HTML response without output escaping.", .{body.text(self.source)}));
+}
+
+/// The exact Zig request APIs put a supplied destination in an options field or argument.
+fn checkTypedDestination(self: *File, ctx: Context, name: []const u8) !void {
+    if (!self.checker.enabled.enabled("parameter-network-target")) return;
+    if (ctx.family != .call) assert.panic("{s}: checking the destination of {f}, which is not a call", .{ self.work.facts.path, ctx.node.where() });
+    if (name.len == 0) assert.panic("{s}: destination call {f} has no method name; capture its callee", .{ self.work.facts.path, ctx.node.where() });
+    const destination = if (typedReceiverCall(self, ctx, name, self.tables.http_uri_second_calls))
+        ctx.arguments[1]
+    else if (typedReceiverCall(self, ctx, name, self.tables.http_options_calls))
+        self.index.within(ctx.arguments[0] orelse return, self.checker.compiled.id("http.destination"))
+    else
+        null;
+    const target = destination orelse return;
+    if (!directFunctionParameter(self, target)) return;
+    _ = try self.report(target, "parameter-network-target", try self.say("Function parameter '{s}' chooses the network destination. Allow only expected schemes, hosts and ports.", .{target.text(self.source)}));
+}
+
+/// Resolves the options of a known HTTP call before looking at its supplied header fields.
+fn checkHttpHeaderOptions(self: *File, ctx: Context, name: []const u8) !void {
+    const item_id = self.checker.compiled.id("http.header_item") orelse return;
+    const rules = self.checker.enabled;
+    if (!rules.enabled("parameter-header-value") and !rules.enabled("parameter-redirect-target")) return;
+    if (ctx.family != .call) assert.panic("{s}: checking headers on {f}, which is not a call", .{ self.work.facts.path, ctx.node.where() });
+    if (name.len == 0) assert.panic("{s}: a header-options call at {f} has no method name", .{ self.work.facts.path, ctx.node.where() });
+    const response = typedReceiverCall(self, ctx, name, self.tables.http_response_option_calls);
+    const options = if (response)
+        ctx.arguments[1]
+    else if (typedReceiverCall(self, ctx, name, self.tables.http_uri_second_calls))
+        ctx.arguments[2]
+    else if (typedReceiverCall(self, ctx, name, self.tables.http_options_calls))
+        ctx.arguments[0]
+    else
+        null;
+    const argument = options orelse return;
+    const redirect = response and self.index.marks(argument, self.checker.compiled.id("http.redirect_options"));
+    for (self.index.capturesWithin(argument)) |item| {
+        if (item.id == item_id) try checkSuppliedHeader(self, item.node, redirect);
+    }
+}
+
+/// A Location header only redirects a client when the response actually has redirect status.
+fn checkSuppliedHeader(self: *File, item: ts.Node, redirect: bool) !void {
+    if (ts.ts_node_end_byte(item) > self.source.len) assert.panic("{s}: header {f} ends outside the {d}-byte source", .{ self.work.facts.path, item.where(), self.source.len });
+    const value = self.index.within(item, self.checker.compiled.id("http.header_value")) orelse return;
+    if (ts.ts_node_end_byte(value) > ts.ts_node_end_byte(item)) assert.panic("{s}: header value {f} ends outside header {f}", .{ self.work.facts.path, value.where(), item.where() });
+    if (!directFunctionParameter(self, value)) return;
+    const parameter = value.text(self.source);
+    if (self.checker.enabled.enabled("parameter-header-value")) {
+        _ = try self.report(value, "parameter-header-value", try self.say("Function parameter '{s}' goes directly into an HTTP header. Reject embedded line breaks first.", .{parameter}));
+    }
+    if (!redirect or !self.checker.enabled.enabled("parameter-redirect-target")) return;
+    const header = self.index.within(item, self.checker.compiled.id("http.header_name")) orelse return;
+    if (!std.ascii.eqlIgnoreCase(std.mem.trim(u8, header.text(self.source), "\""), "location")) return;
+    _ = try self.report(value, "parameter-redirect-target", try self.say("Function parameter '{s}' chooses the redirect destination. Restrict redirects to trusted URLs.", .{parameter}));
 }
 
 fn checkTypedAllocation(self: *File, ctx: Context, name: []const u8) !void {
@@ -111,22 +169,89 @@ fn checkTypedAllocation(self: *File, ctx: Context, name: []const u8) !void {
     _ = try self.report(size, "parameter-allocation-size", try self.say("Function parameter '{s}' controls an allocation size without a visible bound.", .{size.text(self.source)}));
 }
 
-/// Match a method on a receiver whose type is declared in the current function's signature.
+/// Matches a method on a receiver with a declared parameter or field type.
 pub fn typedReceiverCall(self: *File, ctx: Context, name: []const u8, calls: []const []const u8) bool {
     if (calls.len == 0) return false;
     if (ctx.family != .call) assert.panic("{s}: typed receiver lookup needs a call", .{self.work.facts.path});
     if (name.len == 0) assert.panic("{s}: typed receiver lookup needs a method name", .{self.work.facts.path});
     const receiver = ctx.receiver orelse return false;
+    var resolved: ?[]const u8 = null;
     for (calls) |call| {
         const dot = std.mem.lastIndexOfScalar(u8, call, '.') orelse continue;
         if (!std.mem.eql(u8, call[dot + 1 ..], name)) continue;
-        const parameter = readInputBinding(self, receiver) orelse return false;
-        const declared = parameter.type orelse return false;
-        const after_pointer = std.mem.trimStart(u8, std.mem.trimStart(u8, declared.text(self.source), "*"), " \t");
-        const type_name = if (std.mem.startsWith(u8, after_pointer, "const ")) after_pointer["const ".len..] else after_pointer;
-        if (sameText(call[0..dot], type_name)) return true;
+        if (resolved == null) {
+            const declared = receiverType(self, receiver) orelse return false;
+            resolved = typeName(declared.text(self.source));
+        }
+        if (sameText(call[0..dot], resolved.?)) return true;
     }
     return false;
+}
+
+/// Looks through one declared field, as in self.client, not through a field name alone.
+fn receiverType(self: *File, receiver: ts.Node) ?ts.Node {
+    if (ts.ts_node_end_byte(receiver) > self.source.len) assert.panic("{s}: receiver {f} ends outside the file", .{ self.work.facts.path, receiver.where() });
+    if (readInputBinding(self, receiver)) |parameter| return parameter.type;
+    const aggregate_id = self.checker.compiled.id("layout.named_aggregate") orelse return null;
+    if (!self.index.marks(receiver, self.v.chain_link)) return null;
+    if (ts.ts_node_named_child_count(receiver) != 2) return null;
+    const base = ts.ts_node_named_child(receiver, 0);
+    const field = ts.ts_node_named_child(receiver, 1);
+    if (ts.ts_node_end_byte(base) > ts.ts_node_start_byte(field)) assert.panic("{s}: receiver owner {f} overlaps its field {f}; capture the field access", .{ self.work.facts.path, base.where(), field.where() });
+    const owner = readInputBinding(self, base) orelse return null;
+    const declared = owner.type orelse return null;
+    const aggregate = visibleAggregate(self, declared, aggregate_id) orelse return null;
+    return declaredFieldType(self, aggregate, field.text(self.source));
+}
+
+/// Looks for a type in the lexical namespaces that can see its annotation.
+fn visibleAggregate(self: *File, annotation: ts.Node, type_id: captures.Id) ?ts.Node {
+    const aggregate_id = self.checker.compiled.id("layout.aggregate") orelse return null;
+    const name = typeName(annotation.text(self.source));
+    if (name.len == 0) assert.panic("{s}: type annotation {f} has no base type", .{ self.work.facts.path, annotation.where() });
+    const parents = self.ancestorsOf(annotation) catch return null;
+    if (parents.len == 0) assert.panic("{s}: type annotation {f} has no enclosing scope", .{ self.work.facts.path, annotation.where() });
+    var best: ?ts.Node = null;
+    var depth: usize = 0;
+    for (self.index.triples) |candidate| {
+        if (candidate.id != type_id or !sameText(candidate.node.text(self.source), name)) continue;
+        const declaration = candidate.node.parent() orelse continue;
+        const scope = declaration.parent() orelse continue;
+        for (parents[depth..], depth..) |owner, i| {
+            if (!scope.eql(owner)) continue;
+            const aggregate = self.index.within(declaration, aggregate_id) orelse continue;
+            best = aggregate;
+            depth = i + 1;
+            break;
+        }
+    }
+    return best;
+}
+
+fn declaredFieldType(self: *File, aggregate: ts.Node, name: []const u8) ?ts.Node {
+    const query = self.checker.compiled;
+    const member_id = query.id("layout.member") orelse return null;
+    const type_id = query.id("layout.field") orelse return null;
+    if (name.len == 0) assert.panic("{s}: field lookup in {f} was given an empty name", .{ self.work.facts.path, aggregate.where() });
+    if (ts.ts_node_end_byte(aggregate) > self.source.len) assert.panic("{s}: receiver container {f} ends outside the file", .{ self.work.facts.path, aggregate.where() });
+    for (self.index.capturesWithin(aggregate)) |candidate| {
+        if (candidate.id != member_id or ts.ts_node_named_child_count(candidate.node) < 2) continue;
+        const field_name = ts.ts_node_named_child(candidate.node, 0);
+        if (!sameText(field_name.text(self.source), name)) continue;
+        const owner = candidate.node.parent() orelse continue;
+        if (!owner.eql(aggregate)) continue;
+        const declared = self.index.within(candidate.node, type_id) orelse continue;
+        if (!field_name.eql(declared)) return declared;
+    }
+    return null;
+}
+
+fn typeName(declared: []const u8) []const u8 {
+    if (declared.len == 0) assert.panic("cannot normalize an empty type annotation '{s}'", .{declared});
+    const bare = std.mem.trimStart(u8, declared, "* \t");
+    const name = if (std.mem.startsWith(u8, bare, "const ")) bare["const ".len..] else bare;
+    if (name.len == 0) assert.panic("type annotation '{s}' contains qualifiers but no type name", .{declared});
+    return name;
 }
 
 fn checkParameterFormatString(self: *File, ctx: Context, name: []const u8) !void {
