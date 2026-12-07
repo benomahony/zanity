@@ -149,14 +149,13 @@ test "test findings name the specific wait, varying call and test name to change
     defer arena_state.deinit();
     const arena = arena_state.allocator();
     const io = std.testing.io;
-    const exe = try Io.Dir.cwd().realPathFileAlloc(io, paths.zanity, arena);
     var tmp = std.testing.tmpDir(.{});
     defer tmp.cleanup();
     const work = try tmp.dir.realPathFileAlloc(io, ".", arena);
     var environ = std.process.Environ.Map.init(arena);
     try environ.put("ZANITY_STORE", try std.fs.path.join(arena, &.{ work, "guidance.sqlite" }));
-    const result = try std.process.run(arena, io, .{
-        .argv = &.{ exe, "check", "--json", "--rules", "sleep-in-test,nondeterministic-test,vague-test-name", "test_specific_guidance.py" },
+    const result = try zanity_cli.runBuiltZanityFixture(arena, io, .{
+        .argv = &.{ "check", "--json", "--rules", "sleep-in-test,nondeterministic-test,vague-test-name", "test_specific_guidance.py" },
         .cwd = .{ .path = "tests/golden/tests" },
         .environ_map = &environ,
     });
