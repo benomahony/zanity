@@ -5,3 +5,10 @@ zig-pkg/
 *.zip
 __pycache__/
 .DS_Store
+
+# Derived documentation (python3 docs/sync.py)
+/docs/content/guide.smd
+/docs/content/rules.smd
+/docs/content/coverage.smd
+/docs/content/test-checks.smd
+/docs/content/understanding.smd
