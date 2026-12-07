@@ -85,13 +85,14 @@ test "a [rules] table at the end selects and disables rules, as zanity init writ
     try expectProblem("[rules]\nselect = []\n", "zanity.toml:2: 'select' is empty, so nothing would run; list at least one rule, or remove it to run the defaults.");
 }
 
-test "'all' enables every rule, as --production does" {
+test "an explicit all selection includes opt-in rules" {
     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena_state.deinit();
     const c = try parsed(arena_state.allocator(), "rules = [\"all\"]\ndisable = [\"long-file\"]\n");
     const chosen = c.selection(false);
     try std.testing.expect(chosen.enabled("restated-type"));
     try std.testing.expect(chosen.enabled("wide-scope"));
+    try std.testing.expect(chosen.enabled("eval-without-assertion"));
     try std.testing.expect(!chosen.enabled("long-file"));
     try std.testing.expectEqual(rules.all.len - 1, chosen.len);
 }
@@ -106,7 +107,7 @@ test "disable removes rules from the defaults" {
     try std.testing.expect(chosen.enabled("long-function"));
 }
 
-test "production adds every other rule to the defaults, without what disable removes" {
+test "production adds its tier without enabling opt-in or disabled rules" {
     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena_state.deinit();
     const c = try parsed(arena_state.allocator(), "disable = [\"recursion\"]\n");
@@ -116,7 +117,12 @@ test "production adds every other rule to the defaults, without what disable rem
     try std.testing.expect(chosen.enabled("long-function"));
     try std.testing.expect(!chosen.enabled("recursion"));
     try std.testing.expect(chosen.enabled("misleading-error"));
-    try std.testing.expectEqual(rules.all.len - 1, chosen.len);
+    try std.testing.expect(!chosen.enabled("eval-without-assertion"));
+    for (rules.all) |rule| {
+        try std.testing.expectEqual(rule.tier != .opt_in and !c.disable.enabled(rule.name), chosen.enabled(rule.name));
+    }
+    const explicit = try parsed(arena_state.allocator(), "[rules]\nselect = [\"eval-without-assertion\"]\n");
+    try std.testing.expect(explicit.selection(false).enabled("eval-without-assertion"));
 }
 
 test "the deprecated select 'strict' still runs every rule, and records its line for the warning" {

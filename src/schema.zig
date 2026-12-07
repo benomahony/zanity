@@ -46,7 +46,7 @@ pub fn renderSchema(w: *std.Io.Writer) !void {
         \\          "additionalProperties": false,
         \\          "properties": {{
         \\            "select": {{
-        \\              "description": "Run only these rules instead of the defaults. \"all\" is every rule, as zanity check --production runs. --rules on the command line overrides it.",
+        \\              "description": "Run only these rules instead of the defaults. \"all\" includes every rule, even opt-in checks. --rules on the command line overrides it.",
         \\              "type": "array",
         \\              "minItems": 1,
         \\              "uniqueItems": true,

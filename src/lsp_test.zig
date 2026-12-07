@@ -55,7 +55,7 @@ test "zanity lsp publishes findings and offers their fixes and a false-positive 
     try expectOutput(output, &.{ "\"method\":\"textDocument/publishDiagnostics\"", "\"code\":\"redundant-null-check\"", "\"title\":\"zanity: fix redundant-null-check\"", "\"command\":\"zanity.flagFalsePositive\"", "\"id\":3,\"result\":null" }, &.{});
 }
 
-test "zanity lsp --production publishes the findings of every rule, as zanity check --production does" {
+test "zanity lsp --production publishes findings from the production tier" {
     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena_state.deinit();
     const arena = arena_state.allocator();

@@ -236,7 +236,7 @@ pub const Config = struct {
         return self.exclude[0..self.exclude_len];
     }
 
-    /// The rules to run: `rules` if given, else the defaults, and every rule for `production`,
+    /// The rules to run: `rules` if given, else the defaults, plus the production tier for `production`,
     /// without anything in `disable`.
     pub fn selection(self: *const Config, production: bool) rules.RuleSet {
         var chosen = self.rules orelse rules.RuleSet.defaults();

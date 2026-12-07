@@ -19,6 +19,7 @@ pub const core = [_]Rule{
     .{ .name = "forbidden-call", .description = "A call uses an API listed as forbidden for the language or project, such as dynamic code evaluation.", .alias = "NASA01-A", .advice = "Call the code you need directly.", .severity = .warning, .tier = .default, .needs = &.{ "call.outer", "call.name" }, .catalogue = &.{ "CWE-94", "CWE-95", "CWE-470", "CWE-915" } },
     .{ .name = "recursion", .description = "A function calls itself directly or through a cycle of other functions, including across files.", .alias = "NASA01-B", .advice = "Rewrite it as a loop with a fixed bound.", .severity = .warning, .tier = .production, .needs = &.{ "call.outer", "call.name", "call.receiver", "function.outer", "function.name" }, .catalogue = &.{"CWE-674"} },
     .{ .name = "unbounded-loop", .description = "A loop has no statically visible bound or exit, so it may run forever.", .alias = "NASA02", .advice = "Loop over a collection or cap the number of iterations.", .severity = .warning, .tier = .production, .needs = &.{ "loop.outer", "loop.condition", "loop.iterable", "literal.true" }, .catalogue = &.{"CWE-835"} },
+    .{ .name = "eval-without-assertion", .description = "A Pydantic Evals dataset is evaluated and its report is discarded.", .advice = "Keep the report and check the assertions that must pass, or return it to the caller that enforces the evaluation gate.", .pattern = "This evaluation discards its report, so failed assertions need not fail the caller.", .severity = .warning, .tier = .opt_in, .needs = &.{"finding.eval-without-assertion"} },
     .{ .name = "eager-test", .description = "A test exercises too many distinct behaviours instead of checking one outcome.", .advice = "Split it into tests that each check one behaviour, named for that behaviour.", .severity = .warning, .tier = .default, .needs = &.{ "function.outer", "function.name" }, .tests = true },
     .{ .name = "long-test", .description = "A test exceeds the configured limit on lines of code.", .advice = "Split it into tests that each check one behaviour, or move the setup into a helper.", .severity = .warning, .tier = .default, .needs = &.{ "function.outer", "function.name" }, .tests = true },
     .{ .name = "undocumented-test", .description = "A long test has no attached documentation or descriptive sentence explaining the behaviour it checks.", .advice = "Say which behaviour it checks and why it needs this many steps, in a docstring or a comment above it.", .severity = .warning, .tier = .default, .needs = &.{ "function.outer", "function.name", "assertion.outer", "test.check" }, .tests = true },
@@ -308,8 +309,8 @@ pub const RuleSet = struct {
     /// Which rules, by position in `all`, the set holds, so `enabled` is one lookup.
     held: std.StaticBitSet(all.len) = .empty,
 
-    /// Adds the rule called `name` by its name or alias, or every rule for `all`, as --production
-    /// runs. Returns false when no rule is called that, so the caller can say which names are.
+    /// Adds the rule called `name` by its name or alias, or every rule for `all`.
+    /// Returns false when no rule is called that, so the caller can say which names are.
     pub fn includeNamed(self: *RuleSet, name: []const u8) bool {
         if (name.len == 0) assert.panic("including a rule by an empty name; trim and skip empty items before calling includeNamed()", .{});
         if (std.mem.eql(u8, name, "all")) {

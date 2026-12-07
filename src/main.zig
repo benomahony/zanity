@@ -106,7 +106,7 @@ pub const app: zclig.App = .{
         .result_title = "Language server",
         .options = &.{
             .{ .name = "infer", .help = "Also ask the model on every check, as zanity check --infer does; answers are cached, so only edited code is asked again." },
-            .{ .name = "production", .help = "Run every rule on every check, as zanity check --production does; --prod for short." },
+            .{ .name = "production", .help = "Include the production tier on every check; --prod for short." },
         },
     }, .{ .run = runLsp }), zclig.command(calibrate.LabelOptions, calibrate.LabelRow, .{
         .name = "mark",
@@ -167,7 +167,7 @@ pub fn main(init: std.process.Init) !u8 {
     if (ws.args.len + 1 != args.len) assert.panic("the workspace holds {d} of {d} arguments; main() must give it all but the program's name", .{ ws.args.len, args.len });
     for (rest) |arg| ws.chose_format = ws.chose_format or std.mem.eql(u8, arg, "--json") or std.mem.eql(u8, arg, "--plain");
     for (rest) |*arg| if (renamedFlag(arg.*)) |current| {
-        try err_writer.interface.print("zanity: {s} is deprecated and runs as {s}, which runs every rule; write {s} instead.\n", .{ arg.*, current, current });
+        try err_writer.interface.print("zanity: {s} is deprecated and runs as {s}; write {s} instead.\n", .{ arg.*, current, current });
         arg.* = current;
     };
     for (rest) |*arg| if (aliasedFlag(arg.*)) |full| {

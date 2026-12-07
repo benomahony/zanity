@@ -63,10 +63,10 @@ pub fn parseRules(ctx: *zclig.Context, ws: *Workspace, list: []const u8) !rules.
         const code = std.mem.trim(u8, raw, " ");
         if (code.len == 0) continue;
         const strict = std.mem.eql(u8, code, "strict");
-        if (strict) try deprecated(ctx, "zanity: --rules strict is deprecated and runs every rule; write --production or --rules all instead.");
+        if (strict) try deprecated(ctx, "zanity: --rules strict is deprecated and runs every rule; write --rules all instead.");
         if (!set.includeNamed(if (strict) "all" else code)) {
             const start = ws.text.used;
-            _ = try ws.text.copy("The rules are: all (every rule, as --production runs)");
+            _ = try ws.text.copy("The rules are: all (every rule, including opt-in checks)");
             for (rules.all) |r| _ = try ws.text.format(" {s}", .{r.name});
             const hint = ws.text.buffer[start..ws.text.used];
             return ctx.fail(.usage, try ws.text.format("Unknown rule '{s}'.", .{code}), hint);

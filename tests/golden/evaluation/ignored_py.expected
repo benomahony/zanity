@@ -1,0 +1,4 @@
+rules: eval-without-assertion
+exit: 0
+ignored_py.py:5:5: warning [eval-without-assertion]
+ignored_py.py:12:11: warning [eval-without-assertion]

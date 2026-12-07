@@ -49,7 +49,7 @@ pub fn renderConfig(w: *std.Io.Writer, project: Project) !void {
     try w.writeAll(
         \\
         \\[rules]
-        \\# Which rules run. "all" is every rule, as `zanity check --production` runs; leave `select` out
+        \\# Which rules run. "all" includes every rule, even opt-in checks; leave `select` out
         \\# to run only the defaults. `zanity check --rules a,b` overrides it for one run.
         \\select = ["all"]
         \\

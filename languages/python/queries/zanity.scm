@@ -813,3 +813,48 @@
 (attribute
   object: (identifier) @import.via
   attribute: (identifier) @import.used)
+
+; An adjacent import, constructor and standalone evaluation prove the library and
+; that its report is discarded. Intervening statements may rebind the receiver.
+(_
+  (import_from_statement
+    module_name: (dotted_name) @_eval_package
+    .
+    name: (dotted_name) @_eval_class
+    .)
+  .
+  (assignment
+    left: (identifier) @_eval_binding
+    right: (call function: (identifier) @_eval_constructor))
+  .
+  (call
+    function: (attribute
+      object: (identifier) @_eval_receiver
+      attribute: (identifier) @_eval_method)) @finding.eval-without-assertion
+  (#eq? @_eval_method "evaluate_sync")
+  (#eq? @_eval_package "pydantic_evals")
+  (#eq? @_eval_class "Dataset")
+  (#eq? @_eval_constructor @_eval_class)
+  (#eq? @_eval_receiver @_eval_binding))
+
+(_
+  (import_from_statement
+    module_name: (dotted_name) @_eval_package
+    .
+    name: (dotted_name) @_eval_class
+    .)
+  .
+  (assignment
+    left: (identifier) @_eval_binding
+    right: (call function: (identifier) @_eval_constructor))
+  .
+  (await
+    (call
+      function: (attribute
+        object: (identifier) @_eval_receiver
+        attribute: (identifier) @_eval_method)) @finding.eval-without-assertion)
+  (#eq? @_eval_method "evaluate")
+  (#eq? @_eval_package "pydantic_evals")
+  (#eq? @_eval_class "Dataset")
+  (#eq? @_eval_constructor @_eval_class)
+  (#eq? @_eval_receiver @_eval_binding))

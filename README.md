@@ -161,8 +161,8 @@ zanity init                                   # write a zanity.toml with every s
 zanity check                                  # check the current directory
 zanity check src tests                        # check some paths
 zanity check . --rules recursion,long-function   # run only these rules
-zanity check . --rules all                    # every rule, as --production runs
-zanity check . --production                   # every rule, adding those such as assertion density
+zanity check . --rules all                    # every rule, including opt-in checks
+zanity check . --production                   # add checks such as assertion density
 zanity check . --fail-on warning              # exit 1 on warnings too
 zanity check . --fix                          # apply the fixes zanity can make, then report the rest
 zanity check . --watch                        # check again on every save, until Ctrl-C
@@ -177,6 +177,9 @@ zanity search "retry a failed payment"        # find code by what it does, as pa
 zanity lsp                                    # serve findings and fixes to an editor
 zanity help check                             # every option
 ```
+
+Opt-in checks are off in both normal and production mode. Select one by name, for example
+`--rules eval-without-assertion`, or use `--rules all` to include all opt-in checks as well.
 
 `check` exits 0 when nothing fired, 1 when an error-level rule fired (or any rule, with `--fail-on warning`), and 2 on a usage error such as a mistake in `zanity.toml`. Findings go to stdout and the one-line summary to stderr, so output can be piped cleanly. On a terminal the report reads like a coverage report: the first ten findings, errors first, one line each, then a table of the files with the most errors and warnings and the rule that fired most in each, the rest of the files on one row, and a total. How to fix each finding is in `--agent`, `--plain` and `--json`; when zanity can make the fix itself, `--json` and `--plain` also give the edit, as `edit_start` and `edit_end` (byte offsets into the file) and `edit_text`, its replacement. A progress line shows how far a long run has got; `-q` hides it, and it never appears in piped output. `--no-color` or `NO_COLOR` turns colour off. `--watch` checks again whenever a file it checks, or `zanity.toml`, is saved, added or removed: the operating system reports the change (FSEvents on macOS, inotify on Linux, directory change notifications on Windows), so nothing is polled, and writes to ignored files such as build output don't start a check. The checker and its workers stay resident between saves, while the cache means only changed files are parsed again; whole-project rules are recomputed from all cached facts. Each check prints the `--agent` report, each finding's line, column and fix, unless `--json` or `--plain` is given. Each check reads `zanity.toml` afresh, but which files are watched is settled when `--watch` starts, so restart it after changing `exclude`. `--infer` and `--fix` use isolated reruns because they have external or mutating state.
 
@@ -258,7 +261,7 @@ A check that finds nothing changed skips even that. The `run_analyses` table kee
 
 `zanity lsp --infer` also asks the model on every check, as `zanity check --infer` does; its answers are cached, so after the first check only edited code is asked. A finding the model made offers **zanity: &lt;rule&gt; is not a problem here**, which hides it and stops it being reported for that function, and **zanity: confirm &lt;rule&gt; here**, the same marks `zanity mark` makes.
 
-`zanity lsp --production` runs every rule on every check, as `zanity check --production` does, so the editor shows what a `--production` CI job would fail on.
+`zanity lsp --production` adds the same production tier as `zanity check --production`, so the editor shows what a `--production` CI job would fail on.
 
 A flag hides the finding for the rest of the session and keeps it, with the line of code it was about and the zanity version, in the `false_positives` table of `~/.cache/zanity/zanity.db`, so the rule can be made more precise:
 
@@ -509,7 +512,7 @@ forbidden = ["discount"]
 invoice = ["bill", "statement"]
 
 [rules]
-# Run only these rules; "all" is every rule, as --production runs. Leave it out to run the
+# Run only these rules; "all" is every rule, including opt-in checks. Leave it out to run the
 # defaults.
 select = ["recursion", "unbounded-loop", "long-function"]
 # Rules to switch off, from the selection or the defaults.

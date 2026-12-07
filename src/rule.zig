@@ -13,14 +13,14 @@ pub const Severity = enum {
 /// as a whole, a cluster of functions or tests of one structure, or each source file whole.
 pub const Asks = enum { errors, function, fixture, @"test", setting, project, cluster, file };
 
-/// When a rule runs: by default, or only with --production, which runs every rule, adding what
-/// safety-critical code needs and most code doesn't, such as two assertions in every function.
-pub const Tier = enum { default, production };
+/// When a rule runs: by default, in production mode, or only through an explicit selection.
+pub const Tier = enum { default, production, opt_in };
 
 /// How `zanity init` and the schema describe when a rule in each tier runs.
 pub const tier_descriptions = std.enums.EnumArray(Tier, []const u8).init(.{
     .default = "on by default",
     .production = "on with --production",
+    .opt_in = "off unless named or selected with all",
 });
 
 pub const Rule = struct {

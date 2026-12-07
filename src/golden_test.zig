@@ -299,7 +299,7 @@ test "a file too large to parse is an oversized-file error, and the rest of the 
     try std.testing.expectEqual(@as(usize, 1), std.mem.count(u8, run.stdout, "rule=\"unbounded-loop\""));
 }
 
-test "--production runs every rule, adding those a plain run leaves off, as does its alias --prod, and the deprecated --strict still does" {
+test "--production and its aliases add the production tier" {
     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
@@ -318,7 +318,7 @@ test "--production runs every rule, adding those a plain run leaves off, as does
     try expectOutput(prod.stderr, &.{}, &.{"deprecated"});
     const strict = try zanity_cli.runBuiltZanityFixture(arena, io, .{ .argv = &.{ "check", "-q", "--plain", "--strict", "." }, .cwd = .{ .path = work } });
     try std.testing.expectEqual(@as(usize, 1), std.mem.count(u8, strict.stdout, "rule=\"unbounded-loop\""));
-    try expectOutput(strict.stderr, &.{"--strict is deprecated and runs as --production, which runs every rule; write --production instead."}, &.{});
+    try expectOutput(strict.stderr, &.{"--strict is deprecated and runs as --production; write --production instead."}, &.{});
     try tmp.dir.writeFile(io, .{ .sub_path = "zanity.toml", .data = "[rules]\nselect = [\"strict\"]\n" });
     const selected = try zanity_cli.runBuiltZanityFixture(arena, io, .{ .argv = &.{ "check", "-q", "--plain", "." }, .cwd = .{ .path = work } });
     try std.testing.expectEqual(@as(usize, 1), std.mem.count(u8, selected.stdout, "rule=\"unbounded-loop\""));

@@ -124,7 +124,7 @@ description = "How serious a finding is: error, warning or information."
 type = "Severity"
 
 [vocabulary.terms.tier]
-description = "When a rule runs: by default, or only with --production, which runs every rule, adding what safety-critical code needs and most code doesn't, such as two assertions in every function."
+description = "When a rule runs: by default, in production mode, or only through an explicit selection."
 type = "Tier"
 
 [vocabulary.terms.threshold]
