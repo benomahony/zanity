@@ -36,7 +36,7 @@ Of each tool's findings, how many zanity reports on the same lines with a mapped
 | Tool | Its rule | zanity rule | Note | Its findings | zanity too | Recall |
 | --- | --- | --- | --- | ---: | ---: | ---: |
 | dddlint | `duplicate` | `duplicate-name` | zanity reports only names another file can use, and not methods of different classes | 555 | 24 | [4%]($text.attrs('badge','partial')) |
-| dddlint | `drift` | `name-drift` |  | 34 | 1 | [3%]($text.attrs('badge','partial')) |
+| dddlint | `drift` | `name-drift` | [dddlint groups sorted name tokens](https://github.com/benomahony/dddlint/blob/c636e7a4dbb95d94b6eb312e191aae98c0d79e70/src/dddlint/check.py#L198-L229); zanity leaves privacy prefixes and kind-specific naming conventions alone. Both find cursor_position/position_cursor in Rich but anchor it on different definitions, so line scoring misses that match | 34 | 1 | [3%]($text.attrs('badge','partial')) |
 
 ## Agreement
 

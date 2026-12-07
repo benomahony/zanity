@@ -32,7 +32,7 @@ Of each tool's findings, how many zanity reports on the same lines with a mapped
 | --- | --- | --- | --- | ---: | ---: | ---: |
 | lizard | `cyclomatic_complexity` | `complex-function` |  | 40 | 40 | [100%]($text.attrs('badge','pass')) |
 | lizard | `cognitive_complexity` | `complex-function`, `deep-nesting` | zanity has no cognitive complexity; it reports the nesting that drives the score | 68 | 48 | [71%]($text.attrs('badge','partial')) |
-| lizard | `max_nesting_depth` | `deep-nesting` |  | 54 | 15 | [28%]($text.attrs('badge','partial')) |
+| lizard | `max_nesting_depth` | `deep-nesting` | [Lizard's ND extension counts tokens](https://github.com/terryyin/lizard/blob/bec8cf92d2e4f43de847797b623030035d25d1d9/lizard_ext/lizardnd.py#L29-L103), including inline conditional expressions. In the Python comparison it can count successive branches as nesting; zanity counts enclosing syntax-tree control blocks and reports depths above four | 54 | 15 | [28%]($text.attrs('badge','partial')) |
 | lizard | `max_nested_structures` | `deep-nesting` | Lizard warns at four nested structures and counts each elif as one more; zanity flags code nested deeper than four | 808 | 26 | [3%]($text.attrs('badge','partial')) |
 
 ## Agreement
