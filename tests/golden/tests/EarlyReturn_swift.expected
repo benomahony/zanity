@@ -1,0 +1,3 @@
+rules: hollow-test
+exit: 1
+EarlyReturn_swift.swift:8:10: error [hollow-test]

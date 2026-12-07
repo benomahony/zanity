@@ -1,3 +1,21 @@
+; Returning on an absent result can bypass the only result check.
+((function_item body: (block
+  . (let_declaration pattern: (identifier) value: [(string_literal) (raw_string_literal) (integer_literal) (float_literal) (boolean_literal)])*
+  . (let_declaration pattern: (identifier) @_result value: (call_expression))
+  . (let_declaration
+      pattern: (tuple_struct_pattern type: (identifier) @_some . (identifier) @_payload .)
+      value: (identifier) @_present
+      alternative: (block . (return_expression "return" .) .))
+  . (expression_statement
+      (macro_invocation
+        macro: (identifier) @_assert
+        (token_tree . (identifier) @_checked "," [(integer_literal) (float_literal) (string_literal) (boolean_literal)] .)))
+  .)) @test.early_result_exit
+ (#eq? @_some "Some")
+ (#any-of? @_assert "assert_eq" "assert_ne")
+ (#eq? @_result @_present)
+ (#eq? @_payload @_checked))
+
 (function_item
   name: (identifier) @function.name)
 

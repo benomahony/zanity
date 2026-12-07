@@ -1,0 +1,3 @@
+rules: hollow-test
+exit: 1
+early_return_js.js:8:1: error [hollow-test]

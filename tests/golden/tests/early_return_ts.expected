@@ -1,0 +1,3 @@
+rules: hollow-test
+exit: 1
+early_return_ts.ts:8:1: error [hollow-test]

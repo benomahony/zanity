@@ -1,3 +1,32 @@
+; Returning on an absent result can bypass the only result check.
+((call_expression
+  function: (identifier) @_guarded_test
+  arguments: (arguments
+    . (string)
+    . (_ body: (statement_block
+          . (lexical_declaration "const"
+              . (variable_declarator name: (identifier) value: [(string) (number) (true) (false) (null)]) .)*
+          . (lexical_declaration "const"
+              . (variable_declarator name: (identifier) @_result value: (call_expression)) .)
+          . (if_statement
+              !alternative
+              condition: (parenthesized_expression
+                (binary_expression left: (identifier) @_present operator: ["==" "==="] right: (null)))
+              consequence: [
+                (return_statement "return" .)
+                (statement_block . (return_statement "return" .) .)
+              ])
+          . (expression_statement
+              (call_expression
+                function: (member_expression object: (identifier) @_assert property: (property_identifier) @_equal)
+                arguments: (arguments . (identifier) @_checked (_) .)))
+          .)) .)) @test.early_result_exit
+ (#any-of? @_guarded_test "test" "it")
+ (#eq? @_assert "assert")
+ (#any-of? @_equal "equal" "strictEqual" "deepEqual" "deepStrictEqual")
+ (#eq? @_result @_present)
+ (#eq? @_present @_checked))
+
 (function_declaration
   name: (identifier) @function.name)
 

@@ -1,0 +1,3 @@
+rules: hollow-test
+exit: 1
+EarlyReturn_cs.cs:9:17: error [hollow-test]

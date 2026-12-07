@@ -83,6 +83,9 @@ pub fn checkTestDocumented(self: *File, ctx: Context, at: ts.Node, shown: []cons
 pub fn checkTestLength(self: *File, ctx: Context, at: ts.Node, shown: []const u8) !void {
     if (shown.len == 0) assert.panic("{s}: measuring an unnamed test {f}; pass its name or first line", .{ self.work.facts.path, ctx.node.where() });
     if (ctx.family != .@"test" and !ctx.is_test) assert.panic("{s}: measuring {f} as a test, but it is neither a test construct nor test-named", .{ self.work.facts.path, ctx.node.where() });
+    if (ctx.checks == 1 and self.index.marks(ctx.node, self.checker.compiled.id("test.early_result_exit"))) {
+        _ = try self.report(at, "hollow-test", "This test returns before its only check when the result is absent.");
+    }
     const lines = self.countCodeLines(ctx.span);
     if (lines < rules.max_test_lines) return;
     if (!try self.report(at, "long-test", try self.say("'{s}' has {d} lines of code; tests must have fewer than {d}.", .{ shown, lines, rules.max_test_lines }))) return;

@@ -1,3 +1,23 @@
+; Returning on an absent result can bypass the only result check.
+((function_declaration body: (block
+  . (variable_declaration (assignment_statement
+      (variable_list . name: (identifier) .)
+      (expression_list . value: [(string) (number) (true) (false) (nil)] .)))*
+  . (variable_declaration (assignment_statement
+      (variable_list . name: (identifier) @_result .)
+      (expression_list . value: (function_call) .)))
+  . (if_statement
+      !alternative
+      condition: (binary_expression left: (identifier) @_present operator: "==" right: (nil))
+      consequence: (block . (return_statement "return" .) .))
+  . (function_call name: (dot_index_expression table: (identifier) @_framework field: (identifier) @_equal)
+      arguments: (arguments . (identifier) @_checked (_) .))
+  .)) @test.early_result_exit
+ (#any-of? @_framework "lu" "luaunit")
+ (#any-of? @_equal "assertEquals" "assertNotEquals" "assertItemsEquals" "assertAlmostEquals")
+ (#eq? @_result @_present)
+ (#eq? @_present @_checked))
+
 (function_declaration
   name: (identifier) @function.name)
 

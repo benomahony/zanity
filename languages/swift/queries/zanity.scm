@@ -1,3 +1,29 @@
+; Returning on an absent result can bypass the only result check.
+((function_declaration body: (function_body (statements
+  . (property_declaration
+      . (value_binding_pattern "let")
+      name: (pattern bound_identifier: (simple_identifier))
+      value: [(line_string_literal . (line_str_text)* .) (integer_literal) (boolean_literal) (nil_literal)] .)*
+  . (property_declaration
+      . (value_binding_pattern "let")
+      name: (pattern bound_identifier: (simple_identifier) @_result)
+      value: (call_expression) .)
+  . (guard_statement
+      . (value_binding_pattern "let")
+      . bound_identifier: (simple_identifier) @_payload "="
+      . (simple_identifier) @_present
+      . (else) "{"
+      . (statements . (control_transfer_statement "return" .) .) "}"
+      .)
+  . (call_expression
+      . (simple_identifier) @_equal
+      . (call_suffix (value_arguments
+          . (value_argument value: (simple_identifier) @_checked) (value_argument) .)))
+  .))) @test.early_result_exit
+ (#any-of? @_equal "XCTAssertEqual" "XCTAssertNotEqual" "XCTAssertIdentical" "XCTAssertNotIdentical")
+ (#eq? @_result @_present)
+ (#eq? @_payload @_checked))
+
 ; A function's name is a simple identifier: the grammar also gives its return type the field `name`.
 [
   (function_declaration

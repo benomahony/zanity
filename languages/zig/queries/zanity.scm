@@ -1,3 +1,20 @@
+; Returning on an absent result can bypass the only result check.
+((test_declaration (block
+  . (variable_declaration "const" . (identifier) . [(string) (integer) (float) (boolean)] .)*
+  . (variable_declaration "const"
+      . (identifier) @_result
+      . (binary_expression
+          left: (call_expression)
+          operator: "orelse"
+          right: (return_expression "return" .)) .)
+  . (expression_statement (try_expression (call_expression
+      function: (field_expression object: (_) @_testing member: (identifier) @_equal)
+      arguments: (arguments . (_) (identifier) @_checked .))))
+  .)) @test.early_result_exit
+ (#any-of? @_testing "std.testing" "testing")
+ (#any-of? @_equal "expectEqual" "expectEqualStrings" "expectEqualSlices")
+ (#eq? @_result @_checked))
+
 (function_declaration
   name: (identifier) @function.name
   body: (block))

@@ -1,3 +1,23 @@
+; Returning on an absent result can bypass the only result check.
+((function_definition body: (block
+  . (string . (string_start) . (string_content)* . (string_end) .)?
+  . (assignment left: (identifier) right: [
+      (integer) (float) (true) (false) (none)
+      (string . (string_start) . (string_content)* . (string_end) .)
+      (list . [(integer) (float) (true) (false) (none)]* .)
+      (tuple . [(integer) (float) (true) (false) (none)]* .)
+    ])*
+  . (assignment left: (identifier) @_result right: (call))
+  . (if_statement
+      !alternative
+      condition: (comparison_operator . (identifier) @_absent "is" (none) .)
+      consequence: (block . (return_statement "return" .) .))
+  . (assert_statement (comparison_operator
+      . (identifier) @_checked ["==" "!=" "is" "is not" "<" "<=" ">" ">="] (_) .))
+  .)) @test.early_result_exit
+ (#eq? @_result @_absent)
+ (#eq? @_absent @_checked))
+
 (function_definition
   name: (identifier) @function.name)
 

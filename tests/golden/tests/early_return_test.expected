@@ -1,0 +1,3 @@
+rules: hollow-test
+exit: 1
+early_return_test.py:8:5: error [hollow-test]
