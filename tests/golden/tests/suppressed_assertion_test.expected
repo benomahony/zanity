@@ -1,0 +1,3 @@
+rules: swallowed-error
+exit: 0
+suppressed_assertion_test.py:11:5: warning [swallowed-error]

@@ -208,6 +208,26 @@
     ]
     .)) @catch.swallowed
 
+; Explicitly suppressing AssertionError makes a lone assertion unable to fail the test.
+((module
+  (import_statement name: (dotted_name . (identifier) @_stdlib .))
+  (function_definition
+    parameters: (parameters "(" . ")")
+    body: (block
+      . (with_statement
+          (with_clause
+            . (with_item value: (call
+                function: (attribute
+                  object: (identifier) @_receiver
+                  attribute: (identifier) @_suppress)
+                arguments: (argument_list . (identifier) @_assert_error .))) .)
+          body: (block . (assert_statement) .)) @catch.swallowed
+      .)))
+ (#eq? @_stdlib "contextlib")
+ (#eq? @_receiver @_stdlib)
+ (#eq? @_suppress "suppress")
+ (#eq? @_assert_error "AssertionError"))
+
 ; A function named as an error handler whose body is empty drops every error passed to it.
 ; A decorated one, such as an abstract method, is wrapped in decorated_definition and left alone.
 ([
