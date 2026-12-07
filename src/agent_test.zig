@@ -18,6 +18,45 @@ fn checkForAgent(arena: std.mem.Allocator, io: Io, environ: *const std.process.E
     return exited(try std.process.run(arena, io, .{ .argv = argv[0 .. 3 + flags.len], .cwd = .{ .path = "tests/agent" }, .environ_map = environ }), "zanity check for an agent");
 }
 
+test "assertion fixes identify the original expressions without offering an unsafe edit" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const io = std.testing.io;
+    const exe = try Io.Dir.cwd().realPathFileAlloc(io, paths.zanity, arena);
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const work = try tmp.dir.realPathFileAlloc(io, ".", arena);
+    var environ = std.process.Environ.Map.init(arena);
+    try environ.put("ZANITY_STORE", try std.fs.path.join(arena, &.{ work, "assertion-fixes.sqlite" }));
+    const run = try std.process.run(arena, io, .{
+        .argv = &.{
+            exe,                                             "check",                                        "--json",                                    "--rules",                                      "constant-test-assertion,constant-assertion,assertion-side-effect",
+            "tests/golden/tests/test_constant_assertion.py", "tests/golden/test_parity/constant_js.test.js", "tests/golden/power_of_ten/side_effects.py", "tests/golden/languages/weak_assertions_py.py",
+        },
+        .environ_map = &environ,
+    });
+    try std.testing.expectEqual(std.process.Child.Term{ .exited = 1 }, run.term);
+    const Fix = struct { rule: []const u8, fix: []const u8, edit_start: ?u32 = null };
+    const rows = try std.json.parseFromSliceLeaky([]const Fix, arena, run.stdout, .{ .ignore_unknown_fields = true });
+    const expected = [_]struct { rule: []const u8, clue: []const u8 }{
+        .{ .rule = "constant-test-assertion", .clue = "fixed expression `1 + 1 == 2`" },
+        .{ .rule = "constant-test-assertion", .clue = "`expect(1 + 1).toBe(2)`" },
+        .{ .rule = "constant-assertion", .clue = "`ready` before its assignment to `True`" },
+        .{ .rule = "assertion-side-effect", .clue = "`items.pop()`" },
+        .{ .rule = "assertion-side-effect", .clue = "`n := len(items)`" },
+    };
+    for (expected) |wanted| {
+        var found = false;
+        for (rows) |row| {
+            if (std.mem.eql(u8, row.rule, wanted.rule) and std.mem.indexOf(u8, row.fix, wanted.clue) != null) found = true;
+            try std.testing.expectEqual(@as(?u32, null), row.edit_start);
+        }
+        if (!found) std.debug.print("Missing {s}: {s} in {s}", .{ wanted.rule, wanted.clue, run.stdout });
+        try std.testing.expect(found);
+    }
+}
+
 test "--agent puts the totals and the next command first, then findings up to --limit, then the other rules by name" {
     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena_state.deinit();

@@ -195,7 +195,13 @@ pub fn afterAssignment(self: *File, here: Assertion, lhs: ts.Node, rhs: ts.Node)
     const target = lhs.text(self.source);
     if (self.index.marks(lhs, self.v.value_binding)) try assignedIntrinsic(self, here, target, rhs);
     if (isLiteral(self, rhs) and alwaysHolds(self, condition, target, rhs)) {
-        try weak(self, function, .{ .node = node, .rule = "constant-assertion", .message = try self.say("This assertion can never fail: '{s}' was just set to a constant.", .{target}) });
+        const value = rhs.text(self.source);
+        try weak(self, function, .{
+            .node = node,
+            .rule = "constant-assertion",
+            .message = try self.say("This assertion can never fail: '{s}' was just set to a constant.", .{target}),
+            .fix = try self.say("Move the check of `{s}` before its assignment to `{s}` if the earlier value matters. Otherwise check an input or result the assignment does not already guarantee.", .{ target, value[0..@min(value.len, 80)] }),
+        });
     }
     const total = self.index.marks(rhs, self.v.string_format) or plainCall(self, rhs, self.tables.total_conversions) != null;
     if (total and isPath(self, condition, target)) {
@@ -300,6 +306,7 @@ pub fn weak(self: *File, function: *Context, finding: Note) !void {
     if (function.family != .function) assert.panic("{s}: recording a weak assertion against the {t} {f}, which is not a function; call weak() only with the enclosing function's context", .{ self.work.facts.path, function.family, function.node.where() });
     if (ts.ts_node_start_byte(finding.node) < ts.ts_node_start_byte(function.node)) assert.panic("{s}: the weak assertion {f} ({s}) starts before its function {f}; record only assertions inside the function", .{ self.work.facts.path, finding.node.where(), finding.rule, function.node.where() });
     if (!try self.report(finding.node, finding.rule, finding.message)) return;
+    if (finding.fix) |fix| self.s.diagnostics.last().?.fix = fix;
     const line = ts.ts_node_start_point(finding.node).row;
     for (self.s.weak.items()) |w| if (w.owner == function.serial and w.line == line) return;
     try self.s.weak.add(.{ .owner = function.serial, .line = line });

@@ -413,7 +413,10 @@ pub fn checkConstantAssertion(self: *File, node: ts.Node, condition: ts.Node) !v
     if (self.innermost(.control) != null or self.innermost(.loop) != null) return;
     if (ts.ts_node_end_byte(condition) > self.source.len) assert.panic("constant assertion ends at {d}, beyond its {d}-byte source; pass a node from the tree parsed from this file", .{ ts.ts_node_end_byte(condition), self.source.len });
     if (ts.ts_node_start_byte(condition) < ts.ts_node_start_byte(node)) assert.panic("assertion condition starts at {d}, before its assertion at {d}; capture the condition inside the assertion in the language's zanity.scm", .{ ts.ts_node_start_byte(condition), ts.ts_node_start_byte(node) });
-    if (constantExpression(self, condition)) _ = try self.report(node, "constant-test-assertion", "This assertion checks only constants and operators, so it exercises no code under test.");
+    if (constantExpression(self, condition) and try self.report(node, "constant-test-assertion", "This assertion checks only constants and operators, so it exercises no code under test.")) {
+        const expression = header(condition.text(self.source));
+        self.s.diagnostics.last().?.fix = try self.say("Replace the fixed expression `{s}` with a check of the result the code under test actually produced.", .{expression[0..@min(expression.len, 80)]});
+    }
 }
 
 /// Framework checks capture every compared value; all must be constant before reporting.
@@ -433,7 +436,10 @@ pub fn checkConstantCheck(self: *File, node: ts.Node) !void {
         if (!constantExpression(self, entry.node)) return;
         count += 1;
     }
-    if (count > 0) _ = try self.report(node, "constant-test-assertion", "This check compares only constants and operators, so it exercises no code under test.");
+    if (count > 0 and try self.report(node, "constant-test-assertion", "This check compares only constants and operators, so it exercises no code under test.")) {
+        const call = header(node.text(self.source));
+        self.s.diagnostics.last().?.fix = try self.say("Use the observed result of the operation under test in `{s}` instead of supplying only constants.", .{call[0..@min(call.len, 80)]});
+    }
 }
 
 fn constantExpression(self: *File, condition: ts.Node) bool {

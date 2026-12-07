@@ -154,7 +154,7 @@ pub const Suppression = struct {
     }
 };
 pub const Assertion = struct { function: *Context, node: ts.Node, condition: ts.Node };
-pub const Note = struct { node: ts.Node, rule: []const u8, message: []const u8 };
+pub const Note = struct { node: ts.Node, rule: []const u8, message: []const u8, fix: ?[]const u8 = null };
 
 pub const Repeat = struct { node: ts.Node, hash: u64, size: u32 };
 

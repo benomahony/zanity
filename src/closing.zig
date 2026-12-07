@@ -97,9 +97,7 @@ pub fn closeCall(self: *File, ctx: Context) !void {
     const allocating = self.calleeIn(ctx, name, self.tables.allocating_calls) orelse (if (contains(self.tables.allocating_calls, name)) name else null);
     if (allocating) |matched| try checkAllocation(self, ctx, matched);
     try repeats.noteCallWrites(self, ctx, name);
-    if (contains(self.tables.mutating_calls, name) and inAssertionCondition(self, ctx.node)) {
-        _ = try self.report(ctx.node, "assertion-side-effect", try self.say("This assertion calls '{s}', which changes state, so the program behaves differently when assertions are disabled.", .{name}));
-    }
+    if (contains(self.tables.mutating_calls, name) and inAssertionCondition(self, ctx.node)) try reportMutatingAssertionCall(self, ctx.node, name);
     const function = self.enclosingFunction() orelse return;
     const caller = function.fact orelse return;
     if (ctx.receiver) |receiver| {
@@ -145,10 +143,22 @@ pub fn closeLoop(self: *File, ctx: Context) !void {
     }
 }
 
+fn reportMutatingAssertionCall(self: *File, node: ts.Node, name: []const u8) !void {
+    if (name.len == 0) assert.panic("{s}: the call {f} has no callee name; pass the name found in the mutation table", .{ self.work.facts.path, node.where() });
+    if (!try self.report(node, "assertion-side-effect", try self.say("This assertion calls '{s}', which changes state, so the program behaves differently when assertions are disabled.", .{name}))) return;
+    const source = node.text(self.source);
+    if (source.len == 0) assert.panic("{s}: the call to '{s}' has an empty span; pass the node for the whole call", .{ self.work.facts.path, name });
+    const call = header(source);
+    self.s.diagnostics.last().?.fix = try self.say("Move `{s}` out of the assertion, preserving when it runs. Assert on its result or the updated state without changing it again.", .{call[0..@min(call.len, 80)]});
+}
+
 pub fn closeAssignment(self: *File, ctx: Context) !void {
     if (ctx.family != .assignment) assert.panic("{s}: closing {f} as an assignment, but it is a {t}; close() must dispatch each construct by its family, so check its switch", .{ self.work.facts.path, ctx.node.where(), ctx.family });
     if (inAssertionCondition(self, ctx.node)) {
-        _ = try self.report(ctx.node, "assertion-side-effect", try self.say("This assertion assigns a variable, so the program behaves differently when assertions are disabled.", .{}));
+        if (try self.report(ctx.node, "assertion-side-effect", "This assertion assigns a variable, so the program behaves differently when assertions are disabled.")) {
+            const assignment = header(ctx.node.text(self.source));
+            self.s.diagnostics.last().?.fix = try self.say("Move `{s}` out of the assertion, keeping any condition that guards the assignment. Assert on the resulting value separately.", .{assignment[0..@min(assignment.len, 80)]});
+        }
     }
     if (self.index.marks(ctx.node, self.v.assignment_compound)) return;
     const lhs = ctx.lhs orelse return;
