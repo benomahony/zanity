@@ -1,0 +1,7 @@
+rules: tls-verification-disabled,parameter-network-target
+exit: 1
+http_network_contracts.zig:7:17: error [tls-verification-disabled]
+http_network_contracts.zig:19:15: error [tls-verification-disabled]
+http_network_contracts.zig:39:51: warning [parameter-network-target]
+http_network_contracts.zig:43:33: warning [parameter-network-target]
+http_network_contracts.zig:47:51: warning [parameter-network-target]

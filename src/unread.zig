@@ -62,6 +62,7 @@ pub const looked_up = [_][]const u8{
     "double.construct",
     "browser.opener",
     "http.endpoint",
+    "http.destination",
     "http.html_response",
     "http.options",
     "integer.zero",

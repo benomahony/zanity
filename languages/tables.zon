@@ -151,6 +151,7 @@
         .future_calls = .{ "std.Io.async", "std.Io.concurrent", "std.testing.io.async", "std.testing.io.concurrent" },
         .lock_acquires = .{ "std.Io.Mutex.lock", "std.Io.Mutex.lockUncancelable", "std.Io.RwLock.lock", "std.Io.RwLock.lockUncancelable", "std.Io.RwLock.lockShared", "std.Io.RwLock.lockSharedUncancelable" },
         .http_options_calls = .{"std.http.Client.fetch"},
+        .http_uri_second_calls = .{"std.http.Client.request"},
         .window_open_calls = .{"windowOpen"},
         .raw_html_response_calls = .{ "std.http.Server.Request.respond", "std.http.Server.Request.respondUnflushed" },
         .process_state_calls = .{ "std.posix.chdir", "std.process.changeCurDir" },

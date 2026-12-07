@@ -104,6 +104,8 @@ pub const Tables = struct {
     /// Calls that make a real network request or connection.
     network_calls: []const []const u8 = &.{},
     http_options_calls: []const []const u8 = &.{},
+    /// Typed requests whose second argument is a destination URI.
+    http_uri_second_calls: []const []const u8 = &.{},
     raw_html_response_calls: []const []const u8 = &.{},
     /// Calls that connect to a real database.
     database_calls: []const []const u8 = &.{},

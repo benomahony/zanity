@@ -21,6 +21,7 @@ pub fn checkDirectParameterSinks(self: *File, ctx: Context, name: []const u8) !v
     });
     try checkParameterFilePath(self, ctx, name);
     try checkTypedResponse(self, ctx, name);
+    try checkTypedDestination(self, ctx, name);
     try checkTypedAllocation(self, ctx, name);
     try checkDirectSinkParameter(self, ctx, name, .{
         .sink = .{ .first_calls = t.xpath_first_calls, .second_calls = t.xpath_second_calls, .first_methods = t.xpath_first_methods },
@@ -100,6 +101,22 @@ fn checkTypedResponse(self: *File, ctx: Context, name: []const u8) !void {
     const body = ctx.arguments[0] orelse return;
     if (!directFunctionParameter(self, body)) return;
     _ = try self.report(body, "parameter-raw-html", try self.say("Function parameter '{s}' is sent as an HTML response without output escaping.", .{body.text(self.source)}));
+}
+
+/// The exact Zig request APIs put a supplied destination in an options field or argument.
+fn checkTypedDestination(self: *File, ctx: Context, name: []const u8) !void {
+    if (!self.checker.enabled.enabled("parameter-network-target")) return;
+    if (ctx.family != .call) assert.panic("{s}: checking the destination of {f}, which is not a call", .{ self.work.facts.path, ctx.node.where() });
+    if (name.len == 0) assert.panic("{s}: destination call {f} has no method name; capture its callee", .{ self.work.facts.path, ctx.node.where() });
+    const destination = if (typedReceiverCall(self, ctx, name, self.tables.http_uri_second_calls))
+        ctx.arguments[1]
+    else if (typedReceiverCall(self, ctx, name, self.tables.http_options_calls))
+        self.index.within(ctx.arguments[0] orelse return, self.checker.compiled.id("http.destination"))
+    else
+        null;
+    const target = destination orelse return;
+    if (!directFunctionParameter(self, target)) return;
+    _ = try self.report(target, "parameter-network-target", try self.say("Function parameter '{s}' chooses the network destination. Allow only expected schemes, hosts and ports.", .{target.text(self.source)}));
 }
 
 fn checkTypedAllocation(self: *File, ctx: Context, name: []const u8) !void {

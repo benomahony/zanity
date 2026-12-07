@@ -103,8 +103,6 @@
             .{ .rule = "branching-double", .reason = "zanity doesn't know where Zig's test doubles take their behaviour yet, so a double that routes calls through branches isn't recognised." },
             .{ .rule = "redundant-null-check", .reason = "The query doesn't capture comparisons with null (@compare.not_null) in Zig yet." },
 
-            .{ .rule = "tls-verification-disabled", .reason = "No pattern for Zig's TLS client options exists yet." },
-            .{ .rule = "parameter-network-target", .reason = "Zig's HTTP client calls aren't in its tables yet." },
             .{ .rule = "parameter-redirect-target", .reason = "Zig's HTTP framework calls aren't in its tables yet." },
             .{ .rule = "parameter-header-value", .reason = "Zig's HTTP header APIs aren't in its tables yet." },
         },

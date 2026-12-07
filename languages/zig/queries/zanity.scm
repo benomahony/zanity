@@ -1076,3 +1076,29 @@
   (#any-of? @_shell "\"powershell\"" "\"powershell.exe\"" "\"pwsh\"" "\"pwsh.exe\"")
   (#any-of? @_switch "\"-Command\"" "\"-command\"" "\"-c\"" "\"-EncodedCommand\"" "\"-encodedcommand\"")
   (#not-kind-eq? @finding.shell-command "string" "multiline_string"))
+
+; The TLS client documents both unauthenticated certificate modes and a disabled host check.
+((call_expression
+  function: (_) @_tls_client
+  arguments: (arguments
+    . (_) . (_)
+    . (anonymous_struct_initializer
+      (initializer_list
+        (assignment_expression
+          left: (field_expression member: (identifier) @_verification)
+          right: (_) @finding.tls-verification-disabled)))))
+  (#eq? @_tls_client "std.crypto.tls.Client.init")
+  (#any-of? @_verification "host" "ca")
+  (#any-of? @finding.tls-verification-disabled ".no_verification" ".self_signed"))
+
+((anonymous_struct_initializer
+  (initializer_list
+    (assignment_expression
+      left: (field_expression member: (identifier) @_fetch_location)
+      right: (anonymous_struct_initializer
+        (initializer_list
+          (assignment_expression
+            left: (field_expression member: (identifier) @_fetch_target)
+            right: (_) @http.destination))))))
+  (#eq? @_fetch_location "location")
+  (#any-of? @_fetch_target "url" "uri"))
