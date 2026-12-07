@@ -111,9 +111,10 @@ pub fn main(init: std.process.Init) !void {
     const selection = option(given, "--rules=") orelse "all";
     const here: Target = .{ .zanity = zanity, .dir = corpus.dir, .environ = init.environ_map, .rules = selection, .paths = paths, .store = try std.fmt.allocPrint(arena, "{s}.bench.db", .{zanity}) };
     try init.environ_map.put("ZANITY_STORE", here.store);
-    if (option(given, "--profile-rules=") != null) {
+    if (option(given, "--profile-debug=")) |debug_path| {
         if (option(given, "--compare=") != null) std.process.fatal("bench: -Dprofile-rules compares rules on one build; omit -Dcompare", .{});
-        return bench_rules.run(arena, io, init.environ_map, here);
+        const debug_zanity = try Io.Dir.cwd().realPathFileAlloc(io, debug_path, arena);
+        return bench_rules.run(arena, io, here, .{ .debug_zanity = debug_zanity, .corpus_paths = corpus.paths.items(), .env = init.environ_map });
     }
     var scratch = try check.FileScratch.initCheckScratch(arena, limits);
     var text = try memory.Text.initText(arena, limits.text_bytes);
@@ -161,25 +162,7 @@ fn countFindings(arena: Allocator, io: Io, target: Target) !?FindingCounts {
         .exited => |code| if (code == 2) return null else if (code > 1) return error.ZanityFailed,
         else => return error.ZanityFailed,
     }
-    var counts: FindingCounts = .{};
-    var lines = std.mem.splitScalar(u8, result.stdout, '\n');
-    while (lines.next()) |line| {
-        const name = fieldText(line, "rule=\"", '"') orelse continue;
-        const findings = std.fmt.parseInt(usize, fieldText(line, "\tfindings=", '\t') orelse continue, 10) catch continue;
-        counts.total += findings;
-        if (name.len == 0) continue;
-        if (rules.ruleIndex(name)) |i| counts.by_rule[i] = findings else counts.unknown += findings;
-    }
-    return counts;
-}
-
-/// The text after `key` in a --statistics --plain line, up to `end` or the end of the line.
-fn fieldText(line: []const u8, key: []const u8, end: u8) ?[]const u8 {
-    if (key.len == 0) assert.panic("looking for a field with no key in '{s}'; name the key and its = sign", .{line});
-    if (key[key.len - 1] != '=' and key[key.len - 1] != '"') assert.panic("the key '{s}' doesn't end in = or an opening quote, so its value would start inside the key", .{key});
-    if (end == '=') assert.panic("a field ending at '=' would stop at the next key's sign; end it at a tab or a closing quote", .{});
-    const start = (std.mem.indexOf(u8, line, key) orelse return null) + key.len;
-    return line[start .. std.mem.indexOfScalarPos(u8, line, start, end) orelse line.len];
+    return bench_report.readFindings(result.stdout);
 }
 
 const Timings = struct { read: u64, parse: u64, check: u64, oversized: usize, cold: u64, warm: u64, cores: usize, rules: []const u8, language_name: ?[]const u8 };
@@ -234,7 +217,7 @@ fn spawnFailure(target: Target, err: anyerror) anyerror {
 }
 
 /// The flags bench takes after the zanity binary and the compiler.
-const flags = [_][]const u8{ "--corpus=", "--compare=", "--rules=", "--language=", "--profile-rules=" };
+const flags = [_][]const u8{ "--corpus=", "--compare=", "--rules=", "--language=", "--profile-debug=" };
 
 /// The value of the flag that starts with `prefix`, such as `--corpus=`, among `args`.
 fn option(args: []const []const u8, prefix: []const u8) ?[]const u8 {

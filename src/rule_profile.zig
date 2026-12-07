@@ -3,7 +3,9 @@ const std = @import("std");
 const assert = @import("assert.zig");
 const Io = std.Io;
 
-pub const instrumented = @import("profile_options").enabled;
+const options = @import("profile_options");
+pub const instrumented = @import("builtin").mode == .debug and options.enabled;
+pub const offline = options.offline;
 pub const mode_env = "ZANITY_BENCH_PROFILE";
 pub const ProfiledRule = enum { @"long-file", @"wide-scope" };
 pub const Phase = enum { parse, captures, long_file, wide_scope };

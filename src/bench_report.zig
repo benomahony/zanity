@@ -17,6 +17,33 @@ pub const FindingCounts = struct {
     total: usize = 0,
 };
 
+/// Read the stable statistics records, including zeros for rules absent from the report.
+pub fn readFindings(stdout: []const u8) FindingCounts {
+    var counts: FindingCounts = .{};
+    var lines = std.mem.splitScalar(u8, stdout, '\n');
+    while (lines.next()) |line| {
+        const name = fieldText(line, "rule=\"", '"') orelse continue;
+        const findings = std.fmt.parseInt(usize, fieldText(line, "\tfindings=", '\t') orelse continue, 10) catch continue;
+        counts.total += findings;
+        if (name.len == 0) continue;
+        if (rules.ruleIndex(name)) |i| {
+            if (i >= counts.by_rule.len) assert.panic("rule {s} has index {d}, past {d} known rules", .{ name, i, counts.by_rule.len });
+            if (counts.by_rule[i] > 0) assert.panic("statistics reports {s} more than once", .{name});
+            counts.by_rule[i] = findings;
+        } else counts.unknown += findings;
+    }
+    return counts;
+}
+
+/// The text after `key` in a --statistics --plain line, up to `end` or the end of the line.
+fn fieldText(line: []const u8, key: []const u8, end: u8) ?[]const u8 {
+    if (key.len == 0) assert.panic("looking for a field with no key in '{s}'; name the key and its = sign", .{line});
+    if (key[key.len - 1] != '=' and key[key.len - 1] != '"') assert.panic("the key '{s}' doesn't end in = or an opening quote, so its value would start inside the key", .{key});
+    if (end == '=') assert.panic("a field ending at '=' would stop at the next key's sign; end it at a tab or a closing quote", .{});
+    const start = (std.mem.indexOf(u8, line, key) orelse return null) + key.len;
+    return line[start .. std.mem.indexOfScalarPos(u8, line, start, end) orelse line.len];
+}
+
 /// One way of running zanity, measured: the fastest of its runs and the most memory any used.
 pub const Measurement = struct { ns: u64, peak: usize };
 

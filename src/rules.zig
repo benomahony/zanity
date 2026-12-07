@@ -423,3 +423,6 @@ pub const secret_masks = "*xX#.";
 /// on `assert`, which assertion-density contradicts: turning one off follows zanity, so it isn't a
 /// weakened check.
 pub const contradicted_codes = [_][]const u8{ "S101", "B101" };
+
+/// Rules that require --semantic and an embedding backend, not just rule selection.
+pub const embedding_rules = [_][]const u8{ "near-synonym", "context-outlier", "semantic-coupling", "intent-mismatch", "term-meaning" };

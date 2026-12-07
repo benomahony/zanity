@@ -83,9 +83,10 @@ pub fn runCheck(ctx: *zclig.Context, requested: CheckOptions) ![]const Published
 
 /// The private profile build cannot start any remote work or run a persistent watch.
 inline fn beginBenchProfile(ctx: *zclig.Context, ws: *Workspace, options: CheckOptions) !void {
-    if (comptime !profile.instrumented) return;
+    if (comptime !profile.offline) return;
     if (options.infer or options.semantic or options.watch)
         return ctx.fail(.usage, "Bench rule profiling does not run inference, semantic checks or watch.", "Choose a corpus with infer and semantic disabled in zanity.toml.");
+    if (comptime !profile.instrumented) return;
     const env = ws.environ orelse return;
     const mode = env.get(profile.mode_env) orelse return;
     if (options.paths.len == 0) assert.panic("profiling a check with no paths; zclig supplies '.'", .{});
@@ -193,8 +194,6 @@ fn startNotice(ctx: *zclig.Context, ws: *Workspace, options: CheckOptions, agent
     if (person) ws.notice.start(ws.io, environ, build_version);
 }
 
-pub const embedding_rules = [_][]const u8{ "near-synonym", "context-outlier", "semantic-coupling", "intent-mismatch", "term-meaning" };
-
 pub fn connectEmbedding(ctx: *zclig.Context, ws: *Workspace, selected: *rules.RuleSet, add_embedded: bool) !void {
     if (ws.embedding != null) assert.panic("connecting to the embeddings server a second time; a run connects once", .{});
     const environ = ws.environ orelse assert.panic("--semantic needs the process environment; main() stores it in the workspace", .{});
@@ -209,7 +208,7 @@ pub fn connectEmbedding(ctx: *zclig.Context, ws: *Workspace, selected: *rules.Ru
     ws.embedding.?.batch = settings.semantic.batch orelse embed.default_batch;
     ws.embedding.?.concurrency = settings.semantic.concurrency orelse embed.default_concurrency;
     ws.facts.collect_units = true;
-    if (add_embedded) for (embedding_rules) |name| selected.include(name);
+    if (add_embedded) for (rules.embedding_rules) |name| selected.include(name);
     if (ws.embedding.?.batch == 0) assert.panic("[semantic] batch is 0; config refuses it, and the default is {d}", .{embed.default_batch});
 }
 

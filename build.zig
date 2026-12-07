@@ -32,22 +32,7 @@ pub fn build(b: *std.Build) void {
     run.addPassthruArgs();
     b.step("run", "Run zanity").dependOn(&run.step);
 
-    // `zig build bench` always measures optimised builds: a Debug zanity fills its buffers and
-    // keeps every safety check, so its timings say nothing about a release.
-    const bench = b.addRunArtifact(b.addExecutable(.{ .name = "bench", .root_module = module(b, "src/bench.zig", b.graph.host, .ReleaseFast) }));
-    const profile_rules = b.option(bool, "profile-rules", "Report direct rule CPU and paired cold marginal costs instead of the normal benchmark") orelse false;
-    const fast = b.addExecutable(.{ .name = "zanity", .root_module = module(b, "src/main.zig", b.graph.host, .ReleaseFast) });
-    fast.root_module.addOptions("build_info", build_info);
-    if (profile_rules) fast.root_module.addOptions("profile_options", profileOptions(b, true));
-    bench.addArtifactArg(fast);
-    bench.addArg(b.graph.zig_exe);
-    if (profile_rules) bench.addArg("--profile-rules=yes");
-    if (b.option([]const u8, "corpus", "The directory zig build bench checks; Zig's standard library by default")) |corpus| bench.addArg(b.fmt("--corpus={s}", .{corpus}));
-    if (b.option([]const u8, "compare", "A branch, tag or commit zig build bench builds and measures beside this one")) |ref| bench.addArg(b.fmt("--compare={s}", .{ref}));
-    if (b.option([]const u8, "rules", "The rules zig build bench's zanity check runs, as --rules takes them; all by default")) |list| bench.addArg(b.fmt("--rules={s}", .{list}));
-    if (b.option([]const u8, "language", "Benchmark only the named language (for example zig or python)")) |lang| bench.addArg(b.fmt("--language={s}", .{lang}));
-    bench.has_side_effects = true;
-    b.step("bench", "Time zanity check and its peak memory, cold and warm, against the fastest this machine could parse the corpus").dependOn(&bench.step);
+    addBench(b, build_info);
     const repo_root = b.path(".");
 
     // `zig build test` is the fast loop: the code's own tests, with no zanity binary to build.
@@ -171,18 +156,48 @@ fn queryAnalysis(b: *std.Build) std.Build.LazyPath {
 fn module(b: *std.Build, root: []const u8, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode) *std.Build.Module {
     if (std.mem.eql(u8, root, "src/query_analysis_gen.zig")) std.debug.panic("{s} is query_analysis_gen, which cannot import the analysis it writes; build it with baseModule()", .{root});
     const mod = baseModule(b, root, target, optimize);
-    mod.addOptions("profile_options", profileOptions(b, false));
+    mod.addOptions("profile_options", profileOptions(b, .{}));
     mod.addAnonymousImport("query_analysis", .{ .root_source_file = queryAnalysis(b) });
     if (mod.import_table.get("query_analysis") == null) std.debug.panic("{s} has no query_analysis import to compile its queries with", .{root});
     return mod;
 }
 
-fn profileOptions(b: *std.Build, enabled: bool) *std.Build.Step.Options {
+fn addBench(b: *std.Build, build_info: *std.Build.Step.Options) void {
+    // `zig build bench` always measures optimised builds: a Debug zanity fills its buffers and
+    // keeps every safety check, so its timings say nothing about a release.
+    if (b.top_level_steps.contains("bench")) std.debug.panic("the build registered bench twice", .{});
+    const version_options = build_info.contents.items;
+    if (version_options.len == 0) std.debug.panic("Bench needs version build options", .{});
+    const bench = b.addRunArtifact(b.addExecutable(.{ .name = "bench", .root_module = module(b, "src/bench.zig", b.graph.host, .ReleaseFast) }));
+    const profile_rules = b.option(bool, "profile-rules", "Report direct rule CPU and paired cold marginal costs instead of the normal benchmark") orelse false;
+    const fast = b.addExecutable(.{ .name = "zanity", .root_module = module(b, "src/main.zig", b.graph.host, .ReleaseFast) });
+    fast.root_module.addOptions("build_info", build_info);
+    if (profile_rules) fast.root_module.addOptions("profile_options", profileOptions(b, .{ .offline = true }));
+    bench.addArtifactArg(fast);
+    bench.addArg(b.graph.zig_exe);
+    if (profile_rules) {
+        const debug_profile = b.addExecutable(.{ .name = "zanity-bench-debug", .root_module = module(b, "src/main.zig", b.graph.host, .Debug) });
+        debug_profile.root_module.addOptions("build_info", build_info);
+        debug_profile.root_module.addOptions("profile_options", profileOptions(b, .{ .instrument = true, .offline = true }));
+        bench.addPrefixedArtifactArg("--profile-debug=", debug_profile);
+    }
+    if (b.option([]const u8, "corpus", "The directory zig build bench checks; Zig's standard library by default")) |corpus| bench.addArg(b.fmt("--corpus={s}", .{corpus}));
+    if (b.option([]const u8, "compare", "A branch, tag or commit zig build bench builds and measures beside this one")) |ref| bench.addArg(b.fmt("--compare={s}", .{ref}));
+    if (b.option([]const u8, "rules", "The rules zig build bench's zanity check runs, as --rules takes them; all by default")) |list| bench.addArg(b.fmt("--rules={s}", .{list}));
+    if (b.option([]const u8, "language", "Benchmark only the named language (for example zig or python)")) |lang| bench.addArg(b.fmt("--language={s}", .{lang}));
+    bench.has_side_effects = true;
+    b.step("bench", "Time zanity check and its peak memory, cold and warm, against the fastest this machine could parse the corpus").dependOn(&bench.step);
+}
+
+const ProfileOptions = struct { instrument: bool = false, offline: bool = false };
+
+fn profileOptions(b: *std.Build, profile: ProfileOptions) *std.Build.Step.Options {
     const profiling = b.addOptions();
     const contents = &profiling.contents;
     if (contents.items.len != 0) std.debug.panic("fresh Bench profile options already have {d} bytes", .{contents.items.len});
-    profiling.addOption(bool, "enabled", enabled);
-    if (contents.items.len == 0) std.debug.panic("writing Bench profile enabled={any} produced an empty option module", .{enabled});
+    profiling.addOption(bool, "enabled", profile.instrument);
+    profiling.addOption(bool, "offline", profile.offline);
+    if (contents.items.len == 0) std.debug.panic("writing Bench profile enabled={any} produced an empty option module", .{profile.instrument});
     return profiling;
 }
 

@@ -24,6 +24,7 @@ test {
     _ = @import("schema.zig");
     _ = @import("assert.zig");
     _ = @import("report_statistics.zig");
+    _ = @import("bench_rules.zig");
     _ = @import("main.zig");
     _ = @import("upgrade.zig");
     _ = @import("lsp.zig");
