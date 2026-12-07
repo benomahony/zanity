@@ -36,6 +36,14 @@
     value: (_) @call.receiver
     field: (field_identifier) @call.name))
 
+; The standard channel() has no capacity bound. sync_channel(capacity) does.
+; https://doc.rust-lang.org/std/sync/mpsc/fn.channel.html
+((call_expression
+  function: [
+    (scoped_identifier) @_queue_factory
+    (generic_function function: (scoped_identifier) @_queue_factory)]) @finding.infinite-queue
+  (#eq? @_queue_factory "::std::sync::mpsc::channel"))
+
 (call_expression
   arguments: (arguments
     (_) @call.argument))

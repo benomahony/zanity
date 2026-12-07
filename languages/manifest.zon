@@ -30,6 +30,7 @@
         .unsupported = .{
             .{ .rule = "guarded-assertion", .reason = "The query doesn't capture guards (@guard.outer) or the logic of conditions (@logic.not, @logic.or, @logic.relation) in Python yet." },
             .{ .rule = "parameter-expression-language", .reason = "No Python expression-language API is configured as a sink for this rule yet." },
+            .{ .rule = "infinite-queue", .reason = "asyncio.Queue defaults to no capacity limit, but import identity and maxsize argument semantics are not checked yet." },
             .{ .rule = "parameter-window-opener", .reason = "Browser-hosted Python can open windows through JavaScript interop, but this rule does not recognise those calls yet." },
             .{ .rule = "unsafe-jni", .reason = "Python reaches native code through ctypes or cffi, the counterpart of a native method, but their declarations aren't recognised yet." },
             .{ .rule = "missing-super-finalizer", .reason = "A Python __del__ must call its base class's __del__ explicitly, which is this mistake, but nothing checks it yet." },
@@ -98,7 +99,9 @@
             .{ .rule = "goto-statement", .reason = "Zig has no goto." },
             .{ .rule = "discarded-span-context", .reason = "Starting a span in Zig returns only the span; its context travels implicitly, so there is no returned context to discard." },
         },
-        .unsupported = .{},
+        .unsupported = .{
+            .{ .rule = "infinite-queue", .reason = "The adapter does not identify third-party unbounded queue constructors; standard Io.Queue takes explicitly sized storage." },
+        },
     },
     .{
         .name = "go",
@@ -139,6 +142,7 @@
         .unsupported = .{
             .{ .rule = "guarded-assertion", .reason = "The query doesn't capture guards (@guard.outer) or the logic of conditions (@logic.not, @logic.or, @logic.relation) in Go yet." },
             .{ .rule = "field-chain-in-loop", .reason = "The query doesn't capture field chains (@chain.link) in Go yet." },
+            .{ .rule = "infinite-queue", .reason = "Built-in channels are unbuffered or have an explicit buffer size; the adapter does not identify third-party unbounded queues." },
             .{ .rule = "branching-double", .reason = "zanity doesn't know where Go's test doubles take their behaviour yet, so a double that routes calls through branches isn't recognised." },
             .{ .rule = "broad-expected-error", .reason = "A Go test that accepts any non-nil error is the equivalent, but it isn't recognised yet." },
             .{ .rule = "opaque-check", .reason = "Go's testify assertions such as assert.True are the equivalent, but they aren't captured yet." },
@@ -193,6 +197,7 @@
         .unsupported = .{
             .{ .rule = "guarded-assertion", .reason = "The query doesn't capture guards (@guard.outer) or the logic of conditions (@logic.not, @logic.or, @logic.relation) in TypeScript yet." },
             .{ .rule = "restated-type", .reason = "TypeScript code can check typeof against a declared parameter type, which the compiler then ignores, but the query doesn't capture parameter types for this yet." },
+            .{ .rule = "infinite-queue", .reason = "This adapter does not identify library queue factories or their capacity settings yet." },
             .{ .rule = "redundant-null-check", .reason = "The query doesn't capture comparisons with null (@compare.not_null) in TypeScript yet." },
             .{ .rule = "conversion-assertion", .reason = "A TypeScript conversion such as String(x) always succeeds, so checking its result is redundant, but the query doesn't capture conversions for this yet." },
             .{ .rule = "guaranteed-length", .reason = "The query doesn't capture comparisons of a length with zero (@compare.non_negative) in TypeScript yet." },
@@ -242,6 +247,7 @@
         .unsupported = .{
             .{ .rule = "identity-comparison", .reason = "=== compares objects by identity, as Java's == does, but telling objects from primitives needs type information zanity doesn't have." },
             .{ .rule = "parameter-ldap-filter", .reason = "LDAP clients such as ldapts carry the filter in a search options object; this rule does not recognise that sink yet." },
+            .{ .rule = "infinite-queue", .reason = "This adapter does not identify library queue factories or their capacity settings yet." },
             .{ .rule = "parameter-expression-language", .reason = "No JavaScript expression-language API is configured as a sink for this rule yet." },
             .{ .rule = "weak-hash", .reason = "crypto.createHash(\"md5\") picks the hash by a string argument, which the weak_hashes call table can't express." },
             .{ .rule = "public-static-field", .reason = "A public static field can be reassigned by any caller, but nothing checks it yet." },
@@ -428,6 +434,7 @@
         .unsupported = .{
             .{ .rule = "guarded-assertion", .reason = "The query doesn't capture guards (@guard.outer) or the logic of conditions (@logic.not, @logic.or, @logic.relation) in Swift yet." },
             .{ .rule = "missing-super-clone", .reason = "An NSCopying subclass must start from super.copy(with:), which is this mistake, but nothing checks it yet." },
+            .{ .rule = "infinite-queue", .reason = "The adapter does not differentiate AsyncStream buffering policies, which can be bounded or unbounded." },
             .{ .rule = "thread-run", .reason = "Foundation's Thread has main() as well as start(), and calling main() runs the work on the caller's thread, but no pattern detects it yet." },
             .{ .rule = "field-chain-in-loop", .reason = "The query doesn't capture field chains (@chain.link) in Swift yet." },
             .{ .rule = "guaranteed-length", .reason = "The query doesn't capture comparisons of a length with zero (@compare.non_negative) in Swift yet." },
@@ -493,6 +500,7 @@
         .unsupported = .{
             .{ .rule = "guarded-assertion", .reason = "The query doesn't capture guards (@guard.outer) or the logic of conditions (@logic.not, @logic.or, @logic.relation) in Lua yet." },
             .{ .rule = "unsafe-jni", .reason = "LuaJIT declares native functions with ffi.cdef, the counterpart of a native method, but it isn't recognised yet." },
+            .{ .rule = "infinite-queue", .reason = "Hosted runtimes have distinct queue APIs, and this adapter does not identify their capacity options." },
             .{ .rule = "branching-double", .reason = "zanity doesn't know where Lua's test doubles take their behaviour yet, so a double that routes calls through branches isn't recognised." },
             .{ .rule = "redundant-null-check", .reason = "The query doesn't capture comparisons with null (@compare.not_null) in Lua yet." },
             .{ .rule = "identity-comparison", .reason = "Lua's == compares tables by identity and strings by value; telling which needs type information zanity doesn't have." },

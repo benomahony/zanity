@@ -453,6 +453,15 @@
     name: (identifier) @_method)) @string.built
   (#any-of? @_method "Format" "Concat" "Join"))
 
+; Channel.CreateUnbounded explicitly creates an unbounded channel.
+; https://learn.microsoft.com/en-us/dotnet/api/system.threading.channels.channel.createunbounded
+((invocation_expression
+  function: (member_access_expression
+    expression: (_) @_queue_type
+    name: (generic_name (identifier) @_queue_factory))) @finding.infinite-queue
+  (#eq? @_queue_type "global::System.Threading.Channels.Channel")
+  (#eq? @_queue_factory "CreateUnbounded"))
+
 ((method_declaration
   (modifier) @_async
   name: (identifier) @async.name)

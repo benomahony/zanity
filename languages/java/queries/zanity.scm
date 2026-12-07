@@ -198,6 +198,14 @@
       (type_identifier) @_type))) @finding.generic-catch
   (#any-of? @_type "Exception" "Throwable" "RuntimeException"))
 
+; The standard ConcurrentLinkedQueue has no capacity bound.
+; https://docs.oracle.com/en/java/javase/26/docs/api/java.base/java/util/concurrent/ConcurrentLinkedQueue.html
+((object_creation_expression
+  type: [
+    (scoped_type_identifier) @_queue_type
+    (generic_type (scoped_type_identifier) @_queue_type)]) @finding.infinite-queue
+  (#eq? @_queue_type "java.util.concurrent.ConcurrentLinkedQueue"))
+
 ; The message of a thrown exception, for the error-message rules.
 (throw_statement
   (object_creation_expression

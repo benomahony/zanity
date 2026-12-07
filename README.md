@@ -547,10 +547,10 @@ Every rule runs on every language where it means something; `dynamic-allocation`
 
 <!-- Generated from the Rule definitions by docs/sync.py; edit the code, not this section. -->
 
-All 530 built-in rules are described below. The [rule reference](https://benomahony.github.io/zanity/rules/) also includes each rule's fix, selection tier, aliases and inference question. [Coverage by language](https://benomahony.github.io/zanity/coverage/) shows which rules are tested, unsupported or not applicable.
+All 531 built-in rules are described below. The [rule reference](https://benomahony.github.io/zanity/rules/) also includes each rule's fix, selection tier, aliases and inference question. [Coverage by language](https://benomahony.github.io/zanity/coverage/) shows which rules are tested, unsupported or not applicable.
 
 <details>
-<summary>Core rules (205)</summary>
+<summary>Core rules (206)</summary>
 
 | Rule | Severity | Description |
 |---|---|---|
@@ -629,6 +629,7 @@ All 530 built-in rules are described below. The [rule reference](https://benomah
 | [`hollow-test`](https://benomahony.github.io/zanity/rules/#hollow-test) | error | A test would still pass if the behaviour it names were broken. |
 | [`identity-comparison`](https://benomahony.github.io/zanity/rules/#identity-comparison) | error | A comparison uses object identity where equal values may be expected. |
 | [`implementation-coupled-test`](https://benomahony.github.io/zanity/rules/#implementation-coupled-test) | warning | A test would fail after a refactor that keeps behaviour the same, because it checks internal details. |
+| [`infinite-queue`](https://benomahony.github.io/zanity/rules/#infinite-queue) | warning | A known queue API creates a queue without a capacity limit. |
 | [`insecure-temp-file`](https://benomahony.github.io/zanity/rules/#insecure-temp-file) | error | Code chooses a temporary filename without atomically creating and opening the file. |
 | [`intent-mismatch`](https://benomahony.github.io/zanity/rules/#intent-mismatch) | warning | With --semantic, a function's name, documentation and body disagree about what it does. |
 | [`invariant-in-loop`](https://benomahony.github.io/zanity/rules/#invariant-in-loop) | warning | A loop repeatedly computes an expression whose inputs do not change inside the loop. |

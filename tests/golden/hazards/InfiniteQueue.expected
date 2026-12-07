@@ -1,0 +1,3 @@
+rules: infinite-queue
+exit: 0
+InfiniteQueue.cs:3:16: warning [infinite-queue]

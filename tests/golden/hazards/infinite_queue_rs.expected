@@ -1,0 +1,3 @@
+rules: infinite-queue
+exit: 0
+infinite_queue_rs.rs:2:13: warning [infinite-queue]
