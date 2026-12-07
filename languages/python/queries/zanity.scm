@@ -793,21 +793,6 @@
     module_name: (_) @import.module
     (wildcard_import) @import.name) @import.statement)
 
-(module
-  (import_statement
-    name: (dotted_name) @import.module @import.binding) @import.statement)
-
-(module
-  (import_statement
-    name: (aliased_import
-      name: (dotted_name) @import.module
-      alias: (identifier) @import.binding)) @import.statement)
-
-; An attribute read through a name, `billing.charge`, so each import counts the names it supplies.
-(attribute
-  object: (identifier) @import.via
-  attribute: (identifier) @import.used)
-
 ; API identities from simple top-level imports; calls still need lexical binding proof.
 (module) @api.scope
 (function_definition) @api.scope
@@ -826,3 +811,18 @@
 [(global_statement (identifier) @api.rebound)
  (nonlocal_statement (identifier) @api.rebound)
  (delete_statement (identifier) @api.rebound)]
+
+(module
+  (import_statement
+    name: (dotted_name) @import.module @import.binding) @import.statement)
+
+(module
+  (import_statement
+    name: (aliased_import
+      name: (dotted_name) @import.module
+      alias: (identifier) @import.binding)) @import.statement)
+
+; An attribute read through a name, `billing.charge`, so each import counts the names it supplies.
+(attribute
+  object: (identifier) @import.via
+  attribute: (identifier) @import.used)
