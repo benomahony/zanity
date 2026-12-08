@@ -6,7 +6,6 @@ const zclig = @import("zclig");
 const rules = @import("rules.zig");
 const config = @import("config.zig");
 const starter = @import("init.zig");
-const yaml = @import("init_yaml.zig");
 const workspace = @import("workspace.zig");
 const workspaceOf = workspace.workspaceOf;
 const console = workspace.console;
@@ -41,8 +40,8 @@ pub fn runInit(ctx: *zclig.Context, options: InitOptions) ![]const InitRow {
     }
     var buffer: [64 * 1024]u8 = undefined;
     var w: std.Io.Writer = .fixed(&buffer);
-    const project: starter.Project = .{ .present = present[0..found], .minimal = options.minimal };
-    if (options.yaml) try yaml.renderYamlConfig(&w, project) else try starter.renderConfig(&w, project);
+    const project: starter.Project = .{ .present = present[0..found], .minimal = options.minimal, .format = if (options.yaml) .yaml else .toml };
+    try starter.renderConfig(&w, project);
     folder.writeFile(ws.io, .{ .sub_path = name, .data = w.buffered(), .flags = .{ .exclusive = !options.force } }) catch |e| switch (e) {
         error.PathAlreadyExists => return ctx.fail(.usage, try ws.text.format("{s} already exists.", .{target}), "Edit it, or pass --force to replace it with a fresh one."),
         else => return ctx.fail(.io, try ws.text.format("Could not write {s}: {t}.", .{ target, e }), "Check that the directory exists and is writable."),
