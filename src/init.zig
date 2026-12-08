@@ -27,12 +27,12 @@ pub fn renderConfig(w: *std.Io.Writer, project: Project) !void {
     try renderExcludes(w, project);
     for (options.starter_categories) |category| {
         if (project.minimal and !category.minimal) continue;
-        try renderCategory(w, category, project.minimal);
+        try renderTomlCategory(w, category, project.minimal);
     }
 }
 
 /// A table and its values: category and option documentation has no TOML syntax.
-fn renderCategory(w: *std.Io.Writer, category: options.Category, minimal: bool) !void {
+fn renderTomlCategory(w: *std.Io.Writer, category: options.Category, minimal: bool) !void {
     if (category.path.len == 0 or category.options.len == 0) assert.panic("starter categories require a path and at least one option", .{});
     try w.writeByte('\n');
     if (!minimal) try writeDoc(w, category.doc);
@@ -54,7 +54,7 @@ fn renderCategory(w: *std.Io.Writer, category: options.Category, minimal: bool) 
             try w.print("{s} = [\n", .{option.key});
             try renderRuleList(w);
             try w.writeAll("]\n");
-        } else try renderOption(w, option.key, option.example, category.example_only or !option.written);
+        } else try renderTomlOption(w, option.key, option.example, category.example_only or !option.written);
     }
 }
 
@@ -88,13 +88,13 @@ fn renderExcludes(w: *std.Io.Writer, project: Project) !void {
         try writeDoc(w, options.exclude.doc);
     }
     if (project.present.len == 0) {
-        if (!project.minimal) try renderOption(w, options.exclude.key, options.exclude.example, true);
+        if (!project.minimal) try renderTomlOption(w, options.exclude.key, options.exclude.example, true);
         return;
     }
     var paths: [usual_excludes.len][]const u8 = undefined;
     const patterns = exclusionPaths(project.present, &paths);
     if (patterns.len != project.present.len) assert.panic("formed {d} exclude patterns for {d} directories", .{ patterns.len, project.present.len });
-    try renderOption(w, options.exclude.key, .{ .strings = patterns }, false);
+    try renderTomlOption(w, options.exclude.key, .{ .strings = patterns }, false);
 }
 
 pub fn exclusionPaths(present: []const []const u8, paths: *[usual_excludes.len][]const u8) []const []const u8 {
@@ -114,7 +114,7 @@ const excluded_paths = blk: {
     break :blk paths;
 };
 
-fn renderOption(w: *std.Io.Writer, key: []const u8, value: options.Value, commented: bool) !void {
+fn renderTomlOption(w: *std.Io.Writer, key: []const u8, value: options.Value, commented: bool) !void {
     if (key.len == 0) assert.panic("a starter option needs a key", .{});
     if (std.mem.findNone(u8, key, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-") != null) assert.panic("'{s}' is not a bare TOML option key", .{key});
     try w.print("{s}{s} = ", .{ if (commented) "# " else "", key });
@@ -145,7 +145,7 @@ test "starter category examples can be enabled without rewriting the TOML" {
         for (&examples) |*option| option.written = true;
         active.options = &examples;
         active.example_only = false;
-        try renderCategory(&out.writer, active, false);
+        try renderTomlCategory(&out.writer, active, false);
     }
     const config = try config_toml.parseConfig(out.written());
     try std.testing.expectEqualStrings(options.server_url, config.url.?);
