@@ -120,8 +120,6 @@
   (for_expression)
 ] @loop.outer
 
-(function_item) @function.outer
-
 ; Parameter names, so findings can refer to them.
 (parameter
   pattern: (identifier) @parameter.name)

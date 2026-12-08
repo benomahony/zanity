@@ -4,49 +4,20 @@
 const std = @import("std");
 const profile = @import("rule_profile.zig");
 const assert = @import("assert.zig");
-const strings = @import("strings.zig");
+const query_predicates = @import("query_predicates.zig");
 const Allocator = std.mem.Allocator;
 const ts = @import("ts.zig");
 const memory = @import("memory.zig");
 const Words = @import("words.zig").Words;
-/// The most arguments a query predicate may have.
-const max_predicate_args = 64;
+const Predicate = query_predicates.Predicate;
+const Affix = query_predicates.Affix;
 
-pub const Id = u16;
+pub const Id = query_predicates.Id;
 
 pub const Name = struct {
     full: []const u8,
     family: []const u8,
     part: []const u8,
-};
-
-pub const Predicate = union(enum) {
-    eq_capture: struct { a: u32, b: u32, positive: bool, any: bool },
-    eq_string: struct { capture: u32, value: []const u8, positive: bool, any: bool },
-    /// `#any-of? @x value...`: `@x` is one of these; with `#any-suffix?`, ends with one of them, as
-    /// C#'s decimal literal `0.1m` ends with `m`; with `#any-prefix?`, starts with one of them, as
-    /// an XCTest method's name starts with `test`.
-    any_of: struct { capture: u32, values: []const []const u8, positive: bool, affix: Affix = .whole },
-    /// `#any-word? @x word...`: one of the words of `@x`, split as names are at `_` and case
-    /// changes, is one of these, ignoring case, so `handle_except` and `onCatch` both match.
-    any_word: struct { capture: u32, values: []const []const u8, positive: bool },
-    ancestor: struct { capture: u32, kinds: []const []const u8, positive: bool },
-    /// `#kind-eq? @x kind...`: `@x` is one of these node kinds. A wildcard child with this costs
-    /// the query engine far less than an alternation of kinds, which it tracks one state per kind.
-    kind: struct { capture: u32, kinds: []const []const u8, positive: bool },
-    /// zanity's own `#empty? @x`: `@x` has no named children, not even a comment.
-    empty: struct { capture: u32, positive: bool },
-
-    /// The capture the predicate tests, the first of the two that #eq? compares.
-    pub fn subject(self: Predicate) u32 {
-        const capture = switch (self) {
-            .eq_capture => |q| q.a,
-            inline else => |q| q.capture,
-        };
-        if (self == .eq_capture and capture != self.eq_capture.a) assert.panic("#eq? compares capture {d} with {d} but its subject came out as {d}; subject() must return the first", .{ self.eq_capture.a, self.eq_capture.b, capture });
-        if (capture > std.math.maxInt(Id)) assert.panic("the predicate tests capture {d}, more than a capture Id can number; it was read from a query that overflowed captures.Id", .{capture});
-        return capture;
-    }
 };
 
 /// Splits `literal.true` into the family `literal` and the part `true`; a name with no dot is all family.
@@ -83,7 +54,7 @@ pub const Compiled = struct {
         }
         const patterns = ts.ts_query_pattern_count(query);
         const predicates = try arena.alloc([]const Predicate, patterns);
-        for (predicates, 0..) |*p, i| p.* = try initPredicates(arena, query, @intCast(i));
+        for (predicates, 0..) |*p, i| p.* = try query_predicates.initPatternPredicates(arena, query, @intCast(i));
         if (predicates.len != patterns) assert.panic("compiled predicates for {d} of {d} query patterns; initCompiled() must compile one predicate list per pattern", .{ predicates.len, patterns });
         return .{ .query = query, .names = names, .predicates = predicates };
     }
@@ -271,67 +242,6 @@ pub fn index(scratch: *CaptureScratch, compiled: Compiled, root: ts.Node, source
     return .{ .triples = scratch.triples.items() };
 }
 
-fn initPredicates(arena: Allocator, query: *const ts.Query, pattern: u32) ![]const Predicate {
-    if (pattern >= ts.ts_query_pattern_count(query)) assert.panic("asked for the predicates of pattern {d}, but the query has {d}; loop only over the ts_query_pattern_count patterns", .{ pattern, ts.ts_query_pattern_count(query) });
-    var count: u32 = 0;
-    const steps = ts.ts_query_predicates_for_pattern(query, pattern, &count);
-    if (count != 0 and steps[count - 1].type != .done) assert.panic("pattern {d}'s {d} predicate steps do not end with a terminator; tree-sitter's predicate list is malformed, so check that the grammar and vendor/tree-sitter/REVISION are versions that work together", .{ pattern, count });
-    var out: std.ArrayList(Predicate) = .empty;
-    var i: u32 = 0;
-    while (i < count) {
-        var len: u32 = 0;
-        while (steps[i + len].type != .done) len += 1;
-        const args = steps[i .. i + len];
-        i += len + 1;
-        if (try initPredicate(arena, query, args)) |predicate| try out.append(arena, predicate);
-    }
-    return out.items;
-}
-
-/// One predicate from its steps, `#name? @capture args...`; null for directives such as `#set!`.
-fn initPredicate(arena: Allocator, query: *const ts.Query, args: []const ts.PredicateStep) !?Predicate {
-    if (args.len > max_predicate_args) assert.panic("a query predicate has {d} arguments; no predicate takes that many, so the step list is corrupt, so check that the grammar and vendor/tree-sitter/REVISION are versions that work together", .{args.len});
-    if (args.len == 0 or args[0].type != .string) return null;
-    const name = ts.stringValue(query, args[0].value_id);
-    if (strings.contains(&.{ "set!", "offset!", "strip!", "set-adjacent!", "select-adjacent!" }, name)) return null;
-    if (args.len < 2 or args[1].type != .capture) {
-        std.log.err("#{s} needs a @capture as its first argument", .{name});
-        return error.InvalidQuery;
-    }
-    const capture = args[1].value_id;
-    if (capture >= ts.ts_query_capture_count(query)) assert.panic("#{s} names capture {d}, but the query has {d}; a predicate must name a capture in its own pattern, so fix it in the language's .scm files", .{ name, capture, ts.ts_query_capture_count(query) });
-    if (strings.contains(&.{ "eq?", "not-eq?", "any-eq?", "any-not-eq?" }, name)) {
-        if (args.len != 3) return error.InvalidQuery;
-        const positive = strings.contains(&.{ "eq?", "any-eq?" }, name);
-        const any = std.mem.startsWith(u8, name, "any");
-        if (args[2].type == .capture) return .{ .eq_capture = .{ .a = capture, .b = args[2].value_id, .positive = positive, .any = any } };
-        return .{ .eq_string = .{ .capture = capture, .value = ts.stringValue(query, args[2].value_id), .positive = positive, .any = any } };
-    }
-    const negated = name[0] == 'n';
-    if (strings.contains(&.{ "any-of?", "not-any-of?", "any-word?", "not-any-word?", "any-suffix?", "not-any-suffix?", "any-prefix?", "not-any-prefix?", "has-ancestor?", "not-has-ancestor?", "kind-eq?", "not-kind-eq?" }, name)) {
-        if (args.len < 3) return error.InvalidQuery;
-        const values = try arena.alloc([]const u8, args.len - 2);
-        for (args[2..], values) |arg, *v| v.* = ts.stringValue(query, arg.value_id);
-        return listPredicate(name, capture, values);
-    }
-    if (strings.contains(&.{ "empty?", "not-empty?" }, name)) return .{ .empty = .{ .capture = capture, .positive = !negated } };
-    std.log.err("zanity does not evaluate the query predicate #{s}; rewrite the pattern with #eq?, #any-of?, #kind-eq?, #has-ancestor? or #empty?, or capture the construct structurally", .{name});
-    return error.InvalidQuery;
-}
-
-/// A predicate that tests a capture against a list: of texts, words, node kinds or ancestor kinds.
-fn listPredicate(name: []const u8, capture: u32, values: []const []const u8) Predicate {
-    if (values.len == 0) assert.panic("#{s} lists nothing to compare capture {d} with", .{ name, capture });
-    if (name.len < 2 or name[name.len - 1] != '?') assert.panic("#{s} is not a predicate name; they end in '?'", .{name});
-    const positive = name[0] != 'n';
-    if (std.mem.endsWith(u8, name, "any-of?")) return .{ .any_of = .{ .capture = capture, .values = values, .positive = positive } };
-    if (std.mem.endsWith(u8, name, "any-word?")) return .{ .any_word = .{ .capture = capture, .values = values, .positive = positive } };
-    if (std.mem.endsWith(u8, name, "any-suffix?")) return .{ .any_of = .{ .capture = capture, .values = values, .positive = positive, .affix = .suffix } };
-    if (std.mem.endsWith(u8, name, "any-prefix?")) return .{ .any_of = .{ .capture = capture, .values = values, .positive = positive, .affix = .prefix } };
-    if (std.mem.endsWith(u8, name, "kind-eq?")) return .{ .kind = .{ .capture = capture, .kinds = values, .positive = positive } };
-    return .{ .ancestor = .{ .capture = capture, .kinds = values, .positive = positive } };
-}
-
 pub fn hasAnyAncestorKind(node: ts.Node, expected_kinds: []const []const u8) bool {
     // Match any listed kind among strict ancestors; the captured node itself is excluded.
     if (expected_kinds.len == 0) assert.panic("#has-ancestor? names no node kinds; list at least one after the capture", .{});
@@ -417,9 +327,6 @@ fn nameHasWord(name: []const u8, words: []const []const u8) bool {
     if (split.at != name.len) assert.panic("splitting '{s}' into words stopped at byte {d}", .{ name, split.at });
     return false;
 }
-
-/// How much of a text an `#any-of?` value must match: all of it, its start or its end.
-const Affix = enum { whole, prefix, suffix };
 
 /// Whether `text` is one of `values`, or, as `affix` says, starts or ends with one of them.
 fn oneOfText(text: []const u8, values: []const []const u8, affix: Affix) bool {

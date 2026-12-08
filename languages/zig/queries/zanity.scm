@@ -331,8 +331,6 @@
   (for_statement)
 ] @loop.outer
 
-(function_declaration) @function.outer
-
 ; Engineering error catalogue rules: each `@finding.<rule>` capture is a finding of that rule.
 
 (string) @literal.string
