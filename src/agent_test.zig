@@ -114,7 +114,7 @@ test "--all lists every finding on its own line after the totals, with or withou
     try std.testing.expectEqual(std.process.Child.Term{ .exited = 2 }, both.term);
 }
 
-test "machine reports preserve multibyte literal excerpts in structural twin fixes" {
+test "machine reports handle multibyte literals and identifiers in structural twin fixes" {
     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
@@ -127,5 +127,11 @@ test "machine reports preserve multibyte literal excerpts in structural twin fix
         try std.testing.expectEqual(std.process.Child.Term{ .exited = 0 }, run.term);
         try std.testing.expect(std.unicode.utf8ValidateSlice(run.stdout));
         try expectOutput(run.stdout, &.{ "structural-twins", "A甲甲", "B乙乙", "keep one, and pass what differs in as parameters" }, &.{"�"});
+        const identifiers = try zanity_cli.runBuiltZanityFixture(arena, std.testing.io, .{
+            .argv = &.{ "check", "--rules", "structural-twins", format, "twins_utf8_identifiers.ts" },
+            .cwd = .{ .path = "tests/agent" },
+        });
+        try std.testing.expectEqual(std.process.Child.Term{ .exited = 0 }, identifiers.term);
+        try expectOutput(identifiers.stdout, &.{ "raiseAlpha", "raiseBeta", "pass what differs in as parameters" }, &.{"�"});
     }
 }

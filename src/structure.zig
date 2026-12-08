@@ -136,7 +136,7 @@ fn clusterUnit(facts: *Facts, sources: Sources, group: []const Shape) error{Limi
     if (mine != null and theirs != null) switch (twins_module.compare(mine.?, theirs.?)) {
         .pairs => |pairs| if (pairs.len > 0) {
             _ = try text.format("; between the first two, ", .{});
-            try pairs.write(text, " becomes ");
+            if (!try pairs.write(text, " becomes ")) _ = try text.copy("some names or values differ");
             _ = try text.copy(". What varies is what a builder, helper or table of cases would take; write the shared steps once, named in the domain's words.");
         },
         else => {},
