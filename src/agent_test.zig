@@ -28,7 +28,7 @@ test "--agent puts the totals and the next command first, then findings up to --
         "rerun the full check with --fail-on warning. This is a selected batch. Resolve the displayed findings in code. If the code is correct, make that correctness explicit enough for the rule to verify; never suppress the finding, disable its rule or exclude its path.\n",
         "\n\nassertion-density [error] 2 in 1 file\n",
         "\n  +1 more: --rules assertion-density --limit 0\n",
-        "\nAlso, to see with --rules <name>:\n  unbounded-loop [warning] 1 in 1 file\n  assertion-message [warning] 1 in 1 file\n",
+        "\nAlso, to see with --rules <name>:\n  unbounded-loop [warning] 1 in 1 file\n  redundant-null-check [warning] 1 in 1 file\n",
     }, &.{});
 }
 
@@ -103,7 +103,7 @@ test "--all lists every finding on its own line after the totals, with or withou
         \\zanity: 2 errors, 2 warnings in 1/1 file; 1 [--fix].
         \\a.py:1:5: error [assertion-density] 'f' has 1 assertion that can catch a bug; it needs at least 2.
         \\a.py:2:5: warning [unbounded-loop] 'while True' has no bound, so it can run forever.
-        \\a.py:3:9: warning [assertion-message] This assertion has no message, so when it fails nobody will know which invariant broke, why it must hold, or with what values.
+        \\a.py:3:9: warning [redundant-null-check] Checking that 'x' is not None is redundant: the isinstance on the next line already rules it out.
         \\a.py:6:5: error [assertion-density] 'g' has 0 assertions that can catch a bug; it needs at least 2.
         \\Inspect/export:
     ));

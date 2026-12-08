@@ -67,10 +67,7 @@
         .obsolete_calls = .{ "imp.load_module", "imp.find_module", "cgi.escape" },
         .allocation_size_first_calls = .{"bytearray"},
         .debug_calls = .{ "breakpoint", "pdb.set_trace", "ipdb.set_trace", "pudb.set_trace", "pdb.post_mortem", "code.interact" },
-        .assertion_form = "assert $condition, f\"expected $message, got $shown\"",
-        .assertion_form_bare = "assert $condition, \"expected $message\"",
-        .assertion_value = "$name={$name!r}",
-        .assertion_braces_doubled = true,
+        // No assertion rewrite: rereading values or rendering repr can change the exception.
         .line_comment = "#",
         .test_doc = "Open with a docstring in",
         .protocol_affix = "__",
