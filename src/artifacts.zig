@@ -297,7 +297,7 @@ fn secretSettingName(name: []const u8) bool {
     return secrets.secretWordAtEnd(name) != null;
 }
 
-fn mutableArtifact(path: []const u8, line: []const u8, lower: []const u8) ?[]const u8 { // zanity: ignore[complex-function]
+fn mutableArtifact(path: []const u8, line: []const u8, lower: []const u8) ?[]const u8 {
     if (path.len == 0) assert.panic("checking a mutable artifact with no path; checkProjectFile always has one", .{});
     if (lower.len > line.len) assert.panic("{s}: lowercasing grew a {d}-byte line to {d}; lowerString cannot add bytes", .{ path, line.len, lower.len });
     const trimmed = std.mem.trim(u8, line, " \t\r\"'");
@@ -311,17 +311,26 @@ fn mutableArtifact(path: []const u8, line: []const u8, lower: []const u8) ?[]con
         if (!isHexDigest(value[mark + 1 ..], 40)) return "pins the action to a mutable tag or branch rather than a commit";
     };
     const base = std.fs.path.basename(path);
-    if (std.mem.startsWith(u8, base, "Dockerfile") and std.mem.startsWith(u8, lowered, "from ")) {
-        var words = std.mem.tokenizeAny(u8, trimmed["from ".len..], " \t");
-        var container = words.next() orelse return null;
-        if (std.mem.startsWith(u8, container, "--platform=")) container = words.next() orelse return null;
-        if (!std.ascii.eqlIgnoreCase(container, "scratch") and std.mem.indexOf(u8, container, "@sha256:") == null and std.mem.indexOfScalar(u8, container, '$') == null) return "uses a container image without an immutable digest";
-    }
-    if ((std.mem.startsWith(u8, base, "compose") or std.mem.startsWith(u8, base, "docker-compose")) and std.mem.startsWith(u8, lowered, "image:")) {
-        const container = std.mem.trim(u8, trimmed["image:".len..], " \t\r\"'");
-        if (container.len > 0 and std.mem.indexOf(u8, container, "@sha256:") == null and std.mem.indexOfScalar(u8, container, '$') == null) return "uses a container image without an immutable digest";
+    if (containerImage(base, trimmed, lowered)) |image| {
+        if (image.len > 0 and std.mem.indexOf(u8, image, "@sha256:") == null and std.mem.indexOfScalar(u8, image, '$') == null) return "uses a container image without an immutable digest";
     }
     if (std.mem.startsWith(u8, base, "requirements") and std.mem.endsWith(u8, base, ".txt") and lowered.len > 0 and lowered[0] != '-' and std.mem.indexOf(u8, lowered, "==") == null and std.mem.indexOf(u8, lowered, " @ ") == null) return "allows dependency resolution to choose a different version";
+    return null;
+}
+
+fn containerImage(base: []const u8, line: []const u8, lower: []const u8) ?[]const u8 {
+    if (base.len == 0) return null;
+    if (lower.len > line.len) assert.panic("{s}: lowercased line has {d} bytes but its source has {d}", .{ base, lower.len, line.len });
+    if (std.mem.findScalar(u8, lower, '\n') != null) assert.panic("{s}: expected one line while finding its container image", .{base});
+    if (std.mem.startsWith(u8, base, "Dockerfile") and std.mem.startsWith(u8, lower, "from ")) {
+        var words = std.mem.tokenizeAny(u8, line["from ".len..], " \t");
+        var image = words.next() orelse return null;
+        if (std.mem.startsWith(u8, image, "--platform=")) image = words.next() orelse return null;
+        return if (std.ascii.eqlIgnoreCase(image, "scratch")) null else image;
+    }
+    if ((std.mem.startsWith(u8, base, "compose") or std.mem.startsWith(u8, base, "docker-compose")) and std.mem.startsWith(u8, lower, "image:")) {
+        return std.mem.trim(u8, line["image:".len..], " \t\r\"'");
+    }
     return null;
 }
 
