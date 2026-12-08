@@ -49,7 +49,9 @@ fn caseFailure(runner: Runner, suite: Suite, case: Case) !?[]const u8 {
     const io = runner.io;
     const stem = if (case.project) name else name[0 .. name.len - std.fs.path.extension(name).len];
     if (stem.len == 0) assert.panic("golden case '{s}' has no name before its extension; name the case file, such as case.py, not .py", .{name});
-    const expected_file = try suite.dir.readFileAlloc(io, try std.fmt.allocPrint(arena, "{s}.expected", .{stem}), arena, .unlimited);
+    const expected_path = try std.fmt.allocPrint(arena, "{s}.expected", .{stem});
+    const expected_file = suite.dir.readFileAlloc(io, expected_path, arena, .unlimited) catch |err|
+        return try std.fmt.allocPrint(arena, "{s}/{s}: cannot read golden expectations: {t}\n", .{ suite.path, expected_path, err });
     var lines = std.mem.splitScalar(u8, expected_file, '\n');
     const rules_line = lines.next() orelse "";
     const exit_line = lines.next() orelse "";
