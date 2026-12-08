@@ -49,15 +49,22 @@ fn readAt(gpa: Allocator, io: Io, dir: []const u8) !?Config {
     }
     const name = found orelse return null;
     const path = try std.fmt.bufPrint(&buffer, "{s}/{s}", .{ dir, name });
-    const bytes = try initConfigBytes(gpa, io, path);
+    const bytes = try initConfigBytes(gpa, io, path, name);
     var settings = if (std.mem.eql(u8, name, file_name)) try parseConfig(bytes) else try yaml.parse(gpa, bytes, name);
     settings.dir = dir;
     return settings;
 }
 
-fn initConfigBytes(gpa: Allocator, io: Io, path: []const u8) ![]u8 {
+fn initConfigBytes(gpa: Allocator, io: Io, path: []const u8, name: []const u8) ![]u8 {
     if (!std.fs.path.isAbsolute(path)) assert.panic("config path '{s}' needs to be absolute", .{path});
-    const bytes = try Io.Dir.cwd().readFileAlloc(io, path, gpa, .limited(max_file_bytes));
+    const bytes = Io.Dir.cwd().readFileAlloc(io, path, gpa, .limited(max_file_bytes)) catch |err| {
+        switch (err) {
+            error.IsDir => _ = config.reportConfigProblem("{s}: expected a configuration file, found a directory.", .{name}),
+            error.StreamTooLong => _ = config.reportConfigProblem("{s}: the configuration file exceeds the {d}-byte read limit.", .{ name, max_file_bytes }),
+            else => return err,
+        }
+        return error.InvalidConfig;
+    };
     if (bytes.len > max_file_bytes) assert.panic("config '{s}' exceeded its read limit", .{path});
     return bytes;
 }

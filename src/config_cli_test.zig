@@ -25,3 +25,25 @@ test "zanity init --yaml writes a config check uses and rejects an ambiguous sec
     try std.testing.expectEqual(std.process.Child.Term{ .exited = 2 }, ambiguous.term);
     try std.testing.expect(std.mem.find(u8, ambiguous.stderr, "keep one configuration file") != null);
 }
+
+test "zanity check names directory and oversized configuration errors" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const io = std.testing.io;
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const work = try std.fs.path.join(arena, &.{ ".zig-cache", "tmp", &tmp.sub_path });
+    const options: std.process.RunOptions = .{ .argv = &.{ "check", "." }, .cwd = .{ .path = work } };
+    try tmp.dir.createDirPath(io, "zanity.yaml");
+    const directory = try zanity_cli.runBuiltZanityFixture(arena, io, options);
+    try std.testing.expectEqual(std.process.Child.Term{ .exited = 2 }, directory.term);
+    try std.testing.expect(std.mem.find(u8, directory.stderr, "zanity.yaml: expected a configuration file, found a directory.") != null);
+    try tmp.dir.deleteDir(io, "zanity.yaml");
+    const too_large = try arena.alloc(u8, (1 << 20) + 1);
+    @memset(too_large, ' ');
+    try tmp.dir.writeFile(io, .{ .sub_path = "zanity.toml", .data = too_large });
+    const oversized = try zanity_cli.runBuiltZanityFixture(arena, io, options);
+    try std.testing.expectEqual(std.process.Child.Term{ .exited = 2 }, oversized.term);
+    try std.testing.expect(std.mem.find(u8, oversized.stderr, "zanity.toml: the configuration file exceeds the 1048576-byte read limit.") != null);
+}
