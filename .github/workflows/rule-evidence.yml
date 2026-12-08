@@ -36,11 +36,10 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Search public GitHub and require a golden for new rules
+      - name: Require reviewed public evidence and a golden for new rules
         env:
-          GH_TOKEN: ${{ github.token }}
           BASE: ${{ github.event.pull_request.base.sha }}
-        run: python3 -m evidence.github_discovery --base "$BASE"
+        run: python3 -m evidence.check_added_rules --base "$BASE"
 
   stack-backfill:
     if: github.event_name == 'workflow_dispatch'
