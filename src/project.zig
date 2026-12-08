@@ -49,34 +49,34 @@ pub fn skippedDir(name: []const u8) bool {
     return false;
 }
 
-/// Setting text that lets a check pass when it should fail, lowercased, and what it does.
-const relaxations = [_]struct { []const u8, []const u8 }{
-    .{ "continue-on-error: true", "lets this CI step fail without failing the build" },
-    .{ "allow_failure: true", "lets this CI job fail without failing the pipeline" },
-    .{ "|| true", "turns a failing command into a passing one" },
-    .{ "|| exit 0", "turns a failing command into a passing one" },
-    .{ "--exit-zero", "makes the linter pass whatever it finds" },
-    .{ "--no-" ++ "verify", "skips the hooks that check a commit" },
-    .{ "ignore_missing_imports = true", "stops the type checker reporting imports it can't resolve" },
-    .{ "ignore_errors = true", "stops the type checker reporting errors" },
-    .{ "\"strict\": false", "turns the type checker's strict mode off" },
-    .{ "strict = false", "turns the type checker's strict mode off" },
-    .{ "\"skiplibcheck\": true", "skips type-checking declaration files" },
-    .{ "\"noimplicitany\": false", "lets values go untyped" },
-    .{ "\"strictnullchecks\": false", "lets null and undefined go unchecked" },
-    .{ "warnings = \"allow\"", "allows every compiler warning" },
-    .{ "-wno-error", "lets warnings that should stop the build through" },
-    .{ "<nullable>disable</nullable>", "turns nullable reference checking off, so possible null dereferences go unreported" },
-    .{ "<treatwarningsaserrors>false</treatwarningsaserrors>", "lets compiler warnings through" },
-    .{ "<warninglevel>0</warninglevel>", "turns compiler warnings off" },
-    .{ "<nowarn>", "silences these compiler and analyzer warnings" },
-    .{ "<enablenetanalyzers>false</enablenetanalyzers>", "turns the .NET code analyzers off" },
-    .{ "<runanalyzers>false</runanalyzers>", "turns the .NET code analyzers off" },
-    .{ "<runanalyzersduringbuild>false</runanalyzersduringbuild>", "skips the .NET code analyzers during the build" },
-    .{ "<analysismode>none</analysismode>", "turns the .NET code analyzers off" },
-    .{ "<analysislevel>none</analysislevel>", "turns the .NET code analyzers off" },
-    .{ "severity = none", "turns this analyzer rule off" },
-    .{ "severity=none", "turns this analyzer rule off" },
+/// Setting text that lets a check pass when it should fail, lowercased, what it does, and any precise manual correction.
+const relaxations = [_][3][]const u8{
+    .{ "continue-on-error: true", "lets this CI step fail without failing the build", "For a required check, set `continue-on-error: false` so a failed step fails the job." },
+    .{ "allow_failure: true", "lets this CI job fail without failing the pipeline", "For a required job, set `allow_failure: false` so job failure fails the pipeline." },
+    .{ "|| true", "turns a failing command into a passing one", "For a required check, remove `|| true` so the command's failure is not masked." },
+    .{ "|| exit 0", "turns a failing command into a passing one", "For a required check, remove `|| exit 0` so the command's failure is not masked." },
+    .{ "--exit-zero", "makes the linter pass whatever it finds", "For a required lint check, remove `--exit-zero` so lint violations make the command fail." },
+    .{ "--no-" ++ "verify", "skips the hooks that check a commit", "" },
+    .{ "ignore_missing_imports = true", "stops the type checker reporting imports it can't resolve", "" },
+    .{ "ignore_errors = true", "stops the type checker reporting errors", "" },
+    .{ "\"strict\": false", "turns the type checker's strict mode off", "" },
+    .{ "strict = false", "turns the type checker's strict mode off", "" },
+    .{ "\"skiplibcheck\": true", "skips type-checking declaration files", "" },
+    .{ "\"noimplicitany\": false", "lets values go untyped", "" },
+    .{ "\"strictnullchecks\": false", "lets null and undefined go unchecked", "" },
+    .{ "warnings = \"allow\"", "allows every compiler warning", "" },
+    .{ "-wno-error", "lets warnings that should stop the build through", "" },
+    .{ "<nullable>disable</nullable>", "turns nullable reference checking off, so possible null dereferences go unreported", "" },
+    .{ "<treatwarningsaserrors>false</treatwarningsaserrors>", "lets compiler warnings through", "" },
+    .{ "<warninglevel>0</warninglevel>", "turns compiler warnings off", "" },
+    .{ "<nowarn>", "silences these compiler and analyzer warnings", "" },
+    .{ "<enablenetanalyzers>false</enablenetanalyzers>", "turns the .NET code analyzers off", "" },
+    .{ "<runanalyzers>false</runanalyzers>", "turns the .NET code analyzers off", "" },
+    .{ "<runanalyzersduringbuild>false</runanalyzersduringbuild>", "skips the .NET code analyzers during the build", "" },
+    .{ "<analysismode>none</analysismode>", "turns the .NET code analyzers off", "" },
+    .{ "<analysislevel>none</analysislevel>", "turns the .NET code analyzers off", "" },
+    .{ "severity = none", "turns this analyzer rule off", "" },
+    .{ "severity=none", "turns this analyzer rule off", "" },
 };
 
 /// Whether the file at `relative`, a path from the checked directory, configures the project.
@@ -180,7 +180,7 @@ fn checkProjectFile(run: ProjectRun, path: []const u8, source: []const u8) !void
         for (relaxations) |r| {
             if (std.mem.indexOf(u8, lowered, r[0]) == null) continue;
             if (!line_run.enabled.enabled("relaxed-check")) break;
-            try run.findings.add(.{ .path = path, .line = row, .column = column, .rule = "relaxed-check", .message = try facts.text.format("'{s}' {s}, so a problem it should catch passes.", .{ strings.header(line), r[1] }) });
+            try run.findings.add(.{ .path = path, .line = row, .column = column, .rule = "relaxed-check", .message = try facts.text.format("'{s}' {s}, so a problem it should catch passes.", .{ strings.header(line), r[1] }), .fix = r[2] });
             break;
         }
         try artifacts.checkRepositoryArtifact(line_run, .{ .path = path, .text = line[0..kept], .lower = lowered, .row = row, .column = column });
