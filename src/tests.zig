@@ -6,6 +6,7 @@ test {
     _ = @import("test_parity.zig");
     _ = @import("language_parity_test.zig");
     _ = @import("language.zig");
+    _ = @import("query_checks_test.zig");
     _ = @import("fuzz_test.zig");
     _ = @import("architecture_test.zig");
     _ = @import("naming.zig");

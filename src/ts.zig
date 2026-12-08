@@ -127,6 +127,7 @@ pub extern fn ts_query_delete(query: *Query) void;
 pub extern fn zanity_query_new_analysed(language: *const Language, source: [*]const u8, length: u32, analysis: [*]const u8, analysis_length: u32, error_offset: *u32, error_type: *QueryError) ?*Query;
 pub extern fn zanity_query_analysis(query: *const Query, out: ?[*]u8, capacity: u32) u32;
 pub extern fn zanity_query_equal(a: *const Query, b: *const Query) bool;
+pub extern fn ts_query_start_byte_for_pattern(query: *const Query, pattern_index: u32) u32;
 pub extern fn ts_query_pattern_count(query: *const Query) u32;
 pub extern fn ts_query_disable_pattern(query: *Query, pattern_index: u32) void;
 pub extern fn ts_query_capture_count(query: *const Query) u32;
@@ -139,6 +140,7 @@ pub extern fn ts_query_cursor_new() ?*QueryCursor;
 pub extern fn ts_query_cursor_delete(cursor: *QueryCursor) void;
 pub extern fn ts_query_cursor_exec(cursor: *QueryCursor, query: *const Query, node: Node) void;
 pub extern fn ts_query_cursor_next_match(cursor: *QueryCursor, match: *QueryMatch) bool;
+pub extern fn ts_query_cursor_did_exceed_match_limit(cursor: *const QueryCursor) bool;
 pub extern fn ts_query_cursor_set_match_limit(cursor: *QueryCursor, limit: u32) void;
 
 pub fn captureName(query: *const Query, id: u32) []const u8 {
