@@ -1666,6 +1666,13 @@
       }
     },
     "bonsai": {
+      "unavailable_baseline": {
+        "rules": [
+          "long-parameter-list",
+          "structural-twins"
+        ],
+        "reason": "The original Bonsai revision, corpus revisions and raw matched locations could not be recovered."
+      },
       "recall": {
         "dead-parameter": {
           "old": 318,

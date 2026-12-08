@@ -40,9 +40,9 @@ Of each tool's findings, how many zanity reports on the same lines with a mapped
 | bonsai | `empty-handler` | `swallowed-error`, `empty-block` |  | 282 | 0 | [0%]($text.attrs('badge','fail')) |
 | bonsai | `extractable-chunk` | `extractable-block` | bonsai searches functions over 30 lines and takes blocks that return early; zanity searches functions past its 60-line limit, for blocks that can move out unchanged | 31 | 3 | [10%]($text.attrs('badge','partial')) |
 | bonsai | `long-function` | `long-function` | bonsai flags 30 lines; zanity flags 60, as Power of Ten says | 65 | 55 | [85%]($text.attrs('badge','partial')) |
-| bonsai | `long-parameter-list` | `long-parameter-list` |  | 450 | 64 | [14%]($text.attrs('badge','partial')) |
+| bonsai | `long-parameter-list` | `long-parameter-list` | The original Bonsai revision, corpus revisions and raw matched locations could not be recovered. | – | – | [baseline unavailable]($text.attrs('badge','none')) |
 | bonsai | `single-impl-abstraction` | `single-impl-abstraction` | bonsai reports the one implementation; zanity reports the abstraction, which is what to remove | 15 | 1 | [7%]($text.attrs('badge','partial')) |
-| bonsai | `structural-twins` | `structural-twins` |  | 639 | 28 | [4%]($text.attrs('badge','partial')) |
+| bonsai | `structural-twins` | `structural-twins` | The original Bonsai revision, corpus revisions and raw matched locations could not be recovered. | – | – | [baseline unavailable]($text.attrs('badge','none')) |
 
 ## Agreement
 
@@ -55,8 +55,8 @@ Of zanity's findings, how many the tool also reports. Low agreement is zanity fi
 | bonsai | `duplicated-expression` | 22 | 17 | 77% |
 | bonsai | `extractable-block` | 10 | 3 | 30% |
 | bonsai | `long-function` | 55 | 55 | 100% |
-| bonsai | `long-parameter-list` | 67 | 64 | 96% |
+| bonsai | `long-parameter-list` | – | – | [baseline unavailable]($text.attrs('badge','none')) |
 | bonsai | `message-chain` | 4 | 0 | 0% |
 | bonsai | `single-impl-abstraction` | 2 | 0 | 0% |
-| bonsai | `structural-twins` | 28 | 28 | 100% |
+| bonsai | `structural-twins` | – | – | [baseline unavailable]($text.attrs('badge','none')) |
 | bonsai | `swallowed-error` | 25 | 0 | 0% |

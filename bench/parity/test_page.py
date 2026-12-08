@@ -56,6 +56,17 @@ class ComparisonPagesTest(unittest.TestCase):
         self.assertIn("# Rule by rule", nasa)
         self.assertNotIn("# Inference", nasa)
 
+    def test_bonsai_corpus_rows_with_missing_provenance_show_no_estimates(self) -> None:
+        rendered = page.render_tool(DATA, "bonsai")
+        for rule in ("long-parameter-list", "structural-twins"):
+            rows = [line for line in rendered.splitlines() if line.startswith(f"| bonsai | `{rule}` |")]
+            self.assertEqual(len(rows), 2)
+            for row in rows:
+                self.assertIn("baseline unavailable", row)
+                self.assertNotIn("%", row)
+        self.assertIn("raw matched locations could not be recovered", rendered)
+        self.assertIn("[85%]", rendered)  # A different corpus row still shows its score.
+
     def test_every_page_has_exactly_one_newline_at_eof(self) -> None:
         for path, content in page.pages(DATA).items():
             with self.subTest(path=path):

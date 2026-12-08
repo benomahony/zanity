@@ -111,12 +111,22 @@ def corpus(data: dict, only: str | None = None) -> list[str]:
     selected = [BY_NAME[only]] if only else measured(data)
     for tool in selected:
         scored = data["corpus"][tool.name]
+        provenance = scored.get("unavailable_baseline")
+        unavailable = set(provenance["rules"]) if provenance else set()
+        assert unavailable <= scored["recall"].keys(), f"{tool.name}: unavailable baselines must name recorded corpus rules"
+        missing = badge("baseline unavailable", "none")
         for rule, s in scored["recall"].items():
+            identity = [tool.name, f"`{rule}`", codes(tool.rules[rule])]
+            if rule in unavailable:
+                recall_rows.append([*identity, provenance["reason"], "–", "–", missing])
+                continue
             matched, old = s["matched"], s["old"]
-            recall_rows.append([tool.name, f"`{rule}`", codes(tool.rules[rule]), tool.notes.get(rule, ""), str(old), str(matched), score(matched, old, pct(matched, old))])
+            recall_rows.append([*identity, tool.notes.get(rule, ""), str(old), str(matched), score(matched, old, pct(matched, old))])
+        unavailable_targets = {target for rule in unavailable for target in tool.rules[rule]}
         for rule, s in scored["agreement"].items():
             matched, found = s["matched"], s["zanity"]
-            agreement_rows.append([tool.name, f"`{rule}`", str(found), str(matched), pct(matched, found)])
+            counts = ["–", "–", missing] if rule in unavailable_targets else [str(found), str(matched), pct(matched, found)]
+            agreement_rows.append([tool.name, f"`{rule}`", *counts])
     assert recall_rows, "no old tool found anything in the corpus; fix the corpus or tool adapters and rerun parity.py"
     assert agreement_rows, "zanity found nothing in the corpus; fix the corpus or rule mappings and rerun parity.py"
     return [
