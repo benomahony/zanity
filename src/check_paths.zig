@@ -41,7 +41,7 @@ const console = workspace.console;
 /// Reads zanity.toml, opens the cache, and applies the file's excludes to the walk.
 pub fn loadSettings(ctx: *zclig.Context, ws: *Workspace, gpa: Allocator) !config.Config {
     const settings = config_file.initConfig(gpa, ws.io) catch |e| switch (e) {
-        error.InvalidConfig => return ctx.fail(.usage, config.lastConfigProblem(), "Fix that line of zanity.toml, or remove the setting to use zanity's default."),
+        error.InvalidConfig => return ctx.fail(.usage, config.lastConfigProblem(), "Fix the project configuration before running the check again."),
         else => return e,
     };
     if (ws.environ) |environ| {

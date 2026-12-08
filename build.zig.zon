@@ -32,6 +32,10 @@
     // Once all dependencies are fetched, `zig build` no longer requires
     // internet connectivity.
     .dependencies = .{
+        .libyaml = .{
+            .url = "https://pyyaml.org/download/libyaml/yaml-0.2.5.tar.gz",
+            .hash = "N-V-__8AAEQcLwCdKhHzpZCx8gPM-caH14OzV5Y4HyIBw90i",
+        },
         .sqlite = .{
             .url = "https://sqlite.org/2025/sqlite-amalgamation-3500400.zip",
             .hash = "N-V-__8AAHCbqABM_X5RTjbDBDBWErxZE8tJzmtEnLOLRHGx",

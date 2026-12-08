@@ -1,13 +1,15 @@
-//! Finding and reading the nearest zanity.toml, at or above the working directory and no higher
+//! Finding and reading the nearest Zanity configuration, at or above the working directory and no higher
 //! than the repository root.
 const std = @import("std");
 const Io = std.Io;
 const Allocator = std.mem.Allocator;
 const assert = @import("assert.zig");
-const Config = @import("config.zig").Config;
+const config = @import("config.zig");
+const Config = config.Config;
 const file_name = @import("config.zig").file_name;
 const max_file_bytes = @import("config.zig").max_file_bytes;
 const parseConfig = @import("config_toml.zig").parseConfig;
+const yaml = @import("config_yaml.zig");
 
 /// The most directories searched upwards for zanity.toml, deeper than any real path.
 const max_parent_dirs = 64;
@@ -20,18 +22,44 @@ pub fn initConfig(gpa: Allocator, io: Io) !Config {
     var dir: ?[]const u8 = start;
     for (0..max_parent_dirs) |_| {
         const d = dir orelse break;
-        const path = try std.fs.path.join(gpa, &.{ d, file_name });
-        const bytes = Io.Dir.cwd().readFileAlloc(io, path, gpa, .limited(max_file_bytes)) catch null;
-        if (bytes) |found| {
-            var config = try parseConfig(found);
-            config.dir = d;
-            return config;
-        }
+        if (try readAt(gpa, io, d)) |settings| return settings;
         if (isRepositoryRoot(io, d)) break;
         dir = std.fs.path.dirname(d);
     }
     if (start.len == 0) assert.panic("searched for {s} from an empty directory; initConfig() must start from the real path of the working directory", .{file_name});
     return .{};
+}
+
+fn readAt(gpa: Allocator, io: Io, dir: []const u8) !?Config {
+    if (dir.len == 0) assert.panic("a config lookup needs a project directory", .{});
+    if (config.file_names.len == 0) assert.panic("config lookup needs at least one supported file name", .{});
+    var found: ?[]const u8 = null;
+    var buffer: [std.fs.max_path_bytes]u8 = undefined;
+    for (config.file_names) |name| {
+        const path = try std.fmt.bufPrint(&buffer, "{s}/{s}", .{ dir, name });
+        Io.Dir.cwd().access(io, path, .{}) catch |err| switch (err) {
+            error.FileNotFound => continue,
+            else => return err,
+        };
+        if (found) |first| {
+            _ = config.reportConfigProblem("{s} and {s} both configure {s}; keep one configuration file.", .{ first, name, dir });
+            return error.InvalidConfig;
+        }
+        found = name;
+    }
+    const name = found orelse return null;
+    const path = try std.fmt.bufPrint(&buffer, "{s}/{s}", .{ dir, name });
+    const bytes = try initConfigBytes(gpa, io, path);
+    var settings = if (std.mem.eql(u8, name, file_name)) try parseConfig(bytes) else try yaml.parse(gpa, bytes, name);
+    settings.dir = dir;
+    return settings;
+}
+
+fn initConfigBytes(gpa: Allocator, io: Io, path: []const u8) ![]u8 {
+    if (!std.fs.path.isAbsolute(path)) assert.panic("config path '{s}' needs to be absolute", .{path});
+    const bytes = try Io.Dir.cwd().readFileAlloc(io, path, gpa, .limited(max_file_bytes));
+    if (bytes.len > max_file_bytes) assert.panic("config '{s}' exceeded its read limit", .{path});
+    return bytes;
 }
 
 fn isRepositoryRoot(io: Io, dir: []const u8) bool {

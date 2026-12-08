@@ -92,13 +92,20 @@ fn renderExcludes(w: *std.Io.Writer, project: Project) !void {
         return;
     }
     var paths: [usual_excludes.len][]const u8 = undefined;
-    for (project.present, 0..) |name, i| {
+    const patterns = exclusionPaths(project.present, &paths);
+    if (patterns.len != project.present.len) assert.panic("formed {d} exclude patterns for {d} directories", .{ patterns.len, project.present.len });
+    try renderOption(w, options.exclude.key, .{ .strings = patterns }, false);
+}
+
+pub fn exclusionPaths(present: []const []const u8, paths: *[usual_excludes.len][]const u8) []const []const u8 {
+    if (present.len > paths.len) assert.panic("found {d} conventions in {d} slots", .{ present.len, paths.len });
+    for (present, 0..) |name, i| {
         if (name.len == 0) assert.panic("an empty directory name is not a conventional exclusion", .{});
         paths[i] = for (usual_excludes, excluded_paths) |candidate, path| {
             if (std.mem.eql(u8, candidate, name)) break path;
         } else assert.panic("'{s}' is not a conventional exclusion", .{name});
     }
-    try renderOption(w, options.exclude.key, .{ .strings = paths[0..project.present.len] }, false);
+    return paths[0..present.len];
 }
 
 const excluded_paths = blk: {

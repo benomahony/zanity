@@ -18,6 +18,7 @@ test {
     _ = @import("cache.zig");
     _ = @import("live.zig");
     _ = @import("config_test.zig");
+    _ = @import("config_yaml.zig");
     _ = @import("ignore.zig");
     _ = @import("collect_test.zig");
     _ = @import("catalogue_test.zig");

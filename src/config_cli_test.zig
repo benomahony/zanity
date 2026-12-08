@@ -1,0 +1,27 @@
+const std = @import("std");
+const zanity_cli = @import("zanity_cli");
+
+test "zanity init --yaml writes a config check uses and rejects an ambiguous second format" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const io = std.testing.io;
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    try tmp.dir.createDirPath(io, "vendor");
+    try tmp.dir.writeFile(io, .{ .sub_path = "app.py", .data = "LIMIT = 3\n" });
+    try tmp.dir.writeFile(io, .{ .sub_path = "vendor/dep.py", .data = "LIMIT = 4\n" });
+    const work = try std.fs.path.join(arena, &.{ ".zig-cache", "tmp", &tmp.sub_path });
+    const cwd: std.process.Child.Cwd = .{ .path = work };
+    const init = try zanity_cli.runBuiltZanityFixture(arena, io, .{ .argv = &.{ "init", "--yaml" }, .cwd = cwd });
+    try std.testing.expectEqual(std.process.Child.Term{ .exited = 0 }, init.term);
+    const checked = try zanity_cli.runBuiltZanityFixture(arena, io, .{ .argv = &.{ "check", "." }, .cwd = cwd });
+    try std.testing.expectEqual(std.process.Child.Term{ .exited = 0 }, checked.term);
+    try std.testing.expectEqualStrings("zanity: checked 1 file, skipped 1 file, no issues found\n", checked.stderr);
+    const denied = try zanity_cli.runBuiltZanityFixture(arena, io, .{ .argv = &.{ "init", "--force" }, .cwd = cwd });
+    try std.testing.expectEqual(std.process.Child.Term{ .exited = 2 }, denied.term);
+    try tmp.dir.writeFile(io, .{ .sub_path = "zanity.toml", .data = "[rules]\nselect = [\"all\"]\n" });
+    const ambiguous = try zanity_cli.runBuiltZanityFixture(arena, io, .{ .argv = &.{ "check", "." }, .cwd = cwd });
+    try std.testing.expectEqual(std.process.Child.Term{ .exited = 2 }, ambiguous.term);
+    try std.testing.expect(std.mem.find(u8, ambiguous.stderr, "keep one configuration file") != null);
+}

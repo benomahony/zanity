@@ -9,12 +9,20 @@ const file_name = config_module.file_name;
 pub const max_items = config_module.max_excludes;
 
 /// Where a reader is in zanity.toml's text, and the items of the list it is reading.
+/// A YAML scalar carries presentation style so a quoted number does not become a number.
+pub const Scalar = struct { text: []const u8, plain: bool };
+pub const Decoded = union(enum) { scalar: Scalar, list: []const Scalar };
+
 pub const Cursor = struct {
     bytes: []u8,
     at: usize = 0,
+    source_line: ?u32 = null,
+    input_name: []const u8 = file_name,
+    decoded: ?Decoded = null,
     items: [max_items][]const u8 = undefined,
 
     pub fn line(self: *const Cursor) u32 {
+        if (self.source_line) |source| return source;
         if (self.at > self.bytes.len) assert.panic("counting the line of byte {d} in a {d}-byte file; nothing may move self.at past the end, so check the last place that advanced it", .{ self.at, self.bytes.len });
         const counted = std.mem.count(u8, self.bytes[0..self.at], "\n") + 1;
         if (counted > self.bytes.len + 1) assert.panic("counted {d} lines in {d} bytes, more lines than bytes plus one; count only the newlines before self.at", .{ counted, self.bytes.len });
@@ -23,8 +31,8 @@ pub const Cursor = struct {
 
     pub fn fail(self: *const Cursor, comptime fmt: []const u8, args: anytype) Error {
         if (self.at > self.bytes.len) assert.panic("reporting a problem at byte {d} of a {d}-byte file; fail() must be called with the reader inside the file", .{ self.at, self.bytes.len });
-        const written = config_module.reportConfigProblem("{s}:{d}: " ++ fmt, .{ file_name, self.line() } ++ args);
-        if (written.len <= file_name.len) assert.panic("described a config problem as '{s}', with no detail; give the fail() call a description of what is wrong", .{written});
+        const written = config_module.reportConfigProblem("{s}:{d}: " ++ fmt, .{ self.input_name, self.line() } ++ args);
+        if (written.len <= self.input_name.len) assert.panic("described a config problem as '{s}', with no detail; give the fail() call a description of what is wrong", .{written});
         return error.InvalidConfig;
     }
 
@@ -75,7 +83,36 @@ pub fn readKey(self: *Cursor) ?[]const u8 {
     return if (self.at == start) null else self.bytes[start..self.at];
 }
 
+fn numeric(self: *const Cursor, value: Decoded, key: []const u8) Error![]const u8 {
+    if (key.len == 0) assert.panic("a YAML number needs a setting name", .{});
+    if (self.source_line == null) assert.panic("YAML setting '{s}' needs a source line", .{key});
+    const scalar = switch (value) {
+        .scalar => |item| item,
+        .list => return self.fail("'{s}' needs a number, not a list.", .{key}),
+    };
+    if (!scalar.plain or scalar.text.len == 0) return self.fail("'{s}' needs an unquoted number.", .{key});
+    if (std.mem.findNone(u8, scalar.text, "0123456789.+-") != null) return self.fail("'{s}' needs a plain decimal number, not '{s}'.", .{ key, scalar.text });
+    return scalar.text;
+}
+
+fn decodedString(self: *const Cursor, value: Scalar, key: []const u8) Error![]const u8 {
+    if (key.len == 0) assert.panic("a YAML string needs a setting name", .{});
+    if (self.source_line == null) assert.panic("YAML setting '{s}' needs a source line", .{key});
+    if (std.mem.findScalar(u8, value.text, 0) != null) return self.fail("'{s}' cannot contain a NUL character.", .{key});
+    if (!value.plain) return value.text;
+    if (value.text.len == 0 or std.ascii.eqlIgnoreCase(value.text, "null") or std.mem.eql(u8, value.text, "~") or std.ascii.eqlIgnoreCase(value.text, "true") or std.ascii.eqlIgnoreCase(value.text, "false")) return self.fail("'{s}' needs a string; quote it to use '{s}' as text.", .{ key, value.text });
+    if (std.mem.findNone(u8, value.text, "0123456789.+-eE") == null) {
+        if (std.fmt.parseFloat(f64, value.text)) |_| {
+            return self.fail("'{s}' needs a string; quote it to use '{s}' as text.", .{ key, value.text });
+        } else |_| {
+            // A plain string can consist of punctuation that is not a valid number.
+        }
+    }
+    return value.text;
+}
+
 pub fn readInteger(self: *Cursor, key: []const u8) Error!i64 {
+    if (self.decoded) |value| return std.fmt.parseInt(i64, try numeric(self, value, key), 10) catch return self.fail("'{s}' needs a whole number.", .{key});
     const start = self.at;
     while (self.peek()) |c| {
         if (!std.ascii.isDigit(c) and c != '_' and c != '-' and c != '+') break;
@@ -98,6 +135,13 @@ const toml_true = "true";
 const toml_false = "false";
 
 pub fn readBoolean(self: *Cursor, key: []const u8) Error!bool {
+    if (self.decoded) |value| {
+        if (value == .scalar and value.scalar.plain) {
+            if (std.ascii.eqlIgnoreCase(value.scalar.text, toml_true)) return true;
+            if (std.ascii.eqlIgnoreCase(value.scalar.text, toml_false)) return false;
+        }
+        return self.fail("'{s}' needs unquoted true or false.", .{key});
+    }
     const rest = self.bytes[self.at..];
     const value = if (std.mem.startsWith(u8, rest, toml_true)) true else if (std.mem.startsWith(u8, rest, toml_false)) false else return self.fail("'{s}' needs true or false, such as {s} = true.", .{ key, key });
     const length: usize = if (value) toml_true.len else toml_false.len;
@@ -109,6 +153,7 @@ pub fn readBoolean(self: *Cursor, key: []const u8) Error!bool {
 }
 
 pub fn readDecimal(self: *Cursor, key: []const u8) Error!f64 {
+    if (self.decoded) |value| return std.fmt.parseFloat(f64, try numeric(self, value, key)) catch return self.fail("'{s}' needs a number.", .{key});
     const start = self.at;
     while (self.peek()) |c| {
         if (!std.ascii.isDigit(c) and c != '.' and c != '_') break;
@@ -129,6 +174,15 @@ pub fn readDecimal(self: *Cursor, key: []const u8) Error!f64 {
 
 /// Reads a list of strings, which may span lines and end with a comma.
 pub fn readStrings(self: *Cursor, key: []const u8) Error![]const []const u8 {
+    if (self.decoded) |value| {
+        const list = switch (value) {
+            .list => |items| items,
+            .scalar => return self.fail("'{s}' needs a list of strings.", .{key}),
+        };
+        if (list.len > self.items.len) return self.fail("'{s}' has more than {d} items.", .{ key, self.items.len });
+        for (list, 0..) |item, i| self.items[i] = try decodedString(self, item, key);
+        return self.items[0..list.len];
+    }
     if (self.peek() != '[') return self.fail("'{s}' needs a list of strings, such as {s} = [\"a\", \"b\"].", .{ key, key });
     const start = self.at;
     self.at += 1;
@@ -156,6 +210,16 @@ pub fn readStrings(self: *Cursor, key: []const u8) Error![]const []const u8 {
 }
 
 pub fn readString(self: *Cursor, key: []const u8) Error![]const u8 {
+    if (key.len == 0) assert.panic("a string needs a setting name", .{});
+    if (self.decoded != null and self.source_line == null) assert.panic("decoded string '{s}' needs a source line", .{key});
+    if (self.decoded) |value| return switch (value) {
+        .scalar => |item| decodedString(self, item, key),
+        .list => self.fail("'{s}' needs a string, not a list.", .{key}),
+    };
+    return readTomlString(self, key);
+}
+
+fn readTomlString(self: *Cursor, key: []const u8) Error![]const u8 {
     if (self.at >= self.bytes.len) assert.panic("reading a string for '{s}' at byte {d} of {d}; call readString() only inside the file", .{ key, self.at, self.bytes.len });
     const quote = self.bytes[self.at];
     if (quote != '"' and quote != '\'') return self.fail("items in '{s}' must be quoted strings, such as \"recursion\".", .{key});

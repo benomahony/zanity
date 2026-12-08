@@ -82,13 +82,14 @@ pub const app: zclig.App = .{
         .options = triage.check_options,
     }, .{ .run = runCheck, .human = renderHuman }), zclig.command(InitOptions, InitRow, .{
         .name = "init",
-        .description = "Write a zanity.toml with every setting and rule explained, ready to trim.",
-        .examples = &.{ "zanity init", "zanity init --minimal", "zanity init path/to/project", "zanity init --force" },
+        .description = "Write a starter configuration in TOML or YAML.",
+        .examples = &.{ "zanity init", "zanity init --minimal", "zanity init --yaml", "zanity init path/to/project", "zanity init --force" },
         .result_title = "Written",
-        .positional = .{ .name = "paths", .metavar = "DIR", .help = "The project's root, where zanity.toml goes.", .default = &.{"."} },
+        .positional = .{ .name = "paths", .metavar = "DIR", .help = "The project's root, where the config file goes.", .default = &.{"."} },
         .options = &.{
-            .{ .name = "force", .help = "Replace an existing zanity.toml." },
+            .{ .name = "force", .help = "Replace an existing config in the chosen format." },
             .{ .name = "minimal", .help = "Write only the settings, without the notes and the list of every rule." },
+            .{ .name = "yaml", .help = "Write zanity.yaml instead of zanity.toml." },
         },
     }, .{ .run = runInit, .human = renderInit }), zclig.command(UpgradeOptions, UpgradeRow, .{
         .name = "upgrade",

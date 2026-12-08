@@ -329,6 +329,14 @@ fn baseModule(b: *std.Build, root: []const u8, target: std.Build.ResolvedTarget,
         .file = sqlite.path("sqlite3.c"),
         .flags = &.{ "-O2", "-fno-sanitize=undefined", "-DSQLITE_THREADSAFE=1", "-DSQLITE_ENABLE_MEMSYS5", "-DSQLITE_DEFAULT_MEMSTATUS=0", "-DSQLITE_DQS=0", "-DSQLITE_OMIT_LOAD_EXTENSION", no_coverage },
     });
+    const libyaml = b.dependency("libyaml", .{});
+    mod.addCSourceFiles(.{
+        .root = libyaml.path("src"),
+        .files = &.{ "api.c", "parser.c", "reader.c", "scanner.c" },
+        .flags = &.{ "-O2", "-DYAML_DECLARE_STATIC", "-DYAML_VERSION_MAJOR=0", "-DYAML_VERSION_MINOR=2", "-DYAML_VERSION_PATCH=5", "-DYAML_VERSION_STRING=\"0.2.5\"", no_coverage },
+    });
+    mod.addCSourceFile(.{ .file = b.path("src/config_yaml_events.c"), .flags = &.{ "-DYAML_DECLARE_STATIC", no_coverage } });
+    mod.addIncludePath(libyaml.path("include"));
     mod.addIncludePath(sqlite.path("."));
     mod.addIncludePath(b.path("vendor/tree-sitter/include"));
     mod.addIncludePath(b.path("vendor/tree-sitter/src"));

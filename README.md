@@ -94,6 +94,8 @@ zanity init
 
 It writes a starter config with notes and commented examples, excludes the vendored and fixture directories it finds, such as `vendor/` and `tests/fixtures/`, and ends with a `[rules]` table that turns on `select = ["all"]` and lists every rule with its severity and how to fix what it finds, ready to uncomment into `disable`. Delete or change what you don't need; `--force` replaces an existing file. `zanity init --minimal` writes only detected exclusions and the rule selection.
 
+Use `zanity init --yaml` to write the same settings as `zanity.yaml`. Zanity also reads `zanity.yml`. Keep one config file per directory; if multiple formats are present, Zanity reports an error rather than picking one. YAML config accepts mappings, lists and literal values, not anchors, aliases or custom tags.
+
 Once `zanity check .` is clean, keep it that way with `--fail-on warning`, which fails on warnings as well as errors. That is what a pre-commit hook or CI should run.
 
 When the deterministic checks pass, try `--infer` to have a language model judge your error messages too; see [Judging what structure can't settle with `--infer`](#judging-what-structure-cant-settle-with---infer).
