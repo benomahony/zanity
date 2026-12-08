@@ -2,33 +2,12 @@ name: Rule evidence
 
 on:
   pull_request:
-  workflow_dispatch:
-    inputs:
-      shard:
-        description: Five-digit Stack v3 train shard index
-        default: "00000"
-        required: true
-        type: string
-      sha256:
-        description: SHA256 of the selected Parquet shard
-        default: "82c97bb93d8d267c11e8f16339c9c111c312329b131dc31272e7d1af1a916249"
-        required: true
-        type: string
-      offset:
-        description: First repository row, starting at zero
-        default: 0
-        type: number
-      limit:
-        description: Number of repository rows to scan
-        default: 10000
-        type: number
 
 permissions:
   contents: read
 
 jobs:
   public-evidence:
-    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
@@ -40,52 +19,3 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: python3 -m evidence.check_added_rules --base "$BASE"
-
-  stack-backfill:
-    if: github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-        with:
-          persist-credentials: false
-      - name: Download pinned inputs
-        env:
-          SHARD: ${{ inputs.shard }}
-          SHARD_SHA: ${{ inputs.sha256 }}
-        run: |
-          [[ "$SHARD" =~ ^[0-9]{5}$ && "$SHARD_SHA" =~ ^[a-f0-9]{64}$ ]]
-          root="$RUNNER_TEMP/stack"
-          mkdir -p "$root"
-          revision=159792e76c98d74843d3be3fb003aad925e3a8f0
-          source="https://huggingface.co/datasets/HuggingFaceCode/stack-v3-train/resolve/$revision/data/part-$SHARD-a08337a2-8e25-436f-9a16-557790332614-c000.snappy.parquet"
-          curl -fLsS --retry 2 --max-time 900 "$source" -o "$root/train-$SHARD.parquet"
-          printf '%s  %s\n' "$SHARD_SHA" "$root/train-$SHARD.parquet" | sha256sum -c
-          curl -fLsS --retry 2 --max-time 120 https://github.com/benomahony/zanity/releases/download/v0.7.20/zanity-linux-x86_64 -o "$root/zanity"
-          printf '%s  %s\n' a00353c44c83a57794da8fd3a0cba423fc19d9f8ccc27a3f58559a7ff5287f1c "$root/zanity" | sha256sum -c
-          chmod +x "$root/zanity"
-          printf '%s\n' "$source" > "$root/source.txt"
-          (cd "$root"; sha256sum "train-$SHARD.parquet" zanity > checksums.txt)
-      - name: Scan original repository paths with Zanity
-        env:
-          SHARD: ${{ inputs.shard }}
-          OFFSET: ${{ inputs.offset }}
-          LIMIT: ${{ inputs.limit }}
-        run: |
-          root="$RUNNER_TEMP/stack"
-          python3 -m venv "$root/env"
-          "$root/env/bin/pip" install --disable-pip-version-check pyarrow==21.0.0
-          "$root/env/bin/python" -m evidence.stack_backfill "$root/zanity" "$root/train-$SHARD.parquet" \
-            --offset "$OFFSET" --limit "$LIMIT" --out "$root/repositories.jsonl" | tee "$root/summary.json"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        if: always()
-        with:
-          name: stack-${{ inputs.shard }}-from-${{ inputs.offset }}
-          path: |
-            ${{ runner.temp }}/stack/source.txt
-            ${{ runner.temp }}/stack/checksums.txt
-            ${{ runner.temp }}/stack/repositories.jsonl
-            ${{ runner.temp }}/stack/summary.json
