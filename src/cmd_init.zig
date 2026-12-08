@@ -3,15 +3,12 @@ const std = @import("std");
 const assert = @import("assert.zig");
 const Io = std.Io;
 const zclig = @import("zclig");
-const adapters = @import("adapters");
-const language = @import("language.zig");
 const rules = @import("rules.zig");
 const config = @import("config.zig");
 const starter = @import("init.zig");
 const workspace = @import("workspace.zig");
 const workspaceOf = workspace.workspaceOf;
 const console = workspace.console;
-const collect = @import("collect.zig").collect;
 
 pub const InitOptions = struct {
     paths: []const []const u8,
@@ -26,27 +23,22 @@ pub fn runInit(ctx: *zclig.Context, options: InitOptions) ![]const InitRow {
     if (options.paths.len != 1) return ctx.fail(.usage, "zanity init takes one directory.", "Run it in the project's root, or pass that directory, such as zanity init path/to/project.");
     const dir = options.paths[0];
     const target = if (std.mem.eql(u8, dir, ".")) config.file_name else try ws.text.format("{s}/{s}", .{ std.mem.trimEnd(u8, dir, "/"), config.file_name });
-    const cwd = Io.Dir.cwd();
-    try collect(ctx, ws, dir);
-    var counts: [language.count]starter.Project.Count = undefined;
-    for (adapters.all, &counts) |*adapter, *count| count.* = .{ .name = adapter.name, .files = 0 };
-    for (ws.files.items()) |path| if (language.forPath(path)) |adapter| {
-        counts[language.indexOf(adapter)].files += 1;
+    const folder = Io.Dir.cwd().openDir(ws.io, dir, .{}) catch |err| switch (err) {
+        error.FileNotFound, error.NotDir => return ctx.fail(.usage, try ws.text.format("{s} is not a directory.", .{dir}), "Pass an existing directory, or run zanity init in the project's root."),
+        else => return ctx.fail(.io, try ws.text.format("Could not open {s}: {t}.", .{ dir, err }), "Check that the project directory is accessible."),
     };
+    defer folder.close(ws.io);
     var present: [starter.usual_excludes.len][]const u8 = undefined;
     var found: usize = 0;
-    const here = std.mem.eql(u8, dir, ".");
-    const root = std.mem.trimEnd(u8, dir, "/");
     for (starter.usual_excludes) |candidate| {
-        const path = if (here) candidate else try ws.text.format("{s}/{s}", .{ root, candidate });
-        cwd.access(ws.io, path, .{}) catch continue;
+        folder.access(ws.io, candidate, .{}) catch continue;
         present[found] = candidate;
         found += 1;
     }
     var buffer: [64 * 1024]u8 = undefined;
     var w: std.Io.Writer = .fixed(&buffer);
-    try starter.renderConfig(&w, .{ .languages = &counts, .present = present[0..found], .minimal = options.minimal });
-    cwd.writeFile(ws.io, .{ .sub_path = target, .data = w.buffered(), .flags = .{ .exclusive = !options.force } }) catch |e| switch (e) {
+    try starter.renderConfig(&w, .{ .present = present[0..found], .minimal = options.minimal });
+    folder.writeFile(ws.io, .{ .sub_path = config.file_name, .data = w.buffered(), .flags = .{ .exclusive = !options.force } }) catch |e| switch (e) {
         error.PathAlreadyExists => return ctx.fail(.usage, try ws.text.format("{s} already exists.", .{target}), "Edit it, or pass --force to replace it with a fresh one."),
         else => return ctx.fail(.io, try ws.text.format("Could not write {s}: {t}.", .{ target, e }), "Check that the directory exists and is writable."),
     };

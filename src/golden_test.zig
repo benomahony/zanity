@@ -261,7 +261,7 @@ test "zanity init writes a zanity.toml that check reads, with [rules] last, and 
     try expectOutput(full[table + 1 ..], &.{}, &.{"\n["});
 }
 
-test "zanity init --minimal writes only the settings, which check reads" {
+test "zanity init can write config without reading Git metadata" {
     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
@@ -271,9 +271,14 @@ test "zanity init --minimal writes only the settings, which check reads" {
     try tmp.dir.createDirPath(io, "vendor");
     try tmp.dir.writeFile(io, .{ .sub_path = "app.py", .data = "LIMIT = 3\n" });
     const work = try std.fs.path.join(arena, &.{ ".zig-cache", "tmp", &tmp.sub_path });
-    const minimal = try zanity_cli.runBuiltZanityFixture(arena, io, .{ .argv = &.{ "init", "--minimal" }, .cwd = .{ .path = work } });
+    try tmp.dir.writeFile(io, .{ .sub_path = ".git", .data = "unavailable worktree metadata\n" });
+    const full = try zanity_cli.runBuiltZanityFixture(arena, io, .{ .argv = &.{"init"}, .cwd = .{ .path = work } });
+    try std.testing.expectEqual(std.process.Child.Term{ .exited = 0 }, full.term);
+    try expectOutput(try tmp.dir.readFileAlloc(io, "zanity.toml", arena, .unlimited), &.{"exclude = [\"vendor/\"]"}, &.{"zanity init found"});
+    const minimal = try zanity_cli.runBuiltZanityFixture(arena, io, .{ .argv = &.{ "init", "--minimal", "--force" }, .cwd = .{ .path = work } });
     try std.testing.expectEqual(std.process.Child.Term{ .exited = 0 }, minimal.term);
     try std.testing.expectEqualStrings("#:schema " ++ schema.url ++ "\nexclude = [\"vendor/\"]\n\n[rules]\nselect = [\"all\"]\ndisable = []\n", try tmp.dir.readFileAlloc(io, "zanity.toml", arena, .unlimited));
+    try tmp.dir.deleteFile(io, ".git");
     const checked = try zanity_cli.runBuiltZanityFixture(arena, io, .{ .argv = &.{ "check", "." }, .cwd = .{ .path = work } });
     try std.testing.expectEqual(std.process.Child.Term{ .exited = 0 }, checked.term);
 }
