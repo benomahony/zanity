@@ -20,6 +20,22 @@ fn expectProblem(text: []const u8, expected: []const u8) !void {
     if (config.lastConfigProblem().len == 0) assert.panic("the problem for '{s}' is empty; fail() must record a description of the problem", .{text});
 }
 
+test "numeric thresholds accept TOML exponent notation" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const c = try parsed(arena_state.allocator(),
+        \\[infer]
+        \\threshold = 1e-07
+        \\[semantic]
+        \\near-synonym = +8_5E-2
+        \\intent-mismatch = 1.0e+0
+    );
+    try std.testing.expectEqual(@as(?f64, 1e-07), c.threshold);
+    try std.testing.expectEqual(@as(?f64, 0.85), c.semantic.@"near-synonym");
+    try std.testing.expectEqual(@as(?f64, 1.0), c.semantic.@"intent-mismatch");
+    try expectProblem("[infer]\nthreshold = 1e-\n", "zanity.toml:2: 'threshold' needs a number, such as threshold = 0.9.");
+}
+
 test "a zanity.toml chooses rules, excludes paths and sets concurrency" {
     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena_state.deinit();

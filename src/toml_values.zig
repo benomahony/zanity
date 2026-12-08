@@ -108,23 +108,16 @@ pub fn readBoolean(self: *Cursor, key: []const u8) Error!bool {
     return value;
 }
 
+/// Reads a decimal threshold, including TOML's signed and exponent notation.
 pub fn readDecimal(self: *Cursor, key: []const u8) Error!f64 {
+    if (key.len == 0) assert.panic("reading a threshold without a key; pass the setting name", .{});
     const start = self.at;
     while (self.peek()) |c| {
-        if (!std.ascii.isDigit(c) and c != '.' and c != '_') break;
+        if (!std.ascii.isDigit(c) and std.mem.indexOfScalar(u8, "._+-eE", c) == null) break;
         self.at += 1;
     }
-    var digits: [32]u8 = undefined;
-    var n: usize = 0;
-    for (self.bytes[start..self.at]) |c| if (c != '_' and n < digits.len) {
-        digits[n] = c;
-        n += 1;
-    };
-    if (n == 0) return self.fail("'{s}' needs a number, such as {s} = 0.9.", .{ key, key });
-    const value = std.fmt.parseFloat(f64, digits[0..n]) catch return self.fail("'{s}' needs a number, such as {s} = 0.9.", .{ key, key });
-    if (n > digits.len) assert.panic("kept {d} digits in room for {d}; readDecimal() must keep at most the digit buffer's length", .{ n, digits.len });
-    if (n > self.at - start) assert.panic("kept {d} digits from {d} bytes read for '{s}'; readDecimal() must copy only bytes it read", .{ n, self.at - start, key });
-    return value;
+    if (self.at < start or self.at > self.bytes.len) assert.panic("threshold token from byte {d} to {d} escapes its {d}-byte TOML source", .{ start, self.at, self.bytes.len });
+    return std.fmt.parseFloat(f64, self.bytes[start..self.at]) catch return self.fail("'{s}' needs a number, such as {s} = 0.9.", .{ key, key });
 }
 
 /// Reads a list of strings, which may span lines and end with a comma.
