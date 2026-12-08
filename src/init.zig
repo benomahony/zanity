@@ -20,7 +20,7 @@ pub const Project = struct {
 /// Writes the whole zanity.toml: what applies to the whole project first, then the tables, and
 /// the long list of rules last, below everything else.
 pub fn renderConfig(w: *std.Io.Writer, project: Project) !void {
-    if (project.present.len > usual_excludes.len) assert.panic("init found {d} usual excludes of {d}; pass only entries of init.usual_excludes that exist", .{ project.present.len, usual_excludes.len });
+    if (options.starter_categories.len == 0) assert.panic("init needs at least one starter category", .{});
     if (rules.all.len == 0) assert.panic("rules.all is empty, so zanity init would list no rules; add the rules back to src/rules.zig", .{});
     try w.print("#:schema {s}\n", .{schema.url});
     if (!project.minimal) try w.writeAll("# Zanity's settings for this project. Every line is optional.\n");
@@ -60,6 +60,8 @@ fn renderCategory(w: *std.Io.Writer, category: options.Category, minimal: bool) 
 
 fn writeDoc(w: *std.Io.Writer, doc: []const u8) !void {
     if (doc.len == 0) return;
+    if (!std.unicode.utf8ValidateSlice(doc)) assert.panic("the {d}-byte starter documentation needs valid UTF-8", .{doc.len});
+    if (std.mem.findScalar(u8, doc, '\r') != null) assert.panic("starter documentation uses LF line endings", .{});
     var lines = std.mem.splitScalar(u8, doc, '\n');
     while (lines.next()) |line| try w.print("# {s}\n", .{line});
 }
@@ -80,6 +82,7 @@ fn renderRuleList(w: *std.Io.Writer) !void {
 }
 
 fn renderExcludes(w: *std.Io.Writer, project: Project) !void {
+    if (project.present.len > usual_excludes.len) assert.panic("init found {d} usual excludes of {d}; pass only recognised exclusions", .{ project.present.len, usual_excludes.len });
     if (!project.minimal) {
         try w.writeByte('\n');
         try writeDoc(w, options.exclude.doc);
@@ -90,6 +93,7 @@ fn renderExcludes(w: *std.Io.Writer, project: Project) !void {
     }
     var paths: [usual_excludes.len][]const u8 = undefined;
     for (project.present, 0..) |name, i| {
+        if (name.len == 0) assert.panic("an empty directory name is not a conventional exclusion", .{});
         paths[i] = for (usual_excludes, excluded_paths) |candidate, path| {
             if (std.mem.eql(u8, candidate, name)) break path;
         } else assert.panic("'{s}' is not a conventional exclusion", .{name});
@@ -105,6 +109,7 @@ const excluded_paths = blk: {
 
 fn renderOption(w: *std.Io.Writer, key: []const u8, value: options.Value, commented: bool) !void {
     if (key.len == 0) assert.panic("a starter option needs a key", .{});
+    if (std.mem.findNone(u8, key, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-") != null) assert.panic("'{s}' is not a bare TOML option key", .{key});
     try w.print("{s}{s} = ", .{ if (commented) "# " else "", key });
     switch (value) {
         .boolean => |enabled| try w.writeAll(if (enabled) "true" else "false"),
