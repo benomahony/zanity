@@ -26,7 +26,7 @@ test "--fix leaves a Python assertion's failure and property reads unchanged" {
     var tmp = std.testing.tmpDir(.{});
     defer tmp.cleanup();
     const name = "assertions.py";
-    const source = try std.Io.Dir.cwd().readFileAlloc(io, "tests/fixtures/behaviour/assertion_failure.py", arena, .limited(16 * 1024));
+    const source = try std.Io.Dir.cwd().readFileAlloc(io, "tests/fixtures/behaviour/assertion_failure.py.txt", arena, .limited(16 * 1024));
     try tmp.dir.writeFile(io, .{ .sub_path = name, .data = source });
     const work = try tmp.dir.realPathFileAlloc(io, ".", arena);
     const fixed = try zanity_cli.runBuiltZanityFixture(arena, io, .{
