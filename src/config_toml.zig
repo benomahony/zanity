@@ -76,6 +76,24 @@ pub const TomlReader = struct {
     /// The word a `[vocabulary.terms.<word>]` table describes, which its synonyms replace.
     term_word: []const u8 = "",
 
+    pub fn applyDecoded(self: *TomlReader, config: *Config, entry: struct { key: []const u8, value: toml_values.Decoded, line: u32 }) Error!void {
+        if (entry.key.len == 0 or entry.line == 0) assert.panic("a decoded config option needs a key and one-based line", .{});
+        if (self.cursor.decoded != null) assert.panic("a decoded option is already being read; consume one option at a time", .{});
+        self.cursor.source_line = entry.line;
+        self.cursor.decoded = entry.value;
+        defer self.cursor.decoded = null;
+        try self.readSetting(config, entry.key);
+    }
+
+    pub fn openDecodedTable(self: *TomlReader, config: *Config, entry: struct { header: []u8, line: u32 }) Error!void {
+        if (entry.header.len == 0 or entry.line == 0) assert.panic("a decoded table needs a header and one-based line", .{});
+        if (self.cursor.decoded != null) assert.panic("cannot change tables while reading a value", .{});
+        self.cursor.source_line = entry.line;
+        self.cursor.at = 0;
+        self.cursor.bytes = entry.header;
+        try self.readHeader(config);
+    }
+
     /// Skips spaces and tabs, then requires the rest of the line to be empty or a comment.
     fn endLine(self: *TomlReader) Error!void {
         const start = self.cursor.at;
@@ -370,13 +388,13 @@ pub const TomlReader = struct {
     }
 
     /// Checks the question just read says everything a finding needs.
-    fn finishQuestion(self: *TomlReader, config: *Config) Error!void {
+    pub fn finishQuestion(self: *TomlReader, config: *Config) Error!void {
         if (self.table != .questions) return;
         if (config.questions_len == 0) assert.panic("finishing a [questions] table that was never opened", .{});
         const q = config.questions[config.questions_len - 1];
         if (q.name.len == 0) assert.panic("the question table at line {d} has no name; readQuestionHeader() names it", .{self.question_line});
         const missing: []const u8 = if (q.question.len == 0) "question" else if (q.judgement.len == 0) "finding" else if (q.advice.len == 0) "fix" else return;
-        _ = config_module.reportConfigProblem("{s}:{d}: [questions.\"{s}\"] has no {s}; a question of your own needs a question, a finding and a fix.", .{ file_name, self.question_line, q.name, missing });
+        _ = config_module.reportConfigProblem("{s}:{d}: [questions.\"{s}\"] has no {s}; a question of your own needs a question, a finding and a fix.", .{ self.cursor.input_name, self.question_line, q.name, missing });
         return error.InvalidConfig;
     }
 

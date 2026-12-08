@@ -11,6 +11,9 @@ const ignore = @import("ignore.zig");
 const parent_step = "../";
 
 pub const file_name = "zanity.toml";
+pub const yaml_file_name = "zanity.yaml";
+pub const yml_file_name = "zanity.yml";
+pub const file_names = [_][]const u8{ file_name, yaml_file_name, yml_file_name };
 pub const max_excludes = 256;
 pub const max_concurrency = 64;
 pub const max_embed_batch = 256;
@@ -271,8 +274,9 @@ var problem_len: usize = 0;
 /// Returns the last config problem as read-only text, valid until the next problem is reported.
 pub fn lastConfigProblem() []const u8 {
     if (problem_len > problem.len) assert.panic("config diagnostic covers {d} bytes but the buffer holds {d}; record only the bytes that were formatted", .{ problem_len, problem.len });
+    if (problem_len == 0) assert.panic("read a config diagnostic before a problem was recorded", .{});
     const shown = problem[0..problem_len];
-    if (!std.mem.startsWith(u8, shown, file_name)) assert.panic("config diagnostic '{s}' has no {s} prefix; report the file and line before reading the diagnostic", .{ shown, file_name });
+    requireConfigPrefix(shown);
     return shown;
 }
 
@@ -280,9 +284,19 @@ pub fn lastConfigProblem() []const u8 {
 pub fn reportConfigProblem(comptime template: []const u8, args: anytype) []const u8 {
     if (template.len == 0) assert.panic("config diagnostic template '{s}' is empty; name the file, line, and problem", .{template});
     const written = std.fmt.bufPrint(&problem, template, args) catch problem[0..];
-    if (!std.mem.startsWith(u8, written, file_name)) assert.panic("config diagnostic '{s}' has no {s} prefix; pass the file and line first", .{ written, file_name });
+    if (written.len == 0) assert.panic("config diagnostic template '{s}' wrote no text", .{template});
+    requireConfigPrefix(written);
     problem_len = written.len;
     return written;
+}
+
+fn requireConfigPrefix(message: []const u8) void {
+    if (file_names.len == 0) assert.panic("config diagnostics need a supported filename", .{});
+    if (message.len == 0) assert.panic("a config diagnostic cannot have an empty message", .{});
+    for (file_names) |name| {
+        if (std.mem.startsWith(u8, message, name)) return;
+    }
+    assert.panic("config diagnostic '{s}' needs a supported filename prefix", .{message});
 }
 
 pub const Error = error{InvalidConfig};

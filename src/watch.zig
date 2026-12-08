@@ -66,7 +66,8 @@ fn readByCheck(name: []const u8, relative: []const u8) bool {
     if (name.len == 0) assert.panic("asked whether check reads a file with no name at '{s}'; pass a file's base name", .{relative});
     if (relative.len > 0 and !std.mem.endsWith(u8, relative, name)) assert.panic("'{s}' is not the name at the end of '{s}'; pass the base name of the same path", .{ name, relative });
     if (language.forPath(name) != null) return true;
-    if (std.mem.eql(u8, name, config.file_name) or std.mem.eql(u8, name, ".gitignore")) return true;
+    if (std.mem.eql(u8, name, ".gitignore")) return true;
+    for (config.file_names) |filename| if (std.mem.eql(u8, name, filename)) return true;
     return relative.len > 0 and project.isProjectFile(relative);
 }
 
@@ -454,6 +455,8 @@ test "only files check reads, outside skipped and ignored directories, are worth
     const scope: ChangeFilter = .{ .roots = &.{"/repo"}, .ignore = &ignore };
     try std.testing.expect(scope.relevant("/repo/src/app.py"));
     try std.testing.expect(scope.relevant("/repo/zanity.toml"));
+    try std.testing.expect(scope.relevant("/repo/zanity.yaml"));
+    try std.testing.expect(scope.relevant("/repo/zanity.yml"));
     try std.testing.expect(!scope.relevant("/repo/notes.txt"));
     try std.testing.expect(!scope.relevant("/repo/.zig-cache/o/app.py"));
     try std.testing.expect(!scope.relevant("/repo/node_modules/x/index.ts"));

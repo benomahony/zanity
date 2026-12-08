@@ -2,6 +2,7 @@
 //! fixtures, the command line, the language server, --fix and zanity checking its own source.
 test {
     _ = @import("golden_test.zig");
+    _ = @import("config_cli_test.zig");
     _ = @import("baseline_test.zig");
     _ = @import("cache_test.zig");
     _ = @import("infer_test.zig");
