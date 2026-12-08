@@ -13,16 +13,12 @@ const schema = @import("schema.zig");
 /// Directories that usually hold code a project doesn't own or keeps wrong on purpose.
 pub const usual_excludes = [_][]const u8{ "vendor", "third_party", "external", "testdata", "tests/fixtures", "test/fixtures", "tests/data", "fixtures" };
 
-/// What `zanity init` found in the project, for the notes and the excludes it turns on.
+/// Which known fixture or dependency directories `zanity init` should exclude.
 pub const Project = struct {
-    /// Files per language, as `adapters.all` orders the languages.
-    languages: []const Count,
     /// The entries of `usual_excludes` that exist in the project.
     present: []const []const u8,
     /// Write only the settings, without the notes and the list of every rule.
     minimal: bool = false,
-
-    pub const Count = struct { name: []const u8, files: usize };
 };
 
 /// Writes the whole zanity.toml: what applies to the whole project first, then the tables, and
@@ -37,7 +33,6 @@ pub fn renderConfig(w: *std.Io.Writer, project: Project) !void {
         \\# The first line lets TOML language servers complete and check this file as you type.
         \\
     , .{schema.url});
-    try renderFound(w, project);
     try w.writeAll(
         \\
         \\# Paths zanity never checks, in .gitignore syntax, relative to this file. It already skips what
@@ -70,25 +65,6 @@ fn renderMinimal(w: *std.Io.Writer, present: []const []const u8) !void {
     if (present.len > 0) try renderExcludeList(w, present);
     try w.writeAll("\n[rules]\nselect = [\"all\"]\ndisable = []\n");
     if (w.end <= before) assert.panic("zanity init --minimal left the writer at byte {d}, where it started at {d}", .{ w.end, before });
-}
-
-fn renderFound(w: *std.Io.Writer, project: Project) !void {
-    if (project.languages.len == 0) assert.panic("zanity init passed no language counts; pass one per language in adapters.all, even when it has no files", .{});
-    var total: usize = 0;
-    for (project.languages) |language| total += language.files;
-    if (total == 0) {
-        try w.writeAll("#\n# zanity init found no files in a language zanity checks; it checks Python, Zig, Go,\n# TypeScript, Rust, Java, C#, Swift and Lua.\n");
-        return;
-    }
-    try w.writeAll("#\n# zanity init found");
-    var shown: usize = 0;
-    for (project.languages) |language| {
-        if (language.files == 0) continue;
-        try w.print("{s} {d} {s} {s}", .{ if (shown == 0) "" else ",", language.files, language.name, if (language.files == 1) "file" else "files" });
-        shown += 1;
-    }
-    try w.writeAll(".\n");
-    if (shown > project.languages.len) assert.panic("init listed {d} languages of {d}; renderFound() must list each language once", .{ shown, project.languages.len });
 }
 
 /// One commented line per rule written in src/rules.zig, `#   "name",  # severity, when it runs.
