@@ -1,13 +1,9 @@
-//! `zanity init`: a zanity.toml with every setting written out and explained, so a project can
-//! start from the whole picture and delete what it doesn't need. Like the schema, it is written
-//! from the rules and limits in the code, so it never offers a setting or rule zanity lacks.
+//! `zanity init`: a starter zanity.toml written from the option definitions and rule catalogue.
 //! `zanity init --minimal` writes only the settings themselves, with no notes and no rule list.
 const std = @import("std");
 const assert = @import("assert.zig");
 const rules = @import("rules.zig");
-const config = @import("config.zig");
-const infer = @import("infer.zig");
-const infer_settings = @import("infer_settings.zig");
+const options = @import("config_options.zig");
 const schema = @import("schema.zig");
 
 /// Directories that usually hold code a project doesn't own or keeps wrong on purpose.
@@ -26,45 +22,46 @@ pub const Project = struct {
 pub fn renderConfig(w: *std.Io.Writer, project: Project) !void {
     if (project.present.len > usual_excludes.len) assert.panic("init found {d} usual excludes of {d}; pass only entries of init.usual_excludes that exist", .{ project.present.len, usual_excludes.len });
     if (rules.all.len == 0) assert.panic("rules.all is empty, so zanity init would list no rules; add the rules back to src/rules.zig", .{});
-    if (project.minimal) return renderMinimal(w, project.present);
-    try w.print(
-        \\#:schema {s}
-        \\# zanity's settings for this project. Every line is optional: delete what you don't need.
-        \\# The first line lets TOML language servers complete and check this file as you type.
-        \\
-    , .{schema.url});
-    try w.writeAll(
-        \\
-        \\# Paths zanity never checks, in .gitignore syntax, relative to this file. It already skips what
-        \\# .gitignore ignores, dot directories and build output.
-        \\
-    );
-    try renderExcludes(w, project.present);
-    try renderInferTemplate(w);
-    try w.writeAll(
-        \\
-        \\[rules]
-        \\# Which rules run. "all" is every rule, as `zanity check --production` runs; leave `select` out
-        \\# to run only the defaults. `zanity check --rules a,b` overrides it for one run.
-        \\select = ["all"]
-        \\
-        \\# Rules to switch off everywhere. Every rule is listed here, with its severity, when it runs,
-        \\# and how to fix what it finds; uncomment the ones you don't want.
-        \\disable = [
-        \\
-    );
-    try renderRuleList(w);
-    try w.writeAll("]\n");
+    try w.print("#:schema {s}\n", .{schema.url});
+    if (!project.minimal) try w.writeAll("# Zanity's settings for this project. Every line is optional.\n");
+    try renderExcludes(w, project);
+    for (options.starter_categories) |category| {
+        if (project.minimal and !category.minimal) continue;
+        try renderCategory(w, category, project.minimal);
+    }
 }
 
-/// Only the settings init chooses: the schema line, the excludes it found, and every rule.
-fn renderMinimal(w: *std.Io.Writer, present: []const []const u8) !void {
-    if (present.len > usual_excludes.len) assert.panic("{d} excludes found of {d} candidates; pass only entries of init.usual_excludes", .{ present.len, usual_excludes.len });
-    const before = w.end;
-    try w.print("#:schema {s}\n", .{schema.url});
-    if (present.len > 0) try renderExcludeList(w, present);
-    try w.writeAll("\n[rules]\nselect = [\"all\"]\ndisable = []\n");
-    if (w.end <= before) assert.panic("zanity init --minimal left the writer at byte {d}, where it started at {d}", .{ w.end, before });
+/// A table and its values: category and option documentation has no TOML syntax.
+fn renderCategory(w: *std.Io.Writer, category: options.Category, minimal: bool) !void {
+    if (category.path.len == 0 or category.options.len == 0) assert.panic("starter categories require a path and at least one option", .{});
+    try w.writeByte('\n');
+    if (!minimal) try writeDoc(w, category.doc);
+    try w.writeAll(if (category.example_only) "# [" else "[");
+    for (category.path, 0..) |part, i| {
+        if (i > 0) try w.writeByte('.');
+        if (part.len == 0) assert.panic("a category path contains an empty part", .{});
+        if (std.mem.findNone(u8, part, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-") == null) {
+            try w.writeAll(part);
+        } else {
+            try std.json.Stringify.value(part, .{}, w);
+        }
+    }
+    try w.writeAll("]\n");
+    for (category.options) |option| {
+        if (!minimal) try writeDoc(w, option.doc);
+        if (minimal and !option.minimal) continue;
+        if (!minimal and option.rule_catalogue) {
+            try w.print("{s} = [\n", .{option.key});
+            try renderRuleList(w);
+            try w.writeAll("]\n");
+        } else try renderOption(w, option.key, option.example, category.example_only or !option.written);
+    }
+}
+
+fn writeDoc(w: *std.Io.Writer, doc: []const u8) !void {
+    if (doc.len == 0) return;
+    var lines = std.mem.splitScalar(u8, doc, '\n');
+    while (lines.next()) |line| try w.print("# {s}\n", .{line});
 }
 
 /// One commented line per rule written in src/rules.zig, `#   "name",  # severity, when it runs.
@@ -82,72 +79,65 @@ fn renderRuleList(w: *std.Io.Writer) !void {
     try w.print("  # ...and {d} catalogue questions, named for their family such as \"cwe-89\" or \"ext-distributed-001\", that --infer asks about each function, file or the project's build files; select or disable them by name like any rule.\n", .{rules.catalogue.questions.len});
 }
 
-fn renderExcludes(w: *std.Io.Writer, present: []const []const u8) !void {
-    if (present.len > usual_excludes.len) assert.panic("{d} excludes found of {d} candidates; pass only entries of init.usual_excludes", .{ present.len, usual_excludes.len });
-    if (present.len == 0) {
-        try w.writeAll("# exclude = [\"vendor/\", \"tests/fixtures/\"]\n");
+fn renderExcludes(w: *std.Io.Writer, project: Project) !void {
+    if (!project.minimal) {
+        try w.writeByte('\n');
+        try writeDoc(w, options.exclude.doc);
+    }
+    if (project.present.len == 0) {
+        if (!project.minimal) try renderOption(w, options.exclude.key, options.exclude.example, true);
         return;
     }
-    const before = w.end;
-    try w.writeAll("# zanity init turned on the ones below that exist in this project.\n");
-    try renderExcludeList(w, present);
-    if (w.end <= before) assert.panic("listing {d} excludes left the writer at byte {d}, where it started", .{ present.len, before });
+    var paths: [usual_excludes.len][]const u8 = undefined;
+    for (project.present, 0..) |name, i| {
+        paths[i] = for (usual_excludes, excluded_paths) |candidate, path| {
+            if (std.mem.eql(u8, candidate, name)) break path;
+        } else assert.panic("'{s}' is not a conventional exclusion", .{name});
+    }
+    try renderOption(w, options.exclude.key, .{ .strings = paths[0..project.present.len] }, false);
 }
 
-fn renderExcludeList(w: *std.Io.Writer, present: []const []const u8) !void {
-    if (present.len == 0) assert.panic("writing an exclude list with nothing in it; write the commented example instead", .{});
-    try w.writeAll("exclude = [");
-    for (present, 0..) |dir, i| try w.print("{s}\"{s}/\"", .{ if (i == 0) "" else ", ", dir });
-    try w.writeAll("]\n");
-    if (present[0].len == 0) assert.panic("an empty directory name reached the excludes; init must pass only entries of usual_excludes", .{});
+const excluded_paths = blk: {
+    var paths: [usual_excludes.len][]const u8 = undefined;
+    for (usual_excludes, 0..) |dir, i| paths[i] = dir ++ "/";
+    break :blk paths;
+};
+
+fn renderOption(w: *std.Io.Writer, key: []const u8, value: options.Value, commented: bool) !void {
+    if (key.len == 0) assert.panic("a starter option needs a key", .{});
+    try w.print("{s}{s} = ", .{ if (commented) "# " else "", key });
+    switch (value) {
+        .boolean => |enabled| try w.writeAll(if (enabled) "true" else "false"),
+        .integer => |number| try w.print("{d}", .{number}),
+        .decimal => |number| try w.print("{d}", .{number}),
+        .string => |item| try std.json.Stringify.value(item, .{}, w),
+        .strings => |items| {
+            try w.writeByte('[');
+            for (items, 0..) |item, i| {
+                if (i > 0) try w.writeAll(", ");
+                try std.json.Stringify.value(item, .{}, w);
+            }
+            try w.writeByte(']');
+        },
+    }
+    try w.writeByte('\n');
 }
 
-/// One [infer] setting as zanity init writes it: its note and range as a comment, then the
-/// setting, commented out unless its default is one a person usually changes. TOML has no
-/// separators between settings, so which one is last doesn't matter.
-fn writeTemplateSetting(w: *std.Io.Writer, setting: infer_settings.InferSetting, _: bool) anyerror!void {
-    if (setting.example.len == 0) assert.panic("[infer] {s} has no example; zanity init shows one for every setting", .{setting.key});
-    if (std.mem.indexOfScalar(u8, setting.note, '\n') != null) assert.panic("the note for [infer] {s} spans lines, but zanity init writes it as one comment", .{setting.key});
-    try w.print("# {s}{s}{s}\n{s}{s} = {s}\n", .{ setting.note, if (setting.range.len > 0) " " else "", setting.range, if (setting.written) "" else "# ", setting.key, setting.example });
-}
-
-/// The [infer] table zanity init writes, then commented examples of [paths] and [vocabulary], as
-/// TOML a person edits. schema.zig describes the same settings for editors as JSON.
-fn renderInferTemplate(w: *std.Io.Writer) !void {
-    if (!(infer.default_threshold > 0 and infer.default_threshold <= 1)) assert.panic("infer.default_threshold is {d}, outside (0, 1]; set it between 0 and 1 in src/infer.zig", .{infer.default_threshold});
-    if (infer.default_concurrency > config.max_concurrency) assert.panic("the default concurrency {d} is above the most config allows, {d}; lower infer.default_concurrency or raise config.max_concurrency", .{ infer.default_concurrency, config.max_concurrency });
-    try w.writeAll(
-        \\
-        \\# `zanity check --infer` also asks a decision model what code structure can't settle, such
-        \\# as whether an error message misleads. It sends only the source of the functions it asks
-        \\# about, and caches every answer. By default it asks TypeSafe's Jev, which needs
-        \\# TYPESAFE_API_KEY; any other System One server works, such as Kev on your own machine.
-        \\[infer]
-        \\
-    );
-    try infer_settings.writeInferSettings(w, writeTemplateSetting);
-    try w.writeAll(
-        \\
-        \\# Rules that don't report in some files, one table per pattern (.gitignore syntax, relative
-        \\# to this file). For example, end-to-end tests are meant to start processes and read files:
-        \\# [paths."tests/e2e/"]
-        \\# disable = ["process-in-test", "filesystem-in-test", "network-in-test"]
-        \\
-        \\# The project's words for things. Names that use a banned word, or an alias of a word the
-        \\# project settled on, are reported. Domains and contexts carry their own words; a context
-        \\# applies after a domain, and a definition can share its name with one in another context.
-        \\# [vocabulary]
-        \\# forbidden = ["util", "manager"]
-        \\#
-        \\# [vocabulary.synonyms]
-        \\# customer = ["client", "user"]
-        \\#
-        \\# [contexts.billing]
-        \\# include = ["src/billing/**"]
-        \\# forbidden = ["discount"]
-        \\#
-        \\# [contexts.billing.synonyms]
-        \\# invoice = ["bill", "statement"]
-        \\
-    );
+test "starter category examples can be enabled without rewriting the TOML" {
+    const config_toml = @import("config_toml.zig");
+    var out: std.Io.Writer.Allocating = .init(std.testing.allocator);
+    defer out.deinit();
+    inline for (options.starter_categories) |category| {
+        var active = category;
+        var examples: [category.options.len]options.Option = category.options[0..category.options.len].*;
+        for (&examples) |*option| option.written = true;
+        active.options = &examples;
+        active.example_only = false;
+        try renderCategory(&out.writer, active, false);
+    }
+    const config = try config_toml.parseConfig(out.written());
+    try std.testing.expectEqualStrings(options.server_url, config.url.?);
+    try std.testing.expectEqualStrings(options.paths.path[1], config.paths[0].glob);
+    try std.testing.expectEqualStrings(options.contexts.path[1], config.scopes[0].name);
+    try std.testing.expect(config.rules.?.len > 0);
 }

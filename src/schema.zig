@@ -6,7 +6,7 @@ const assert = @import("assert.zig");
 const rules = @import("rules.zig");
 const config = @import("config.zig");
 const infer = @import("infer.zig");
-const infer_settings = @import("infer_settings.zig");
+const options = @import("config_options.zig");
 const embed = @import("embed.zig");
 const semantic = @import("semantic.zig");
 /// The longest text quoted into the schema.
@@ -29,6 +29,9 @@ pub fn main(init: std.process.Init) !void {
 pub fn renderSchema(w: *std.Io.Writer) !void {
     if (rules.all.len == 0) assert.panic("rules.all is empty, so the schema would accept no rule names; add the rules back to src/rules.zig", .{});
     if (!(infer.default_threshold > 0 and infer.default_threshold <= 1)) assert.panic("infer.default_threshold is {d}, outside the (0, 1] the schema allows; set it between 0 and 1 in src/infer.zig", .{infer.default_threshold});
+    const selection = options.rule_selection;
+    const select = selection.options[0];
+    const disable = selection.options[1];
     try w.print(
         \\{{
         \\  "$schema": "http://json-schema.org/draft-07/schema#",
@@ -38,22 +41,22 @@ pub fn renderSchema(w: *std.Io.Writer) !void {
         \\  "type": "object",
         \\  "additionalProperties": false,
         \\  "properties": {{
-        \\    "rules": {{
-        \\      "description": "Which rules run: a [rules] table with select and disable. A list here, the older form, works as select.",
+        \\    {f}: {{
+        \\      "description": {f},
         \\      "oneOf": [
         \\        {{
         \\          "type": "object",
         \\          "additionalProperties": false,
         \\          "properties": {{
-        \\            "select": {{
-        \\              "description": "Run only these rules instead of the defaults. \"all\" is every rule, as zanity check --production runs. --rules on the command line overrides it.",
+        \\            {f}: {{
+        \\              "description": {f},
         \\              "type": "array",
         \\              "minItems": 1,
         \\              "uniqueItems": true,
         \\              "items": {{ "$ref": "#/definitions/ruleOrAll" }}
         \\            }},
-        \\            "disable": {{
-        \\              "description": "Rules to leave out of the selection, such as [\"duplicate-name\"].",
+        \\            {f}: {{
+        \\              "description": {f},
         \\              "type": "array",
         \\              "uniqueItems": true,
         \\              "items": {{ "$ref": "#/definitions/rule" }}
@@ -68,20 +71,21 @@ pub fn renderSchema(w: *std.Io.Writer) !void {
         \\        }}
         \\      ]
         \\    }},
-        \\    "disable": {{
+        \\    {f}: {{
         \\      "description": "Rules to leave out of the selection, such as [\"duplicate-name\"]; the older form of [rules] disable.",
         \\      "type": "array",
         \\      "uniqueItems": true,
         \\      "items": {{ "$ref": "#/definitions/rule" }}
         \\    }},
-        \\    "exclude": {{
-        \\      "description": "Paths to skip, in .gitignore syntax, relative to this file, such as [\"vendor/\", \"tests/fixtures/**\"].",
+        \\    {f}: {{
+        \\      "description": {f},
+        \\      "examples": [{f}],
         \\      "type": "array",
         \\      "maxItems": {d},
         \\      "items": {{ "type": "string", "minLength": 1 }}
         \\    }},
         \\
-    , .{ url, config.max_excludes });
+    , .{ url, json(selection.path[0]), json(selection.doc), json(select.key), json(select.doc), json(disable.key), json(disable.doc), json(disable.key), json(options.exclude.key), json(options.exclude.doc), json(options.exclude.example.strings), config.max_excludes });
     try renderSettingsTables(w);
     try renderDefinitions(w);
 }
@@ -93,8 +97,9 @@ fn renderSettingsTables(w: *std.Io.Writer) !void {
     try renderSemantic(w);
     try renderQuestions(w);
     try w.print(
-        \\    "paths": {{
-        \\      "description": "Rules that don't report in some files, one table per pattern, such as [paths.\"tests/e2e/\"]. Patterns are .gitignore syntax, relative to this file.",
+        \\    {f}: {{
+        \\      "description": {f},
+        \\      "examples": [{f}],
         \\      "type": "object",
         \\      "maxProperties": {d},
         \\      "propertyNames": {{ "minLength": 1 }},
@@ -102,8 +107,8 @@ fn renderSettingsTables(w: *std.Io.Writer) !void {
         \\        "type": "object",
         \\        "additionalProperties": false,
         \\        "properties": {{
-        \\          "disable": {{
-        \\            "description": "Rules that don't report in the files this pattern matches.",
+        \\          {f}: {{
+        \\            "description": {f},
         \\            "type": "array",
         \\            "uniqueItems": true,
         \\            "items": {{ "$ref": "#/definitions/rule" }}
@@ -112,7 +117,7 @@ fn renderSettingsTables(w: *std.Io.Writer) !void {
         \\      }}
         \\    }},
         \\
-    , .{config.max_path_sections});
+    , .{ json(options.paths.path[0]), json(options.paths.doc), CategoryExample{ .category = options.paths, .skip = 1 }, config.max_path_sections, json(options.paths.options[0].key), json(options.paths.options[0].doc) });
     try renderVocabulary(w);
     try renderVocabularySchemaTypes(w);
     if (w.end == 0) assert.panic("rendered the settings tables into an empty writer; renderInferSchema() and the [paths] text must write", .{});
@@ -123,27 +128,72 @@ fn renderSettingsTables(w: *std.Io.Writer) !void {
 fn renderInferSchema(w: *std.Io.Writer) !void {
     if (config.max_concurrency < infer.default_concurrency) assert.panic("the default concurrency {d} is above the most config allows, {d}; lower infer.default_concurrency or raise config.max_concurrency", .{ infer.default_concurrency, config.max_concurrency });
     if (!(infer.default_threshold > 0 and infer.default_threshold <= 1)) assert.panic("infer.default_threshold is {d}, outside the (0, 1] the schema allows; set it between 0 and 1 in src/infer.zig", .{infer.default_threshold});
-    try w.writeAll(
-        \\    "infer": {
-        \\      "description": "Which System One server check --infer asks, and how hard.",
-        \\      "type": "object",
-        \\      "additionalProperties": false,
-        \\      "properties": {
-        \\
-    );
-    try infer_settings.writeInferSettings(w, writeSchemaSetting);
+    const category = options.inference;
+    try w.print("    {f}: {{\n      \"description\": {f},\n", .{ json(category.path[0]), json(category.doc) });
+    try w.writeAll("      \"type\": \"object\",\n      \"additionalProperties\": false,\n      \"properties\": {\n");
+    for (category.options, 0..) |option, i| {
+        try writeSchemaSetting(w, option);
+        try w.writeAll(if (i + 1 == category.options.len) "\n" else ",\n");
+    }
     try w.writeAll("      }\n    },");
 }
 
-/// One [infer] setting as a JSON schema property: its description, then its facets, with a comma
-/// after every property but the last, as JSON requires.
-fn writeSchemaSetting(w: *std.Io.Writer, setting: infer_settings.InferSetting, last: bool) anyerror!void {
-    if (setting.schema.len == 0) assert.panic("[infer] {s} has no schema facets; give it at least its type", .{setting.key});
-    for (setting.schema) |facet| if (std.mem.endsWith(u8, facet, ",")) assert.panic("[infer] {s}'s facet {s} ends in a comma; writeSchemaSetting() adds the commas between facets", .{ setting.key, facet });
-    try w.print("        \"{s}\": {{\n          \"description\": \"{s}\",\n", .{ setting.key, setting.note });
-    for (setting.schema, 0..) |facet, j| try w.print("          {s}{s}\n", .{ facet, if (j + 1 < setting.schema.len) "," else "" });
-    try w.print("        }}{s}\n", .{if (last) "" else ","});
+fn json(value: anytype) std.json.Formatter(@TypeOf(value)) {
+    return std.json.fmt(value, .{});
 }
+
+fn writeSchemaSetting(w: *std.Io.Writer, option: options.Option) !void {
+    const kind = switch (option.example) {
+        .boolean => "boolean",
+        .integer => "integer",
+        .decimal => "number",
+        .string => "string",
+        .strings => "array",
+    };
+    if (option.key.len == 0 or option.doc.len == 0) assert.panic("a schema property must have a name and description", .{});
+    try w.print("        {f}: {{\n          \"description\": {f},\n          \"type\": {f}", .{ json(option.key), json(option.doc), json(kind) });
+    if (option.minimum) |v| try w.print(",\n          \"minimum\": {d}", .{v});
+    if (option.maximum) |v| try w.print(",\n          \"maximum\": {d}", .{v});
+    if (option.exclusive_minimum) |v| try w.print(",\n          \"exclusiveMinimum\": {d}", .{v});
+    if (option.min_length) |v| try w.print(",\n          \"minLength\": {d}", .{v});
+    if (option.pattern) |v| try w.print(",\n          \"pattern\": {f}", .{json(v)});
+    if (option.default orelse (if (option.written) option.example else null)) |value| {
+        try w.writeAll(",\n          \"default\": ");
+        try schemaValue(w, value, false);
+    }
+    if (!option.written) {
+        try w.writeAll(",\n          \"examples\": ");
+        try schemaValue(w, option.example, true);
+    }
+    try w.writeAll("\n        }");
+}
+
+fn schemaValue(w: *std.Io.Writer, value: options.Value, example: bool) !void {
+    if (example) try w.writeByte('[');
+    switch (value) {
+        inline else => |item| try std.json.Stringify.value(item, .{}, w),
+    }
+    if (example) try w.writeByte(']');
+}
+
+/// JSON object for the same typed example the TOML writer shows, relative to a schema property.
+const CategoryExample = struct {
+    category: options.Category,
+    skip: usize,
+
+    pub fn format(self: CategoryExample, w: *std.Io.Writer) std.Io.Writer.Error!void {
+        if (self.skip > self.category.path.len) assert.panic("an example path cannot skip more than its {d} parts", .{self.category.path.len});
+        if (self.category.options.len == 0) assert.panic("a category example must have an option", .{});
+        for (self.category.path[self.skip..]) |part| try w.print("{{{f}:", .{json(part)});
+        try w.writeByte('{');
+        for (self.category.options, 0..) |option, i| {
+            if (i > 0) try w.writeByte(',');
+            try w.print("{f}:", .{json(option.key)});
+            try schemaValue(w, option.example, false);
+        }
+        try w.splatByteAll('}', 1 + self.category.path.len - self.skip);
+    }
+};
 
 fn renderSemantic(w: *std.Io.Writer) !void {
     if (config.max_concurrency < embed.default_concurrency) assert.panic("the default [semantic] concurrency {d} is above the most config allows, {d}", .{ embed.default_concurrency, config.max_concurrency });
@@ -233,22 +283,22 @@ fn renderVocabulary(w: *std.Io.Writer) !void {
     if (config.max_directional == 0) assert.panic("config.max_directional is 0, so [vocabulary] could give no word a direction; raise it in src/config.zig", .{});
     const start = w.end;
     try w.print(
-        \\    "vocabulary": {{
-        \\      "description": "The project's words for things: names using a banned word, or an alias of the word the project settled on, are reported.",
+        \\    {f}: {{
+        \\      "description": {f},
         \\      "type": "object",
         \\      "additionalProperties": false,
         \\      "properties": {{
-        \\        "forbidden": {{ "$ref": "#/definitions/words", "description": "Words no name may use, such as [\"util\", \"manager\"]." }},
+        \\        {f}: {{ "allOf": [{{ "$ref": "#/definitions/words" }}], "description": {f}, "examples": [{f}] }},
         \\        "directional": {{ "$ref": "#/definitions/words", "description": "Words that give a name a direction, so us_to_uk and uk_to_us aren't name drift.", "maxItems": {d} }},
-        \\        "synonyms": {{ "$ref": "#/definitions/synonyms" }},
+        \\        {f}: {{ "$ref": "#/definitions/synonyms" }},
         \\        "terms": {{ "$ref": "#/definitions/terms" }}
         \\      }}
         \\    }},
         \\    "domains": {{ "$ref": "#/definitions/scopes", "description": "Parts of the code with words of their own, such as [domains.commerce]; contexts apply after them." }},
-        \\    "contexts": {{ "$ref": "#/definitions/contexts", "description": "Bounded contexts with words of their own, such as [contexts.billing]; they apply after domains, and each may define its own Customer." }}
+        \\    {f}: {{ "allOf": [{{ "$ref": "#/definitions/contexts" }}], "description": {f}, "examples": [{f}] }}
         \\  }},
         \\
-    , .{config.max_directional});
+    , .{ json(options.vocabulary.path[0]), json(options.vocabulary.doc), json(options.vocabulary.options[0].key), json(options.vocabulary.options[0].doc), json(options.vocabulary.options[0].example.strings), config.max_directional, json(options.vocabulary_synonyms.path[1]), json(options.contexts.path[0]), json(options.contexts.doc), CategoryExample{ .category = options.contexts, .skip = 1 } });
     if (w.end <= start) assert.panic("rendering the vocabulary tables left the writer at byte {d}, where it started; renderVocabulary() must write them", .{w.end});
 }
 
@@ -262,7 +312,8 @@ fn renderVocabularySchemaTypes(w: *std.Io.Writer) !void {
         \\  "definitions": {{
         \\    "words": {{ "type": "array", "uniqueItems": true, "items": {{ "type": "string", "minLength": 1 }} }},
         \\    "synonyms": {{
-        \\      "description": "The canonical word = the aliases it replaces, such as customer = [\"client\", \"user\"].",
+        \\      "description": {f},
+        \\      "examples": [{f}],
         \\      "type": "object",
         \\      "additionalProperties": {{ "$ref": "#/definitions/words" }}
         \\    }},
@@ -286,8 +337,8 @@ fn renderVocabularySchemaTypes(w: *std.Io.Writer) !void {
         \\        "type": "object",
         \\        "additionalProperties": false,
         \\        "properties": {{
-        \\          "include": {{ "$ref": "#/definitions/words", "description": "The files it covers, in .gitignore syntax, relative to this file.", "maxItems": {d} }},
-        \\          "forbidden": {{ "$ref": "#/definitions/words", "description": "Words no name in it may use." }},
+        \\          {f}: {{ "$ref": "#/definitions/words", "description": {f}, "maxItems": {d} }},
+        \\          {f}: {{ "$ref": "#/definitions/words", "description": {f} }},
         \\          "synonyms": {{ "$ref": "#/definitions/synonyms" }}
         \\        }}
         \\      }}
@@ -299,15 +350,15 @@ fn renderVocabularySchemaTypes(w: *std.Io.Writer) !void {
         \\        "type": "object",
         \\        "additionalProperties": false,
         \\        "properties": {{
-        \\          "include": {{ "$ref": "#/definitions/words", "description": "The files it covers, in .gitignore syntax, relative to this file.", "maxItems": {d} }},
+        \\          {f}: {{ "$ref": "#/definitions/words", "description": {f}, "maxItems": {d} }},
         \\          "exports": {{ "$ref": "#/definitions/words", "description": "The files other contexts may import from it, in .gitignore syntax, relative to this file; context-leak reports imports of its other files. Without it, nothing is checked.", "maxItems": {d} }},
-        \\          "forbidden": {{ "$ref": "#/definitions/words", "description": "Words no name in it may use." }},
+        \\          {f}: {{ "$ref": "#/definitions/words", "description": {f} }},
         \\          "synonyms": {{ "$ref": "#/definitions/synonyms" }}
         \\        }}
         \\      }}
         \\    }},
         \\
-    , .{ config.max_scopes, config.max_scope_globs, config.max_scopes, config.max_scope_globs, config.max_scope_globs });
+    , .{ json(options.vocabulary_synonyms.doc), CategoryExample{ .category = options.vocabulary_synonyms, .skip = options.vocabulary_synonyms.path.len }, config.max_scopes, json(options.contexts.options[0].key), json(options.scope_include_doc), config.max_scope_globs, json(options.contexts.options[1].key), json(options.scope_forbidden_doc), config.max_scopes, json(options.contexts.options[0].key), json(options.scope_include_doc), config.max_scope_globs, config.max_scope_globs, json(options.contexts.options[1].key), json(options.scope_forbidden_doc) });
 }
 
 /// The names a rule list may hold: every rule, by name or NASA code, and "all".

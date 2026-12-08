@@ -2,45 +2,7 @@
 //! how hard. zanity uses the nearest one at or above the directory it runs in, up to the
 //! repository root. Anything it doesn't recognise is an error naming the line, never ignored.
 //!
-//!     rules = ["recursion", "long-function"]   # run exactly these, like --rules
-//!     disable = ["duplicate-name"]             # or: the defaults without these
-//!     exclude = ["vendor/", "tests/golden/**"] # gitignore syntax, relative to this file
-//!
-//!     [infer]
-//!     enabled = true                           # every check asks the model, as with --infer
-//!     url = "http://127.0.0.1:8009"            # a System One server, such as a local Kev
-//!     model = "kev-latest"                     # the model to ask
-//!     api_key_env = "KEV_API_KEY"              # where the key is, if the server needs one
-//!     concurrency = 16                         # requests to the model at once
-//!     threshold = 0.9                          # how sure it must be to report
-//!
-//!     [questions."payment-without-key"]        # a --infer question of your own
-//!     question = "Does the function charge a card without an idempotency key?"
-//!     finding = "A card is charged without an idempotency key"
-//!     fix = "Pass the order's id as the payment's idempotency key."
-//!     severity = "error"                       # error, warning (the default) or information
-//!     asks = "function"                        # function, errors, fixture, test, file or project
-//!     threshold = 0.9                          # this question's own; [infer] threshold otherwise
-//!
-//!     [questions."cwe-15"]                     # or retune one of zanity's: its threshold,
-//!     threshold = 0.95                         # question, finding, fix or severity
-//!
-//!     [paths."src/*_test.zig"]                 # gitignore syntax, relative to this file
-//!     disable = ["process-in-test"]            # these rules don't report here
-//!
-//!     [vocabulary]                             # the project's words for things
-//!     forbidden = ["util", "manager"]          # never in a name
-//!
-//!     [vocabulary.synonyms]                    # the canonical word = the words it replaces
-//!     customer = ["client", "user"]
-//!
-//!     [contexts.billing]                       # also [domains.<name>]; contexts apply after
-//!     include = ["src/billing/**"]             # domains, so a context's words win
-//!     exports = ["src/billing/__init__.py"]    # what another context may import from it
-//!     forbidden = ["discount"]
-//!
-//!     [contexts.billing.synonyms]
-//!     invoice = ["bill", "statement"]
+//! Starter option and category descriptions and examples live in config_options.zig.
 const std = @import("std");
 const assert = @import("assert.zig");
 const rules = @import("rules.zig");
