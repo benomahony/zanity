@@ -7,21 +7,21 @@
   "additionalProperties": false,
   "properties": {
     "rules": {
-      "description": "Which rules run: a [rules] table with select and disable. A list here, the older form, works as select.",
+      "description": "Which rules run. The older top-level list works as select.",
       "oneOf": [
         {
           "type": "object",
           "additionalProperties": false,
           "properties": {
             "select": {
-              "description": "Run only these rules instead of the defaults. \"all\" is every rule, as zanity check --production runs. --rules on the command line overrides it.",
+              "description": "Run these rules instead of the defaults. \"all\" runs every rule, as zanity check --production does. --rules overrides it for one run.",
               "type": "array",
               "minItems": 1,
               "uniqueItems": true,
               "items": { "$ref": "#/definitions/ruleOrAll" }
             },
             "disable": {
-              "description": "Rules to leave out of the selection, such as [\"duplicate-name\"].",
+              "description": "Rules to switch off everywhere. Add a rule ID here to disable it.",
               "type": "array",
               "uniqueItems": true,
               "items": { "$ref": "#/definitions/rule" }
@@ -43,20 +43,22 @@
       "items": { "$ref": "#/definitions/rule" }
     },
     "exclude": {
-      "description": "Paths to skip, in .gitignore syntax, relative to this file, such as [\"vendor/\", \"tests/fixtures/**\"].",
+      "description": "Paths to skip, in .gitignore syntax, relative to this file. Zanity also skips paths ignored by Git, dot directories and build output.",
+      "examples": [["vendor/","tests/fixtures/"]],
       "type": "array",
       "maxItems": 256,
       "items": { "type": "string", "minLength": 1 }
     },
     "infer": {
-      "description": "Which System One server check --infer asks, and how hard.",
+      "description": "The System One server zanity check --infer asks and how hard. It sends the source of the units it asks about and caches the answers.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
         "enabled": {
           "description": "Whether every check asks the model, as if run with --infer.",
           "type": "boolean",
-          "default": false
+          "default": false,
+          "examples": [true]
         },
         "url": {
           "description": "The System One server to ask, such as a local Kev. Defaults to TYPESAFE_BASE_URL, then TypeSafe's API.",
@@ -73,20 +75,21 @@
         "api_key_env": {
           "description": "The environment variable holding the API key, which only TypeSafe's API requires. Defaults to TYPESAFE_API_KEY.",
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "examples": ["KEV_API_KEY"]
         },
         "concurrency": {
-          "description": "Requests sent to the model at once.",
+          "description": "Requests sent to the model at once. From 1 to 64.",
           "type": "integer",
           "minimum": 1,
           "maximum": 64,
           "default": 8
         },
         "threshold": {
-          "description": "How sure the model must be for a judgement to become a finding: 0.9 reports only what it is at least 90% sure of, and a lower value reports more.",
+          "description": "How sure the model must be for a judgement to become a finding. Above 0 and at most 1; 0.9 reports only what it is at least 90% sure of.",
           "type": "number",
-          "exclusiveMinimum": 0,
           "maximum": 1,
+          "exclusiveMinimum": 0,
           "default": 0.8
         }
       }
@@ -155,7 +158,8 @@
         }
       }
     },    "paths": {
-      "description": "Rules that don't report in some files, one table per pattern, such as [paths.\"tests/e2e/\"]. Patterns are .gitignore syntax, relative to this file.",
+      "description": "Rules that don't report in some files, one table per pattern. Patterns use .gitignore syntax and are relative to this file.",
+      "examples": [{"tests/e2e/":{"disable":["process-in-test","filesystem-in-test","network-in-test"]}}],
       "type": "object",
       "maxProperties": 32,
       "propertyNames": { "minLength": 1 },
@@ -164,7 +168,7 @@
         "additionalProperties": false,
         "properties": {
           "disable": {
-            "description": "Rules that don't report in the files this pattern matches.",
+            "description": "Rules that don't report in matching files. End-to-end tests can deliberately start processes, read files, or use the network.",
             "type": "array",
             "uniqueItems": true,
             "items": { "$ref": "#/definitions/rule" }
@@ -173,23 +177,24 @@
       }
     },
     "vocabulary": {
-      "description": "The project's words for things: names using a banned word, or an alias of the word the project settled on, are reported.",
+      "description": "The project's words for things. Names using a banned word or an alias of the word the project settled on are reported.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "forbidden": { "$ref": "#/definitions/words", "description": "Words no name may use, such as [\"util\", \"manager\"]." },
+        "forbidden": { "allOf": [{ "$ref": "#/definitions/words" }], "description": "Words no name may use.", "examples": [["util","manager"]] },
         "directional": { "$ref": "#/definitions/words", "description": "Words that give a name a direction, so us_to_uk and uk_to_us aren't name drift.", "maxItems": 32 },
         "synonyms": { "$ref": "#/definitions/synonyms" },
         "terms": { "$ref": "#/definitions/terms" }
       }
     },
     "domains": { "$ref": "#/definitions/scopes", "description": "Parts of the code with words of their own, such as [domains.commerce]; contexts apply after them." },
-    "contexts": { "$ref": "#/definitions/contexts", "description": "Bounded contexts with words of their own, such as [contexts.billing]; they apply after domains, and each may define its own Customer." }
+    "contexts": { "allOf": [{ "$ref": "#/definitions/contexts" }], "description": "Bounded contexts with words of their own. They apply after domains, and each may define its own Customer.", "examples": [{"billing":{"include":["src/billing/**"],"forbidden":["discount"]}}] }
   },
   "definitions": {
     "words": { "type": "array", "uniqueItems": true, "items": { "type": "string", "minLength": 1 } },
     "synonyms": {
-      "description": "The canonical word = the aliases it replaces, such as customer = [\"client\", \"user\"].",
+      "description": "Each key is a canonical word; its list holds the aliases it replaces.",
+      "examples": [{"customer":["client","user"]}],
       "type": "object",
       "additionalProperties": { "$ref": "#/definitions/words" }
     },

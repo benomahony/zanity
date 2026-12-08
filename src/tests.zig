@@ -24,6 +24,7 @@ test {
     _ = @import("docs_test.zig");
     _ = @import("scope.zig");
     _ = @import("schema.zig");
+    _ = @import("init.zig");
     _ = @import("assert.zig");
     _ = @import("report_statistics.zig");
     _ = @import("main.zig");

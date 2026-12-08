@@ -149,7 +149,7 @@ See [coverage by language]($link.page('coverage')) for the rules backed by golde
 curl -fsSL https://raw.githubusercontent.com/benomahony/zanity/main/install.sh | sh
 zanity check .                     # see what it finds
 zanity check . --fix               # apply the fixes that can't change behaviour
-zanity init                        # write a zanity.toml with every setting explained
+zanity init                        # write an annotated starter zanity.toml
 zanity check . --fail-on warning   # what pre-commit and CI should run
 ```
 

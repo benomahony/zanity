@@ -3,6 +3,7 @@
 //! naming the line, available from `config.lastConfigProblem()`.
 const std = @import("std");
 const toml_values = @import("toml_values.zig");
+const options = @import("config_options.zig");
 const config_terms = @import("config_terms.zig");
 const Cursor = toml_values.Cursor;
 const assert = @import("assert.zig");
@@ -24,11 +25,11 @@ const max_directional = config_module.max_directional;
 
 /// The [infer] settings that name the server, with the punctuation each may hold besides ASCII
 /// letters and digits, and an example to show when a value holds anything else.
-const ServerForm = struct { key: []const u8, target: enum { url, model, api_key_env }, allowed: []const u8, example: []const u8 };
+const ServerForm = struct { target: enum { url, model, api_key_env }, allowed: []const u8, example: []const u8 };
 const server_forms = [_]ServerForm{
-    .{ .key = "url", .target = .url, .allowed = "-._~:/[]%", .example = "http://127.0.0.1:8009" },
-    .{ .key = "model", .target = .model, .allowed = "-._:/", .example = "kev-latest" },
-    .{ .key = "api_key_env", .target = .api_key_env, .allowed = "_", .example = "KEV_API_KEY" },
+    .{ .target = .url, .allowed = "-._~:/[]%", .example = options.server_url },
+    .{ .target = .model, .allowed = "-._:/", .example = options.server_model },
+    .{ .target = .api_key_env, .allowed = "_", .example = options.server_key_env },
 };
 
 /// The first byte of `text` that is neither an ASCII letter or digit nor one of `extra`, or null.
@@ -60,7 +61,7 @@ pub fn parseConfig(bytes: []u8) Error!Config {
     return config;
 }
 
-const Table = enum { root, rules, infer, semantic, paths, vocabulary, synonyms, term, scope, questions };
+const Table = options.Table;
 
 pub const TomlReader = struct {
     /// Where the reader is in the file's text.
@@ -116,12 +117,12 @@ pub const TomlReader = struct {
             if (self.cursor.at <= start) assert.panic("reading a [questions] header at byte {d} consumed nothing", .{start});
             return;
         }
-        if (std.mem.eql(u8, name, "vocabulary") or std.mem.eql(u8, name, "domains") or std.mem.eql(u8, name, "contexts")) {
+        if (std.mem.eql(u8, name, @tagName(Table.vocabulary)) or std.mem.eql(u8, name, "domains") or std.mem.eql(u8, name, options.contexts_key)) {
             try self.readVocabularyHeader(config, name);
             if (self.cursor.at <= start) assert.panic("reading a vocabulary header at byte {d} consumed nothing", .{start});
             return;
         }
-        if (std.mem.eql(u8, name, "paths")) {
+        if (std.mem.eql(u8, name, @tagName(Table.paths))) {
             if (self.cursor.peek() != '.') return self.cursor.fail("'[paths]' needs a pattern for the files it covers, such as [paths.\"tests/**\"].", .{});
             self.cursor.at += 1;
             if (self.cursor.at >= self.cursor.bytes.len) return self.cursor.fail("expected a quoted pattern after '[paths.'; write it as [paths.\"tests/**\"].", .{});
@@ -141,12 +142,12 @@ pub const TomlReader = struct {
         if (kind.len == 0) assert.panic("reading a vocabulary table with no kind; readHeader() passes vocabulary, domains or contexts", .{});
         const start = self.cursor.at;
         self.scope = 0;
-        if (!std.mem.eql(u8, kind, "vocabulary")) {
+        if (!std.mem.eql(u8, kind, @tagName(Table.vocabulary))) {
             const header_line = self.cursor.line();
             if (self.cursor.peek() != '.') return self.cursor.fail("'[{s}]' needs a name, such as [{s}.billing].", .{ kind, kind });
             self.cursor.at += 1;
             const name = (if (self.cursor.peek() == '"') try toml_values.readString(&self.cursor, kind) else toml_values.readKey(&self.cursor)) orelse return self.cursor.fail("expected a name after '[{s}.', such as [{s}.billing].", .{ kind, kind });
-            self.scope = try self.scopeNamed(config, .{ .name = name, .context = std.mem.eql(u8, kind, "contexts"), .line = header_line });
+            self.scope = try self.scopeNamed(config, .{ .name = name, .context = std.mem.eql(u8, kind, options.contexts_key), .line = header_line });
         }
         self.table = if (self.scope == 0) .vocabulary else .scope;
         if (self.cursor.peek() == '.') {
@@ -156,7 +157,7 @@ pub const TomlReader = struct {
                 self.term_word = try config_terms.readTermWord(&self.cursor, config);
                 self.table = .term;
             } else {
-                if (!std.mem.eql(u8, part, "synonyms")) {
+                if (!std.mem.eql(u8, part, @tagName(Table.synonyms))) {
                     if (self.scope == 0) return self.cursor.fail("'[{s}.{s}]' isn't a table zanity knows; the tables inside [vocabulary] are synonyms and terms.<word>.", .{ kind, part });
                     return self.cursor.fail("'[{s}.{s}]' isn't a table zanity knows; the only one inside [{s}] is synonyms, and words are described once, in [vocabulary.terms.<word>].", .{ kind, part, kind });
                 }
@@ -193,13 +194,13 @@ pub const TomlReader = struct {
             for (items) |alias| try config_terms.addTerm(&self.cursor, config, .{ .scope = self.scope, .word = alias, .canonical = key, .line = at_line });
             return;
         }
-        if (std.mem.eql(u8, key, "forbidden")) {
+        if (std.mem.eql(u8, key, @tagName(options.ScopeKey.forbidden))) {
             for (items) |word| try config_terms.addTerm(&self.cursor, config, .{ .scope = self.scope, .word = word, .line = at_line });
         } else if (self.table == .vocabulary and std.mem.eql(u8, key, "directional")) {
             if (items.len > max_directional) return self.cursor.fail("'directional' has more than {d} words; keep the ones names use.", .{max_directional});
             @memcpy(config.directional[0..items.len], items);
             config.directional_len = items.len;
-        } else if (self.table == .scope and (std.mem.eql(u8, key, "include") or std.mem.eql(u8, key, "exports"))) {
+        } else if (self.table == .scope and (std.mem.eql(u8, key, @tagName(options.ScopeKey.include)) or std.mem.eql(u8, key, "exports"))) {
             try self.readScopePatterns(&config.scopes[self.scope - 1], key, items);
         } else return self.cursor.fail("'{s}' isn't a setting here; [vocabulary] takes forbidden and directional, a domain takes include and forbidden, a context also takes exports, and a synonyms table takes canonical = [aliases].", .{key});
     }
@@ -207,7 +208,7 @@ pub const TomlReader = struct {
     /// A domain's or context's `include` patterns, or a context's `exports`.
     fn readScopePatterns(self: *TomlReader, scope: *Scope, key: []const u8, items: []const []const u8) Error!void {
         const exports = std.mem.eql(u8, key, "exports");
-        if (!exports and !std.mem.eql(u8, key, "include")) assert.panic("reading '{s}' as a domain's or context's patterns; only include and exports are", .{key});
+        if (!exports and !std.mem.eql(u8, key, @tagName(options.ScopeKey.include))) assert.panic("reading '{s}' as a domain's or context's patterns; only include and exports are", .{key});
         if (exports and !scope.context) return self.cursor.fail("[domains.{s}] can't have exports; only a context has a public surface, so declare it as [contexts.{s}].", .{ scope.name, scope.name });
         if (items.len > max_scope_globs) return self.cursor.fail("[{s}] has more than {d} {s} patterns; use broader ones.", .{ scope.name, max_scope_globs, key });
         const covers = if (exports) "the files other contexts may import" else "the files it covers";
@@ -232,7 +233,7 @@ pub const TomlReader = struct {
 
     fn readPathSetting(self: *TomlReader, config: *Config, key: []const u8) Error!void {
         if (self.table != .paths or config.paths_len == 0) assert.panic("reading '{s}' as a [paths] setting outside a [paths] section; readSetting() must hand [paths] settings over only inside a section", .{key});
-        if (!std.mem.eql(u8, key, "disable")) return self.cursor.fail("'{s}' isn't a [paths] setting; the only one is disable.", .{key});
+        if (!std.mem.eql(u8, key, @tagName(options.RootKey.disable))) return self.cursor.fail("'{s}' isn't a [paths] setting; the only one is disable.", .{key});
         const section = &config.paths[config.paths_len - 1];
         for (try toml_values.readStrings(&self.cursor, key)) |name| section.disable.include((rules.find(name) orelse return self.cursor.fail("'{s}' isn't a rule; the rules are listed in the README, and 'zanity check --rules' takes the same names.", .{name})).name);
         if (section.disable.len > rules.all.len) assert.panic("[paths.\"{s}\"] disables {d} rules of {d}; RuleSet.include() must add each rule once", .{ section.glob, section.disable.len, rules.all.len });
@@ -240,8 +241,7 @@ pub const TomlReader = struct {
 
     fn readInferSetting(self: *TomlReader, config: *Config, key: []const u8) Error!void {
         if (self.table != .infer) assert.panic("reading '{s}' as an [infer] setting outside [infer]; readSetting() must hand over only [infer] settings", .{key});
-        const InferSetting = enum { enabled, url, model, api_key_env, concurrency, threshold };
-        const setting = std.meta.stringToEnum(InferSetting, key) orelse return self.cursor.fail("'{s}' isn't an [infer] setting; the settings are enabled, url, model, api_key_env, concurrency and threshold.", .{key});
+        const setting = std.meta.stringToEnum(options.InferKey, key) orelse return self.cursor.fail("'{s}' isn't an [infer] setting; the settings are enabled, url, model, api_key_env, concurrency and threshold.", .{key});
         switch (setting) {
             .enabled => config.infer = try toml_values.readBoolean(&self.cursor, key),
             .url, .model, .api_key_env => try self.readServerSetting(config, key),
@@ -287,7 +287,7 @@ pub const TomlReader = struct {
     fn readServerSetting(self: *TomlReader, config: *Config, key: []const u8) Error!void {
         const text = try toml_values.readString(&self.cursor, key);
         const form = for (server_forms) |f| {
-            if (std.mem.eql(u8, f.key, key)) break f;
+            if (std.mem.eql(u8, @tagName(f.target), key)) break f;
         } else assert.panic("read '{s}' as a server setting; readInferSetting() must hand over only url, model and api_key_env", .{key});
         if (text.len == 0) return self.cursor.fail("'{s}' is empty; name one, or remove the line to use the default.", .{key});
         if (firstOutside(text, form.allowed)) |i| return self.cursor.fail("{s} is '{s}', which has '{c}' at byte {d}; use only letters, digits and '{s}', such as \"{s}\".", .{ key, text, text[i], i, form.allowed, form.example });
@@ -380,7 +380,7 @@ pub const TomlReader = struct {
         return error.InvalidConfig;
     }
 
-    const Setting = enum { rules, select, disable, exclude };
+    const Setting = options.RootKey;
 
     /// Which setting `key` is at the top of the file or in [rules]: `select` belongs in [rules],
     /// `exclude` at the top, and `disable` in either; `rules` at the top is the older `select`.
@@ -427,7 +427,7 @@ pub const TomlReader = struct {
                 var set: rules.RuleSet = .{};
                 for (items) |name| {
                     if (std.mem.eql(u8, name, "strict")) config.strict_line = self.cursor.line();
-                    if (!set.includeNamed(if (config.strict_line == self.cursor.line()) "all" else name)) return self.cursor.fail("'{s}' isn't a rule; the rules are listed in the README, 'all' names every rule, and 'zanity check --rules' takes the same names.", .{name});
+                    if (!set.includeNamed(if (config.strict_line == self.cursor.line()) options.all_rules else name)) return self.cursor.fail("'{s}' isn't a rule; the rules are listed in the README, 'all' names every rule, and 'zanity check --rules' takes the same names.", .{name});
                 }
                 if (which != .disable and set.len == 0) return self.cursor.fail("'{s}' is empty, so nothing would run; list at least one rule, or remove it to run the defaults.", .{key});
                 if (which == .disable) config.disable = set else config.rules = set;

@@ -92,7 +92,7 @@ Then write a `zanity.toml` to say what zanity should check:
 zanity init
 ```
 
-It writes every setting with notes on what it does, excludes the vendored and fixture directories it finds, such as `vendor/` and `tests/fixtures/`, and ends with a `[rules]` table that turns on `select = ["all"]` and lists every rule with its severity and how to fix what it finds, ready to uncomment into `disable`. Delete or change what you don't need; `--force` replaces an existing file. `zanity init --minimal` writes the same settings with none of the notes or the rule list.
+It writes a starter config with notes and commented examples, excludes the vendored and fixture directories it finds, such as `vendor/` and `tests/fixtures/`, and ends with a `[rules]` table that turns on `select = ["all"]` and lists every rule with its severity and how to fix what it finds, ready to uncomment into `disable`. Delete or change what you don't need; `--force` replaces an existing file. `zanity init --minimal` writes only detected exclusions and the rule selection.
 
 Once `zanity check .` is clean, keep it that way with `--fail-on warning`, which fails on warnings as well as errors. That is what a pre-commit hook or CI should run.
 
@@ -157,7 +157,7 @@ The first run builds `llama-server` and downloads the model (Q8_0, 310 MB), abou
 ## Usage
 
 ```sh
-zanity init                                   # write a zanity.toml with every setting explained
+zanity init                                   # write an annotated starter zanity.toml
 zanity check                                  # check the current directory
 zanity check src tests                        # check some paths
 zanity check . --rules recursion,long-function   # run only these rules
