@@ -172,8 +172,10 @@ pub fn readDecimal(self: *Cursor, key: []const u8) Error!f64 {
     return value;
 }
 
-/// Reads a list of strings, which may span lines and end with a comma.
+/// Returns a string list from decoded YAML or reads it from the current TOML cursor.
 pub fn readStrings(self: *Cursor, key: []const u8) Error![]const []const u8 {
+    if (key.len == 0) assert.panic("a configuration list needs a setting name", .{});
+    if (self.decoded != null and self.source_line == null) assert.panic("decoded list '{s}' needs a source line", .{key});
     if (self.decoded) |value| {
         const list = switch (value) {
             .list => |items| items,
@@ -183,6 +185,11 @@ pub fn readStrings(self: *Cursor, key: []const u8) Error![]const []const u8 {
         for (list, 0..) |item, i| self.items[i] = try decodedString(self, item, key);
         return self.items[0..list.len];
     }
+    return readTomlStringList(self, key);
+}
+
+/// Scans a TOML array of quoted strings, permitting line breaks and a trailing comma.
+fn readTomlStringList(self: *Cursor, key: []const u8) Error![]const []const u8 {
     if (self.peek() != '[') return self.fail("'{s}' needs a list of strings, such as {s} = [\"a\", \"b\"].", .{ key, key });
     const start = self.at;
     self.at += 1;

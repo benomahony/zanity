@@ -16,13 +16,13 @@ pub fn renderYamlConfig(w: *std.Io.Writer, project: starter.Project) !void {
     if (paths.len > 0 or !project.minimal) {
         const example = options.exclude;
         if (!project.minimal) try doc(w, 0, example.doc);
-        try option(w, 0, example.key, .{ .value = if (paths.len == 0) example.example else .{ .strings = paths }, .commented = paths.len == 0 });
+        try renderYamlOption(w, 0, example.key, .{ .value = if (paths.len == 0) example.example else .{ .strings = paths }, .commented = paths.len == 0 });
     }
     var previous: []const []const u8 = &.{};
     for (options.starter_categories) |category| {
         if (project.minimal and !category.minimal) continue;
         const shared = commonPrefix(previous, category.path);
-        try renderCategory(w, category, shared, project.minimal);
+        try renderYamlCategory(w, category, shared, project.minimal);
         previous = category.path;
     }
 }
@@ -38,7 +38,7 @@ fn commonPrefix(left: []const []const u8, right: []const []const u8) usize {
     return shared;
 }
 
-fn renderCategory(w: *std.Io.Writer, category: options.Category, shared: usize, minimal: bool) !void {
+fn renderYamlCategory(w: *std.Io.Writer, category: options.Category, shared: usize, minimal: bool) !void {
     if (shared >= category.path.len) assert.panic("YAML category reuses {d} of {d} keys; each needs a new key", .{ shared, category.path.len });
     if (category.options.len == 0) assert.panic("YAML category '{s}' needs an option", .{category.path[0]});
     try w.writeByte('\n');
@@ -53,7 +53,7 @@ fn renderCategory(w: *std.Io.Writer, category: options.Category, shared: usize, 
         if (!minimal) try doc(w, category.path.len, item.doc);
         if (!minimal and item.rule_catalogue) {
             try ruleCatalogue(w, category.path.len, item.key);
-        } else try option(w, category.path.len, item.key, .{ .value = item.example, .commented = category.example_only or !item.written });
+        } else try renderYamlOption(w, category.path.len, item.key, .{ .value = item.example, .commented = category.example_only or !item.written });
     }
 }
 
@@ -68,7 +68,7 @@ fn doc(w: *std.Io.Writer, depth: usize, text: []const u8) !void {
     }
 }
 
-fn option(w: *std.Io.Writer, depth: usize, key: []const u8, item: struct { value: options.Value, commented: bool }) !void {
+fn renderYamlOption(w: *std.Io.Writer, depth: usize, key: []const u8, item: struct { value: options.Value, commented: bool }) !void {
     if (depth > 16) assert.panic("YAML option '{s}' is {d} levels deep; check the category path", .{ key, depth });
     if (key.len == 0) assert.panic("a YAML option needs a key", .{});
     try w.splatByteAll(' ', depth * 2);
