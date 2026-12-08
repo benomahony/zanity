@@ -1,6 +1,22 @@
 const std = @import("std");
 const zanity_cli = @import("zanity_cli");
 
+test "relaxed CI diagnostics name the setting or flag to change" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const run = try zanity_cli.runBuiltZanityFixture(arena, std.testing.io, .{
+        .argv = &.{ "check", "-q", "--plain", "--rules", "relaxed-check", "." },
+        .cwd = .{ .path = "tests/golden/project_files/relaxed" },
+    });
+    try std.testing.expectEqual(std.process.Child.Term{ .exited = 0 }, run.term);
+    try @import("golden_test.zig").expectOutput(run.stdout, &.{
+        "remove `--exit-zero` so lint violations make the command fail",
+        "remove `|| true` so the command's failure is not masked",
+        "set `continue-on-error: false` so a failed step fails the job",
+    }, &.{});
+}
+
 test "zanity init --yaml writes a config check uses and rejects an ambiguous second format" {
     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena_state.deinit();
