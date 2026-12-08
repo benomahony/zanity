@@ -1,8 +1,10 @@
-local function f(n, t, i)
-  assert(n % 2 == 0)
-  assert(t[i % 2] == nil)
-  assert(n, "already explained")
-  assert(true)
+local value = setmetatable({}, { __tostring = function()
+  error("formatting a successful assertion must not run")
+end })
+local function pair()
+  return true, "original value"
 end
 
-return { f = f }
+assert(value ~= nil)
+local _, unchanged = assert(pair())
+if unchanged ~= "original value" then error("assert must preserve results") end
