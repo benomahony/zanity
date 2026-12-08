@@ -262,8 +262,8 @@ pub const TomlReader = struct {
 
     fn readSemanticSetting(self: *TomlReader, config: *Config, key: []const u8) Error!void {
         if (self.table != .semantic) assert.panic("reading '{s}' as an [semantic] setting outside [semantic]; readSetting() must hand over only [semantic] settings", .{key});
-        const SemanticSetting = enum { enabled, url, model, api_key_env, batch, concurrency, @"near-synonym", @"context-outlier", @"semantic-coupling", @"intent-mismatch" };
-        const setting = std.meta.stringToEnum(SemanticSetting, key) orelse return self.cursor.fail("'{s}' isn't an [semantic] setting; the settings are enabled, url, model, api_key_env, batch, concurrency, near-synonym, context-outlier, semantic-coupling and intent-mismatch.", .{key});
+        const SemanticSetting = enum { enabled, url, model, api_key_env, batch, concurrency, @"near-synonym", @"context-outlier", @"semantic-coupling", @"intent-mismatch", @"term-meaning" };
+        const setting = std.meta.stringToEnum(SemanticSetting, key) orelse return self.cursor.fail("'{s}' isn't an [semantic] setting; the settings are enabled, url, model, api_key_env, batch, concurrency, near-synonym, context-outlier, semantic-coupling, intent-mismatch and term-meaning.", .{key});
         switch (setting) {
             .enabled => config.semantic.enabled = try toml_values.readBoolean(&self.cursor, key),
             .url, .model, .api_key_env => try self.readServerSetting(config, key),
@@ -273,7 +273,7 @@ pub const TomlReader = struct {
                 if (value < 1 or value > most) return self.cursor.fail("{s} is {d}; it must be between 1 and {d}.", .{ key, value, most });
                 if (setting == .batch) config.semantic.batch = @intCast(value) else config.semantic.concurrency = @intCast(value);
             },
-            inline .@"near-synonym", .@"context-outlier", .@"semantic-coupling", .@"intent-mismatch" => |rule| {
+            inline .@"near-synonym", .@"context-outlier", .@"semantic-coupling", .@"intent-mismatch", .@"term-meaning" => |rule| {
                 const value = try toml_values.readDecimal(&self.cursor, key);
                 if (!(value > 0 and value <= 1)) return self.cursor.fail("{s} is {d}; it must be above 0 and at most 1, such as 0.85 to report only scores of 0.85 and up.", .{ key, value });
                 @field(config.semantic, @tagName(rule)) = value;

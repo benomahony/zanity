@@ -127,6 +127,21 @@ test "the deprecated select 'strict' still runs every rule, and records its line
     try std.testing.expectEqual(@as(u32, 2), c.strict_line);
 }
 
+test "term-meaning accepts the threshold advertised by the semantic schema" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const custom = try parsed(arena, "[semantic]\nterm-meaning = 0.1\n");
+    try std.testing.expectEqual(@as(?f64, 0.1), custom.semantic.@"term-meaning");
+    try std.testing.expectEqual(@as(?f64, null), custom.semantic.@"intent-mismatch");
+    const maximum = try parsed(arena, "[semantic]\nterm-meaning = 1.0\n");
+    try std.testing.expectEqual(@as(?f64, 1.0), maximum.semantic.@"term-meaning");
+    const unset = try parsed(arena, "[semantic]\nenabled = false\n");
+    try std.testing.expectEqual(@as(?f64, null), unset.semantic.@"term-meaning");
+    try expectProblem("[semantic]\nterm-meaning = 0.0\n", "zanity.toml:2: term-meaning is 0; it must be above 0 and at most 1, such as 0.85 to report only scores of 0.85 and up.");
+    try expectProblem("[semantic]\nterm-meaning = 1.1\n", "zanity.toml:2: term-meaning is 1.1; it must be above 0 and at most 1, such as 0.85 to report only scores of 0.85 and up.");
+}
+
 test "mistakes in zanity.toml name the line and what to write" {
     try expectProblem("rules = [\"recursions\"]\n", "zanity.toml:1: 'recursions' isn't a rule; the rules are listed in the README, 'all' names every rule, and 'zanity check --rules' takes the same names.");
     try expectProblem("\ndisabled = []\n", "zanity.toml:2: 'disabled' isn't a setting; the settings are exclude and, under [rules], select and disable, and under [infer], enabled, url, model, api_key_env, concurrency and threshold.");
