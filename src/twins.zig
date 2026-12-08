@@ -109,12 +109,22 @@ const Shared = struct {
     fn code(self: Shared, token: []const u8) Code {
         if (token.len == 0) assert.panic("showing an empty token; Tokens.next() never returns one", .{});
         if (token.len <= max_token) return .{ .token = token };
-        const from = self.prefix -| context;
-        const to = @min(token.len - (self.suffix -| context), from + max_token);
+        const from = codePointStart(token, self.prefix -| context);
+        const to = codePointStart(token, @min(token.len - (self.suffix -| context), from + max_token));
         if (to <= from) assert.panic("cut a {d}-byte token to bytes {d}..{d}; two differing tokens can't share all of the longer one, so check how Shared.of() counts the prefix and suffix", .{ token.len, from, to });
         return .{ .token = token[from..to], .cut_start = from > 0, .cut_end = to < token.len };
     }
 };
+
+/// A UTF-8 excerpt can cut only before a code point, never inside one.
+fn codePointStart(token: []const u8, offset: usize) usize {
+    if (offset > token.len) assert.panic("cutting a {d}-byte token at byte {d}; choose an offset inside the token or at its end", .{ token.len, offset });
+    if (offset == token.len) return offset;
+    var at = offset;
+    while (at > 0 and offset - at < 3 and token[at] & 0xc0 == 0x80) at -= 1;
+    if (at > offset or offset - at > 3) assert.panic("cutting a UTF-8 excerpt at offset {d} moved to {d}; keep the cut at or at most three bytes before the requested offset", .{ offset, at });
+    return at;
+}
 
 /// Part of a token as inline code, with `...` where it was cut, fenced with two backticks when it
 /// holds one.
@@ -186,4 +196,15 @@ test "twins that differ in a value name the pair to pass in" {
     const b: Body = .{ .bytes = "    return fetch(\"prs\", limit=20)\n", .line_comment = "#" };
     try std.testing.expectEqualStrings("It differs from 'prs' only in `\"issues\"` where it has `\"prs\"` and `10` where it has `20`; keep one, and pass what differs in as parameters.", (try differenceFix(&text, a, b, "prs")).?);
     try std.testing.expectEqualStrings("Its body is identical to that of 'prs'; delete one and call the other.", (try differenceFix(&text, a, a, "prs")).?);
+}
+
+test "long twin excerpts keep whole UTF-8 code points at both cuts" {
+    const a = "\"前前前前前前前前前甲甲甲甲甲甲甲甲甲甲甲甲甲甲甲甲\"";
+    const b = "\"前前前前前前前前前乙乙乙乙乙乙乙乙乙乙乙乙乙乙乙乙\"";
+    const shared = Shared.of(a, b);
+    const excerpt = shared.code(a);
+    try std.testing.expect(excerpt.cut_start and excerpt.cut_end);
+    try std.testing.expect(std.unicode.utf8ValidateSlice(excerpt.token));
+    try std.testing.expect(std.mem.indexOf(u8, excerpt.token, "甲") != null);
+    try std.testing.expect(excerpt.token.len <= max_token);
 }

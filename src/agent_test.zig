@@ -113,3 +113,19 @@ test "--all lists every finding on its own line after the totals, with or withou
     const both = try checkForAgent(arena, std.testing.io, &agent, &.{ "--all", "--json" });
     try std.testing.expectEqual(std.process.Child.Term{ .exited = 2 }, both.term);
 }
+
+test "machine reports preserve multibyte literal excerpts in structural twin fixes" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    for ([_][]const u8{ "--json", "--plain" }) |format| {
+        const run = try zanity_cli.runBuiltZanityFixture(arena, std.testing.io, .{
+            .argv = &.{ "check", "--rules", "structural-twins", format, "twins_utf8.ts" },
+            .cwd = .{ .path = "tests/agent" },
+        });
+        if (!run.term.success()) std.debug.print("{s}", .{run.stderr});
+        try std.testing.expectEqual(std.process.Child.Term{ .exited = 0 }, run.term);
+        try std.testing.expect(std.unicode.utf8ValidateSlice(run.stdout));
+        try expectOutput(run.stdout, &.{ "structural-twins", "A甲甲", "B乙乙", "keep one, and pass what differs in as parameters" }, &.{"�"});
+    }
+}
