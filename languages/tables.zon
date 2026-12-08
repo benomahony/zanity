@@ -631,9 +631,7 @@
         .test_file_suffixes = .{ "Tests.swift", "Test.swift", "Spec.swift" },
         .mutating_calls = .{ "append", "insert", "remove", "removeFirst", "removeLast", "removeAll", "removeValue", "updateValue", "popLast", "next" },
         .debug_calls = .{"dump"},
-        .assertion_form = "precondition($condition, \"expected $message, got $shown\")",
-        .assertion_form_bare = "precondition($condition, \"expected $message\")",
-        .assertion_value = "$name=\\($name)",
+        // No assertion rewrite: assert and precondition have different release semantics.
         .line_comment = "//",
     },
     .{
