@@ -79,14 +79,14 @@ fn initDirect(arena: Allocator, io: Io, env: *std.process.Environ.Map, request: 
     return totals(direct.stderr);
 }
 
-fn ruleSet(selection: []const u8) rules.RuleSet {
-    if (selection.len == 0) std.process.fatal("bench: rule profiling needs -Drules=all or a nonempty list", .{});
+pub fn ruleSet(selection: []const u8) rules.RuleSet {
+    if (selection.len == 0) std.process.fatal("bench: -Drules needs all or a nonempty list", .{});
     var set: rules.RuleSet = .{};
     var items = std.mem.tokenizeScalar(u8, selection, ',');
     while (items.next()) |item| {
         const name = std.mem.trim(u8, item, " ");
         if (name.len == 0) continue;
-        if (!set.includeNamed(name)) std.process.fatal("bench: unknown rule '{s}' in -Drules", .{name});
+        if (!set.includeNamed(if (std.mem.eql(u8, name, "strict")) "all" else name)) std.process.fatal("bench: unknown rule '{s}' in -Drules", .{name});
     }
     if (set.len == 0) std.process.fatal("bench: -Drules selects no rules", .{});
     if (set.len > rules.all.len) assert.panic("selected {d} rules but only {d} are known; RuleSet should deduplicate", .{ set.len, rules.all.len });

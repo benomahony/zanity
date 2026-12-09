@@ -115,12 +115,13 @@ pub fn main(init: std.process.Init) !void {
         if (option(given, "--compare=") != null) std.process.fatal("bench: -Dprofile-rules compares rules on one build; omit -Dcompare", .{});
         return bench_rules.run(arena, io, init.environ_map, here);
     }
+    const selected_rules = bench_rules.ruleSet(selection);
     var scratch = try check.FileScratch.initCheckScratch(arena, limits);
     var text = try memory.Text.initText(arena, limits.text_bytes);
     var facts = try Facts.initFacts(arena, limits, &text);
     const parse = try fastest(io, parseAll, .{&corpus});
     var oversized: usize = 0;
-    const checked = try fastest(io, checkAll, .{ arena, &corpus, check.Work{ .scratch = &scratch, .text = &text, .facts = &facts }, &oversized });
+    const checked = try fastest(io, checkAll, .{ arena, &corpus, check.Work{ .scratch = &scratch, .text = &text, .facts = &facts }, selected_rules, &oversized });
     const compared = if (option(given, "--compare=")) |ref| try buildRef(arena, io, args[2], ref) else null;
     const this = try measureZanity(arena, io, here);
     if (corpus.paths.len == 0) assert.panic("timed a corpus of no files; Corpus.read() rejects an empty corpus", .{});
@@ -327,7 +328,7 @@ fn printTimings(io: Io, corpus: *const Corpus, t: Timings) !void {
     if (t.language_name) |name| try out.print("language {s} (explicit files, CLI statistics output, no directory-walk ignores)\n", .{name});
     try out.print("read     {d:>7.3} s\n", .{@as(f64, @floatFromInt(t.read)) / ns});
     try out.print("parse    {d:>7.3} s   {d:.1} MB/s on one core: the work no check can skip\n", .{ parse, mb / parse });
-    try out.print("check    {d:>7.3} s   {d:.1}x the parse, on one core, without the cross-file rules; {d} oversized files unchecked\n", .{ check_s, check_s / parse, t.oversized });
+    try out.print("check    {d:>7.3} s   {d:.1}x the parse, on one core with the selected rules, without cross-file checks; {d} oversized files unchecked\n", .{ check_s, check_s / parse, t.oversized });
     try out.print("ceiling  {d:>7.3} s   the parse spread over {d} cores\n", .{ ceiling, t.cores });
     try out.print("cold     {d:>7.3} s   {d:.1}x the ceiling, {d:.1} MB/s: zanity check --rules {s} from an empty store\n", .{ cold, cold / ceiling, mb / cold, if (t.rules.len > 40) "(the list given)" else t.rules });
     try out.print("warm     {d:>7.3} s   {d:.1}x the ceiling, {d:.1}x faster than cold: the same check, nothing changed\n", .{ warm, warm / ceiling, cold / warm });
@@ -404,14 +405,12 @@ fn parseAll(corpus: *const Corpus) !void {
     }
 }
 
-/// Runs every rule on each file, as `zanity check --rules all` does before its cross-file rules.
+/// Runs the selected rules on each file before measuring the full cross-file CLI pass.
 /// A file past one of a file's limits counts in `oversized` and the rest are still checked, as
 /// `zanity check` reports it as oversized-file and goes on.
-fn checkAll(arena: Allocator, corpus: *const Corpus, work: check.Work, oversized: *usize) !void {
+fn checkAll(arena: Allocator, corpus: *const Corpus, work: check.Work, selected: rules.RuleSet, oversized: *usize) !void {
     oversized.* = 0;
     if (corpus.paths.len != corpus.sources.len) assert.panic("{d} paths but {d} sources; Corpus.read() adds one source per path", .{ corpus.paths.len, corpus.sources.len });
-    var selected: rules.RuleSet = .{};
-    if (!selected.includeNamed("all")) assert.panic("rules.RuleSet has no 'all'; bench runs every rule, so includeNamed() must accept it", .{});
     var checkers: [language.count]?check.Checker = @splat(null);
     for (corpus.paths.items(), corpus.sources.items()) |path, source| {
         const adapter = language.forPath(path) orelse unreachable;
@@ -426,6 +425,7 @@ fn checkAll(arena: Allocator, corpus: *const Corpus, work: check.Work, oversized
             else => return e,
         };
     }
+    if (oversized.* > corpus.paths.len) assert.panic("Bench counted {d} oversized files in a corpus of {d}; count each file at most once", .{ oversized.*, corpus.paths.len });
 }
 
 /// Runs one full check of `dir` and returns the most memory it held, in bytes. Exit 1 means
