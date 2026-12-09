@@ -168,13 +168,17 @@ pub fn closeAssertion(self: *File, ctx: Context) !void {
     const function = self.enclosingFunction() orelse return;
     try weak.restatedType(self, function, ctx.node, condition);
     const statement = self.statementOf(ctx.node) orelse return;
-    statement.summary = .{ .assertion = .{ .node = ctx.node, .condition = condition } };
+    const evaluates_message = if (ctx.message) |message|
+        !self.index.marks(message, self.v.literal_string) or self.index.within(message, self.v.string_format) != null
+    else
+        false;
+    statement.summary = .{ .assertion = .{ .node = ctx.node, .condition = condition, .has_message_expression = evaluates_message } };
     const here: Assertion = .{ .function = function, .node = ctx.node, .condition = condition };
     try weak.intrinsicAssertions(self, here);
     try guards.checkGuarded(self, here, statement.guards.items());
     switch (statement.previous) {
         .assignment => |previous| try weak.afterAssignment(self, here, previous.lhs, previous.rhs),
-        .assertion => |previous| try weak.afterAssertion(self, here, previous.node, previous.condition),
+        .assertion => |previous| if (!previous.has_message_expression) try weak.afterAssertion(self, here, previous.node, previous.condition),
         .none => {},
     }
 }

@@ -8,7 +8,7 @@ export function named(label, limit) {
 }
 
 export function owned(owner, limit) {
-  assert(owner !== undefined, "the owner is set");
+  assert(owner !== undefined, new TypeError("the owner is set"));
   assert(owner instanceof Map, "the owner is a map");
   assert(owner.size < limit, "the owner fits");
   assert(limit > 0, "the limit is positive");

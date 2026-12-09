@@ -87,7 +87,7 @@ test "unbounded-loop's fix names where the loop stops, leaving out breaks of inn
     try expectOutput(run.stdout, &.{ "fix=\"It stops only at line 7 (`return None`); add a limit", "fix=\"Give it a condition, or a limit such as a maximum number of attempts: nothing in it stops it" }, &.{});
 }
 
-test "--fix deletes a null check that the type check after it makes redundant" {
+test "--fix deletes a bare redundant null check but preserves failure expressions" {
     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
@@ -95,9 +95,12 @@ test "--fix deletes a null check that the type check after it makes redundant" {
     var tmp = std.testing.tmpDir(.{});
     defer tmp.cleanup();
     try tmp.dir.writeFile(io, .{ .sub_path = "checks.py", .data = "def f(x):\n    assert x is not None\n    assert isinstance(x, int)\n    return x\n" });
+    const named = "def check_owner(value, explain):\n    assert value is not None, explain()\n    assert isinstance(value, str), \"owner has wrong type\"\n    return value\n\n\ndef check_name(value, explain):\n    assert value is not None, f\"{explain()}\"\n    assert isinstance(value, str), \"name has wrong type\"\n    return value\n";
+    try tmp.dir.writeFile(io, .{ .sub_path = "named.py", .data = named });
     const work = try std.fs.path.join(arena, &.{ ".zig-cache", "tmp", &tmp.sub_path });
-    _ = try zanity_cli.runBuiltZanityFixture(arena, io, .{ .argv = &.{ "check", "--fix", "--rules", "redundant-null-check", "checks.py" }, .cwd = .{ .path = work } });
+    _ = try zanity_cli.runBuiltZanityFixture(arena, io, .{ .argv = &.{ "check", "--fix", "--rules", "redundant-null-check", "." }, .cwd = .{ .path = work } });
     try std.testing.expectEqualStrings("def f(x):\n    assert isinstance(x, int)\n    return x\n", try tmp.dir.readFileAlloc(io, "checks.py", arena, .unlimited));
+    try std.testing.expectEqualStrings(named, try tmp.dir.readFileAlloc(io, "named.py", arena, .unlimited));
 }
 
 test "precedence-trap's fix shows how the code runs and the grouping it reads as" {

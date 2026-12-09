@@ -38,7 +38,7 @@ pub const Parameter = struct { name: ts.Node, type: ?ts.Node = null };
 pub const Summary = union(enum) {
     none,
     assignment: struct { lhs: ts.Node, rhs: ts.Node },
-    assertion: struct { node: ts.Node, condition: ts.Node },
+    assertion: struct { node: ts.Node, condition: ts.Node, has_message_expression: bool },
 };
 
 /// A condition known to hold or not where a statement starts: false after a guard, an `if C` whose
