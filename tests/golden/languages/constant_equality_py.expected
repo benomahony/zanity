@@ -1,0 +1,4 @@
+rules: constant-assertion
+exit: 1
+constant_equality_py.py:7:5: error [constant-assertion]
+constant_equality_py.py:15:5: error [constant-assertion]

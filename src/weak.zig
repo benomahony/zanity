@@ -271,9 +271,22 @@ pub fn alwaysHolds(self: *File, condition: ts.Node, target: []const u8, value: t
     }
     if (self.index.marks(condition, self.v.compare_equal) and subjectIs(self, condition, target)) {
         const compared = childWith(self, condition, self.v.compare_value) orelse return false;
-        return sameText(compared.text(self.source), value.text(self.source));
+        return stableEqualityOperand(self, value) and std.mem.eql(u8, compared.text(self.source), value.text(self.source));
     }
     return false;
+}
+
+/// Identical source only proves equal values for inert literals, not new objects or interpolations.
+fn stableEqualityOperand(self: *File, value: ts.Node) bool {
+    if (ts.ts_node_is_null(value)) assert.panic("{s}: assignment value has a null tree; compare only captured values", .{self.work.facts.path});
+    if (ts.ts_node_end_byte(value) > self.source.len) assert.panic("{s}: equality operand {f} ends outside the file", .{ self.work.facts.path, value.where() });
+    if (self.index.marks(value, self.v.literal_collection)) {
+        return self.tables.empty_collections_compare_equal and ts.ts_node_named_child_count(value) == 0;
+    }
+    return self.index.marks(value, self.v.literal_constant) and
+        !self.index.marks(value, self.v.conversion_string) and
+        !self.index.marks(value, self.v.string_built) and
+        self.index.within(value, self.v.string_format) == null;
 }
 
 pub fn subjectIs(self: *File, condition: ts.Node, target: []const u8) bool {

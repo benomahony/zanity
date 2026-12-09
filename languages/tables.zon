@@ -81,6 +81,7 @@
         .forbidden_methods = .{ "eval", "exec" },
         .attribute_calls = .{ "getattr", "setattr" },
         .constant_constructors = .{ "dict", "list", "set", "tuple", "frozenset" },
+        .empty_collections_compare_equal = true,
         .total_conversions = .{ "str", "repr", "format", "ascii" },
         .length_calls = .{"len"},
         .type_checks = .{"isinstance"},

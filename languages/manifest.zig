@@ -45,6 +45,8 @@ pub const Tables = struct {
     forbidden_methods: []const []const u8 = &.{},
     forbidden_qualified_calls: []const []const u8 = &.{},
     constant_constructors: []const []const u8 = &.{},
+    /// An empty built-in collection literal compares by value rather than identity.
+    empty_collections_compare_equal: bool = false,
     total_conversions: []const []const u8 = &.{},
     length_calls: []const []const u8 = &.{},
     type_checks: []const []const u8 = &.{},

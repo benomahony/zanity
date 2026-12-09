@@ -1,0 +1,3 @@
+rules: constant-assertion
+exit: 1
+constant_equality_swift.swift:7:5: error [constant-assertion]
