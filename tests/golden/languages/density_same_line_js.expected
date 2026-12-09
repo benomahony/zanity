@@ -1,0 +1,8 @@
+rules: assertion-density,constant-assertion
+exit: 1
+density_same_line_js.js:3:17: error [assertion-density]
+density_same_line_js.js:5:18: error [constant-assertion]
+density_same_line_js.js:5:48: error [constant-assertion]
+density_same_line_js.js:7:17: error [assertion-density]
+density_same_line_js.js:9:18: error [constant-assertion]
+density_same_line_js.js:10:18: error [constant-assertion]

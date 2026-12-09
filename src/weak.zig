@@ -300,9 +300,9 @@ pub fn weak(self: *File, function: *Context, finding: Note) !void {
     if (function.family != .function) assert.panic("{s}: recording a weak assertion against the {t} {f}, which is not a function; call weak() only with the enclosing function's context", .{ self.work.facts.path, function.family, function.node.where() });
     if (ts.ts_node_start_byte(finding.node) < ts.ts_node_start_byte(function.node)) assert.panic("{s}: the weak assertion {f} ({s}) starts before its function {f}; record only assertions inside the function", .{ self.work.facts.path, finding.node.where(), finding.rule, function.node.where() });
     if (!try self.report(finding.node, finding.rule, finding.message)) return;
-    const line = ts.ts_node_start_point(finding.node).row;
-    for (self.s.weak.items()) |w| if (w.owner == function.serial and w.line == line) return;
-    try self.s.weak.add(.{ .owner = function.serial, .line = line });
+    const start = ts.ts_node_start_byte(finding.node);
+    for (self.s.weak.items()) |w| if (w.owner == function.serial and w.start == start) return;
+    try self.s.weak.add(.{ .owner = function.serial, .start = start });
 }
 
 /// The fix for a function with too few assertions: what is worth asserting in it, its inputs and
@@ -323,7 +323,7 @@ pub fn assertionFix(self: *File, ctx: Context, name: []const u8) ![]const u8 {
         if (shown < params.len) _ = try self.work.text.copy(" and the rest");
         _ = try self.work.text.copy(" and what it returns");
     }
-    const discounted = weakLines(self, ctx);
+    const discounted = weakCount(self, ctx);
     if (discounted > 0) {
         _ = try self.work.text.format("; {d} of its assertions can't fail, so they don't count", .{discounted});
     }
@@ -340,7 +340,7 @@ pub fn checkFix(self: *File, ctx: Context, name: []const u8) ![]const u8 {
     if (ctx.family != .function) assert.panic("{s}: advising checks for {f}, which is a {t}, not a function; pass the test's function context", .{ self.work.facts.path, ctx.node.where(), ctx.family });
     const start = self.work.text.used;
     _ = try self.work.text.format("Check the result, effect or error that '{s}' expects of the code it calls", .{name});
-    const discounted = weakLines(self, ctx);
+    const discounted = weakCount(self, ctx);
     if (discounted > 0) _ = try self.work.text.format("; {d} of its checks can't fail, so they don't count", .{discounted});
     _ = try self.work.text.copy(".");
     const fix = self.work.text.buffer[start..self.work.text.used];
@@ -357,7 +357,7 @@ pub fn checkAssertionDensity(self: *File, ctx: Context, function: Context, name_
     if (ctx.family == .function and self.index.marks(ctx.node, self.v.test_outer)) return;
     if (!ctx.is_test and self.inTestFile()) return;
     const counted = if (ctx.is_test) ctx.checks else ctx.asserts;
-    const meaningful = counted -| weakLines(self, function);
+    const meaningful = counted -| weakCount(self, function);
     const minimum: u32 = if (ctx.is_test) rules.min_checks_per_test else rules.min_asserts_per_function;
     if (meaningful >= minimum) return;
     const message = if (ctx.is_test)
@@ -368,10 +368,10 @@ pub fn checkAssertionDensity(self: *File, ctx: Context, function: Context, name_
     self.s.diagnostics.last().?.fix = if (ctx.is_test) try checkFix(self, function, name) else try assertionFix(self, function, name);
 }
 
-pub fn weakLines(self: *File, ctx: Context) u32 {
-    var lines: u32 = 0;
-    for (self.s.weak.items()) |w| lines += @intFromBool(w.owner == ctx.serial);
-    if (lines > self.s.weak.len) assert.panic("{s}: counted {d} weak assertion lines in {f} but only {d} are recorded; weakLines() must count only entries of s.weak, so check its loop", .{ self.work.facts.path, lines, ctx.node.where(), self.s.weak.len });
-    if (ctx.family != .function) assert.panic("{s}: counting weak assertions of {f}, which is a {t}, not a function; call weakLines() only for a function context", .{ self.work.facts.path, ctx.node.where(), ctx.family });
-    return lines;
+pub fn weakCount(self: *File, ctx: Context) u32 {
+    var count: u32 = 0;
+    for (self.s.weak.items()) |w| count += @intFromBool(w.owner == ctx.serial);
+    if (count > self.s.weak.len) assert.panic("{s}: counted {d} weak assertions in {f} but only {d} are recorded; weakCount() must count only entries of s.weak, so check its loop", .{ self.work.facts.path, count, ctx.node.where(), self.s.weak.len });
+    if (ctx.family != .function) assert.panic("{s}: counting weak assertions of {f}, which is a {t}, not a function; call weakCount() only for a function context", .{ self.work.facts.path, ctx.node.where(), ctx.family });
+    return count;
 }

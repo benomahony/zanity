@@ -1,0 +1,10 @@
+rules: assertion-density,constant-assertion,redundant-null-check
+exit: 1
+density_same_line_py.py:1:5: error [assertion-density]
+density_same_line_py.py:3:12: error [constant-assertion]
+density_same_line_py.py:3:34: error [constant-assertion]
+density_same_line_py.py:5:5: error [assertion-density]
+density_same_line_py.py:7:12: error [constant-assertion]
+density_same_line_py.py:8:12: error [constant-assertion]
+density_same_line_py.py:13:5: error [constant-assertion]
+density_same_line_py.py:13:5: warning [redundant-null-check]

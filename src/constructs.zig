@@ -132,7 +132,7 @@ pub const Context = struct {
 
 /// Something a function owns, such as a local or an unqualified call and how many arguments it passes.
 pub const Owned = struct { owner: u32, text: []const u8, arguments: u32 = 0, types: []const u8 = "" };
-pub const Weak = struct { owner: u32, line: u32 };
+pub const Weak = struct { owner: u32, start: u32 };
 pub const Trail = struct { parent: ts.Node.Key, summary: Summary, guards: Guards = .{} };
 /// A zanity: ignore comment, such as # zanity: ignore[long-function], which silences the rules it
 /// names on its line.
