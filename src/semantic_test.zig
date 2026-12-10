@@ -40,7 +40,7 @@ test "near-synonym ignores distant names" {
 test "near-synonym takes a plural or a longer form of a word as the same word" {
     var f: semantic.Fixture = .{};
     try semantic.nearSynonyms(f.scratch(), &.{ named("Definition", &semantic.east), named("definitions", &semantic.east_ish) }, 0.9, &f.insights);
-    try semantic.nearSynonyms(f.scratch(), &.{ named("Embeddings", &semantic.east), named("_embedder", &semantic.east_ish), named("embed_names", &.{ 0.97, 0.24 }) }, 0.9, &f.insights);
+    try semantic.nearSynonyms(f.scratch(), &.{ named("Embeddings", &semantic.east), named("_embedder", &semantic.east_ish), named("embed_names", &.{ 0.97, 0.2431 }) }, 0.9, &f.insights);
     try semantic.nearSynonyms(f.scratch(), &.{ named("_alias_map", &semantic.east), named("map_points", &semantic.east_ish) }, 0.9, &f.insights);
     try std.testing.expectEqual(@as(usize, 0), f.insights.len);
 }
@@ -56,7 +56,7 @@ test "near-synonym takes an inflection of a short word as the same word" {
 
 test "near-synonym scores a cluster by its mean cosine, not its weakest pair" {
     var f: semantic.Fixture = .{};
-    try semantic.nearSynonyms(f.scratch(), &.{ named("fetch", &semantic.east), named("retrieve", &semantic.east_ish), named("collect", &.{ 0.9, 0.44 }) }, 0.9, &f.insights);
+    try semantic.nearSynonyms(f.scratch(), &.{ named("fetch", &semantic.east), named("retrieve", &semantic.east_ish), named("collect", &.{ 0.89, 0.456 }) }, 0.9, &f.insights);
     try std.testing.expectEqual(@as(usize, 1), f.insights.len);
     try std.testing.expect(f.found[0].score > 0.9 and f.found[0].score < 1.0);
     try std.testing.expectEqualStrings("Rename 'fetch' (src/core/a.py:1) and 'collect' (src/core/a.py:1) to the words of 'retrieve', the name nearest the others; if they mean different things, rename them so their words say how.", f.found[0].fix);

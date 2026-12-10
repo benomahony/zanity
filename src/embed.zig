@@ -227,7 +227,9 @@ pub const Embedding = struct {
                     return error.LimitExceeded;
                 }
                 self.dimensions = n;
-                @memcpy(self.values[i * n ..][0..n], scratch[0..n]);
+                const kept = self.values[i * n ..][0..n];
+                @memcpy(kept, scratch[0..n]);
+                vectors.normalise(kept);
                 continue;
             };
             try self.missing.add(@intCast(i));
@@ -351,6 +353,7 @@ pub const Embedding = struct {
         var scratch: [store_vectors.max_vector]f32 = undefined;
         if (try store_vectors.cachedVector(&self.store, key, &scratch)) |n| if (n == out.len) {
             @memcpy(out, scratch[0..n]);
+            vectors.normalise(out);
             return;
         };
         var arena_state = std.heap.ArenaAllocator.init(self.gpa);
