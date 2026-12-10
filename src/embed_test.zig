@@ -1,6 +1,7 @@
 const std = @import("std");
 const assert = @import("assert.zig");
 const golden = @import("golden_test.zig");
+const session_test = @import("session_test.zig");
 const expectOutput = golden.expectOutput;
 const exited = golden.exited;
 const zanity_cli = @import("zanity_cli");
@@ -138,17 +139,17 @@ test "every command that embeds reuses the store, so running each again sends th
     if (!std.mem.startsWith(u8, settings, "[semantic]\n")) assert.panic("the embedding project's zanity.toml starts '{s}', not [semantic]; initEmbedRun() writes it", .{settings[0..@min(settings.len, 20)]});
     try project.tmp.dir.writeFile(io, .{ .sub_path = "zanity.toml", .data = try std.mem.concat(arena, u8, &.{ "[semantic]\nenabled = true\n", settings["[semantic]\n".len..] }) });
     const root = try project.tmp.dir.realPathFileAlloc(io, ".", arena);
-    const messages = try golden.openAndClose(arena, root);
-    const session: golden.Session = .{ .argv = &.{"lsp"}, .messages = &messages, .environ = &project.env, .cwd = root };
+    const messages = try session_test.openAndClose(arena, root);
+    const session: session_test.Session = .{ .argv = &.{"lsp"}, .messages = &messages, .environ = &project.env, .cwd = root };
     for (commands) |argv| _ = try project.run(arena, io, argv);
-    _ = try golden.serve(arena, io, session);
+    _ = try session_test.serve(arena, io, session);
     try std.testing.expect((try project.tmp.dir.readFileAlloc(io, "requests.log", arena, .unlimited)).len > 0);
     try project.tmp.dir.deleteFile(io, "requests.log");
     for (commands) |argv| {
         _ = try project.run(arena, io, argv);
         try expectNothingSent(arena, io, project.tmp.dir, argv[0]);
     }
-    _ = try golden.serve(arena, io, session);
+    _ = try session_test.serve(arena, io, session);
     try expectNothingSent(arena, io, project.tmp.dir, "lsp");
 }
 

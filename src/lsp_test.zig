@@ -2,6 +2,7 @@
 const std = @import("std");
 const assert = @import("assert.zig");
 const golden = @import("golden_test.zig");
+const session_test = @import("session_test.zig");
 const expectOutput = golden.expectOutput;
 
 const Io = std.Io;
@@ -11,7 +12,7 @@ fn serve(arena: std.mem.Allocator, io: Io, argv: []const []const u8, messages: [
     if (argv.len == 0) assert.panic("serving no command; pass lsp and its options", .{});
     var environ = std.process.Environ.Map.init(arena);
     try environ.put("OTEL_SDK_DISABLED", "true");
-    const output = try golden.serve(arena, io, .{ .argv = argv, .messages = messages, .environ = &environ });
+    const output = try session_test.serve(arena, io, .{ .argv = argv, .messages = messages, .environ = &environ });
     if (output.len == 0) assert.panic("{s} wrote nothing for {d} messages; initialize always has a reply", .{ argv[0], messages.len });
     return output;
 }

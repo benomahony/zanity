@@ -3,6 +3,7 @@
 const std = @import("std");
 const assert = @import("assert.zig");
 const golden = @import("golden_test.zig");
+const session_test = @import("session_test.zig");
 const expectOutput = golden.expectOutput;
 const exited = golden.exited;
 const zanity_cli = @import("zanity_cli");
@@ -358,12 +359,12 @@ test "zanity lsp --infer keeps every answer, so a second session asks the model 
     defer project.tmp.cleanup();
     defer project.mock.child.kill(io);
     const root = try project.tmp.dir.realPathFileAlloc(io, ".", arena);
-    const messages = try golden.openAndClose(arena, root);
-    const session: golden.Session = .{ .argv = &.{ "lsp", "--infer" }, .messages = &messages, .environ = &project.mock.env, .cwd = root };
-    _ = try golden.serve(arena, io, session);
+    const messages = try session_test.openAndClose(arena, root);
+    const session: session_test.Session = .{ .argv = &.{ "lsp", "--infer" }, .messages = &messages, .environ = &project.mock.env, .cwd = root };
+    _ = try session_test.serve(arena, io, session);
     try std.testing.expect((try project.tmp.dir.readFileAlloc(io, "requests.log", arena, .unlimited)).len > 0);
     try project.tmp.dir.deleteFile(io, "requests.log");
-    _ = try golden.serve(arena, io, session);
+    _ = try session_test.serve(arena, io, session);
     const sent = project.tmp.dir.readFileAlloc(io, "requests.log", arena, .unlimited) catch |err| switch (err) {
         error.FileNotFound => return,
         else => return err,
