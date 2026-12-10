@@ -99,7 +99,7 @@ const EmbedRun = struct {
     }
 };
 
-test "--semantic reports names that mean the same, names in the wrong context and bodies doing one job, then reuses every vector" {
+test "--semantic reports names that mean the same, names in the wrong context and bodies doing one job, then reuses what it found or every vector" {
     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
@@ -112,7 +112,12 @@ test "--semantic reports names that mean the same, names in the wrong context an
     try expectOutput(first.stderr, &.{"0 from the store, 20 embedded by google/embeddinggemma-2"}, &.{});
     const second = try project.run(arena, io, &.{ "check", ".", "--semantic", "--plain" });
     try std.testing.expectEqualStrings(first.stdout, second.stdout);
-    try expectOutput(second.stderr, &.{"20 from the store, 0 embedded"}, &.{});
+    try expectOutput(second.stderr, &.{"zanity: --semantic reported what it found last run, as no file, setting or zanity has changed."}, &.{"from the store"});
+    const settings = try project.tmp.dir.readFileAlloc(io, "zanity.toml", arena, .unlimited);
+    try project.tmp.dir.writeFile(io, .{ .sub_path = "zanity.toml", .data = try std.mem.concat(arena, u8, &.{ settings, "# changed\n" }) });
+    const third = try project.run(arena, io, &.{ "check", ".", "--semantic", "--plain" });
+    try std.testing.expectEqualStrings(first.stdout, third.stdout);
+    try expectOutput(third.stderr, &.{"20 from the store, 0 embedded"}, &.{"reported what it found last run"});
 }
 
 test "every command that embeds reuses the store, so running each again sends the server nothing" {

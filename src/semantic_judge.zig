@@ -8,6 +8,8 @@ const documentation = @import("documentation.zig");
 const rules = @import("rules.zig");
 const strings = @import("strings.zig");
 const semantic = @import("semantic.zig");
+const semantic_cache = @import("semantic_cache.zig");
+const store_runs = @import("store_runs.zig");
 const intent = @import("intent.zig");
 const term_meaning = @import("term_meaning.zig");
 const TermDescription = @import("config.zig").TermDescription;
@@ -25,6 +27,10 @@ pub const Embedded = struct {
     thresholds: semantic.Thresholds,
     /// What zanity.toml says the project's words mean, which term-meaning holds names to.
     descriptions: []const TermDescription = &.{},
+    /// The run's key, when it has one, under which its insights are read and kept.
+    run: ?store_runs.RunScope = null,
+    /// Whether to keep this run's insights for the next, which watched checks don't.
+    keep: bool = false,
 };
 
 const Judging = struct {
@@ -86,8 +92,35 @@ pub fn judge(e: *embed.Embedding, run: Embedded) !void {
     try e.collect(run.units, run.definitions);
     const description_texts: []u32 = if (run.descriptions.len > 0) try memory.reserveUninitialized(e.gpa, u32, run.descriptions.len) else &.{};
     try e.collectDescriptions(run.descriptions, description_texts);
+    var cached = try cacheFor(e, run);
+    if (cached) |*c| if (try semantic_cache.replay(&e.store, c.key, &c.room, &e.text)) |insights| {
+        e.stats.replayed = true;
+        return report(e, insights, run.findings);
+    };
     try e.fetch();
     if (!e.judging or e.dimensions == 0 or e.entries.len == 0) return;
+    const insights = try insightsOf(e, run, description_texts);
+    if (run.keep) if (cached) |*c| try semantic_cache.keep(&e.store, c.key, &c.room, insights);
+    try report(e, insights, run.findings);
+}
+
+/// Where a run's insights are read from and kept, and the memory that takes.
+const Cached = struct { key: store_runs.RunScope, room: semantic_cache.CacheRoom };
+
+/// Where this run's insights are kept, or null when it judges nothing or has no key to keep them
+/// under, as when --fix rewrites the files it read.
+fn cacheFor(e: *embed.Embedding, run: Embedded) !?Cached {
+    if (e.model.len == 0) assert.panic("caching insights under no model; initEmbedding() names one", .{});
+    if (e.stats.texts != e.entries.len) assert.panic("caching insights with {d} of {d} texts counted; collect them first", .{ e.stats.texts, e.entries.len });
+    if (!e.judging or e.entries.len == 0) return null;
+    const r = run.run orelse return null;
+    return .{ .key = semantic_cache.keyOf(r, e.model), .room = try semantic_cache.CacheRoom.initCacheRoom(e.gpa, 4 * e.entries.len) };
+}
+
+/// What each enabled rule finds in the vectors fetch() filled, fired or not.
+fn insightsOf(e: *embed.Embedding, run: Embedded, description_texts: []const u32) ![]const semantic.Insight {
+    if (e.dimensions == 0 or e.entries.len == 0) assert.panic("judging {d} texts of {d} values; judge() returns before when nothing was embedded", .{ e.entries.len, e.dimensions });
+    if (description_texts.len != run.descriptions.len) assert.panic("{d} description texts for {d} descriptions", .{ description_texts.len, run.descriptions.len });
     var j = try Judging.initJudging(e.gpa, e.entries.len, e.dimensions);
     j.centroids = try memory.reserveUninitialized(e.gpa, f32, @max(semantic.max_contexts * e.dimensions, e.entries.len));
     for (e.names.items()) |row| {
@@ -104,7 +137,7 @@ pub fn judge(e: *embed.Embedding, run: Embedded) !void {
     if (run.enabled.enabled("semantic-coupling")) try semantic.semanticCoupling(scratch, j.bodies.items(), t.@"semantic-coupling", &j.insights);
     if (run.enabled.enabled("intent-mismatch")) try intent.intentMismatch(scratch, j.described.items(), t.@"intent-mismatch", &j.insights);
     if (run.enabled.enabled("term-meaning") and run.descriptions.len > 0) try term_meaning.termMeaning(scratch, j.described.items(), .{ .terms = try describedTerms(e, run.descriptions, description_texts), .threshold = t.@"term-meaning" }, &j.insights);
-    try report(e, j.insights.items(), run.findings);
+    return j.insights.items();
 }
 
 /// Each described term with its description's embedding, which fetch() has filled.

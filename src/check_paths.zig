@@ -115,7 +115,7 @@ pub fn checkPaths(ctx: *zclig.Context, ws: *Workspace, options: CheckOptions, se
     for (paths) |path| try collect(ctx, ws, path);
     std.mem.sort([]const u8, ws.files.items(), {}, strings.lessThan);
     try ws.initCheckers(std.heap.page_allocator, selected);
-    try checkOrReplay(ctx, ws, options, selected);
+    const run = try checkOrReplay(ctx, ws, options, selected);
     std.mem.sort([]const u8, ws.project_files.items(), {}, strings.lessThan);
     try project.checkProjectFiles(.{ .io = ws.io, .buffer = ws.source, .facts = &ws.facts, .enabled = selected, .findings = &ws.findings }, ws.project_files.items());
     try checkTimings(ctx, ws, options, selected);
@@ -132,7 +132,7 @@ pub fn checkPaths(ctx: *zclig.Context, ws: *Workspace, options: CheckOptions, se
         else => return e,
     };
     if (ws.inference) |*inference| try inference.summarise(ctx);
-    if (ws.embedding) |*embedding| try judgeEmbeddings(ctx, ws, embedding, selected);
+    if (ws.embedding) |*embedding| try judgeEmbeddings(ctx, ws, embedding, .{ .selected = selected, .run = run });
     try dropDisabled(ws);
     report.sortFindings(ws.findings.items(), ws.finding_order);
     if (options.fix) try applyEdits(ctx, ws);
@@ -162,13 +162,14 @@ pub fn checkPaths(ctx: *zclig.Context, ws: *Workspace, options: CheckOptions, se
 /// --fix needs every file's facts
 /// and the renames, so it always checks; --infer and --semantic get back the units and
 /// definitions they read.
-fn checkOrReplay(ctx: *zclig.Context, ws: *Workspace, options: CheckOptions, selected: rules.RuleSet) !void {
+fn checkOrReplay(ctx: *zclig.Context, ws: *Workspace, options: CheckOptions, selected: rules.RuleSet) !?run_cache.Key {
     if (selected.len == 0) assert.panic("checking files with no rules selected; runCheck always selects at least one", .{});
     if (ws.findings.len != 0) assert.panic("{d} findings are left from an earlier run; checkOrReplay expects a fresh workspace", .{ws.findings.len});
     const run = if (options.fix) null else try run_cache.runKey(ws, options.paths, selected);
-    if (run) |k| if (try run_cache.replayRun(ws, k)) return;
+    if (run) |k| if (try run_cache.replayRun(ws, k)) return run;
     try checkFiles(ctx, ws, selected);
     if (run) |k| if (ws.keep_runs) run_cache.keep(ws, k);
+    return run;
 }
 
 /// Fails the run with what stopped `failure`'s file: a file zanity couldn't read, an analysis cache
@@ -230,12 +231,16 @@ fn checkFiles(ctx: *zclig.Context, ws: *Workspace, selected: rules.RuleSet) !voi
     if (ws.checked > ws.files.len) assert.panic("checked {d} files out of {d} collected; count a file as checked only once per file collected", .{ ws.checked, ws.files.len });
 }
 
-fn judgeEmbeddings(ctx: *zclig.Context, ws: *Workspace, embedding: *embed.Embedding, selected: rules.RuleSet) !void {
+/// The rules a run judges embeddings for, and the key its insights are kept under, when it has one.
+const Judged = struct { selected: rules.RuleSet, run: ?run_cache.Key };
+
+fn judgeEmbeddings(ctx: *zclig.Context, ws: *Workspace, embedding: *embed.Embedding, judged: Judged) !void {
+    const selected = judged.selected;
     if (selected.len == 0) assert.panic("embedding with no rules selected; a check selects at least one", .{});
     if (!ws.facts.collect_units) assert.panic("--semantic ran without the functions kept; connectEmbedding() sets collect_units", .{});
     const definitions = ws.facts.definitions;
     const units = ws.facts.units;
-    semantic_judge.judge(embedding, .{ .units = units.items(), .definitions = definitions.items(), .findings = &ws.findings, .enabled = selected, .thresholds = thresholds(ws.settings), .descriptions = if (ws.settings) |s| s.termDescriptions() else &.{} }) catch |e| switch (e) {
+    semantic_judge.judge(embedding, .{ .units = units.items(), .definitions = definitions.items(), .findings = &ws.findings, .enabled = selected, .thresholds = thresholds(ws.settings), .descriptions = if (ws.settings) |s| s.termDescriptions() else &.{}, .run = judged.run, .keep = ws.keep_runs }) catch |e| switch (e) {
         error.EmbedFailed => {
             const diagnostic = embed.failureMessage();
             return ctx.fail(.io, diagnostic.detail, diagnostic.recovery);

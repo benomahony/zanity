@@ -86,7 +86,12 @@ const Entry = struct { kind: TextKind, text: []const u8, hash: store.Digest };
 pub const UnitRow = struct { unit: *const Unit, name: u32, doc: ?u32, body: u32 };
 pub const DefinitionRow = struct { definition: *const Definition, name: u32 };
 
-pub const Tally = struct { texts: usize = 0, embedded: usize = 0 };
+pub const Tally = struct {
+    texts: usize = 0,
+    embedded: usize = 0,
+    /// Whether the run reported the insights kept from the last run instead of judging again.
+    replayed: bool = false,
+};
 
 const Response = struct { data: []const struct { index: usize, embedding: []const f32 } };
 
@@ -343,6 +348,7 @@ pub const Embedding = struct {
         if (self.stats.embedded > self.stats.texts) assert.panic("embedded {d} of {d} texts; fetch() counts only gathered texts as missing, so check it sets stats.embedded from missing", .{ self.stats.embedded, self.stats.texts });
         if (self.served.len == 0) assert.panic("summarising --semantic with no model", .{});
         if (ctx.quiet or self.stats.texts == 0) return;
+        if (self.stats.replayed) return ctx.diagnostic("zanity: --semantic reported what it found last run, as no file, setting or zanity has changed.");
         try ctx.diagnostic(try self.text.format("zanity: --semantic had {d} {s} to embed: {d} from the store, {d} embedded by {s}.", .{ self.stats.texts, if (self.stats.texts == 1) "text" else "texts", self.stats.texts - self.stats.embedded, self.stats.embedded, self.served }));
     }
 
