@@ -115,6 +115,50 @@ test "--semantic reports names that mean the same, names in the wrong context an
     try expectOutput(second.stderr, &.{"20 from the store, 0 embedded"}, &.{});
 }
 
+test "every command that embeds reuses the store, so running each again sends the server nothing" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const io = std.testing.io;
+    var project = try EmbedRun.initEmbedRun(arena, io, true);
+    defer project.tmp.cleanup();
+    defer project.child.kill(io);
+    const commands = [_][]const []const u8{
+        &.{ "check", ".", "--semantic", "--plain" },
+        &.{ "search", "charge", "the", "card" },
+        &.{ "search", "retrieve", "order", "--names" },
+        &.{ "search", "charge", "a", "card", "--docs" },
+    };
+    const settings = try project.tmp.dir.readFileAlloc(io, "zanity.toml", arena, .unlimited);
+    if (!std.mem.startsWith(u8, settings, "[semantic]\n")) assert.panic("the embedding project's zanity.toml starts '{s}', not [semantic]; initEmbedRun() writes it", .{settings[0..@min(settings.len, 20)]});
+    try project.tmp.dir.writeFile(io, .{ .sub_path = "zanity.toml", .data = try std.mem.concat(arena, u8, &.{ "[semantic]\nenabled = true\n", settings["[semantic]\n".len..] }) });
+    const root = try project.tmp.dir.realPathFileAlloc(io, ".", arena);
+    const messages = try golden.openAndClose(arena, root);
+    const session: golden.Session = .{ .argv = &.{"lsp"}, .messages = &messages, .environ = &project.env, .cwd = root };
+    for (commands) |argv| _ = try project.run(arena, io, argv);
+    _ = try golden.serve(arena, io, session);
+    try std.testing.expect((try project.tmp.dir.readFileAlloc(io, "requests.log", arena, .unlimited)).len > 0);
+    try project.tmp.dir.deleteFile(io, "requests.log");
+    for (commands) |argv| {
+        _ = try project.run(arena, io, argv);
+        try expectNothingSent(arena, io, project.tmp.dir, argv[0]);
+    }
+    _ = try golden.serve(arena, io, session);
+    try expectNothingSent(arena, io, project.tmp.dir, "lsp");
+}
+
+/// Fails, naming `command` and what it sent, when the embeddings server logged any request.
+fn expectNothingSent(arena: std.mem.Allocator, io: Io, dir: Io.Dir, command: []const u8) !void {
+    if (command.len == 0) assert.panic("checking what no command sent; name the zanity command that ran", .{});
+    const sent = dir.readFileAlloc(io, "requests.log", arena, .unlimited) catch |err| switch (err) {
+        error.FileNotFound => return,
+        else => return err,
+    };
+    if (sent.len == 0) assert.panic("the mock wrote an empty requests.log; it writes one line per request", .{});
+    std.debug.print("zanity {s} sent the embeddings server {s}\n", .{ command, sent });
+    return error.TestUnexpectedResult;
+}
+
 test "zanity search lists the function closest to the query as path:line:col: text" {
     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena_state.deinit();

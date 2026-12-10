@@ -347,12 +347,19 @@ pub const Embedding = struct {
     pub fn embedQuery(self: *Embedding, query: []const u8, out: []f32) !void {
         if (query.len == 0) assert.panic("searching for nothing; zanity search needs a query", .{});
         if (out.len != self.dimensions) assert.panic("writing a {d}-value query vector for {d}-value vectors", .{ out.len, self.dimensions });
+        const key: store_vectors.Key = .{ .model = self.model, .kind = "query", .text = store.digest(&.{ "query", query }) };
+        var scratch: [store_vectors.max_vector]f32 = undefined;
+        if (try store_vectors.cachedVector(&self.store, key, &scratch)) |n| if (n == out.len) {
+            @memcpy(out, scratch[0..n]);
+            return;
+        };
         var arena_state = std.heap.ArenaAllocator.init(self.gpa);
         defer arena_state.deinit();
         const parsed = self.post(arena_state.allocator(), &.{query}) catch |err| return self.fail(err);
         if (parsed.data.len != 1 or parsed.data[0].embedding.len != out.len) return self.fail(error.WrongDimensions);
         @memcpy(out, parsed.data[0].embedding);
         vectors.normalise(out);
+        try store_vectors.keepVector(&self.store, key, out);
     }
 };
 
