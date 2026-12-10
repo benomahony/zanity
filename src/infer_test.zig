@@ -348,3 +348,26 @@ test "--infer asks each unit only its own questions and skips what checks settle
         if (config_line) try expectOutput(line, &.{}, &.{"name-behaviour-mismatch"});
     }
 }
+
+test "zanity lsp --infer keeps every answer, so a second session asks the model nothing" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const io = std.testing.io;
+    var project = try InferRun.initInferRun(arena, io);
+    defer project.tmp.cleanup();
+    defer project.mock.child.kill(io);
+    const root = try project.tmp.dir.realPathFileAlloc(io, ".", arena);
+    const messages = try golden.openAndClose(arena, root);
+    const session: golden.Session = .{ .argv = &.{ "lsp", "--infer" }, .messages = &messages, .environ = &project.mock.env, .cwd = root };
+    _ = try golden.serve(arena, io, session);
+    try std.testing.expect((try project.tmp.dir.readFileAlloc(io, "requests.log", arena, .unlimited)).len > 0);
+    try project.tmp.dir.deleteFile(io, "requests.log");
+    _ = try golden.serve(arena, io, session);
+    const sent = project.tmp.dir.readFileAlloc(io, "requests.log", arena, .unlimited) catch |err| switch (err) {
+        error.FileNotFound => return,
+        else => return err,
+    };
+    std.debug.print("the second zanity lsp --infer session asked the model {s}\n", .{sent});
+    return error.TestUnexpectedResult;
+}
