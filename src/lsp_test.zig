@@ -1,35 +1,17 @@
 //! End-to-end test of `zanity lsp`: the diagnostics it publishes and the code actions it offers.
 const std = @import("std");
 const assert = @import("assert.zig");
-const zanity_cli = @import("zanity_cli");
 const golden = @import("golden_test.zig");
 const expectOutput = golden.expectOutput;
 
 const Io = std.Io;
 
-/// One LSP message, framed as the protocol sends it.
-fn frame(arena: std.mem.Allocator, body: []const u8) ![]const u8 {
-    if (body.len == 0 or body[0] != '{') assert.panic("framing '{s}', which is not a JSON object; pass an LSP request object", .{body});
-    const framed = try std.fmt.allocPrint(arena, "Content-Length: {d}\r\n\r\n{s}", .{ body.len, body });
-    if (!std.mem.endsWith(u8, framed, body)) assert.panic("the frame of '{s}' does not end with it; fix frame() to append the body after its header", .{body});
-    return framed;
-}
-
 /// What `argv`, a zanity lsp command, writes to stdout given `messages`, after it exits cleanly.
 fn serve(arena: std.mem.Allocator, io: Io, argv: []const []const u8, messages: []const []const u8) ![]const u8 {
-    if (messages.len == 0) assert.panic("serving {s} with no messages; send at least initialize and exit", .{argv[0]});
-    var input: std.ArrayList(u8) = .empty;
-    for (messages) |m| try input.appendSlice(arena, try frame(arena, m));
+    if (argv.len == 0) assert.panic("serving no command; pass lsp and its options", .{});
     var environ = std.process.Environ.Map.init(arena);
     try environ.put("OTEL_SDK_DISABLED", "true");
-    var child = try zanity_cli.spawn(arena, io, .{ .argv = argv, .stdin = .pipe, .stdout = .pipe, .stderr = .ignore, .environ_map = &environ });
-    try child.stdin.?.writeStreamingAll(io, input.items);
-    child.stdin.?.close(io);
-    child.stdin = null;
-    var buffer: [4096]u8 = undefined;
-    var reader = child.stdout.?.readerStreaming(io, &buffer);
-    const output = try reader.interface.allocRemaining(arena, .unlimited);
-    try std.testing.expectEqual(std.process.Child.Term{ .exited = 0 }, try child.wait(io));
+    const output = try golden.serve(arena, io, .{ .argv = argv, .messages = messages, .environ = &environ });
     if (output.len == 0) assert.panic("{s} wrote nothing for {d} messages; initialize always has a reply", .{ argv[0], messages.len });
     return output;
 }
