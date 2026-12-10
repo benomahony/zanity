@@ -99,7 +99,7 @@ test "term-meaning reports a function whose docstring reads nearer another word'
         .{ .name = "client_diagnostics", .path = "a.zig", .vectors = .{ &failure_meaning, &failure_meaning, &failure_meaning }, .doc = "/// What the HTTP client recorded when a request failed." },
         .{ .name = "parseHeader", .path = "a.zig", .vectors = .{ &failure_meaning, &failure_meaning, &failure_meaning }, .doc = "/// Reads a header." },
     };
-    try termMeaning(.{ .parent = &.{}, .cluster = &.{}, .centroids = &.{}, .scores = &.{}, .refs = &.{}, .text = &text }, &items, .{ .terms = &terms, .threshold = 0.05 }, &out);
+    try termMeaning(.{ .io = std.testing.io, .parent = &.{}, .cluster = &.{}, .centroids = &.{}, .scores = &.{}, .refs = &.{}, .text = &text }, &items, .{ .terms = &terms, .threshold = 0.05 }, &out);
     try std.testing.expectEqual(@as(usize, 2), out.len);
     try std.testing.expect(!out.items()[0].fired());
     try std.testing.expect(out.items()[1].fired());
@@ -115,7 +115,7 @@ test "term-meaning needs two described words to compare a docstring against" {
     const meant = [_]f32{ 1, 0 };
     const terms = [_]DescribedTerm{.{ .word = "store", .text = "zanity's own store of answers.", .vector = &meant }};
     const items = [_]intent.Described{.{ .name = "openStore", .path = "a.zig", .vectors = .{ &meant, &meant, &meant }, .doc = "/// Opens the store." }};
-    try termMeaning(.{ .parent = &.{}, .cluster = &.{}, .centroids = &.{}, .scores = &.{}, .refs = &.{}, .text = &text }, &items, .{ .terms = &terms, .threshold = 0.05 }, &out);
+    try termMeaning(.{ .io = std.testing.io, .parent = &.{}, .cluster = &.{}, .centroids = &.{}, .scores = &.{}, .refs = &.{}, .text = &text }, &items, .{ .terms = &terms, .threshold = 0.05 }, &out);
     try std.testing.expectEqual(@as(usize, 0), out.len);
 }
 
@@ -132,7 +132,7 @@ test "term-meaning counts a word once per name, however often the name repeats i
         .{ .word = "baseline", .text = "The findings a project has accepted.", .vector = &elsewhere },
     };
     const items = [_]intent.Described{.{ .name = "storeToStore", .path = "a.zig", .vectors = .{ &meant, &meant, &meant }, .doc = "/// Copies one store into another." }};
-    try termMeaning(.{ .parent = &.{}, .cluster = &.{}, .centroids = &.{}, .scores = &.{}, .refs = &.{}, .text = &text }, &items, .{ .terms = &terms, .threshold = 0.05 }, &out);
+    try termMeaning(.{ .io = std.testing.io, .parent = &.{}, .cluster = &.{}, .centroids = &.{}, .scores = &.{}, .refs = &.{}, .text = &text }, &items, .{ .terms = &terms, .threshold = 0.05 }, &out);
     try std.testing.expectEqual(@as(usize, 1), out.len);
 }
 
@@ -152,7 +152,7 @@ test "term-meaning lets a docstring read like another word its name uses" {
         .{ .word = "baseline", .text = "The findings a project has accepted.", .vector = &baseline_meaning },
     };
     const items = [_]intent.Described{.{ .name = "keepAnswer", .path = "a.zig", .vectors = .{ &doc, &doc, &doc }, .doc = "/// Keeps the model's answer in the store." }};
-    try termMeaning(.{ .parent = &.{}, .cluster = &.{}, .centroids = &.{}, .scores = &.{}, .refs = &.{}, .text = &text }, &items, .{ .terms = &terms, .threshold = 0.05 }, &out);
+    try termMeaning(.{ .io = std.testing.io, .parent = &.{}, .cluster = &.{}, .centroids = &.{}, .scores = &.{}, .refs = &.{}, .text = &text }, &items, .{ .terms = &terms, .threshold = 0.05 }, &out);
     if (out.len != 2) assert.panic("expected an insight for each of keep and answer, got {d}", .{out.len});
     for (out.items()) |insight| if (insight.fired()) assert.panic("'{s}' fired at {d:.2}; its docstring is nearest answer, a word the name uses", .{ insight.message, insight.score });
     if (std.mem.indexOf(u8, out.items()[0].message, "baseline") == null) assert.panic("expected the comparison against baseline, the term the name doesn't use, got '{s}'", .{out.items()[0].message});

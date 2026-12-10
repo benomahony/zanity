@@ -66,7 +66,7 @@ pub const Insight = struct {
     }
 };
 
-pub const Room = struct { parent: []u32, cluster: []u32, centroids: []f32, scores: []f32, refs: [][]const f32, text: *memory.Text };
+pub const Room = struct { io: std.Io, parent: []u32, cluster: []u32, centroids: []f32, scores: []f32, refs: [][]const f32, text: *memory.Text };
 
 const suffixes = [_][]const u8{ "ing", "ed", "es", "er", "y", "e" };
 
@@ -133,7 +133,7 @@ pub fn nearSynonyms(scratch: Room, items: []const Named, threshold: f64, out: *m
     if (items.len < 2) return;
     if (items.len > scratch.cluster.len) assert.panic("{d} names in room for {d} cluster marks", .{ items.len, scratch.cluster.len });
     const cluster = scratch.cluster[0..items.len];
-    vectors.clusters(names(scratch, items), @floatCast(threshold), scratch.parent[0..items.len], cluster);
+    try vectors.clusters(scratch.io, names(scratch, items), @floatCast(threshold), .{ .parent = scratch.parent[0..items.len], .cluster = cluster });
     for (items, 0..) |first, i| {
         if (cluster[i] != i) continue;
         var members: [max_members]usize = undefined;
@@ -288,12 +288,25 @@ fn nearestBody(items: []const Coded, i: usize, score: *f32) u32 {
     return best;
 }
 
+/// Where each body's nearest other body, and its cosine, are written as the rows are compared.
+const Nearest = struct {
+    items: []const Coded,
+    best: []u32,
+    scores: []f32,
+
+    fn row(self: Nearest, i: usize) void {
+        if (self.best.len != self.items.len or self.scores.len != self.items.len) assert.panic("{d} nearest slots and {d} scores for {d} bodies", .{ self.best.len, self.scores.len, self.items.len });
+        if (i >= self.items.len) assert.panic("comparing body {d} of {d}", .{ i, self.items.len });
+        self.best[i] = nearestBody(self.items, i, &self.scores[i]);
+    }
+};
+
 pub fn semanticCoupling(scratch: Room, items: []const Coded, threshold: f64, out: *memory.Bounded(Insight)) !void {
     if (!(threshold > 0 and threshold <= 1)) assert.panic("semantic-coupling at a threshold of {d}", .{threshold});
     if (items.len > scratch.parent.len) assert.panic("{d} bodies in room for {d}", .{ items.len, scratch.parent.len });
     const best = scratch.parent[0..items.len];
     const scores = scratch.scores[0..items.len];
-    for (best, scores, 0..) |*b, *s, i| b.* = nearestBody(items, i, s);
+    try vectors.eachRow(scratch.io, items.len, Nearest{ .items = items, .best = best, .scores = scores }, Nearest.row);
     for (items, 0..) |a, i| {
         const j = best[i];
         if (j == i) continue;
@@ -326,7 +339,7 @@ pub const Fixture = struct {
         self.text = .{ .buffer = &self.bytes };
         if (self.text.used != 0) assert.panic("a fresh fixture has {d} bytes of text in use", .{self.text.used});
         self.insights = .{ .buffer = &self.found, .what = "insights" };
-        return .{ .parent = &self.parent, .cluster = &self.cluster, .centroids = &self.centroids, .scores = &self.scores, .refs = &self.refs, .text = &self.text };
+        return .{ .io = std.testing.io, .parent = &self.parent, .cluster = &self.cluster, .centroids = &self.centroids, .scores = &self.scores, .refs = &self.refs, .text = &self.text };
     }
 
     pub fn fired(self: *Fixture) usize {

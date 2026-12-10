@@ -97,7 +97,7 @@ pub fn judge(e: *embed.Embedding, run: Embedded) !void {
         try j.named.add(.{ .name = d.name, .path = d.path, .line = d.line, .column = d.column, .scope = d.scope, .vector = e.vector(row.name), .subject = e.entryHash(row.name) });
     }
     try collectFunctions(e, &j, run.findings.items());
-    const scratch: semantic.Room = .{ .parent = e.parent, .cluster = e.cluster, .centroids = j.centroids, .scores = j.scores, .refs = j.refs, .text = &e.text };
+    const scratch: semantic.Room = .{ .io = e.io, .parent = e.parent, .cluster = e.cluster, .centroids = j.centroids, .scores = j.scores, .refs = j.refs, .text = &e.text };
     const t = run.thresholds;
     if (run.enabled.enabled("near-synonym")) try semantic.nearSynonyms(scratch, j.named.items(), t.@"near-synonym", &j.insights);
     if (run.enabled.enabled("context-outlier")) try semantic.contextOutliers(scratch, j.named.items(), t.@"context-outlier", &j.insights);
