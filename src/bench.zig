@@ -3,7 +3,8 @@
 //! over every core, is the ceiling. The report puts zanity's time beside it, and beside the parse
 //! on one core, so a slowdown shows whether the checks or the scheduling lost the time. zanity
 //! runs end to end twice: cold, with its store deleted before every run, and warm, reusing it,
-//! and each run reports its peak memory. `--compare=REF` builds zanity at that commit and runs it
+//! and each run reports its peak memory. `--compare=REF` builds zanity at that commit, or with
+//! `--compare-zanity=PATH` takes the one already built there, such as REF's release, and runs it
 //! the same way, so the report shows what a change did to its time and memory. One more run,
 //! untimed, asks `zanity check --statistics` how many findings each rule made, so the report also
 //! shows how much each rule says about real code, and, with `--compare`, what a change did to that.
@@ -90,7 +91,7 @@ pub fn main(init: std.process.Init) !void {
     const io = init.io;
     const minimal = init.minimal;
     const args = try minimal.args.toSlice(arena);
-    if (args.len < 3 or args.len > 3 + flags.len) std.process.fatal("bench takes the zanity binary, the compiler, and optional --corpus=DIR, --compare=REF, --rules=LIST --language=NAME and --profile-rules, but got {d} arguments; run it with zig build bench", .{args.len - 1});
+    if (args.len < 3 or args.len > 3 + flags.len) std.process.fatal("bench takes the zanity binary, the compiler, and optional --corpus=DIR, --compare=REF, --compare-zanity=PATH, --rules=LIST, --language=NAME and --profile-rules, but got {d} arguments; run it with zig build bench", .{args.len - 1});
     const limits: memory.Limits = .{};
     if (limits.files == 0 or limits.file_bytes == 0) assert.panic("the default limits allow {d} files of {d} bytes, so bench could check nothing; restore them in memory.Limits", .{ limits.files, limits.file_bytes });
     const given = args[3..];
@@ -121,7 +122,7 @@ pub fn main(init: std.process.Init) !void {
     const parse = try fastest(io, parseAll, .{&corpus});
     var oversized: usize = 0;
     const checked = try fastest(io, checkAll, .{ arena, &corpus, check.Work{ .scratch = &scratch, .text = &text, .facts = &facts }, &oversized });
-    const compared = if (option(given, "--compare=")) |ref| try buildRef(arena, io, args[2], ref) else null;
+    const compared = try comparedZanity(arena, io, args[2], given);
     const this = try measureZanity(arena, io, here);
     if (corpus.paths.len == 0) assert.panic("timed a corpus of no files; Corpus.read() rejects an empty corpus", .{});
     try printTimings(io, &corpus, .{ .read = read, .parse = parse, .check = checked, .oversized = oversized, .cold = this.cold.ns, .warm = this.warm.ns, .cores = try std.Thread.getCpuCount(), .rules = selection, .language_name = if (selected) |adapter| adapter.name else null });
@@ -234,7 +235,7 @@ fn spawnFailure(target: Target, err: anyerror) anyerror {
 }
 
 /// The flags bench takes after the zanity binary and the compiler.
-const flags = [_][]const u8{ "--corpus=", "--compare=", "--rules=", "--language=", "--profile-rules=" };
+const flags = [_][]const u8{ "--corpus=", "--compare=", "--compare-zanity=", "--rules=", "--language=", "--profile-rules=" };
 
 /// The value of the flag that starts with `prefix`, such as `--corpus=`, among `args`.
 fn option(args: []const []const u8, prefix: []const u8) ?[]const u8 {
@@ -245,7 +246,7 @@ fn option(args: []const []const u8, prefix: []const u8) ?[]const u8 {
         const known = for (flags) |flag| {
             if (std.mem.startsWith(u8, arg, flag)) break true;
         } else false;
-        if (!known) std.process.fatal("bench doesn't know the argument '{s}'; it takes --corpus=DIR, --compare=REF, --rules=LIST --language=NAME and --profile-rules", .{arg});
+        if (!known) std.process.fatal("bench doesn't know the argument '{s}'; it takes --corpus=DIR, --compare=REF, --compare-zanity=PATH, --rules=LIST, --language=NAME and --profile-rules", .{arg});
     }
     return null;
 }
@@ -260,6 +261,21 @@ fn measureZanity(arena: Allocator, io: Io, target: Target) !Runs {
     const warm = try timeZanity(io, target, argv, false);
     try target.forget(io);
     return .{ .cold = cold, .warm = warm };
+}
+
+/// The zanity `--compare` names: the one `--compare-zanity` gives, already built at that ref, or
+/// else one built here. None without `--compare`.
+fn comparedZanity(arena: Allocator, io: Io, compiler: []const u8, given: []const []const u8) !?Compared {
+    if (compiler.len == 0) assert.panic("comparing with an empty compiler path; build.zig passes b.graph.zig_exe", .{});
+    if (given.len > flags.len) assert.panic("bench got {d} flags, but it takes only {d}; main() checks the count", .{ given.len, flags.len });
+    const built = option(given, "--compare-zanity=");
+    const ref = option(given, "--compare=") orelse {
+        if (built) |path| std.process.fatal("bench: --compare-zanity={s} needs --compare=REF to name what it was built from", .{path});
+        return null;
+    };
+    const path = built orelse return try buildRef(arena, io, compiler, ref);
+    if (ref.len == 0) std.process.fatal("--compare was given no branch, tag or commit", .{});
+    return .{ .zanity = try Io.Dir.cwd().realPathFileAlloc(io, path, arena), .label = ref };
 }
 
 /// Builds zanity at `ref` in its own directory under `.zig-cache/bench-compare`, named by the
@@ -285,7 +301,7 @@ fn buildRef(arena: Allocator, io: Io, compiler: []const u8, ref: []const u8) !Co
     try cwd.deleteFile(io, archive);
     const packages = try std.fs.path.join(arena, &.{ dir, "zig-pkg" });
     if (exists(io, packages)) try cwd.symLink(io, packages, try std.fs.path.join(arena, &.{ root, "zig-pkg" }), .{ .is_directory = true });
-    try runOrFail(arena, io, &.{ compiler, "build", "-Doptimize=ReleaseFast" }, root);
+    try runOrFail(arena, io, &.{ compiler, "build" }, root);
     if (!exists(io, built.zanity)) std.process.fatal("bench built {s} but found no zanity at {s}", .{ commit, built.zanity });
     return built;
 }

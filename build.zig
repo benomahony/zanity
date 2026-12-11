@@ -32,18 +32,27 @@ pub fn build(b: *std.Build) void {
     run.addPassthruArgs();
     b.step("run", "Run zanity").dependOn(&run.step);
 
-    // `zig build bench` always measures optimised builds: a Debug zanity fills its buffers and
-    // keeps every safety check, so its timings say nothing about a release.
-    const bench = b.addRunArtifact(b.addExecutable(.{ .name = "bench", .root_module = module(b, "src/bench.zig", b.graph.host, .ReleaseFast) }));
+    // `zig build bench` measures zanity as released, ReleaseSafe: a Debug zanity fills its buffers
+    // and keeps every safety check, so its timings say nothing about a release. -Dzanity measures
+    // a zanity already built, such as a release's, so the bench compiles only itself.
+    const harness = b.addExecutable(.{ .name = "bench", .root_module = module(b, "src/bench.zig", target, .ReleaseFast) });
+    b.step("bench-tool", "Install the bench harness alone, to run on corpora with a zanity built elsewhere").dependOn(&b.addInstallArtifact(harness, .{}).step);
+    const bench = b.addRunArtifact(harness);
     const profile_rules = b.option(bool, "profile-rules", "Report direct rule CPU and paired cold marginal costs instead of the normal benchmark") orelse false;
-    const fast = b.addExecutable(.{ .name = "zanity", .root_module = module(b, "src/main.zig", b.graph.host, .ReleaseFast) });
-    fast.root_module.addOptions("build_info", build_info);
-    if (profile_rules) fast.root_module.addOptions("profile_options", profileOptions(b, true));
-    bench.addArtifactArg(fast);
+    if (b.option([]const u8, "zanity", "A zanity already built for zig build bench to measure, such as a release's, instead of building one")) |built| {
+        if (profile_rules) std.debug.panic("-Dprofile-rules times rules in a zanity built with profiling; omit -Dzanity={s}", .{built});
+        bench.addArg(built);
+    } else {
+        const measured = b.addExecutable(.{ .name = "zanity", .root_module = module(b, "src/main.zig", target, .ReleaseSafe) });
+        measured.root_module.addOptions("build_info", build_info);
+        if (profile_rules) measured.root_module.addOptions("profile_options", profileOptions(b, true));
+        bench.addArtifactArg(measured);
+    }
     bench.addArg(b.graph.zig_exe);
     if (profile_rules) bench.addArg("--profile-rules=yes");
     if (b.option([]const u8, "corpus", "The directory zig build bench checks; Zig's standard library by default")) |corpus| bench.addArg(b.fmt("--corpus={s}", .{corpus}));
     if (b.option([]const u8, "compare", "A branch, tag or commit zig build bench builds and measures beside this one")) |ref| bench.addArg(b.fmt("--compare={s}", .{ref}));
+    if (b.option([]const u8, "compare-zanity", "A zanity already built at -Dcompare's ref, such as its release, for zig build bench to measure instead of building it")) |built| bench.addArg(b.fmt("--compare-zanity={s}", .{built}));
     if (b.option([]const u8, "rules", "The rules zig build bench's zanity check runs, as --rules takes them; all by default")) |list| bench.addArg(b.fmt("--rules={s}", .{list}));
     if (b.option([]const u8, "language", "Benchmark only the named language (for example zig or python)")) |lang| bench.addArg(b.fmt("--language={s}", .{lang}));
     bench.has_side_effects = true;
