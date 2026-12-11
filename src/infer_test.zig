@@ -361,14 +361,14 @@ test "zanity lsp --infer keeps every answer, so a second session asks the model 
     const root = try project.tmp.dir.realPathFileAlloc(io, ".", arena);
     const messages = try session_test.openAndClose(arena, root);
     const session: session_test.Session = .{ .argv = &.{ "lsp", "--infer" }, .messages = &messages, .environ = &project.mock.env, .cwd = root };
-    _ = try session_test.serve(arena, io, session);
+    const first = try session_test.serve(arena, io, session);
     try std.testing.expect((try project.tmp.dir.readFileAlloc(io, "requests.log", arena, .unlimited)).len > 0);
     try project.tmp.dir.deleteFile(io, "requests.log");
-    _ = try session_test.serve(arena, io, session);
+    const second = try session_test.serve(arena, io, session);
     const sent = project.tmp.dir.readFileAlloc(io, "requests.log", arena, .unlimited) catch |err| switch (err) {
         error.FileNotFound => return,
         else => return err,
     };
-    std.debug.print("the second zanity lsp --infer session asked the model {s}\n", .{sent});
+    std.debug.print("the second zanity lsp --infer session asked the model {s}\nthe first session told the editor:\n{s}\nthe second:\n{s}\n", .{ sent, first, second });
     return error.TestUnexpectedResult;
 }
