@@ -74,7 +74,8 @@ pub fn build(b: *std.Build) void {
     // LLVM compile of all of zanity that any edit repeats, so the tests run a Debug one by default.
     const tested = if (test_optimize == optimize) exe else b.addExecutable(.{ .name = "zanity", .root_module = module(b, "src/main.zig", target, test_optimize) });
     if (tested != exe) tested.root_module.addOptions("build_info", build_info);
-    addIntegrationTests(b, tested, target, test_optimize);
+    const integration = addIntegrationTests(b, tested, target, test_optimize);
+    addCi(b, test_step, integration, tested);
 }
 
 /// Embed repository inputs and freshly rendered pages for the consistency tests.
@@ -198,7 +199,7 @@ fn queryAnalysis(b: *std.Build) std.Build.LazyPath {
 }
 
 /// The only runtime executable and checked-in assets used by the integration modules.
-fn addIntegrationTests(b: *std.Build, exe: *std.Build.Step.Compile, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode) void {
+fn addIntegrationTests(b: *std.Build, exe: *std.Build.Step.Compile, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode) *std.Build.Step {
     if (exe.kind != .exe) std.debug.panic("integration tests require the built zanity executable, not a {t}", .{exe.kind});
     const integration_module = module(b, "src/integration.zig", target, optimize);
     const options = b.addOptions();
@@ -227,6 +228,42 @@ fn addIntegrationTests(b: *std.Build, exe: *std.Build.Step.Compile, target: std.
     lua_probe.has_side_effects = true;
     lua_probe.removeEnvironmentVariable("AI_AGENT");
     step.dependOn(&lua_probe.step);
+    return step;
+}
+
+/// The generated files, each checked by the script that writes it, and the parity floors.
+const generated_checks = [_]struct { name: []const u8, argv: []const []const u8 }{
+    .{ .name = "catalogue.json is current", .argv = &.{ "python3", "catalogue/sync.py", "--check" } },
+    .{ .name = "TRIAGE.md is current", .argv = &.{ "python3", "catalogue/triage.py", "--check" } },
+    .{ .name = "comparison pages are current", .argv = &.{ "python3", "bench/parity/page.py", "--check" } },
+    .{ .name = "parity coverage holds its floors", .argv = &.{ "python3", "bench/parity/ratchet.py" } },
+    .{ .name = "parity page and ratchet tests", .argv = &.{ "python3", "-m", "unittest", "bench.parity.test_page", "bench.parity.test_ratchet" } },
+};
+
+/// `zig build ci`: everything a commit must pass, the one gate CI and the pre-push hook both run.
+/// The tests, zanity checking every file in the repository with every rule as a user's CI would,
+/// and the generated files. -Dsemantic adds --semantic, which needs the embeddings server that
+/// scripts/semantic-server starts.
+fn addCi(b: *std.Build, tests: *std.Build.Step, integration: *std.Build.Step, zanity: *std.Build.Step.Compile) void {
+    if (zanity.kind != .exe) std.debug.panic("zig build ci checks the repository with the zanity executable, not a {t}", .{zanity.kind});
+    if (b.top_level_steps.contains("ci")) std.debug.panic("zig build ci is added twice; add it once from build()", .{});
+    const semantic = b.option(bool, "semantic", "zig build ci also checks with --semantic, against the server scripts/semantic-server starts") orelse false;
+    const ci = b.step("ci", "Run everything CI runs: the tests, zanity's check of its own repository and the generated files");
+    ci.dependOn(tests);
+    ci.dependOn(integration);
+    const self_check = b.addRunArtifact(zanity);
+    self_check.setCwd(b.path("."));
+    self_check.addArgs(&.{ "check", ".", "--production", "--fail-on", "warning" });
+    if (semantic) self_check.addArg("--semantic");
+    // A zanity that fails its own tests has nothing to say about the repository.
+    self_check.step.dependOn(integration);
+    ci.dependOn(&self_check.step);
+    for (generated_checks) |generated| {
+        const check = b.addSystemCommand(generated.argv);
+        check.setCwd(b.path("."));
+        check.setName(generated.name);
+        ci.dependOn(&check.step);
+    }
 }
 
 fn module(b: *std.Build, root: []const u8, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode) *std.Build.Module {
