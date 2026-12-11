@@ -273,7 +273,7 @@ fn shareSoleCallee(items: []const Coded, a: usize, b: usize) bool {
 fn nearestBody(items: []const Coded, i: usize, score: *f32) u32 {
     if (i >= items.len) assert.panic("finding the nearest of body {d} of {d}", .{ i, items.len });
     const a = items[i];
-    if (!vectors.unitOrZero(a.vector)) assert.panic("body '{s}' has a vector of squared length {d}; every vector is normalised when it is embedded or read from the store", .{ a.name, vectors.dot(a.vector, a.vector) });
+    if (!vectors.normalisedOrZero(a.vector)) assert.panic("body '{s}' has a vector of squared length {d}; every vector is normalised when it is embedded or read from the store", .{ a.name, vectors.dot(a.vector, a.vector) });
     var best: u32 = @intCast(i);
     score.* = -1;
     for (items, 0..) |b, j| {

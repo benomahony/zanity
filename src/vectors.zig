@@ -20,8 +20,8 @@ const Lane = @Vector(lanes, f32);
 /// Four independent sums keep the multiply-add units busy instead of waiting on one another.
 const unroll = 4;
 const stride = lanes * unroll;
-/// How far from 1 a unit vector's squared length may drift: f32 rounding over thousands of values.
-const unit_slack = 1e-3;
+/// How far from 1 a normalised vector's squared length may drift: f32 rounding over thousands of values.
+const length_slack = 1e-3;
 
 /// The dot product of `a` and `b`, summed in f32 lanes as wide as the target's SIMD registers.
 pub fn dot(a: []const f32, b: []const f32) f32 {
@@ -43,11 +43,11 @@ pub fn dot(a: []const f32, b: []const f32) f32 {
 }
 
 /// Whether `vector` has length 1, as normalise() leaves it, or 0, which has no direction.
-pub fn unitOrZero(vector: []const f32) bool {
+pub fn normalisedOrZero(vector: []const f32) bool {
     if (vector.len == 0) assert.panic("measuring a vector with no values; the server must return at least one per text", .{});
     const squared = dot(vector, vector);
     if (std.math.isNan(squared)) assert.panic("measuring a {d}-value vector whose squares sum to NaN; the server returned an invalid embedding", .{vector.len});
-    return squared == 0 or @abs(squared - 1) <= unit_slack;
+    return squared == 0 or @abs(squared - 1) <= length_slack;
 }
 
 pub fn cosine(a: []const f32, b: []const f32) f32 {
@@ -164,7 +164,7 @@ pub fn clusters(io: Io, vectors: []const []const f32, threshold: f32, marks: Mar
     const cluster = marks.cluster;
     if (!(threshold >= 0 and threshold <= 1)) assert.panic("clustering at a threshold of {d}; a threshold is a cosine between 0 and 1", .{threshold});
     if (parent.len != vectors.len or cluster.len != vectors.len) assert.panic("clustering {d} vectors with {d} parents and {d} cluster slots; size both to the vectors", .{ vectors.len, parent.len, cluster.len });
-    for (vectors, 0..) |v, i| if (!unitOrZero(v)) assert.panic("clustering vector {d}, whose squared length is {d}; every vector is normalised when it is embedded or read from the store", .{ i, dot(v, v) });
+    for (vectors, 0..) |v, i| if (!normalisedOrZero(v)) assert.panic("clustering vector {d}, whose squared length is {d}; every vector is normalised when it is embedded or read from the store", .{ i, dot(v, v) });
     for (parent, 0..) |*p, i| p.* = @intCast(i);
     var clustering: Clustering = .{ .io = io, .vectors = vectors, .threshold = threshold, .parent = parent };
     try eachRow(io, vectors.len, &clustering, Clustering.row);
@@ -194,12 +194,12 @@ test "dot sums every value, past the last full stride of lanes" {
     try std.testing.expectApproxEqRel(@as(f32, @floatCast(expected)), dot(&a, &b), 1e-6);
 }
 
-test "unitOrZero holds for normalised and zero vectors only" {
+test "normalisedOrZero holds for normalised and zero vectors only" {
     var long = [_]f32{ 3, 4 };
-    try std.testing.expect(!unitOrZero(&long));
+    try std.testing.expect(!normalisedOrZero(&long));
     normalise(&long);
-    try std.testing.expect(unitOrZero(&long));
-    try std.testing.expect(unitOrZero(&[_]f32{ 0, 0 }));
+    try std.testing.expect(normalisedOrZero(&long));
+    try std.testing.expect(normalisedOrZero(&[_]f32{ 0, 0 }));
 }
 
 test "a zero vector has no direction, so its cosine with anything is 0" {
