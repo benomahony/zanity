@@ -44,7 +44,8 @@ jobs:
       # On Linux the semantic job runs the same check with --semantic, so it runs here only on macOS.
       - name: zanity check . --production --fail-on warning
         if: runner.os == 'macOS'
-        run: zig build && ./zig-out/bin/zanity check . --production --fail-on warning
+        # The Debug zanity the integration tests just built, so this compiles nothing more.
+        run: zig build -Doptimize=Debug && ./zig-out/bin/zanity check . --production --fail-on warning
       # Saved even when a check fails, so the answers it paid for are not asked again.
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: always()
