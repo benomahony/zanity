@@ -1,8 +1,10 @@
 """Write the comparison overview and one page per tool from parity.py's results.
 
-Usage: python3 bench/parity/page.py
+Usage: python3 bench/parity/page.py           # writes the pages
+       python3 bench/parity/page.py --check   # fails if any page is out of date
 """
 
+import argparse
 import json
 from pathlib import Path
 
@@ -280,16 +282,23 @@ def pages(data: dict) -> dict[Path, str]:
     return rendered
 
 
-def main() -> None:
+def main(check: bool) -> None:
     assert RESULTS.is_file(), f"{RESULTS} is missing; run bench/parity/parity.py first"
     assert SECTION.is_dir(), f"{SECTION} is missing; the comparison pages live in docs/content/comparison/"
     written = pages(json.loads(RESULTS.read_text()))
     existing = set(SECTION.glob("*.smd"))
     assert existing <= set(written), f"stale comparison pages: {sorted(str(path) for path in existing - set(written))}"
+    if check:
+        stale = sorted(str(path.relative_to(REPO)) for path, content in written.items() if not path.is_file() or path.read_text() != content)
+        if stale:
+            raise SystemExit(f"{', '.join(stale)} do not match bench/parity/results.json; run python3 bench/parity/page.py and commit the result")
+        return
     for path, content in written.items():
         path.write_text(content)
         print(path)
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--check", action="store_true", help="fail if any page is out of date instead of writing it")
+    main(parser.parse_args().check)
