@@ -26,7 +26,47 @@ permissions:
   contents: read
 
 jobs:
+  # Everything the benches run, made once: the harness, and each zanity it measures, taken from
+  # that commit's release when it has one and built only when it has none.
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      COMPARE: ${{ inputs.compare }}
+      # The release's target, so a zanity built here runs like the one released.
+      RELEASE_TARGET: x86_64-linux-musl
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ inputs.target || github.sha }}
+          fetch-depth: 0
+      - uses: xyzzylabs/setup-zig@7e5af686da64007a0797898801de180e5f4d3762 # v1.0.5
+      - name: Build the bench harness
+        run: zig build bench-tool -Dtarget="$RELEASE_TARGET" && mkdir -p bench && cp zig-out/bin/bench bench/bench
+      - name: Take each zanity from its release, or build it
+        shell: bash
+        run: |
+          zanity_at() {
+            commit=$(git rev-parse --verify "$1^{commit}")
+            for tag in $(git tag --points-at "$commit"); do
+              if gh release download "$tag" --pattern zanity-linux-x86_64 --output "$2" 2>/dev/null; then echo "$1 is $tag: using its release"; return; fi
+            done
+            echo "$1 ($commit) has no release: building it"
+            dir="$RUNNER_TEMP/build-$commit"
+            mkdir -p "$dir" && git archive "$commit" | tar -x -C "$dir"
+            (cd "$dir" && zig build -Dtarget="$RELEASE_TARGET") && cp "$dir/zig-out/bin/zanity" "$2"
+          }
+          zanity_at HEAD bench/zanity
+          if [ -n "$COMPARE" ]; then zanity_at "$COMPARE" bench/compared-zanity; fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: bench
+          path: bench/
+          if-no-files-found: error
+
   bench:
+    needs: prepare
     strategy:
       fail-fast: false
       matrix:
@@ -65,17 +105,24 @@ jobs:
       COMPARE: ${{ inputs.compare }}
       RULES: ${{ inputs.rules }}
     steps:
+      # The checkout only tells setup-zig which Zig to install; the harness asks it for nothing
+      # unless a corpus or a compared zanity is missing, and prepare provides both.
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           ref: ${{ inputs.target || github.sha }}
-          fetch-depth: ${{ inputs.compare != '' && '0' || '1' }}
       - uses: xyzzylabs/setup-zig@7e5af686da64007a0797898801de180e5f4d3762 # v1.0.5
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: bench
+          path: ${{ runner.temp }}/bench
       - name: Clone ${{ matrix.repository }}
         run: git clone --quiet --depth 1 "$REPOSITORY" "$RUNNER_TEMP/corpus"
-      - name: zig build bench
+      - name: Bench
         shell: bash
         run: |
-          zig build bench -Dcorpus="$RUNNER_TEMP/corpus" ${COMPARE:+-Dcompare="$COMPARE"} ${RULES:+-Drules="$RULES"} | tee "$RUNNER_TEMP/bench.txt"
+          bin="$RUNNER_TEMP/bench"
+          chmod +x "$bin"/*
+          "$bin/bench" "$bin/zanity" "$(command -v zig)" --corpus="$RUNNER_TEMP/corpus" ${COMPARE:+--compare="$COMPARE" --compare-zanity="$bin/compared-zanity"} ${RULES:+--rules="$RULES"} | tee "$RUNNER_TEMP/bench.txt"
           {
             echo "### ${{ matrix.language }}: $REPOSITORY at $(git -C "$RUNNER_TEMP/corpus" rev-parse --short HEAD)"
             echo '```'
