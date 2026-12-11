@@ -203,8 +203,7 @@ pub const File = struct {
     pub fn isTestName(self: *File, name: []const u8) bool {
         if (name.len == 0) assert.panic("{s}: asked whether an empty function name is a test name; @function.name matched an empty node", .{self.work.facts.path});
         if (self.tables.test_prefixes.len > max_test_prefixes) assert.panic("{s} lists {d} test prefixes in languages/tables.zon; more than 16 means the table is wrong", .{ self.tables.ecosystem, self.tables.test_prefixes.len });
-        for (self.tables.test_prefixes) |prefix| if (std.mem.startsWith(u8, name, prefix)) return true;
-        return false;
+        return strings.startsWithAny(name, self.tables.test_prefixes);
     }
 
     pub fn inTest(self: *File) bool {
