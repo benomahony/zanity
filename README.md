@@ -592,7 +592,7 @@ No Zig code changes. Add:
 zig build test              # formatting, then unit, architecture and catalogue tests: the fast loop
 zig build test-integration  # the built zanity on the golden fixtures, --fix, the CLI, and its own source
 zig build test --fuzz=100K  # fuzz the checker with arbitrary bytes in every language
-./scripts/check-all         # optional full validation, including every release target
+zig build ci                # everything CI runs: the tests, the repository check, generated files
 ```
 
 `zig build bench` times `zanity check --rules all` end to end on Zig's standard library, cold, with a private store deleted before every run, and warm, reusing it, beside the fastest this machine could parse the same files. Point it at a large codebase with `-Dcorpus`, or run **Bench** from the Actions tab. CI also queues a separate Bench run against each newly published release tag and does not wait for it to finish. Bench times the latest commit of a large codebase in each language zanity checks (django, vscode, webpack, kubernetes, rust-analyzer, spring-framework, roslyn, swift-syntax, neovim and zig), plus three smaller maintainer projects (lexguard, uv.nvim and zig-typesafe-ai). Each job records the timings and the exact commit it checked in the run's summary:
@@ -621,11 +621,11 @@ Each run also reports zanity's peak memory. `-Dcompare=` takes a branch, tag or 
 zig build bench -Dcompare=main
 ```
 
-`git config core.hooksPath .githooks` turns on the lightweight `pre-commit` formatting check. Pushes do not run local validation or require a clean working tree; CI validates pushed commits. Run `./scripts/check-all` when you want the full local gate: formatting, unit and integration tests, zanity's warning-level self-check, every release build, the generated catalogue check, and the feature-parity ratchet. It checks the current working tree, including uncommitted changes, and stops at the first failure. It requires Zig, Python 3 and `uv`; `uv` supplies the pinned PyYAML dependency for catalogue generation.
+`zig build ci` is the gate every commit must pass, and CI runs the same step: formatting, unit and integration tests, `zanity check . --production --fail-on warning`, each generated file's `--check`, and the feature-parity ratchet. `-Dsemantic` adds `--semantic`, against the server `scripts/semantic-server` starts. It needs Zig and Python 3. `git config core.hooksPath .githooks` turns on two hooks: `pre-commit` checks formatting, and `pre-push` starts the embeddings server and runs `zig build ci -Dsemantic`, refusing a push while tracked files differ from HEAD or a pushed branch is not checked out, so it checks exactly what is pushed.
 
 `python3 bench/parity/ratchet.py` protects every covered comparison fixture, inference question, and language/rule match count in `bench/parity/results.json`. After the full parity benchmark improves coverage, run it with `--write` and commit the raised `bench/parity/floors.json`; it refuses to write over a regression.
 
-Zig does not prune `.zig-cache`; run `./scripts/zig-cache` when its old content is no longer worth keeping. `./scripts/check-all` also runs `./scripts/zig-cache --check`, which warns above 10 GB without deleting anything. Set `ZANITY_ZIG_CACHE_WARN_MB` to choose a different warning threshold.
+Zig does not prune `.zig-cache`; run `./scripts/zig-cache` when its old content is no longer worth keeping.
 
 Native test parity covers all ten adapters, including Zig, C#, Swift and Lua. `zig build test` requires a positive golden case for each of 12 common deterministic test checks in every language; `zig build test-integration` runs those cases through the binary and verifies the exact findings, including negative controls. Framework assertions include Zig's `std.testing.expect`, equality, string, slice and approximate comparisons. This native gate is independent of the six-language bonsai comparison, whose reference tool does not support Zig, C#, Swift or Lua.
 

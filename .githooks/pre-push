@@ -1,0 +1,24 @@
+#!/bin/sh
+# Runs zig build ci, the gate CI runs, with --semantic, on exactly the commit being pushed.
+# Turn it on once per clone with: git config core.hooksPath .githooks
+set -eu
+
+head=$(git rev-parse HEAD)
+while read -r local_ref local_sha remote_ref remote_sha; do
+    case "$local_ref" in
+        refs/heads/*)
+            if [ "$local_sha" != "$head" ]; then
+                echo "pre-push: $local_ref is not checked out; check it out so zig build ci checks what you push" >&2
+                exit 1
+            fi
+            ;;
+    esac
+done
+
+if ! git diff --quiet HEAD --; then
+    echo "pre-push: tracked files differ from HEAD; commit or stash them so zig build ci checks what you push" >&2
+    exit 1
+fi
+
+scripts/semantic-server
+exec zig build ci -Dsemantic
