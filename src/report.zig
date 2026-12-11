@@ -4,6 +4,7 @@ const zrich = @import("zclig").zrich;
 const rules = @import("rules.zig");
 const memory = @import("memory.zig");
 const Finding = @import("facts.zig").Finding;
+const report_totals = @import("report_totals.zig");
 /// The narrowest `line:column`, as in `1:1`.
 const min_location_width = 3;
 /// The widest `line:column`, two 10-digit numbers and a colon.
@@ -18,16 +19,6 @@ const min_message_room = 20;
 const ellipsis = "...";
 
 const quiet: zrich.Style = .{ .dim = true };
-
-pub const Counts = struct {
-    files: usize,
-    errors: usize = 0,
-    /// Warnings and information findings together: both fail a check at `--fail-on warning`.
-    warnings: usize = 0,
-    flagged: usize = 0,
-    /// Checkable files that zanity.toml's `exclude` left out.
-    skipped: usize = 0,
-};
 
 /// Where an index's finding has been moved to its sorted place.
 const moved = std.math.maxInt(u32);
@@ -91,22 +82,6 @@ fn compareFindings(a: Finding, b: Finding) std.math.Order {
     return std.math.order(a.rename, b.rename);
 }
 
-pub fn count(findings: []const Finding, files: usize, skipped: usize) Counts {
-    var counts: Counts = .{ .files = files, .skipped = skipped };
-    var previous: []const u8 = "";
-    for (findings) |f| {
-        switch ((rules.find(f.rule) orelse unreachable).severity) {
-            .@"error" => counts.errors += 1,
-            .warning, .information => counts.warnings += 1,
-        }
-        if (!std.mem.eql(u8, previous, f.path)) counts.flagged += 1;
-        previous = f.path;
-    }
-    if (counts.errors + counts.warnings != findings.len) assert.panic("counted {d} errors and {d} warnings among {d} findings; a severity is missing from count()", .{ counts.errors, counts.warnings, findings.len });
-    if (counts.flagged > findings.len) assert.panic("counted {d} flagged files from {d} findings; findings must be sorted by path before counting", .{ counts.flagged, findings.len });
-    return counts;
-}
-
 /// What one file's findings add up to: `findings[start..end]` are its findings.
 const FileTally = struct {
     path: []const u8,
@@ -157,14 +132,9 @@ fn summariseFiles(sink: Sink, findings: []const Finding) !void {
 /// Counts one file's errors and warnings.
 fn summariseFile(path: []const u8, findings: []const Finding, start: usize) FileTally {
     if (findings.len == 0) assert.panic("tallying {s} with no findings; only files with findings get a row, so summarise() must skip files with none", .{path});
-    var tally: FileTally = .{ .path = path, .start = start, .end = start + findings.len };
-    for (findings) |f| {
-        switch (rules.all[ruleIndex(f.rule)].severity) {
-            .@"error" => tally.errors += 1,
-            .warning, .information => tally.warnings += 1,
-        }
-    }
-    if (tally.errors + tally.warnings != findings.len) assert.panic("{s}: counted {d} errors and {d} warnings among {d} findings; every finding is an error or a warning, so check the severity switch in summariseFile()", .{ path, tally.errors, tally.warnings, findings.len });
+    const counted = report_totals.count(findings, 1, 0);
+    const tally: FileTally = .{ .path = path, .start = start, .end = start + findings.len, .errors = @intCast(counted.errors), .warnings = @intCast(counted.warnings) };
+    if (tally.errors + tally.warnings != findings.len) assert.panic("{s}: counted {d} errors and {d} warnings among {d} findings; every finding is an error or a warning, so check the severity switch in report_totals.count()", .{ path, tally.errors, tally.warnings, findings.len });
     if (tally.end <= tally.start) assert.panic("{s}: tally covers findings {d}..{d}; the range must run forwards within the findings, so check how summarise() sets start and end", .{ path, tally.start, tally.end });
     return tally;
 }
@@ -402,36 +372,11 @@ pub fn severityStyle(severity: rules.Severity) zrich.Style {
     return .{ .fg = .{ .named = colour }, .bold = severity == .@"error" };
 }
 
-/// ", skipped 3 files" for the files zanity.toml's `exclude` left out, or nothing when it left none.
-fn skippedNote(buffer: []u8, skipped: usize) ![]const u8 {
-    if (buffer.len < 40) assert.panic("{d} bytes cannot hold the skipped note for {d} files; pass at least 40", .{ buffer.len, skipped });
-    if (skipped == 0) return "";
-    const note = try std.fmt.bufPrint(buffer, ", skipped {d} {s}", .{ skipped, if (skipped == 1) "file" else "files" });
-    if (note.len == 0) assert.panic("the note for {d} skipped files came out empty; bufPrint writes the whole format", .{skipped});
-    return note;
-}
-
 fn digits(value: usize) usize {
     if (value == 0) assert.panic("counting the digits of 0; line and column numbers start at 1, so pass them counted from 1", .{});
     const result = std.math.log10_int(value) + 1;
     if (result > 20) assert.panic("{d} has {d} digits, more than a usize can; the loop in digits() must stop at 0, so check its division", .{ value, result });
     return result;
-}
-
-/// The run's totals in one line, and how many findings zanity can fix itself.
-pub fn renderTotals(out: *std.Io.Writer, findings: []const Finding, counts: Counts) !void {
-    if (counts.errors + counts.warnings != findings.len) assert.panic("totalling {d} findings for {d} errors and {d} warnings; count() the findings being rendered", .{ findings.len, counts.errors, counts.warnings });
-    const files = if (counts.files == 1) "file" else "files";
-    var skipped_buffer: [64]u8 = undefined;
-    const skipped = try skippedNote(&skipped_buffer, counts.skipped);
-    if (findings.len == 0) return out.print("zanity: checked {d} {s}{s}, no issues found.\n", .{ counts.files, files, skipped });
-    var fixable: usize = 0;
-    for (findings) |f| fixable += @intFromBool(f.fixable());
-    try out.print("zanity: {d} {s}, {d} {s} in {d}/{d} {s}", .{ counts.errors, if (counts.errors == 1) "error" else "errors", counts.warnings, if (counts.warnings == 1) "warning" else "warnings", counts.flagged, counts.files, files });
-    try out.writeAll(skipped);
-    if (fixable > 0) try out.print("; {d} [--fix]", .{fixable});
-    try out.writeAll(".\n");
-    if (fixable > findings.len) assert.panic("{d} fixable findings out of {d}; each finding has at most one edit", .{ fixable, findings.len });
 }
 
 /// A finding's message or fix without its explanation, which is the same for every finding of its rule:
@@ -446,31 +391,3 @@ pub fn brief(message: []const u8) []const u8 {
 
 /// A rule that fired: its index in rules.all, its findings, and the files they are in.
 pub const RuleTally = struct { index: usize, total: u32, files: u32 };
-
-pub fn summarise(console: zrich.Console, counts: Counts) !void {
-    if (counts.flagged > counts.files) assert.panic("{d} files flagged out of {d} checked; summarise() must count a file at most once", .{ counts.flagged, counts.files });
-    const files = if (counts.files == 1) "file" else "files";
-    var buffer: [256]u8 = undefined;
-    var skipped_buffer: [64]u8 = undefined;
-    const skipped = try skippedNote(&skipped_buffer, counts.skipped);
-    if (counts.errors + counts.warnings == 0) {
-        const line = try std.fmt.bufPrint(&buffer, "zanity: checked {d} {s}{s}, no issues found", .{ counts.files, files, skipped });
-        try console.styled(line, .{ .fg = .{ .named = .green } });
-        try console.writer.writeByte('\n');
-        return;
-    }
-    if (counts.flagged == 0) assert.panic("{d} errors and {d} warnings but no file flagged; count() must flag the file of every finding", .{ counts.errors, counts.warnings });
-    const line = try std.fmt.bufPrint(&buffer, "zanity: {d} {s} and {d} {s} in {d} of {d} {s}{s}", .{
-        counts.errors,
-        if (counts.errors == 1) "error" else "errors",
-        counts.warnings,
-        if (counts.warnings == 1) "warning" else "warnings",
-        counts.flagged,
-        counts.files,
-        files,
-        skipped,
-    });
-    const colour: zrich.NamedColor = if (counts.errors > 0) .red else .yellow;
-    try console.styled(line, .{ .fg = .{ .named = colour } });
-    try console.writer.writeByte('\n');
-}

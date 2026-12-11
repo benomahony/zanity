@@ -10,4 +10,5 @@ test {
     _ = @import("lsp_test.zig");
     _ = @import("fix_test.zig");
     _ = @import("agent_test.zig");
+    _ = @import("report_totals_test.zig");
 }

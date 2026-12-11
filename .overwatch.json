@@ -1,6 +1,6 @@
 {
   "baseline": ["zsh", "-c", "zig build test && zig build && exec ./zig-out/bin/zanity check . --production --fail-on warning --all --no-color --agent=false"],
-  "summary": "^(?:Build Summary:.*|zanity: (?:[0-9]+ errors?(?:,| and) [0-9]+ warnings? in .*|checked .*, no issues found\\.?))$",
+  "summary": "^(?:Build Summary:.*|zanity: (?:[0-9]+ errors?(?:,| and) [0-9]+ warnings? in .*|checked .*, no issues found(?: \\([0-9.ms]+\\))?\\.?))$",
   "failed": "\\bfailed\\b|\\b[1-9][0-9]* (?:errors?|warnings?)\\b",
   "failure": "^(.+:[0-9]+:[0-9]+: (?:error|warning|info) \\[.*)$",
   "watchers": {

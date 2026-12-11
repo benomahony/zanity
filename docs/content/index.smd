@@ -117,7 +117,7 @@ A linter written for people prints a wall of text and trusts the reader to use j
 - **Output an agent can act on.** `--agent` reports in about 1% of the bytes of the terminal report: the totals, the command to run next, and each finding's line and its own fix, with `[--fix]` on those zanity can make itself. It is on by default for any agent that sets `AI_AGENT`, as more and more of them do.
 ```console
 $ zanity check . --agent
-zanity: 0 errors, 12 warnings in 3/3 files.
+zanity: 0 errors, 12 warnings in 3/3 files (84ms).
 Next: fix this displayed batch, rerun the full check with --fail-on warning. This is a selected batch. Resolve the displayed findings in code. If the code is correct, make that correctness explicit enough for the rule to verify; never suppress the finding, disable its rule or exclude its path.
 
 swallowed-error [warning] 1 in 1 file: Handle the error, log it with context, or let it propagate.

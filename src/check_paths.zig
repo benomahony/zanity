@@ -11,6 +11,7 @@ const strings = @import("strings.zig");
 const batch = @import("batch.zig");
 const rules = @import("rules.zig");
 const report = @import("report.zig");
+const report_totals = @import("report_totals.zig");
 const naming = @import("naming.zig");
 const graph = @import("graph.zig");
 const parameters = @import("parameters.zig");
@@ -108,10 +109,11 @@ pub fn failCheck(ctx: *zclig.Context, ws: *Workspace, err: anyerror) error{UserF
     return failed;
 }
 
-pub fn checkPaths(ctx: *zclig.Context, ws: *Workspace, options: CheckOptions, selected: rules.RuleSet) !report.Counts {
+pub fn checkPaths(ctx: *zclig.Context, ws: *Workspace, options: CheckOptions, selected: rules.RuleSet) !report_totals.Counts {
     const paths = options.paths;
     if (paths.len == 0) assert.panic("check ran with no paths; zclig supplies '.' when none are given", .{});
     if (selected.len == 0) assert.panic("check ran with no rules selected; runCheck always selects at least one", .{});
+    ws.started = .now(ws.io, .awake);
     for (paths) |path| try collect(ctx, ws, path);
     std.mem.sort([]const u8, ws.files.items(), {}, strings.lessThan);
     try ws.initCheckers(std.heap.page_allocator, selected);
@@ -154,7 +156,17 @@ pub fn checkPaths(ctx: *zclig.Context, ws: *Workspace, options: CheckOptions, se
         });
     }
     try baseline.prepare(ctx, ws, options);
-    return report.count(findings, ws.checked + ws.project_files.len, ws.skipped);
+    return totals(ws);
+}
+
+/// The latest check's totals, with the time it has taken so far.
+pub fn totals(ws: *const Workspace) report_totals.Counts {
+    const started = ws.started orelse assert.panic("totalling a check that never started; checkPaths() sets ws.started first", .{});
+    if (ws.checked > ws.files.len) assert.panic("checked {d} files out of {d} collected; count a file as checked only once, in checkFiles()", .{ ws.checked, ws.files.len });
+    var counts = report_totals.count(ws.findings.items(), ws.checked + ws.project_files.len, ws.skipped);
+    counts.elapsed = started.untilNow(ws.io, .awake);
+    if (counts.errors + counts.warnings != ws.findings.len) assert.panic("totalled {d} errors and {d} warnings for {d} findings; count() must count every finding", .{ counts.errors, counts.warnings, ws.findings.len });
+    return counts;
 }
 
 /// Reports the findings an earlier run kept when nothing it read has changed, and otherwise

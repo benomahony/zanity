@@ -5,13 +5,13 @@ const assert = @import("assert.zig");
 const rules = @import("rules.zig");
 const Finding = @import("facts.zig").Finding;
 const report_module = @import("report.zig");
-const Counts = report_module.Counts;
+const Counts = @import("report_totals.zig").Counts;
 const Fired = report_module.Fired;
 const RuleTally = report_module.RuleTally;
 const brief = report_module.brief;
 const severityLabel = report_module.severityLabel;
 const renderList = report_module.renderList;
-const renderTotals = report_module.renderTotals;
+const renderTotals = @import("report_totals.zig").renderTotals;
 
 /// Findings for a coding agent: the totals and what to run next first, so a truncated read still
 /// has them, then each rule that fired, errors first, with its fix once and up to `limit` of its

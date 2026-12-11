@@ -12,6 +12,7 @@ const zclig = @import("zclig");
 const tai = @import("tai");
 const rules = @import("rules.zig");
 const report = @import("report.zig");
+const report_totals = @import("report_totals.zig");
 const report_agent = @import("report_agent.zig");
 const report_statistics = @import("report_statistics.zig");
 const infer = @import("infer.zig");
@@ -77,7 +78,7 @@ pub fn runCheck(ctx: *zclig.Context, requested: CheckOptions) ![]const Published
     }
     if (options.statistics) return reportStatistics(ctx, ws, counts);
     if (agent) return reportToAgent(ctx, ws, options, counts);
-    if (ctx.format != .human) try report.summarise(console(ctx, ctx.runtime.err), counts);
+    if (ctx.format != .human) try report_totals.summarise(console(ctx, ctx.runtime.err), counts);
     return ws.rows.items();
 }
 
@@ -114,7 +115,7 @@ fn refuseStatisticsWith(ctx: *zclig.Context, requested: CheckOptions) !void {
 
 /// Writes how many findings each rule made in place of zclig's rows, in the format the command line
 /// chose; zanity check's exit status is already set by then, so it is the same as for the findings.
-fn reportStatistics(ctx: *zclig.Context, ws: *Workspace, counts: report.Counts) ![]const PublishedFinding {
+fn reportStatistics(ctx: *zclig.Context, ws: *Workspace, counts: report_totals.Counts) ![]const PublishedFinding {
     if (ws.findings.len != counts.errors + counts.warnings) assert.panic("{d} findings for {d} errors and {d} warnings; count the findings being reported", .{ ws.findings.len, counts.errors, counts.warnings });
     if (ws.rows.len != ws.findings.len) assert.panic("{d} output rows for {d} findings; runCheck() adds one row per finding before reporting them", .{ ws.rows.len, ws.findings.len });
     const out = ctx.runtime.out;
@@ -129,7 +130,7 @@ fn reportStatistics(ctx: *zclig.Context, ws: *Workspace, counts: report.Counts) 
 }
 
 /// Writes the findings for the agent in place of zclig's rows, which it then has none of to print.
-fn reportToAgent(ctx: *zclig.Context, ws: *Workspace, options: CheckOptions, counts: report.Counts) ![]const PublishedFinding {
+fn reportToAgent(ctx: *zclig.Context, ws: *Workspace, options: CheckOptions, counts: report_totals.Counts) ![]const PublishedFinding {
     const paths = options.paths;
     if (paths.len == 0) assert.panic("reporting to an agent with no checked paths to name; zclig supplies '.' when none are given", .{});
     if (ws.findings.len != counts.errors + counts.warnings) assert.panic("{d} findings for {d} errors and {d} warnings; count the findings being reported", .{ ws.findings.len, counts.errors, counts.warnings });
@@ -176,7 +177,7 @@ pub fn renderHuman(ctx: *zclig.Context, rows: []const PublishedFinding) !void {
     const findings = ws.findings.items();
     if (rows.len != findings.len) assert.panic("rendering {d} rows for {d} findings; rows are built one per finding", .{ rows.len, findings.len });
     try report.render(.{ .console = console(ctx, ctx.runtime.out), .scratch = &ws.table, .text = &ws.text }, findings);
-    try report.summarise(console(ctx, ctx.runtime.err), report.count(findings, ws.checked + ws.project_files.len, ws.skipped));
+    try report_totals.summarise(console(ctx, ctx.runtime.err), check_paths.totals(ws));
     if (ws.checked > ws.files.len) assert.panic("checked {d} files out of {d} collected; count a file as checked only once, in checkFiles()", .{ ws.checked, ws.files.len });
     const err = ctx.runtime.err;
     try ws.notice.finish(ws.io, err.writer, build_version);

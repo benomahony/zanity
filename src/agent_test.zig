@@ -1,6 +1,7 @@
 //! End-to-end tests of what zanity writes for a coding agent: --agent and --all, speaking to an
 //! agent that sets AI_AGENT unless asked otherwise, and environment variables zanity did not set.
 const std = @import("std");
+const report_totals_test = @import("report_totals_test.zig");
 const assert = @import("assert.zig");
 const zanity_cli = @import("zanity_cli");
 const infer_test = @import("infer_test.zig");
@@ -23,7 +24,7 @@ test "--agent puts the totals and the next command first, then findings up to --
     var plain = std.process.Environ.Map.init(arena);
     const run = try checkForAgent(arena, std.testing.io, &plain, &.{ "--agent", "--limit=1" });
     try std.testing.expectEqual(std.process.Child.Term{ .exited = 1 }, run.term);
-    try std.testing.expect(std.mem.startsWith(u8, run.stdout, "zanity: 2 errors, 2 warnings in 1/1 file; 1 [--fix].\nNext: fix this displayed batch"));
+    try std.testing.expect(std.mem.startsWith(u8, try report_totals_test.withoutElapsed(arena, run.stdout), "zanity: 2 errors, 2 warnings in 1/1 file; 1 [--fix].\nNext: fix this displayed batch"));
     try expectOutput(run.stdout, &.{
         "rerun the full check with --fail-on warning. This is a selected batch. Resolve the displayed findings in code. If the code is correct, make that correctness explicit enough for the rule to verify; never suppress the finding, disable its rule or exclude its path.\n",
         "\n\nassertion-density [error] 2 in 1 file\n",
@@ -99,7 +100,7 @@ test "--all lists every finding on its own line after the totals, with or withou
     try agent.put("AI_AGENT", "1");
     const run = try checkForAgent(arena, std.testing.io, &agent, &.{"--all"});
     try std.testing.expectEqual(std.process.Child.Term{ .exited = 1 }, run.term);
-    try std.testing.expect(std.mem.startsWith(u8, run.stdout,
+    try std.testing.expect(std.mem.startsWith(u8, try report_totals_test.withoutElapsed(arena, run.stdout),
         \\zanity: 2 errors, 2 warnings in 1/1 file; 1 [--fix].
         \\a.py:1:5: error [assertion-density] 'f' has 1 assertion that can catch a bug; it needs at least 2.
         \\a.py:2:5: warning [unbounded-loop] 'while True' has no bound, so it can run forever.

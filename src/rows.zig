@@ -30,7 +30,7 @@ pub const Review = struct {
     resolved: usize = 0,
     matching: usize = 0,
     next: ?usize = null,
-    new_counts: @import("report.zig").Counts = .{ .files = 0 },
+    new_counts: @import("report_totals.zig").Counts = .{ .files = 0 },
 };
 
 /// What `zanity init` wrote, as `--json` and `--plain` publish it.

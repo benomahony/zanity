@@ -1,4 +1,5 @@
 const std = @import("std");
+const report_totals_test = @import("report_totals_test.zig");
 const zanity_cli = @import("zanity_cli");
 
 test "relaxed CI diagnostics name the setting or flag to change" {
@@ -33,7 +34,7 @@ test "zanity init --yaml writes a config check uses and rejects an ambiguous sec
     try std.testing.expectEqual(std.process.Child.Term{ .exited = 0 }, init.term);
     const checked = try zanity_cli.runBuiltZanityFixture(arena, io, .{ .argv = &.{ "check", "." }, .cwd = cwd });
     try std.testing.expectEqual(std.process.Child.Term{ .exited = 0 }, checked.term);
-    try std.testing.expectEqualStrings("zanity: checked 1 file, skipped 1 file, no issues found\n", checked.stderr);
+    try std.testing.expectEqualStrings("zanity: checked 1 file, skipped 1 file, no issues found\n", try report_totals_test.withoutElapsed(arena, checked.stderr));
     const denied = try zanity_cli.runBuiltZanityFixture(arena, io, .{ .argv = &.{ "init", "--force" }, .cwd = cwd });
     try std.testing.expectEqual(std.process.Child.Term{ .exited = 2 }, denied.term);
     try tmp.dir.writeFile(io, .{ .sub_path = "zanity.toml", .data = "[rules]\nselect = [\"all\"]\n" });

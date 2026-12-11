@@ -8,6 +8,7 @@ const zclig = @import("zclig");
 const rules = @import("rules.zig");
 const config = @import("config.zig");
 const report = @import("report.zig");
+const report_totals = @import("report_totals.zig");
 const report_agent = @import("report_agent.zig");
 const Live = @import("live.zig").Live;
 const watch = @import("watch.zig");
@@ -148,7 +149,7 @@ pub const Resident = struct {
 
 /// Checks `options.paths` again on the resident workspace: its checkers, workers and cache stay,
 /// so only files that changed are analysed again.
-pub fn checkAgain(ctx: *zclig.Context, resident: *Resident, options: CheckOptions) !report.Counts {
+pub fn checkAgain(ctx: *zclig.Context, resident: *Resident, options: CheckOptions) !report_totals.Counts {
     if (options.paths.len == 0) assert.panic("checking again with no paths; zclig supplies '.' when none are given", .{});
     const checks = resident.checks;
     _ = resident.settings_arena.reset(.retain_capacity);
@@ -172,7 +173,7 @@ pub fn checkAgain(ctx: *zclig.Context, resident: *Resident, options: CheckOption
     return counts;
 }
 
-const WatchOutput = struct { options: CheckOptions, counts: report.Counts, agent: bool };
+const WatchOutput = struct { options: CheckOptions, counts: report_totals.Counts, agent: bool };
 
 fn renderWatched(ctx: *zclig.Context, ws: *Workspace, output: WatchOutput) !void {
     const options = output.options;
@@ -193,12 +194,12 @@ fn renderWatched(ctx: *zclig.Context, ws: *Workspace, output: WatchOutput) !void
     }
     if (ctx.format == .human) {
         try report.render(.{ .console = console(ctx, out), .scratch = &ws.table, .text = &ws.text }, ws.findings.items());
-        try report.summarise(console(ctx, err), counts);
+        try report_totals.summarise(console(ctx, err), counts);
         return;
     }
     try watch.renderRows(PublishedFinding, out.writer, ctx.format == .json, ws.rows.items());
     try out.writer.flush();
-    try report.summarise(console(ctx, err), counts);
+    try report_totals.summarise(console(ctx, err), counts);
 }
 
 /// Where startWatching() puts the watcher and the absolute paths it watches.

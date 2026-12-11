@@ -1,4 +1,5 @@
 const std = @import("std");
+const report_totals_test = @import("report_totals_test.zig");
 const assert = @import("assert.zig");
 const strings = @import("strings.zig");
 const zanity_cli = @import("zanity_cli");
@@ -194,9 +195,9 @@ test "a run ends with a summary on stderr" {
     const io = std.testing.io;
     const clean = try zanity_cli.runBuiltZanityFixture(arena, io, .{ .argv = &.{ "check", "--rules", "parse-error", "tests/golden/zig/empty_containers.zig" } });
     try std.testing.expectEqualStrings("", clean.stdout);
-    try std.testing.expectEqualStrings("zanity: checked 1 file, no issues found\n", clean.stderr);
+    try std.testing.expectEqualStrings("zanity: checked 1 file, no issues found\n", try report_totals_test.withoutElapsed(arena, clean.stderr));
     const dirty = try zanity_cli.runBuiltZanityFixture(arena, io, .{ .argv = &.{ "check", "--rules", "assertion-density,long-parameter-list", "shapes.py", "shapes_zig.zig" }, .cwd = .{ .path = "tests/golden/structure" } });
-    try std.testing.expectEqualStrings("zanity: 15 errors and 3 warnings in 2 of 2 files\n", dirty.stderr);
+    try std.testing.expectEqualStrings("zanity: 15 errors and 3 warnings in 2 of 2 files\n", try report_totals_test.withoutElapsed(arena, dirty.stderr));
 }
 
 test "zanity.schema.json matches the rules and settings in the code" {
@@ -260,7 +261,7 @@ test "zanity init writes a zanity.toml that check reads, with [rules] last, and 
     }, &.{});
     const checked = try zanity_cli.runBuiltZanityFixture(arena, io, .{ .argv = &.{ "check", "." }, .cwd = .{ .path = work } });
     try std.testing.expectEqual(std.process.Child.Term{ .exited = 0 }, checked.term);
-    try std.testing.expectEqualStrings("zanity: checked 1 file, skipped 1 file, no issues found\n", checked.stderr);
+    try std.testing.expectEqualStrings("zanity: checked 1 file, skipped 1 file, no issues found\n", try report_totals_test.withoutElapsed(arena, checked.stderr));
     const again = try zanity_cli.runBuiltZanityFixture(arena, io, .{ .argv = &.{"init"}, .cwd = .{ .path = work } });
     try std.testing.expectEqual(std.process.Child.Term{ .exited = 2 }, again.term);
     const forced = try zanity_cli.runBuiltZanityFixture(arena, io, .{ .argv = &.{ "init", "--force" }, .cwd = .{ .path = work } });
@@ -300,7 +301,7 @@ test "--fail-on warning fails a run with only warnings, which a plain run passes
     const fixture = "tests/golden/nasa/nasa02_detects_while_true.py";
     const plain = try zanity_cli.runBuiltZanityFixture(arena, io, .{ .argv = &.{ "check", "-q", "--rules", "unbounded-loop", fixture } });
     try std.testing.expectEqual(std.process.Child.Term{ .exited = 0 }, plain.term);
-    try std.testing.expectEqualStrings("zanity: 0 errors and 1 warning in 1 of 1 file\n", plain.stderr);
+    try std.testing.expectEqualStrings("zanity: 0 errors and 1 warning in 1 of 1 file\n", try report_totals_test.withoutElapsed(arena, plain.stderr));
     const failing = try zanity_cli.runBuiltZanityFixture(arena, io, .{ .argv = &.{ "check", "-q", "--fail-on", "warning", "--rules", "unbounded-loop", fixture } });
     try std.testing.expectEqual(std.process.Child.Term{ .exited = 1 }, failing.term);
 }
@@ -399,7 +400,7 @@ test "zanity.toml disables rules and excludes paths" {
     const run = try zanity_cli.runBuiltZanityFixture(arena, io, .{ .argv = &.{ "check", "--plain", "." }, .cwd = .{ .path = "tests/config/project" } });
     try std.testing.expectEqual(std.process.Child.Term{ .exited = 0 }, run.term);
     try expectOutput(run.stdout, &.{}, &.{ "long-parameter-list", "vendor/" });
-    try std.testing.expectEqualStrings("zanity: checked 1 file, skipped 1 file, no issues found\n", run.stderr);
+    try std.testing.expectEqualStrings("zanity: checked 1 file, skipped 1 file, no issues found\n", try report_totals_test.withoutElapsed(arena, run.stderr));
 }
 
 test "a mistake in zanity.toml stops the run and says where" {
