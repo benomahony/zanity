@@ -60,9 +60,12 @@ pub fn build(b: *std.Build) void {
     const test_step = b.step("test", "Check formatting and run the unit tests");
     test_step.dependOn(&fmt.step);
     test_step.dependOn(&unit.step);
-    // `zig build test-integration` runs the built zanity: the golden fixtures, the CLI, and
-    // zanity checking its own source, which must pass every rule.
-    addIntegrationTests(b, exe, target, test_optimize);
+    // `zig build test-integration` runs a zanity built like the tests: the golden fixtures, the
+    // CLI, and zanity checking its own source, which must pass every rule. A release build is one
+    // LLVM compile of all of zanity that any edit repeats, so the tests run a Debug one by default.
+    const tested = if (test_optimize == optimize) exe else b.addExecutable(.{ .name = "zanity", .root_module = module(b, "src/main.zig", target, test_optimize) });
+    if (tested != exe) tested.root_module.addOptions("build_info", build_info);
+    addIntegrationTests(b, tested, target, test_optimize);
 }
 
 /// Embed repository inputs and freshly rendered pages for the consistency tests.
