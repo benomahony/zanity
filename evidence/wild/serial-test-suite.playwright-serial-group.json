@@ -1,0 +1,25 @@
+{
+  "rule": "serial-test-suite",
+  "variant": "playwright-serial-group",
+  "scope": "Explicit Playwright serial suite configuration. This is a deliberate serialization point, not evidence that removing the setting alone is safe.",
+  "findings": [
+    {
+      "repo": "RamanaAmbore/ramboquant-algo-trader",
+      "sha": "8ebebd63c2cdaa7f74f4462677e6949d8c233a79",
+      "path": "frontend/e2e/charts_mobile_toolbar.spec.js",
+      "line": 69,
+      "reason": "The suite uses test.describe.serial. Its surrounding comment explains shared authentication and a login rate limit despite fullyParallel=true. The rule identifies the explicit serialization and recommends isolating state before enabling concurrency. The golden reproduces the declaration and compares a parallel configuration.",
+      "golden": "tests/golden/parallel/execution_js.test.expected"
+    }
+  ],
+  "searches": [],
+  "github_audits": [
+    {
+      "date": "2026-12-12",
+      "kind": "source review",
+      "query": "RamanaAmbore/ramboquant-algo-trader@8ebebd63c2cdaa7f74f4462677e6949d8c233a79/frontend/e2e/charts_mobile_toolbar.spec.js",
+      "reviewed": 1,
+      "notes": "Read the serial declaration and its authentication explanation. Recorded an intentional bottleneck without claiming an upstream defect or a safe automatic edit."
+    }
+  ]
+}

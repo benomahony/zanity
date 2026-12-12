@@ -1,0 +1,2 @@
+rules: blocking-async-test
+exit: 0

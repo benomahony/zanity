@@ -1,0 +1,25 @@
+{
+  "rule": "blocking-async-test",
+  "variant": "python-browser-wait",
+  "scope": "A synchronous sleep in an asynchronous browser test helper. The fixture preserves the await followed by time.sleep and supplies a control using the asynchronous wait from the upstream repair.",
+  "findings": [
+    {
+      "repo": "mozilla-releng/staging-firefox",
+      "sha": "ee72d17814107464372d303f38b4d84586da54e3",
+      "path": "testing/webcompat/interventions/tests/test_1855088_125039_hrmis2_eghrmis_gov_my.py",
+      "line": 11,
+      "reason": "is_dialog_shown awaits client.navigate and then calls time.sleep(2), blocking the event loop. Commit 827b4fce11c0380d4fdc00d80cdb6ad48cb66fde replaces that call with await client.stall(2). The minimized helper retains the blocking call and the control retains the replacement.",
+      "golden": "tests/golden/parallel/test_browser_wait.expected"
+    }
+  ],
+  "searches": [],
+  "github_audits": [
+    {
+      "date": "2026-12-12",
+      "kind": "source review",
+      "query": "mozilla-releng/staging-firefox@827b4fce11c0380d4fdc00d80cdb6ad48cb66fde",
+      "reviewed": 1,
+      "notes": "Read the fix and its parent helper, including the async declaration and blocking sleep line."
+    }
+  ]
+}
