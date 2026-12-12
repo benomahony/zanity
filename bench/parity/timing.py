@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from threading import Lock
 
-from score import CORPUS, Zanity
+from score import CORPUS, Zanity, zanity_findings
 from tools import SOURCES, TOOLS
 
 # A long real file for the language servers, alone in its workspace.
@@ -256,7 +256,7 @@ def watch_once(zanity: Zanity, workspace: Path) -> tuple[float, float, int, int]
         started = time.perf_counter()
         with subprocess.Popen([str(zanity.binary), "check", "--watch", "--json", "--quiet", "."], cwd=workspace, env=env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as proc:
             try:
-                first = json.loads(proc.stdout.readline())
+                first = zanity_findings(proc.stdout.readline())
                 opened = time.perf_counter() - started
                 # Let the watcher settle, so the save below is the change it answers.
                 time.sleep(1.0)

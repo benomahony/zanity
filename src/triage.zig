@@ -242,7 +242,11 @@ pub const check_options: []const @import("zclig").OptionInfo = &.{
     .{ .name = "semantic", .help = "Also embed every name, docstring and body with the OpenAI-compatible /v1/embeddings server [semantic] in zanity.toml names, by default llama-server at http://127.0.0.1:8080 with EmbeddingGemma 2, for near-synonym, context-outlier, semantic-coupling and intent-mismatch, and for zanity search." },
 };
 
-pub fn renderOutput(ctx: anytype, ws: anytype, options: anytype, agent: bool) !void {
+/// How a run is rendered: for an agent or not, and the run's totals, which --json writes.
+pub const Rendering = struct { agent: bool, totals: @import("report_json.zig").Totals };
+
+pub fn renderOutput(ctx: anytype, ws: anytype, options: anytype, rendering: Rendering) !void {
+    const agent = rendering.agent;
     if (ws.rows.len > ws.review.matching) assert.panic("output has {d} rows over matching total; count every selected row in review.matching", .{ws.rows.len});
     if (options.paths.len == 0) assert.panic("output requires checked paths; pass the checked paths to renderOutput()", .{});
     if (ctx.format == .human or agent) return renderReview(ctx, ws, options, agent);
@@ -253,13 +257,14 @@ pub fn renderOutput(ctx: anytype, ws: anytype, options: anytype, agent: bool) !v
             .schema_version = @as(u32, 1),
             .identity_version = @as(u32, 1),
             .summary = .{ .new = ws.review.new, .existing = ws.review.existing, .resolved = ws.review.resolved },
+            .totals = rendering.totals,
             .resolved_since_previous = history.resolved.items(),
             .pagination = .{ .matching_total = ws.review.matching, .returned = ws.rows.len, .offset = options.offset, .next_offset = ws.review.next, .next_command = try nextCommand(ws, options) },
             .findings = ws.rows.items(),
         }, .{}, output.writer);
         try output.writer.writeByte('\n');
     } else {
-        try @import("watch.zig").renderRows(PublishedFinding, output.writer, false, ws.rows.items());
+        try @import("watch.zig").renderRows(PublishedFinding, output.writer, ws.rows.items());
         const err = ctx.runtime.err;
         try err.writer.print("Matching total {d}; returned {d}; next offset {?d}.\n", .{ ws.review.matching, ws.rows.len, ws.review.next });
         try continuation(err.writer, ws.args, ws.review.next orelse options.offset, options.@"page-size" orelse 20);

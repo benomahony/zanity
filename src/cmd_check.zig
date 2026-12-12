@@ -15,6 +15,7 @@ const report = @import("report.zig");
 const report_totals = @import("report_totals.zig");
 const report_agent = @import("report_agent.zig");
 const report_statistics = @import("report_statistics.zig");
+const report_json = @import("report_json.zig");
 const infer = @import("infer.zig");
 const embed = @import("embed.zig");
 const Live = @import("live.zig").Live;
@@ -72,14 +73,26 @@ pub fn runCheck(ctx: *zclig.Context, requested: CheckOptions) ![]const Published
     if (triage.failsReview(options, counts, ws.review)) ctx.status = .failure;
     if (!triage.special(options) and ws.rows.len != counts.errors + counts.warnings) assert.panic("{d} output rows for {d} errors and {d} warnings; runCheck() must add one row per error or warning", .{ ws.rows.len, counts.errors, counts.warnings });
     if (triage.special(options)) {
-        try triage.renderOutput(ctx, ws, options, agent);
+        try triage.renderOutput(ctx, ws, options, .{ .agent = agent, .totals = report_json.jsonTotals(counts) });
         ctx.format = .plain;
         return &.{};
     }
     if (options.statistics) return reportStatistics(ctx, ws, counts);
     if (agent) return reportToAgent(ctx, ws, options, counts);
+    return reportRows(ctx, ws, counts);
+}
+
+/// Hands the rows to zclig, which prints them for a person or as --plain records, with the totals
+/// on stderr for --plain and --json; --json writes its own object, findings and totals together.
+fn reportRows(ctx: *zclig.Context, ws: *Workspace, counts: report_totals.Counts) ![]const PublishedFinding {
+    if (ws.rows.len != counts.errors + counts.warnings) assert.panic("{d} output rows for {d} errors and {d} warnings; runCheck() adds one row per finding before reporting them", .{ ws.rows.len, counts.errors, counts.warnings });
+    if (counts.flagged > counts.files) assert.panic("{d} files flagged out of {d} checked; count() flags each file at most once", .{ counts.flagged, counts.files });
     if (ctx.format != .human) try report_totals.summarise(console(ctx, ctx.runtime.err), counts);
-    return ws.rows.items();
+    if (ctx.format != .json) return ws.rows.items();
+    const out = ctx.runtime.out;
+    try report_json.renderJson(out.writer, ws.rows.items(), counts);
+    ctx.format = .plain;
+    return &.{};
 }
 
 /// The private profile build cannot start any remote work or run a persistent watch.

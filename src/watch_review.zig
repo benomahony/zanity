@@ -15,6 +15,7 @@ const max_argument_bytes = 1 << 20;
 const Envelope = struct {
     summary: struct { new: usize, existing: usize, resolved: usize },
     pagination: struct { matching_total: usize, next_offset: ?usize },
+    totals: @import("report_json.zig").Totals,
     findings: []const baseline.PublishedFinding,
 };
 
@@ -39,7 +40,7 @@ pub fn isolatedCheck(ctx: anytype, ws: anytype, rerun: anytype, options: anytype
     try triage.selectRows(ws, options, &.{});
     ctx.status = if (run.term.exited == 1) .failure else .success;
     const agent = @import("watch.zig").agentOutput(ws.args, ws.chose_format, options.agent);
-    try triage.renderOutput(ctx, ws, options, agent);
+    try triage.renderOutput(ctx, ws, options, .{ .agent = agent, .totals = result.totals });
 }
 
 fn machineArgs(buffer: [][]const u8, original: []const []const u8) []const []const u8 {

@@ -27,7 +27,6 @@ test {
     _ = @import("schema.zig");
     _ = @import("init.zig");
     _ = @import("assert.zig");
-    _ = @import("report_statistics.zig");
     _ = @import("main.zig");
     _ = @import("upgrade.zig");
     _ = @import("lsp.zig");
@@ -37,15 +36,20 @@ test {
     _ = @import("telemetry.zig");
     _ = @import("twins.zig");
     _ = @import("passthrough.zig");
-    _ = @import("watch.zig");
-    _ = @import("history.zig");
-    _ = @import("triage.zig");
-    _ = @import("watch_review.zig");
     _ = @import("release.zig");
     _ = @import("release_test.zig");
     _ = @import("release_fix_test.zig");
     _ = @import("release_checks.zig");
     _ = @import("rename.zig");
+}
+
+test "reports, triage and watching" {
+    _ = @import("report_statistics.zig");
+    _ = @import("report_json.zig");
+    _ = @import("history.zig");
+    _ = @import("triage.zig");
+    _ = @import("watch.zig");
+    _ = @import("watch_review.zig");
 }
 
 test "embedding, inference and search" {

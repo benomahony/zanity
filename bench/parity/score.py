@@ -28,6 +28,21 @@ CORPUS_SOURCES = {
 }
 
 
+def zanity_findings(output: str) -> list[dict]:
+    """The findings of one `zanity check --json` run: `{"findings": [...], "totals": {...}}`, whose
+    totals count every finding of the run, however few one page shows."""
+    assert output.strip(), "zanity check --json printed nothing; it prints one object per run, so read its stderr for why"
+    try:
+        run = json.loads(output)
+    except ValueError as error:
+        raise ValueError(f"zanity check --json did not print one JSON object: {error}; rebuild zanity with `zig build`") from error
+    if not isinstance(run, dict) or not isinstance(run.get("findings"), list) or not isinstance(run.get("totals"), dict):
+        raise ValueError(f"zanity check --json printed a {type(run).__name__}, not an object with findings and totals; rebuild zanity with `zig build`")
+    findings, totals = run["findings"], run["totals"]
+    assert len(findings) <= totals["errors"] + totals["warnings"], f"zanity listed {len(findings)} findings but its totals count {totals['errors']} errors and {totals['warnings']} warnings; totals count every finding of the run"
+    return findings
+
+
 @dataclass
 class Zanity:
     binary: Path
@@ -46,7 +61,7 @@ class Zanity:
         args = [str(self.binary), "check", "--json", "--quiet", "--rules", ",".join(sorted(set(rules))), "."]
         out = subprocess.run(args, cwd=cwd, env=self.env(), capture_output=True, text=True, check=False)
         assert out.returncode <= 1, f"zanity failed in {cwd}:\n{out.stderr}\nFix that error, then rerun parity.py"
-        found = json.loads(out.stdout or "[]")
+        found = zanity_findings(out.stdout)
         for f in found:
             f["path"] = str((cwd / f["path"]).resolve())
         unplaced = [f for f in found if f["line"] < 1]

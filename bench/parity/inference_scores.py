@@ -12,7 +12,7 @@ from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
 from tools import FIXTURES, HERE, QUESTIONS, REPO, SOURCES
-from score import Server, Zanity
+from score import Server, Zanity, zanity_findings
 
 
 def settled_by() -> dict[str, list[str]]:
@@ -35,6 +35,14 @@ def decoded_records(output: str, producer: str, field_types: dict[str, tuple[typ
         raise ValueError(f"{producer} did not emit JSON records: {error}; fix its adapter or command, then rerun parity.py") from error
     if not isinstance(records, list):
         raise ValueError(f"{producer} returned {type(records).__name__}, not a JSON array; fix the adapter's record protocol")
+    return checked_records(records, producer, field_types)
+
+
+def checked_records(records: list, producer: str, field_types: dict[str, tuple[type, ...]]) -> list[dict]:
+    """The records a benchmark child reported, each checked for the fields it must carry. A bad
+    record becomes an actionable ValueError for the comparison CLI's operational-error boundary."""
+    assert producer, "name the benchmark child whose records are being checked"
+    assert field_types, "specify the required fields of the child's record protocol"
     for position, record in enumerate(records):
         if not isinstance(record, dict):
             raise ValueError(f"{producer} record {position} is not an object; fix the adapter's record protocol")
@@ -102,7 +110,7 @@ def score_inference_live(zanity: Zanity, server: Server) -> list[dict]:
         out = subprocess.run(args, cwd=root, env=server.env(zanity.env(store)), capture_output=True, text=True, check=False)
         if out.returncode not in (0, 1):
             raise ValueError(f"zanity check --infer exited with {out.returncode} in {root}: {out.stderr}; fix the reported model/server or checker failure before rerunning parity.py")
-        reported = decoded_records(out.stdout, "zanity", {"path": (str,), "rule": (str,)})
+        reported = checked_records(zanity_findings(out.stdout), "zanity", {"path": (str,), "rule": (str,)})
         ours = inference_observations(store, rules)
     answers = Answers(theirs, ours, reported, settles)
     rows = [live_comparison(question, rule, names[question], answers) for question, rule in named.items()]

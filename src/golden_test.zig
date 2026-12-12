@@ -27,9 +27,12 @@ pub fn behaviour(arena: std.mem.Allocator, output: []const u8) ![]const u8 {
 
 const Record = struct { path: []const u8, line: u32, column: u32, severity: []const u8, rule: []const u8, fix: []const u8 = "" };
 
+/// The findings of one `--json` run, without its totals.
+const Findings = struct { findings: []const Record };
+
 /// zanity's `--json` records in the same normalised form as the expected files.
 fn behaviourOfJson(arena: std.mem.Allocator, output: []const u8) ![]const u8 {
-    const records = try std.json.parseFromSliceLeaky([]const Record, arena, output, .{ .ignore_unknown_fields = true });
+    const records = (try std.json.parseFromSliceLeaky(Findings, arena, output, .{ .ignore_unknown_fields = true })).findings;
     var text: std.ArrayList(u8) = .empty;
     for (records) |r| {
         const rule = rules.find(r.rule) orelse return error.UnknownRule;
@@ -164,7 +167,7 @@ test "test findings name the specific wait, varying call and test name to change
     });
     if (!result.term.success()) std.debug.print("{s}", .{result.stderr});
     try std.testing.expectEqual(std.process.Child.Term{ .exited = 0 }, result.term);
-    const records = try std.json.parseFromSliceLeaky([]const Record, arena, result.stdout, .{ .ignore_unknown_fields = true });
+    const records = (try std.json.parseFromSliceLeaky(Findings, arena, result.stdout, .{ .ignore_unknown_fields = true })).findings;
     const expected = [_]struct { rule: []const u8, fix: []const u8 }{
         .{ .rule = "vague-test-name", .fix = "Replace `test_1` with a name that says what the test does and the result its assertion expects." },
         .{ .rule = "sleep-in-test", .fix = "Replace `time.sleep(2)` with waiting for the event this test needs; if the test exercises elapsed time itself, drive it with a fake clock." },

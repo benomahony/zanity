@@ -9,6 +9,7 @@ const rules = @import("rules.zig");
 const config = @import("config.zig");
 const report = @import("report.zig");
 const report_totals = @import("report_totals.zig");
+const report_json = @import("report_json.zig");
 const report_agent = @import("report_agent.zig");
 const Live = @import("live.zig").Live;
 const watch = @import("watch.zig");
@@ -181,7 +182,7 @@ fn renderWatched(ctx: *zclig.Context, ws: *Workspace, output: WatchOutput) !void
     if (options.paths.len == 0) assert.panic("rendering a watched check with no paths; zclig supplies '.' when none are given", .{});
     if (!triage.special(options) and ws.rows.len != counts.errors + counts.warnings) assert.panic("rendering {d} watched rows for {d} errors and {d} warnings; checkPaths makes one row per finding", .{ ws.rows.len, counts.errors, counts.warnings });
     if (triage.special(options)) {
-        try triage.renderOutput(ctx, ws, options, output.agent);
+        try triage.renderOutput(ctx, ws, options, .{ .agent = output.agent, .totals = report_json.jsonTotals(counts) });
         return;
     }
     const out = ctx.runtime.out;
@@ -197,7 +198,7 @@ fn renderWatched(ctx: *zclig.Context, ws: *Workspace, output: WatchOutput) !void
         try report_totals.summarise(console(ctx, err), counts);
         return;
     }
-    try watch.renderRows(PublishedFinding, out.writer, ctx.format == .json, ws.rows.items());
+    if (ctx.format == .json) try report_json.renderJson(out.writer, ws.rows.items(), counts) else try watch.renderRows(PublishedFinding, out.writer, ws.rows.items());
     try out.writer.flush();
     try report_totals.summarise(console(ctx, err), counts);
 }

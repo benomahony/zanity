@@ -45,7 +45,7 @@ test "with AI_AGENT set, check speaks to the agent unless --json or --plain asks
     try std.testing.expect(std.mem.startsWith(u8, plain.stdout, "path=\"a.py\""));
     const json = try checkForAgent(arena, std.testing.io, &agent, &.{"--json"});
     try std.testing.expectEqual(std.process.Child.Term{ .exited = 1 }, json.term);
-    try std.testing.expect(std.mem.startsWith(u8, json.stdout, "["));
+    try std.testing.expect(std.mem.startsWith(u8, json.stdout, "{\"findings\":["));
     const both = try checkForAgent(arena, std.testing.io, &agent, &.{ "--agent", "--json" });
     try std.testing.expectEqual(std.process.Child.Term{ .exited = 2 }, both.term);
 }

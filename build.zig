@@ -237,7 +237,7 @@ const generated_checks = [_]struct { name: []const u8, argv: []const []const u8 
     .{ .name = "TRIAGE.md is current", .argv = &.{ "python3", "catalogue/triage.py", "--check" } },
     .{ .name = "comparison pages are current", .argv = &.{ "python3", "bench/parity/page.py", "--check" } },
     .{ .name = "parity coverage holds its floors", .argv = &.{ "python3", "bench/parity/ratchet.py" } },
-    .{ .name = "parity page and ratchet tests", .argv = &.{ "python3", "-m", "unittest", "bench.parity.test_page", "bench.parity.test_ratchet" } },
+    .{ .name = "parity page, ratchet and score tests", .argv = &.{ "python3", "-m", "unittest", "bench.parity.test_page", "bench.parity.test_ratchet", "bench.parity.test_score" } },
 };
 
 /// `zig build ci`: everything a commit must pass, the one gate CI and the pre-push hook both run.

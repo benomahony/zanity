@@ -135,14 +135,10 @@ pub fn agentOutput(args: []const []const u8, chose_format: bool, asked: bool) bo
 
 /// Writes rows during a resident watch run in the same two machine formats zclig uses, with every
 /// field of the row, named and in order, as one-shot output has them.
-pub fn renderRows(comptime PublishedFinding: type, out: *std.Io.Writer, json: bool, rows: []const PublishedFinding) !void {
+pub fn renderRows(comptime PublishedFinding: type, out: *std.Io.Writer, rows: []const PublishedFinding) !void {
     if (@typeInfo(PublishedFinding) != .@"struct") assert.panic("rendering watched rows of {s}; output rows must be structs", .{@typeName(PublishedFinding)});
     const fields = @typeInfo(PublishedFinding).@"struct".field_names;
     if (fields.len == 0) assert.panic("rendering watched rows of {s}, which has no fields", .{@typeName(PublishedFinding)});
-    if (json) {
-        try std.json.Stringify.value(rows, .{}, out);
-        return out.writeByte('\n');
-    }
     for (rows) |row| {
         inline for (fields, 0..) |field, i| {
             if (i != 0) try out.writeByte('\t');
@@ -434,15 +430,12 @@ test "a resident watch defaults to agent output unless the command chooses other
     try std.testing.expect(!agentOutput(&.{ "check", ".", "--watch", "--json" }, true, false));
 }
 
-test "resident watch rows use zclig's JSON and plain formats" {
+test "resident watch rows use zclig's plain format" {
     const PublishedFinding = @import("rows.zig").PublishedFinding;
     const rows = [_]PublishedFinding{.{ .path = "a.py", .line = 2, .column = 3, .severity = "warning", .rule = "example", .message = "found", .fix = "fix it", .id = "abc" }};
     var buffer: [1024]u8 = undefined;
     var out: std.Io.Writer = .fixed(&buffer);
-    try renderRows(PublishedFinding, &out, true, &rows);
-    try std.testing.expectEqualStrings("[{\"path\":\"a.py\",\"line\":2,\"column\":3,\"severity\":\"warning\",\"rule\":\"example\",\"message\":\"found\",\"fix\":\"fix it\",\"matching_total\":null,\"next_offset\":null,\"edit_start\":null,\"edit_end\":null,\"edit_text\":null,\"id\":\"abc\",\"classification\":\"unclassified\"}]\n", out.buffered());
-    out = .fixed(&buffer);
-    try renderRows(PublishedFinding, &out, false, &rows);
+    try renderRows(PublishedFinding, &out, &rows);
     try std.testing.expect(std.mem.startsWith(u8, out.buffered(), "path=\"a.py\"\tline=2\tcolumn=3\tseverity=\"warning\""));
     try std.testing.expect(std.mem.endsWith(u8, out.buffered(), "\tedit_text=null\tid=\"abc\"\tclassification=\"unclassified\"\n"));
 }

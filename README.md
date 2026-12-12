@@ -168,7 +168,7 @@ zanity check . --production                   # every rule, adding those such as
 zanity check . --fail-on warning              # exit 1 on warnings too
 zanity check . --fix                          # apply the fixes zanity can make, then report the rest
 zanity check . --watch                        # check again on every save, until Ctrl-C
-zanity check . --json                         # a JSON array, one object per finding
+zanity check . --json                         # one JSON object per run: its findings and totals
 zanity check . --plain                        # stable key=value lines for scripts
 zanity check . --agent                        # findings laid out for a coding agent to act on
 zanity check . --all                          # every finding, one path:line:column line each
@@ -181,6 +181,14 @@ zanity help check                             # every option
 ```
 
 `check` exits 0 when nothing fired, 1 when an error-level rule fired (or any rule, with `--fail-on warning`), and 2 on a usage error such as a mistake in `zanity.toml`. Findings go to stdout and the one-line summary to stderr, so output can be piped cleanly. On a terminal the report reads like a coverage report: the first ten findings, errors first, one line each, then a table of the files with the most errors and warnings and the rule that fired most in each, the rest of the files on one row, and a total. How to fix each finding is in `--agent`, `--plain` and `--json`; when zanity can make the fix itself, `--json` and `--plain` also give the edit, as `edit_start` and `edit_end` (byte offsets into the file) and `edit_text`, its replacement. A progress line shows how far a long run has got; `-q` hides it, and it never appears in piped output. `--no-color` or `NO_COLOR` turns colour off. `--watch` checks again whenever a file it checks, or `zanity.toml`, is saved, added or removed: the operating system reports the change (FSEvents on macOS, inotify on Linux, directory change notifications on Windows), so nothing is polled, and writes to ignored files such as build output don't start a check. The checker and its workers stay resident between saves, while the cache means only changed files are parsed again; whole-project rules are recomputed from all cached facts. Each check prints the `--agent` report, each finding's line, column and fix, unless `--json` or `--plain` is given. Each check reads `zanity.toml` afresh, but which files are watched is settled when `--watch` starts, so restart it after changing `exclude`. `--infer` and `--fix` use isolated reruns because they have external or mutating state.
+
+`--json` writes each run as one object on one line, findings first and then the run's totals:
+
+```json
+{"findings": [{"path": "a.py", "line": 1, "column": 5, "severity": "error", "rule": "assertion-density", "message": "…", "fix": "…", "id": "…", "classification": "unclassified"}], "totals": {"errors": 1, "warnings": 0, "files": 235, "flagged": 1, "skipped": 1120, "elapsed_ms": 4970}}
+```
+
+A clean run writes `"findings": []` with zero `errors` and `warnings`. Under `--watch`, each check writes one such line, so a reader parses each line and ends that run on its `totals`. `totals` counts every finding of the run, however few one page of `findings` shows, so take the verdict from `totals`, never from the length of `findings`; `elapsed_ms` is null only for totals no run timed. Tests pin these field names and types as a contract. The one-line summary on stderr is for people, and its wording can change.
 
 `--agent` writes for a coding agent, in about 1% of the bytes of the terminal report once a run has more than a handful of findings: the totals and the command to run next, then the first findings in rule order, errors first, each as `line:column` and its own fix (or its message, without the explanation every finding of its rule shares), with `[--fix]` on those zanity can fix itself. Without a baseline it assigns only the displayed batch, explicitly says when the display is abbreviated, and provides an exact inspection/export command. With a baseline it separates new findings from inherited backlog and assigns new findings only, or the batch explicitly selected with triage filters or pagination. When the behaviour is already correct, the agent must refactor it so that correctness is explicit enough for the rule to verify, rather than suppressing the finding, disabling its rule or excluding its path. `--limit N` sets how many findings it shows in an automatic agent preview (10 by default, 0 for every one); the rules past them are listed by name and count, to look at with `--rules <name>`. It is on by default when `AI_AGENT` names a coding agent, as agents that follow that convention set it, unless `--json` or `--plain` is given; for an agent that doesn't, set `AI_AGENT` to its name in its environment. An empty value, or `0`, `false`, `no` or `off`, leaves it off.
 
@@ -223,7 +231,8 @@ With baseline or triage/report filters, `--json` returns a versioned object:
   "summary": {"new": 2, "existing": 10000, "resolved": 0},
   "resolved_since_previous": [],
   "pagination": {"matching_total": 10002, "returned": 10002, "offset": 0, "next_offset": null, "next_command": null},
-  "findings": []
+  "findings": [],
+  "totals": {"errors": 10002, "warnings": 0, "files": 1, "flagged": 1, "skipped": 0, "elapsed_ms": 412}
 }
 ```
 
