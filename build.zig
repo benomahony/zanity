@@ -215,13 +215,24 @@ fn addIntegrationTests(b: *std.Build, exe: *std.Build.Step.Compile, target: std.
     lua_test.addAnonymousImport("lua_assertions", .{ .root_source_file = b.path("tests/fixtures/fix/assertions.lua") });
     if (integration_module.import_table.get("zanity_cli") != zanity_cli) std.debug.panic("integration tests must import the build-owned zanity module at {*}", .{zanity_cli});
     // Its runner prints each test's time and the slowest tests, so a slow CI run shows its cause.
-    const integration = b.addRunArtifact(b.addTest(.{ .root_module = integration_module, .test_runner = .{ .path = b.path("src/test_runner.zig"), .mode = .simple } }));
-    integration.setCwd(b.path("."));
-    integration.has_side_effects = true;
-    // Under a coding agent, check would speak to it; the tests expect the output anyone else gets.
-    integration.removeEnvironmentVariable("AI_AGENT");
+    const integration_tests = b.addTest(.{ .root_module = integration_module, .test_runner = .{ .path = b.path("src/test_runner.zig"), .mode = .simple } });
     const step = b.step("test-integration", "Run the built zanity end to end, on the golden fixtures and on its own source");
-    step.dependOn(&integration.step);
+    // One process per core, each taking every shards-th test, so the run lasts as long as its
+    // slowest shard rather than the sum of every test.
+    const shards = std.Thread.getCpuCount() catch |err| std.debug.panic("could not count the CPUs to shard the integration tests across ({t})", .{err});
+    for (0..shards) |index| {
+        const shard = b.addRunArtifact(integration_tests);
+        shard.setName(b.fmt("integration tests, shard {d} of {d}", .{ index + 1, shards }));
+        shard.addArgs(&.{ "--shard", b.fmt("{d}/{d}", .{ index, shards }) });
+        shard.setCwd(b.path("."));
+        // Checked rather than inherited stdio: a step that inherits it holds the build's stderr
+        // lock for its whole run, which would run the shards one at a time.
+        shard.expectExitCode(0);
+        shard.has_side_effects = true;
+        // Under a coding agent, check would speak to it; the tests expect the output anyone else gets.
+        shard.removeEnvironmentVariable("AI_AGENT");
+        step.dependOn(&shard.step);
+    }
     // The external fixture test is its own root so Zig actually discovers and runs it.
     const lua_probe = b.addRunArtifact(b.addTest(.{ .root_module = lua_test }));
     lua_probe.setCwd(b.path("."));

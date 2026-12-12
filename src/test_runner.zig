@@ -13,9 +13,44 @@ const slowest_shown = 10;
 
 var log_err_count: usize = 0;
 
+/// Which share of the tests one run takes: every `count`th test, starting at test `index`.
+const Shard = struct { index: usize, count: usize };
+
+/// The shard `--shard INDEX/COUNT` names, so `zig build` can run one binary as several processes
+/// at once; with no arguments the run takes every test.
+fn shardOf(args: []const [:0]const u8) Shard {
+    if (args.len == 0) std.debug.panic("the test runner got no arguments, not even its own path; the process that started it passed an empty argv", .{});
+    if (args.len == 1) return .{ .index = 0, .count = 1 };
+    if (args.len != 3 or !std.mem.eql(u8, args[1], "--shard")) std.debug.panic("the test runner takes only --shard INDEX/COUNT but got {d} arguments starting '{s}'; fix the Run step in build.zig", .{ args.len - 1, args[1] });
+    const spec = args[2];
+    const slash = std.mem.indexOfScalar(u8, spec, '/') orelse std.debug.panic("--shard '{s}' has no '/'; pass it as INDEX/COUNT, e.g. 0/4", .{spec});
+    const index = std.fmt.parseInt(usize, spec[0..slash], 10) catch |err| std.debug.panic("--shard '{s}' has an index that is not a number ({t}); pass INDEX/COUNT, e.g. 0/4", .{ spec, err });
+    const count = std.fmt.parseInt(usize, spec[slash + 1 ..], 10) catch |err| std.debug.panic("--shard '{s}' has a count that is not a number ({t}); pass INDEX/COUNT, e.g. 0/4", .{ spec, err });
+    if (count == 0 or index >= count) std.debug.panic("--shard {d}/{d} names no shard; the index runs from 0 to one less than the count", .{ index, count });
+    return .{ .index = index, .count = count };
+}
+
+/// The tests `shard` takes, written into `taken`: every `count`th one from its index, so tests
+/// that sit together in one file, as the slow ones do, land in different shards.
+fn shardTests(taken: []std.builtin.TestFn, all: []const std.builtin.TestFn, shard: Shard) []const std.builtin.TestFn {
+    if (shard.count == 0 or shard.index >= shard.count) std.debug.panic("shard {d}/{d} names no shard; shardOf() checks every shard it returns", .{ shard.index, shard.count });
+    if (taken.len < all.len) std.debug.panic("{d} slots for {d} tests; main() allocates one per test, enough for any shard", .{ taken.len, all.len });
+    var len: usize = 0;
+    var i = shard.index;
+    while (i < all.len) : (i += shard.count) {
+        taken[len] = all[i];
+        len += 1;
+    }
+    return taken[0..len];
+}
+
 pub fn main(init: std.process.Init.Minimal) !void {
     const io = Io.Threaded.global_single_threaded.io();
-    const tests = builtin.test_functions;
+    var arena_state = std.heap.ArenaAllocator.init(std.heap.page_allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const slots = try arena.alloc(std.builtin.TestFn, builtin.test_functions.len);
+    const tests = shardTests(slots, builtin.test_functions, shardOf(try init.args.toSlice(arena)));
     const elapsed = try std.heap.page_allocator.alloc(u64, tests.len);
     defer std.heap.page_allocator.free(elapsed);
     const order = try std.heap.page_allocator.alloc(usize, tests.len);
