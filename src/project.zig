@@ -112,20 +112,23 @@ pub fn noteInstrumentation(run: ProjectRun, paths: []const []const u8) !void {
 
 /// Reports each relaxing setting in `paths`; with units collected, records each setting line and
 /// the files as a whole for --infer.
-pub fn checkProjectFiles(run: ProjectRun, paths: []const []const u8) !void {
+pub fn checkProjectFiles(run: ProjectRun, paths: []const []const u8, source_paths: []const []const u8) !void {
     if (run.buffer.len == 0) assert.panic("reading project files into an empty buffer; size it from memory.Limits.file_bytes", .{});
     const facts = run.facts;
     const project_start = facts.text.used;
     var first: ?[]const u8 = null;
-    for (paths) |path| {
-        const source = try Io.Dir.cwd().readFile(run.io, path, run.buffer);
-        if (source.len == run.buffer.len) {
-            memory.setExceededLimit("bytes in one project file");
-            return error.LimitExceeded;
+    for ([_][]const []const u8{ paths, source_paths }, 0..) |group, index| {
+        for (group) |path| {
+            if (index == 1 and !isProjectFile(path)) continue;
+            const source = try Io.Dir.cwd().readFile(run.io, path, run.buffer);
+            if (source.len == run.buffer.len) {
+                memory.setExceededLimit("bytes in one project file");
+                return error.LimitExceeded;
+            }
+            if (first == null) first = path;
+            try checkProjectFile(run, path, source);
+            if (facts.collect_units) _ = try facts.text.format("=== {s} ===\n{s}\n", .{ path, source });
         }
-        if (first == null) first = path;
-        try checkProjectFile(run, path, source);
-        if (facts.collect_units) _ = try facts.text.format("=== {s} ===\n{s}\n", .{ path, source });
     }
     const whole = facts.text.buffer[project_start..facts.text.used];
     if (facts.collect_units) if (first) |path| {
@@ -157,15 +160,16 @@ test "project files must be readable in full before the check succeeds" {
     var findings = try memory.Bounded(Finding).initBounded(arena, 4, "project findings");
     var buffer: [16]u8 = undefined;
     const run: ProjectRun = .{ .io = io, .buffer = &buffer, .facts = &facts, .enabled = .{}, .findings = &findings };
-    try std.testing.expectError(error.FileNotFound, checkProjectFiles(run, &.{missing}));
-    try std.testing.expectError(error.NotDir, checkProjectFiles(run, &.{invalid}));
-    try std.testing.expectError(error.LimitExceeded, checkProjectFiles(run, &.{large}));
+    try std.testing.expectError(error.FileNotFound, checkProjectFiles(run, &.{missing}, &.{}));
+    try std.testing.expectError(error.NotDir, checkProjectFiles(run, &.{invalid}, &.{}));
+    try std.testing.expectError(error.LimitExceeded, checkProjectFiles(run, &.{large}, &.{}));
     try std.testing.expectEqualStrings("bytes in one project file", memory.exceededLimit());
 }
 
 fn checkProjectFile(run: ProjectRun, path: []const u8, source: []const u8) !void {
     if (path.len == 0) assert.panic("checking a project file with no path; collect() records each path", .{});
     const facts = run.facts;
+    const commands = try test_parallelism.commandsIn(path, source);
     var lines = std.mem.splitScalar(u8, source, '\n');
     var row: u32 = 0;
     var section: []const u8 = "";
@@ -181,7 +185,9 @@ fn checkProjectFile(run: ProjectRun, path: []const u8, source: []const u8) !void
         const kept_line = line[0..kept];
         const lowered = std.ascii.lowerString(lower[0..kept], kept_line);
         if (line[0] == '[') section = line;
-        try test_parallelism.checkLine(line_run, .{ .path = path, .text = kept_line, .lower = lowered, .row = row, .column = column }, section);
+        if (test_parallelism.isCommandLine(commands, kept_line)) {
+            try test_parallelism.checkLine(line_run, .{ .path = path, .text = kept_line, .lower = lowered, .row = row, .column = column }, section);
+        }
         for (relaxations) |r| {
             if (std.mem.indexOf(u8, lowered, r[0]) == null) continue;
             if (!line_run.enabled.enabled("relaxed-check")) break;

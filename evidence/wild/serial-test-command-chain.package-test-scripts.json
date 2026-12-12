@@ -1,0 +1,25 @@
+{
+  "rule": "serial-test-command-chain",
+  "variant": "package-test-scripts",
+  "scope": "Sequential package test script invocations. The reviewed chain is an opportunity to examine independent scheduling; it does not establish that all suites are safe to run concurrently.",
+  "findings": [
+    {
+      "repo": "konvajs/react-konva",
+      "sha": "be9feb46cacfdff6c4c3bb0277b222448c7c94f7",
+      "path": "package.json",
+      "line": 96,
+      "reason": "The test script waits for browser, performance, server rendering and typing suites in sequence using &&. The next script also chains vitest run and npm run test:prod. Both commands are preserved in the fixture. Advice requires preserving setup dependencies, isolating resources and collecting every exit status.",
+      "golden": "tests/golden/parallel/runners.expected"
+    }
+  ],
+  "searches": [],
+  "github_audits": [
+    {
+      "date": "2026-12-12",
+      "kind": "source review",
+      "query": "konvajs/react-konva@be9feb46cacfdff6c4c3bb0277b222448c7c94f7/package.json",
+      "reviewed": 1,
+      "notes": "Read the pinned root scripts object, including the commands behind the chained suite names. No upstream performance measurement or concurrency safety claim is made."
+    }
+  ]
+}

@@ -3,6 +3,7 @@ const std = @import("std");
 const assert = @import("assert.zig");
 const strings = @import("strings.zig");
 const release_checks = @import("release_checks.zig");
+const release_text = @import("release_text.zig");
 const ProjectRun = @import("project_run.zig").ProjectRun;
 const ArtifactLine = @import("artifacts.zig").ArtifactLine;
 
@@ -24,12 +25,16 @@ pub fn checkLine(run: ProjectRun, line: ArtifactLine, section: []const u8) !void
     const content = strings.withoutComment(line.lower);
     var advice = settingAdvice(line.path, section, content);
     const text = run.facts.text;
-    const command = commandValue(content);
+    var buffer: [release_text.command_window_bytes]u8 = undefined;
+    const command = release_text.unquote(&buffer, commandValue(content));
     var commands = std.mem.tokenizeAny(u8, command, ";&|");
     var tests: usize = 0;
     while (commands.next()) |part| {
         const one = release_checks.withoutRunners(std.mem.trim(u8, part, " \t"));
-        const runner = runnerFor(one) orelse continue;
+        const runner = runnerFor(one) orelse {
+            if (testScript(one)) tests += 1;
+            continue;
+        };
         tests += 1;
         if (serialFlags(runner, one[runner.command.len..])) advice = runner.advice;
     }
@@ -78,7 +83,7 @@ fn settingValue(line: []const u8, key: []const u8) ?[]const u8 {
 fn commandValue(line: []const u8) []const u8 {
     if (std.mem.indexOfScalar(u8, line, '\n') != null) assert.panic("a command setting must be one line", .{});
     const trimmed = std.mem.trimStart(u8, line, " \t-");
-    const value = if (std.mem.startsWith(u8, trimmed, "run:")) trimmed[4..] else if (std.mem.startsWith(u8, trimmed, "\"")) @import("release_text.zig").afterKey(trimmed) orelse trimmed else trimmed;
+    const value = if (std.mem.startsWith(u8, trimmed, "run:")) trimmed[4..] else if (std.mem.startsWith(u8, trimmed, "\"")) release_text.afterKey(trimmed[(std.mem.indexOfScalarPos(u8, trimmed, 1, '"') orelse 0) + 1 ..]) orelse trimmed else trimmed;
     const command = std.mem.trim(u8, value, " \t\"',");
     if (command.len > line.len) assert.panic("extracted {d} command bytes from a {d} byte line; only remove delimiters", .{ command.len, line.len });
     return command;
@@ -125,4 +130,55 @@ fn sequentialChain(command: []const u8) bool {
     }
     if (at > command.len) assert.panic("command scan reached {d} past {d} bytes; advance only over existing characters", .{ at, command.len });
     return chained;
+}
+
+/// The source span of the root package scripts object, excluding descriptive metadata.
+fn packageScripts(source: []const u8) ![]const u8 {
+    if (source.len == 0) return error.UnexpectedEndOfInput;
+    var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
+    defer arena.deinit();
+    var scanner = std.json.Scanner.initCompleteInput(arena.allocator(), source);
+    defer scanner.deinit();
+    if (std.meta.activeTag(try scanner.next()) != .object_begin) return error.UnexpectedToken;
+    while (scanner.cursor < source.len) {
+        const token = try scanner.nextAlloc(arena.allocator(), .alloc_if_needed);
+        switch (token) {
+            .object_end => return source[0..0],
+            .string, .allocated_string => |key| {
+                const start = scanner.cursor;
+                try scanner.skipValue();
+                if (start >= scanner.cursor) assert.panic("JSON value at {d} ended at {d}; each value must consume input", .{ start, scanner.cursor });
+                if (scanner.cursor > source.len) assert.panic("package script ends at {d}, beyond its {d} source bytes", .{ scanner.cursor, source.len });
+                if (std.mem.eql(u8, key, "scripts")) return source[start..scanner.cursor];
+            },
+            else => return error.UnexpectedToken,
+        }
+    }
+    return error.UnexpectedEndOfInput;
+}
+
+fn testScript(command: []const u8) bool {
+    if (std.mem.indexOfAny(u8, command, ";&|") != null) assert.panic("split shell chains before identifying test scripts", .{});
+    if (std.mem.trimStart(u8, command, " \t").len != command.len) assert.panic("command '{s}' has leading whitespace; trim it before identifying test scripts", .{command});
+    const scripts = [_][]const u8{ "npm test", "npm run test", "pnpm test", "pnpm run test", "yarn test", "yarn run test", "bun test", "bun run test" };
+    for (scripts) |script| {
+        if (!std.mem.startsWith(u8, command, script)) continue;
+        if (command.len == script.len or std.ascii.isWhitespace(command[script.len]) or command[script.len] == ':') return true;
+    }
+    return false;
+}
+
+/// The command-bearing source, restricted to root scripts in package manifests.
+pub fn commandsIn(path: []const u8, source: []const u8) ![]const u8 {
+    if (path.len == 0) assert.panic("command source needs its project file path", .{});
+    const commands = if (std.mem.eql(u8, std.fs.path.basename(path), "package.json")) try packageScripts(source) else source;
+    if (commands.len > source.len) assert.panic("{s}: found {d} command bytes in {d} source bytes", .{ path, commands.len, source.len });
+    return commands;
+}
+
+/// Whether a complete project line belongs to the file's executable command region.
+pub fn isCommandLine(commands: []const u8, line: []const u8) bool {
+    if (line.len == 0) assert.panic("project command checks require a nonempty line", .{});
+    if (std.mem.indexOfScalar(u8, line, '\n') != null) assert.panic("command line '{s}' spans lines; split project files before checking them", .{line});
+    return @intFromPtr(line.ptr) >= @intFromPtr(commands.ptr) and @intFromPtr(line.ptr) + line.len <= @intFromPtr(commands.ptr) + commands.len;
 }

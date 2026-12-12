@@ -119,7 +119,7 @@ pub fn checkPaths(ctx: *zclig.Context, ws: *Workspace, options: CheckOptions, se
     try ws.initCheckers(std.heap.page_allocator, selected);
     const run = try checkOrReplay(ctx, ws, options, selected);
     std.mem.sort([]const u8, ws.project_files.items(), {}, strings.lessThan);
-    try project.checkProjectFiles(.{ .io = ws.io, .buffer = ws.source, .facts = &ws.facts, .enabled = selected, .findings = &ws.findings }, ws.project_files.items());
+    try project.checkProjectFiles(.{ .io = ws.io, .buffer = ws.source, .facts = &ws.facts, .enabled = selected, .findings = &ws.findings }, ws.project_files.items(), ws.files.items());
     try checkTimings(ctx, ws, options, selected);
     if (ws.inference) |*inference| if (ws.live) |live| {
         inference.reporter = .{ .state = live, .report = reportInference };

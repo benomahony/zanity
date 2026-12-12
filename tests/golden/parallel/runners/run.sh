@@ -18,3 +18,5 @@ echo 'jest --runInBand'
 pytest tests # --numprocesses=1
 jest --maxWorkers=1%
 node service.js --workers=1
+echo 'pytest unit && jest --runInBand'
+echo 'pytest unit; pytest integration'

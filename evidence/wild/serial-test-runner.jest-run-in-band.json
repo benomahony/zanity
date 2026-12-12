@@ -1,0 +1,25 @@
+{
+  "rule": "serial-test-runner",
+  "variant": "jest-run-in-band",
+  "scope": "Explicit Jest process serialization in a package script. The golden retains the reviewed command and includes the upstream command after removal of the serial flag, plus unrelated metadata controls.",
+  "findings": [
+    {
+      "repo": "LeonardoTosinPR/Zarpa",
+      "sha": "501dce62c3d64698dda44bf24e4c41231699fb6b",
+      "path": "mobile/package.json",
+      "line": 10,
+      "reason": "The test script passes --runInBand, disabling the Jest worker pool. Commit 634e759ff112664c07408550769fced13e3f08ee removes that flag to allow parallel CI execution. The fixture preserves both command forms.",
+      "golden": "tests/golden/parallel/runners.expected"
+    }
+  ],
+  "searches": [],
+  "github_audits": [
+    {
+      "date": "2026-12-12",
+      "kind": "source review",
+      "query": "LeonardoTosinPR/Zarpa@634e759ff112664c07408550769fced13e3f08ee",
+      "reviewed": 1,
+      "notes": "Read the maintainer patch and the parent package manifest; confirmed the pinned line and removed flag."
+    }
+  ]
+}

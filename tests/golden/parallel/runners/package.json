@@ -1,0 +1,13 @@
+{
+  "description": "jest --runInBand",
+  "metadata": { "scripts": { "test": "jest --runInBand" } },
+  "scripts": {
+    "test:unit": "jest --watchAll=false --runInBand",
+    "test": "npm run test:browser && npm run test:performance && npm run test:ssr && npm run test:typings",
+    "test:browser": "vitest run && npm run test:prod",
+    "test:parallel": "npm run test:unit & npm run test:browser & wait",
+    "test:clean": "jest --watchAll=false",
+    "test:unrelated": "npm run testing && npm run testing:again"
+  },
+  "example": "vitest run && jest"
+}
