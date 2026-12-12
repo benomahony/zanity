@@ -266,6 +266,10 @@ fn addCi(b: *std.Build, tests: *std.Build.Step, integration: *std.Build.Step, za
     self_check.setCwd(b.path("."));
     self_check.addArgs(&.{ "check", ".", "--production", "--fail-on", "warning" });
     if (semantic) self_check.addArg("--semantic");
+    // Checked, so it runs alongside the tests rather than holding the stderr lock, and rerun
+    // every time, since the repository it reads is not among the step's inputs.
+    self_check.expectExitCode(0);
+    self_check.has_side_effects = true;
     ci.dependOn(&self_check.step);
     for (generated_checks) |generated| {
         const check = b.addSystemCommand(generated.argv);
