@@ -27,6 +27,7 @@ pub const looked_up = [_][]const u8{
     "array-exposure.reference",
     "array-exposure.storage",
     "async.name",
+    "async.function",
     "binding.handed_off",
     "binding.name",
     "binding.value",

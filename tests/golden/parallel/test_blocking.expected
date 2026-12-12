@@ -1,0 +1,4 @@
+rules: blocking-async-test
+exit: 0
+test_blocking.py:7:14: warning [blocking-async-test]
+test_blocking.py:12:5: warning [blocking-async-test]

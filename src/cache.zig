@@ -31,7 +31,7 @@ const analyzer_revision = revisionOfAnalyzer();
 /// Every file the analysis of one source file and its encoding reach through @import, from
 /// analysis.zig and this file. A test fails when an import reaches a file missing here, since
 /// a change to it would otherwise replay findings cached by the build before.
-pub const analyzer_sources = [_][]const u8{ "test_process.zig", "rule_profile.zig" } ++ [_][]const u8{
+pub const analyzer_sources = [_][]const u8{ "test_process.zig", "test_async.zig", "rule_profile.zig" } ++ [_][]const u8{
     "analysis.zig",            "assert.zig",          "cache.zig",           "capture_ids.zig",      "captures.zig",
     "catalogue_questions.zig", "chains.zig",          "check.zig",           "checker.zig",          "closing.zig",
     "code_lines.zig",          "constructs.zig",      "crypto.zig",          "data_layout.zig",      "documentation.zig",

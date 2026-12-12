@@ -813,3 +813,19 @@
 (attribute
   object: (identifier) @import.via
   attribute: (identifier) @import.used)
+
+(function_definition "async") @async.function
+
+((call
+  function: (attribute
+    object: (identifier) @_module
+    attribute: (identifier) @_blocking)) @finding.blocking-async-test
+  (#eq? @_module "subprocess")
+  (#any-of? @_blocking "run" "call" "check_call" "check_output" "getoutput" "getstatusoutput"))
+
+((call
+  function: (attribute
+    object: (identifier) @_module
+    attribute: (identifier) @_blocking)) @finding.blocking-async-test
+  (#eq? @_module "time")
+  (#eq? @_blocking "sleep"))

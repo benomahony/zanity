@@ -284,6 +284,8 @@
         { "const": "swallowed-error", "description": "warning, on by default. Handle the error, log it with context, or let it propagate." },
         { "const": "serial-test-runner", "description": "warning, on by default. Enable a bounded worker pool above one and isolate each worker's files, ports and database state before running tests in parallel." },
         { "const": "serial-test-command-chain", "description": "information, on by default. Run independent suites as parallel CI jobs or build steps with bounded concurrency, wait for every result and fail the overall run if any suite fails; preserve real setup dependencies." },
+        { "const": "serial-test-suite", "description": "warning, on by default. Give each test isolated state, then use the framework's concurrent or parallel mode; preserve ordering only when the behaviour under test requires it." },
+        { "const": "blocking-async-test", "description": "warning, on by default. Await the asynchronous API, such as asyncio.create_subprocess_exec or node:child_process execFile; move unavoidable blocking work into a bounded worker pool and await every result." },
         { "const": "sleep-in-test", "description": "warning, on by default. Wait for the event itself, or use a fake clock." },
         { "const": "polling-loop", "description": "warning, on by default. Wait on an event or callback, or inject a clock." },
         { "const": "shared-state-in-test", "description": "warning, on by default. Set it for this test only and restore it after, with the framework's fixture (monkeypatch, t.Setenv, a try/finally), or pass the value in." },

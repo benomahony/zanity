@@ -1116,3 +1116,29 @@
 (member_expression
   object: (identifier) @import.via
   property: (property_identifier) @import.used)
+
+((call_expression
+  function: (_) @_serial) @finding.serial-test-suite
+  (#any-of? @_serial "test.serial" "it.serial" "describe.serial" "test.describe.serial" "test.sequential" "it.sequential" "describe.sequential" "suite.sequential"))
+
+((call_expression
+  function: (_) @_configure
+  arguments: (arguments
+    (object
+      (pair
+        key: (property_identifier) @_mode
+        value: (string (string_fragment) @_serial))))) @finding.serial-test-suite
+  (#eq? @_configure "test.describe.configure")
+  (#eq? @_mode "mode")
+  (#eq? @_serial "serial"))
+
+[
+  (function_declaration "async")
+  (function_expression "async")
+  (arrow_function "async")
+  (method_definition "async")
+] @async.function
+
+((call_expression
+  function: (_) @_blocking) @finding.blocking-async-test
+  (#any-of? @_blocking "execSync" "execFileSync" "spawnSync" "child_process.execSync" "child_process.execFileSync" "child_process.spawnSync" "childProcess.execSync" "childProcess.execFileSync" "childProcess.spawnSync" "Atomics.wait"))

@@ -1,0 +1,8 @@
+rules: serial-test-suite,blocking-async-test
+exit: 0
+execution_ts.test.ts:4:1: warning [serial-test-suite]
+execution_ts.test.ts:5:1: warning [serial-test-suite]
+execution_ts.test.ts:6:1: warning [serial-test-suite]
+execution_ts.test.ts:7:1: warning [serial-test-suite]
+execution_ts.test.ts:13:20: warning [blocking-async-test]
+execution_ts.test.ts:18:20: warning [blocking-async-test]
