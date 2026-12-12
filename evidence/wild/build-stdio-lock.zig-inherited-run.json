@@ -1,0 +1,25 @@
+{
+  "rule": "build-stdio-lock",
+  "variant": "zig-inherited-run",
+  "scope": "Explicit inherited standard I/O on a Zig build Run step. The deterministic golden preserves Run.create, has_side_effects and stdio = .inherit and includes a checked command as a control.",
+  "findings": [
+    {
+      "repo": "just-lsh/cmake.zig",
+      "sha": "3734e1c46087488985526364e0be418b14b99998",
+      "path": "build.zig",
+      "line": 142,
+      "reason": "Run.create is followed by has_side_effects = true and stdio = .inherit. The inherited mode holds Zig's global stderr lock. Commit 2446ffeeb35c7c4114ca004ce6f17ae0b929f4d1 switches to checked I/O and expectExitCode(0) to permit independent builds to overlap. The golden reproduces that configuration with a test command.",
+      "golden": "tests/golden/parallel/build_stdio.expected"
+    }
+  ],
+  "searches": [],
+  "github_audits": [
+    {
+      "date": "2026-12-12",
+      "kind": "source review",
+      "query": "just-lsh/cmake.zig@2446ffeeb35c7c4114ca004ce6f17ae0b929f4d1",
+      "reviewed": 1,
+      "notes": "Read the maintainer patch, the parent Run configuration and the installed Zig Run stdio lock documentation."
+    }
+  ]
+}

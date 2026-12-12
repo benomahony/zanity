@@ -1248,3 +1248,20 @@
   (#eq? @_assert_optional "std.debug.assert")
   (#eq? @_optional @_unwrapped)
   (#any-suffix? @_force_unwrap ".?"))
+
+((block
+  (variable_declaration
+    (identifier) @_run
+    "="
+    (call_expression
+      function: (_) @_factory))
+  (variable_declaration
+    (field_expression
+      object: (identifier) @_use
+      member: (identifier) @_stdio)
+    "="
+    (_) @_mode) @finding.build-stdio-lock)
+  (#eq? @_run @_use)
+  (#any-of? @_factory "b.addRunArtifact" "b.addSystemCommand" "Run.create" "std.Build.Step.Run.create" "Build.Step.Run.create")
+  (#eq? @_stdio "stdio")
+  (#eq? @_mode ".inherit"))

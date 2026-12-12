@@ -2,6 +2,7 @@
     .{
         .name = "python",
         .not_applicable = .{
+            .{ .rule = "build-stdio-lock", .reason = "This rule checks the Zig build runner global stderr lock." },
             .{ .rule = "serial-test-suite", .reason = "This rule checks JavaScript framework serial and sequential suite APIs; runner configuration is checked by serial-test-runner." },
             .{ .rule = "padded-struct", .reason = "Python's runtime decides object layout, so field order does not place fields in memory." },
             .{ .rule = "pointer-collection", .reason = "Every Python object is a reference, so a collection has no inline alternative to choose." },
@@ -109,6 +110,7 @@
     .{
         .name = "go",
         .not_applicable = .{
+            .{ .rule = "build-stdio-lock", .reason = "This rule checks the Zig build runner global stderr lock." },
             .{ .rule = "serial-test-suite", .reason = "This rule checks JavaScript framework serial and sequential suite APIs; runner configuration is checked by serial-test-runner." },
             .{ .rule = "blocking-async-test", .reason = "This rule checks blocking process and sleep APIs on Python and JavaScript event loops." },
             .{ .rule = "dynamic-allocation", .reason = "Go allocates through its runtime and garbage collector, so code has no allocation calls to move into an init function." },
@@ -172,6 +174,7 @@
     .{
         .name = "typescript",
         .not_applicable = .{
+            .{ .rule = "build-stdio-lock", .reason = "This rule checks the Zig build runner global stderr lock." },
             .{ .rule = "padded-struct", .reason = "TypeScript's runtime decides object layout, so field order does not place fields in memory." },
             .{ .rule = "pointer-collection", .reason = "Every TypeScript object is a reference, so a collection has no inline alternative to choose." },
             .{ .rule = "dynamic-allocation", .reason = "TypeScript allocates through its runtime and garbage collector, so code has no allocation calls to move into an init function." },
@@ -219,6 +222,7 @@
     .{
         .name = "javascript",
         .not_applicable = .{
+            .{ .rule = "build-stdio-lock", .reason = "This rule checks the Zig build runner global stderr lock." },
             .{ .rule = "padded-struct", .reason = "JavaScript's runtime decides object layout, so field order does not place fields in memory." },
             .{ .rule = "pointer-collection", .reason = "Every JavaScript object is a reference, so a collection has no inline alternative to choose." },
             .{ .rule = "single-impl-abstraction", .reason = "JavaScript has no interfaces or abstract types to implement." },
@@ -266,6 +270,7 @@
     .{
         .name = "rust",
         .not_applicable = .{
+            .{ .rule = "build-stdio-lock", .reason = "This rule checks the Zig build runner global stderr lock." },
             .{ .rule = "serial-test-suite", .reason = "This rule checks JavaScript framework serial and sequential suite APIs; runner configuration is checked by serial-test-runner." },
             .{ .rule = "blocking-async-test", .reason = "This rule checks blocking process and sleep APIs on Python and JavaScript event loops." },
             .{ .rule = "restated-type", .reason = "The Rust compiler enforces declared parameter types, so a check restating one cannot fail." },
@@ -330,6 +335,7 @@
     .{
         .name = "java",
         .not_applicable = .{
+            .{ .rule = "build-stdio-lock", .reason = "This rule checks the Zig build runner global stderr lock." },
             .{ .rule = "serial-test-suite", .reason = "This rule checks JavaScript framework serial and sequential suite APIs; runner configuration is checked by serial-test-runner." },
             .{ .rule = "blocking-async-test", .reason = "This rule checks blocking process and sleep APIs on Python and JavaScript event loops." },
             .{ .rule = "padded-struct", .reason = "Java's runtime decides object layout, so field order does not place fields in memory." },
@@ -368,6 +374,7 @@
         .name = "csharp",
         .symbol = "c_sharp",
         .not_applicable = .{
+            .{ .rule = "build-stdio-lock", .reason = "This rule checks the Zig build runner global stderr lock." },
             .{ .rule = "serial-test-suite", .reason = "This rule checks JavaScript framework serial and sequential suite APIs; runner configuration is checked by serial-test-runner." },
             .{ .rule = "blocking-async-test", .reason = "This rule checks blocking process and sleep APIs on Python and JavaScript event loops." },
             .{ .rule = "dynamic-allocation", .reason = "C# allocates through its runtime and garbage collector, so code has no allocation calls to move into an init function." },
@@ -405,6 +412,7 @@
     .{
         .name = "swift",
         .not_applicable = .{
+            .{ .rule = "build-stdio-lock", .reason = "This rule checks the Zig build runner global stderr lock." },
             .{ .rule = "serial-test-suite", .reason = "This rule checks JavaScript framework serial and sequential suite APIs; runner configuration is checked by serial-test-runner." },
             .{ .rule = "blocking-async-test", .reason = "This rule checks blocking process and sleep APIs on Python and JavaScript event loops." },
             .{ .rule = "dynamic-allocation", .reason = "Swift allocates through its runtime and reference counting, so code has no allocation calls to move into an init function." },
@@ -470,6 +478,7 @@
     .{
         .name = "lua",
         .not_applicable = .{
+            .{ .rule = "build-stdio-lock", .reason = "This rule checks the Zig build runner global stderr lock." },
             .{ .rule = "serial-test-suite", .reason = "This rule checks JavaScript framework serial and sequential suite APIs; runner configuration is checked by serial-test-runner." },
             .{ .rule = "blocking-async-test", .reason = "This rule checks blocking process and sleep APIs on Python and JavaScript event loops." },
             .{ .rule = "padded-struct", .reason = "Lua's runtime decides object layout, so field order does not place fields in memory." },

@@ -1,0 +1,4 @@
+rules: build-stdio-lock
+exit: 0
+build_stdio.zig:6:5: warning [build-stdio-lock]
+build_stdio.zig:16:5: warning [build-stdio-lock]
