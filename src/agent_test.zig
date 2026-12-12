@@ -110,7 +110,7 @@ test "--all lists every finding on its own line after the totals, with or withou
     ));
     var plain = std.process.Environ.Map.init(arena);
     const outside = try checkForAgent(arena, std.testing.io, &plain, &.{"--all"});
-    try std.testing.expectEqualStrings(run.stdout, outside.stdout);
+    try std.testing.expectEqualStrings(try report_totals_test.withoutElapsed(arena, run.stdout), try report_totals_test.withoutElapsed(arena, outside.stdout));
     const both = try checkForAgent(arena, std.testing.io, &agent, &.{ "--all", "--json" });
     try std.testing.expectEqual(std.process.Child.Term{ .exited = 2 }, both.term);
 }
