@@ -110,8 +110,8 @@ pub fn noteInstrumentation(run: ProjectRun, paths: []const []const u8) !void {
     }
 }
 
-/// Reports each relaxing setting in `paths`; with units collected, records each setting line and
-/// the files as a whole for --infer.
+/// Checks project settings in configuration files and matching source files; with units collected,
+/// records each setting line and the files as a whole for --infer.
 pub fn checkProjectFiles(run: ProjectRun, paths: []const []const u8, source_paths: []const []const u8) !void {
     if (run.buffer.len == 0) assert.panic("reading project files into an empty buffer; size it from memory.Limits.file_bytes", .{});
     const facts = run.facts;
