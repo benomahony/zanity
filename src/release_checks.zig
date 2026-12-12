@@ -57,7 +57,7 @@ pub fn isCheck(text: []const u8) bool {
 
 /// `one` without the runners in front of it, such as `uv run` or `npx`, and its environment
 /// assignments, such as `CI=1`, so what is left starts with the command that runs.
-fn withoutRunners(one: []const u8) []const u8 {
+pub fn withoutRunners(one: []const u8) []const u8 {
     if (std.mem.indexOfAny(u8, one, ";&|") != null) assert.panic("'{s}' chains commands; isCheck() splits them first", .{one});
     var rest = one;
     for (0..command_runners.len + 16) |_| {

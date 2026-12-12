@@ -14,6 +14,7 @@ const facts_module = @import("facts.zig");
 const release_calls = @import("release_calls.zig");
 const artifacts = @import("artifacts.zig");
 const tracing = @import("tracing.zig");
+const test_parallelism = @import("test_parallelism.zig");
 const Facts = facts_module.Facts;
 const Finding = facts_module.Finding;
 
@@ -30,7 +31,7 @@ pub const patterns = [_][]const u8{
     "values.y*ml",             "*.bicep",                  "*.sh",                    ".env",                     ".env.*",              "*.properties",
     "application*.y*ml",       "config*.y*ml",             "*.conf",                  ".htaccess",                "*.csproj",            "Directory.Build.props",
     "Directory.Build.targets", "Directory.Packages.props", ".editorconfig",           "*.ruleset",                "global.json",         "nuget.config",
-    "NuGet.Config",
+    "NuGet.Config",            "pytest.ini",               "jest.config.*",           "vitest.config.*",          "playwright.config.*",
 };
 
 /// Hidden directories that hold project files, which the walk otherwise skips.
@@ -167,6 +168,7 @@ fn checkProjectFile(run: ProjectRun, path: []const u8, source: []const u8) !void
     const facts = run.facts;
     var lines = std.mem.splitScalar(u8, source, '\n');
     var row: u32 = 0;
+    var section: []const u8 = "";
     while (lines.next()) |raw| : (row += 1) {
         const line = std.mem.trim(u8, raw, " \t\r");
         if (line.len == 0 or line[0] == '#' or std.mem.startsWith(u8, line, "//")) continue;
@@ -176,14 +178,17 @@ fn checkProjectFile(run: ProjectRun, path: []const u8, source: []const u8) !void
         line_run.enabled = try rulesLeftOnBySuppression(run.enabled, line, row);
         var lower: [artifacts.line_window_bytes]u8 = undefined;
         const kept = @min(line.len, lower.len);
-        const lowered = std.ascii.lowerString(lower[0..kept], line[0..kept]);
+        const kept_line = line[0..kept];
+        const lowered = std.ascii.lowerString(lower[0..kept], kept_line);
+        if (line[0] == '[') section = line;
+        try test_parallelism.checkLine(line_run, .{ .path = path, .text = kept_line, .lower = lowered, .row = row, .column = column }, section);
         for (relaxations) |r| {
             if (std.mem.indexOf(u8, lowered, r[0]) == null) continue;
             if (!line_run.enabled.enabled("relaxed-check")) break;
             try run.findings.add(.{ .path = path, .line = row, .column = column, .rule = "relaxed-check", .message = try facts.text.format("'{s}' {s}, so a problem it should catch passes.", .{ strings.header(line), r[1] }), .fix = r[2] });
             break;
         }
-        try artifacts.checkRepositoryArtifact(line_run, .{ .path = path, .text = line[0..kept], .lower = lowered, .row = row, .column = column });
+        try artifacts.checkRepositoryArtifact(line_run, .{ .path = path, .text = kept_line, .lower = lowered, .row = row, .column = column });
         const name = strings.header(line);
         if (!facts.collect_units or name.len == 0) continue;
         facts.path = path;
