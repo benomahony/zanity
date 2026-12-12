@@ -255,8 +255,6 @@ fn addCi(b: *std.Build, tests: *std.Build.Step, integration: *std.Build.Step, za
     self_check.setCwd(b.path("."));
     self_check.addArgs(&.{ "check", ".", "--production", "--fail-on", "warning" });
     if (semantic) self_check.addArg("--semantic");
-    // A zanity that fails its own tests has nothing to say about the repository.
-    self_check.step.dependOn(integration);
     ci.dependOn(&self_check.step);
     for (generated_checks) |generated| {
         const check = b.addSystemCommand(generated.argv);
