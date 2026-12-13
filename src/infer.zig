@@ -255,8 +255,7 @@ pub const Inference = struct {
         self.ask(job, semaphore) catch |err| {
             if (err == error.Stopped) return;
             job.failed = err;
-            if (tooLarge(job, err)) self.acked.store(true, .monotonic);
-            if (!self.acked.load(.monotonic) or err == error.ConnectionFailed) self.stopped.store(true, .monotonic);
+            if (!self.acked.load(.acquire) or err == error.ConnectionFailed) self.stopped.store(true, .release);
         };
     }
 
@@ -287,17 +286,33 @@ pub const Inference = struct {
             questions[count] = .{ .name = rule.name, .question = .{ .noul = .{ .instructions = .{ .text = rule.question } } } };
             count += 1;
         }
+        if (count == 0) assert.panic("{s}: a request from slot {d} carried no questions; call askFrom() only for a unit with questions left", .{ job.unit.path, start });
         const sent = slots[start..next];
         semaphore.waitUncancelable(self.io);
         defer semaphore.post(self.io);
-        if (self.stopped.load(.monotonic)) return error.Stopped;
-        var response = try self.client.systemOne(.{ .state = .{ .raw = job.state }, .questions = questions[0..count] }, .{ .diagnostics = &job.client_errors });
+        if (self.stopped.load(.acquire)) return error.Stopped;
+        var response = self.client.systemOne(.{ .state = .{ .raw = job.state }, .questions = questions[0..count] }, .{ .diagnostics = &job.client_errors }) catch |err| {
+            job.failed = err;
+            if (tooLarge(job, err)) self.acked.store(true, .release);
+            if (!self.acked.load(.acquire) or err == error.ConnectionFailed) self.stopped.store(true, .release);
+            return err;
+        };
         defer response.deinit();
-        self.acked.store(true, .monotonic);
+        self.acked.store(true, .release);
         const usage = response.value.usage;
         job.input_tokens += usage.input_tokens;
         job.output_tokens += usage.output_tokens;
-        for (response.value.answers) |named| {
+        recordAnswers(sent, response.value.answers);
+        try self.keep(job, sent);
+        return next;
+    }
+
+    /// Puts each answer from one response in the slot of the question it answers, and marks
+    /// the questions the response skipped known, so they are not asked again.
+    fn recordAnswers(sent: []AnswerSlot, answers: anytype) void {
+        if (sent.len == 0) assert.panic("recording answers into 0 slots; askFrom() sends at least one question", .{});
+        for (sent) |slot| if (slot.answer != null and !slot.known) assert.panic("'{s}' already holds an answer that is not kept yet; each request starts at the slot after the last one sent", .{slot.rule.name});
+        for (answers) |named| {
             const p = switch (named.answer) {
                 .noul => |n| n.noul,
                 else => continue,
@@ -310,9 +325,6 @@ pub const Inference = struct {
         for (sent) |*slot| if (slot.answer == null) {
             slot.known = true;
         };
-        if (count == 0) assert.panic("{s}: a request from slot {d} carried no questions; call askFrom() only for a unit with questions left", .{ job.unit.path, start });
-        try self.keep(job, sent);
-        return next;
     }
 
     /// Stores the fresh answers from one response before its request ends, so a run that is
