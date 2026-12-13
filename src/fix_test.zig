@@ -113,6 +113,19 @@ test "precedence-trap's fix shows how the code runs and the grouping it reads as
     try expectOutput(run.stdout, &.{ "It runs as `(!y) == true`; if you meant `!(y == true)`", "It runs as `a & (b == c)`; if you meant `(a & b) == c`", "It runs as `(a == b) & c`; if you meant `a == (b & c)`" }, &.{});
 }
 
+test "precedence-trap reads an operator set off by a form feed or vertical tab, which JavaScript counts as whitespace" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const io = std.testing.io;
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    try tmp.dir.writeFile(io, .{ .sub_path = "traps.ts", .data = "export function f(a: number, b: number, c: number, y: boolean): void {\n  if (a &\x0cb == c) {}\n  if (!\x0b\x0c\x0by == true) {}\n}\n" });
+    const work = try std.fs.path.join(arena, &.{ ".zig-cache", "tmp", &tmp.sub_path });
+    const run = try zanity_cli.runBuiltZanityFixture(arena, io, .{ .argv = &.{ "check", "--rules", "precedence-trap", "--plain", "traps.ts" }, .cwd = .{ .path = work } });
+    try expectOutput(run.stdout, &.{ "It runs as `a & (b == c)`; if you meant `(a & b) == c`", "if you meant `!(" }, &.{});
+}
+
 test "--fix renames a non-canonical name in every file that writes it, unless the new name is taken or the name is one word" {
     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena_state.deinit();

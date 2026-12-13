@@ -426,9 +426,9 @@ fn binaryParts(self: *File, node: ts.Node) ?struct { left: ts.Node, operator: []
     const left = ts.ts_node_named_child(node, 0);
     const right = ts.ts_node_named_child(node, 1);
     if (ts.ts_node_end_byte(left) > ts.ts_node_start_byte(right)) assert.panic("{s}: the operands of {f} overlap, ending at {d} and starting at {d}; named children come in source order", .{ self.work.facts.path, node.where(), ts.ts_node_end_byte(left), ts.ts_node_start_byte(right) });
-    const operator = std.mem.trim(u8, self.source[ts.ts_node_end_byte(left)..ts.ts_node_start_byte(right)], " \t\r\n");
+    const operator = std.mem.trim(u8, self.source[ts.ts_node_end_byte(left)..ts.ts_node_start_byte(right)], &std.ascii.whitespace);
     if (operator.len == 0 or operator.len > 3) return null;
-    if (std.mem.indexOfAny(u8, operator, " \t\r\n") != null) assert.panic("{s}: read the operator of {f} as '{s}', with whitespace inside; trim only its ends", .{ self.work.facts.path, node.where(), operator });
+    if (std.mem.indexOfAny(u8, operator, &std.ascii.whitespace) != null) assert.panic("{s}: read the operator of {f} as '{s}', with whitespace inside; trim only its ends", .{ self.work.facts.path, node.where(), operator });
     return .{ .left = left, .operator = operator, .right = right };
 }
 
@@ -437,7 +437,7 @@ fn prefixPart(self: *File, node: ts.Node) ?Operand {
     if (ts.ts_node_named_child_count(node) != 1) return null;
     const operand = ts.ts_node_named_child(node, 0);
     if (ts.ts_node_start_byte(operand) < ts.ts_node_start_byte(node)) assert.panic("{s}: the operand of {f} starts before it; a child lies inside its parent", .{ self.work.facts.path, node.where() });
-    const operator = std.mem.trim(u8, self.source[ts.ts_node_start_byte(node)..ts.ts_node_start_byte(operand)], " \t");
+    const operator = std.mem.trim(u8, self.source[ts.ts_node_start_byte(node)..ts.ts_node_start_byte(operand)], &std.ascii.whitespace);
     if (operator.len == 0) return null;
     if (operator.len > 3) assert.panic("{s}: read a {d}-byte prefix operator '{s}' before the operand of {f}; a prefix operator is at most 3 bytes, so the operand must start right after it", .{ self.work.facts.path, operator.len, operator, node.where() });
     if (ts.ts_node_end_byte(operand) != ts.ts_node_end_byte(node)) return null;
