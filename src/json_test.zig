@@ -141,7 +141,7 @@ fn probeWatch(arena: std.mem.Allocator, tmp: *std.testing.TmpDir) !std.process.R
     const work = try tmp.dir.realPathFileAlloc(std.testing.io, ".", arena);
     if (!std.fs.path.isAbsolute(exe)) assert.panic("the built zanity resolved to a relative path, {s}; realPathFileAlloc returns absolute paths", .{exe});
     if (!std.fs.path.isAbsolute(work)) assert.panic("the watch workspace resolved to a relative path, {s}; realPathFileAlloc returns absolute paths", .{work});
-    return std.process.run(arena, std.testing.io, .{ .argv = &.{ "python3", "-c", watch_probe, exe, work } });
+    return zanity_cli.runProbe(arena, std.testing.io, .{ .script = watch_probe, .exe = exe, .work = work });
 }
 
 test "--json under --watch writes one object per run, so a reader ends each run on its totals" {

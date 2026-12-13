@@ -1,6 +1,7 @@
 const std = @import("std");
 const Io = std.Io;
 const paths = @import("paths");
+const zanity_cli = @import("zanity_cli");
 const suite = @import("suite");
 const assert = @import("assert.zig");
 const PublishedFinding = @import("baseline.zig").PublishedFinding;
@@ -50,12 +51,6 @@ const Fixture = struct {
         var environ = std.process.Environ.Map.init(self.arena);
         try environ.put("OTEL_SDK_DISABLED", "true");
         return std.process.run(self.arena, std.testing.io, .{ .argv = args.items, .cwd = .{ .path = self.work }, .environ_map = &environ });
-    }
-
-    fn runWatchProbe(self: *Fixture) !std.process.RunResult {
-        if (self.exe.len == 0) assert.panic("watch probe has no executable", .{});
-        if (self.work.len == 0) assert.panic("watch probe has no workspace", .{});
-        return std.process.run(self.arena, std.testing.io, .{ .argv = &.{ "python3", "-c", watch_probe, self.exe, self.work } });
     }
 
     fn json(self: *Fixture, flags: []const []const u8, code: u8) !Envelope {
@@ -272,7 +267,7 @@ test "watch reports two new findings resolving while retaining all inherited bac
     defer fixture.tmp.cleanup();
     const original = try fixture.tmp.dir.readFileAlloc(std.testing.io, "a.py", arena, .unlimited);
     try fixture.write(try std.mem.concat(arena, u8, &.{ original, "assert regression_one\nassert regression_two\n" }));
-    const run = try fixture.runWatchProbe();
+    const run = try zanity_cli.runProbe(arena, std.testing.io, .{ .script = watch_probe, .exe = fixture.exe, .work = fixture.work });
     if (run.term != .exited or run.term.exited != 0) std.debug.print("watch probe failed: {s}\n{s}\n", .{ run.stdout, run.stderr });
     try std.testing.expectEqual(std.process.Child.Term{ .exited = 0 }, run.term);
     try std.testing.expectEqualStrings("2\n", run.stdout);

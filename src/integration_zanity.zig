@@ -31,6 +31,20 @@ pub fn spawn(arena: std.mem.Allocator, io: std.Io, options: std.process.SpawnOpt
     return std.process.spawn(io, command);
 }
 
+/// A Python script that drives the built zanity `exe` in the workspace `work`, given both as
+/// its arguments.
+pub const Probe = struct { script: []const u8, exe: []const u8, work: []const u8 };
+
+/// Runs `probe` under python3 with the fixture environment, so the zanity it starts gives the
+/// output anyone else gets rather than a coding agent's.
+pub fn runProbe(arena: std.mem.Allocator, io: std.Io, probe: Probe) !std.process.RunResult {
+    if (probe.script.len == 0) std.debug.panic("running an empty probe script against {s}; pass the script's source", .{probe.exe});
+    if (!std.fs.path.isAbsolute(probe.exe) or !std.fs.path.isAbsolute(probe.work)) std.debug.panic("probe paths must be absolute, got {s} and {s}; the script runs from its own directory", .{ probe.exe, probe.work });
+    var environ = try fixtureEnviron(arena);
+    defer environ.deinit();
+    return std.process.run(arena, io, .{ .argv = &.{ "python3", "-c", probe.script, probe.exe, probe.work }, .environ_map = &environ });
+}
+
 /// Drops `AI_AGENT` from an inherited environment so coding-agent runs get standard CLI output,
 /// without cloning the host environment into the build configuration at configure time.
 fn fixtureEnviron(arena: std.mem.Allocator) !std.process.Environ.Map {
