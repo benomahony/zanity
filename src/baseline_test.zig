@@ -1,6 +1,7 @@
 const std = @import("std");
 const Io = std.Io;
 const paths = @import("paths");
+const suite = @import("suite");
 const assert = @import("assert.zig");
 const PublishedFinding = @import("baseline.zig").PublishedFinding;
 /// Flags one fixture command may pass.
@@ -99,6 +100,7 @@ test "explicit baseline records all 10000 findings and unchanged new-only succee
 }
 
 test "triage pages traverse 10000 IDs without duplication or loss" {
+    if (!suite.slow_tests) return error.SkipZigTest;
     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena_state.deinit();
     const arena = arena_state.allocator();

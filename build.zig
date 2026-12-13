@@ -210,6 +210,9 @@ fn addIntegrationTests(b: *std.Build, exe: *std.Build.Step.Compile, target: std.
     integration_module.addImport("paths", paths);
     integration_module.addImport("zanity_cli", zanity_cli);
     integration_module.addAnonymousImport("committed_schema", .{ .root_source_file = b.path("zanity.schema.json") });
+    const suite = b.addOptions();
+    suite.addOption(bool, "slow_tests", b.option(bool, "slow-tests", "Also run the integration tests too slow for the pre-push hook, as CI does") orelse false);
+    integration_module.addImport("suite", suite.createModule());
     const lua_test = b.createModule(.{ .root_source_file = b.path("tests/integration/fixed_assertions_test.zig"), .target = target, .optimize = optimize });
     lua_test.addImport("zanity_cli", zanity_cli);
     lua_test.addAnonymousImport("lua_assertions", .{ .root_source_file = b.path("tests/fixtures/fix/assertions.lua") });
