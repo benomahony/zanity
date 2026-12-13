@@ -12,6 +12,9 @@ pub fn runBuiltZanityFixture(arena: std.mem.Allocator, io: std.Io, options: std.
     var argv: [max_arguments][]const u8 = undefined;
     var command = options;
     command.argv = try prepareArguments(arena, io, options.argv, &argv);
+    var clean_env = if (options.environ_map == null) try fixtureEnviron(arena) else null;
+    defer if (clean_env) |*env| env.deinit();
+    if (clean_env) |*env| command.environ_map = env;
     return std.process.run(arena, io, command);
 }
 
@@ -22,7 +25,20 @@ pub fn spawn(arena: std.mem.Allocator, io: std.Io, options: std.process.SpawnOpt
     var argv: [max_arguments][]const u8 = undefined;
     var command = options;
     command.argv = try prepareArguments(arena, io, options.argv, &argv);
+    var clean_env = if (options.environ_map == null) try fixtureEnviron(arena) else null;
+    defer if (clean_env) |*env| env.deinit();
+    if (clean_env) |*env| command.environ_map = env;
     return std.process.spawn(io, command);
+}
+
+/// Drops `AI_AGENT` from an inherited environment so coding-agent runs get standard CLI output,
+/// without cloning the host environment into the build configuration at configure time.
+fn fixtureEnviron(arena: std.mem.Allocator) !std.process.Environ.Map {
+    var env = try std.testing.environ.createMap(arena);
+    if (env.count() == 0) std.debug.panic("the integration tests inherited an empty environment; the fixtures need at least PATH and HOME", .{});
+    _ = env.swapRemove("AI_AGENT");
+    if (env.get("AI_AGENT") != null) std.debug.panic("fixtureEnviron() failed to remove AI_AGENT from the child environment", .{});
+    return env;
 }
 
 fn prepareArguments(arena: std.mem.Allocator, io: std.Io, args: []const []const u8, argv: *[max_arguments][]const u8) ![]const []const u8 {

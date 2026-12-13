@@ -220,6 +220,9 @@ fn addIntegrationTests(b: *std.Build, exe: *std.Build.Step.Compile, target: std.
     // One process per core, each taking every shards-th test, so the run lasts as long as its
     // slowest shard rather than the sum of every test.
     const shards = std.Thread.getCpuCount() catch |err| std.debug.panic("could not count the CPUs to shard the integration tests across ({t})", .{err});
+    const summary = b.addRunArtifact(integration_tests);
+    summary.setName("integration tests summary");
+    summary.addArg("--summarize");
     for (0..shards) |index| {
         const shard = b.addRunArtifact(integration_tests);
         shard.setName(b.fmt("integration tests, shard {d} of {d}", .{ index + 1, shards }));
@@ -229,15 +232,17 @@ fn addIntegrationTests(b: *std.Build, exe: *std.Build.Step.Compile, target: std.
         // lock for its whole run, which would run the shards one at a time.
         shard.expectExitCode(0);
         shard.has_side_effects = true;
-        // Under a coding agent, check would speak to it; the tests expect the output anyone else gets.
-        shard.removeEnvironmentVariable("AI_AGENT");
-        step.dependOn(&shard.step);
+        // Normal output goes to captured stdout so stderr stays empty on pass; AI_AGENT is
+        // stripped in integration_zanity instead of mutating env_map here, which would snapshot
+        // the host environment into the build configuration and print it on failed_command.
+        summary.addFileArg(shard.captureStdOut(.{}));
     }
+    summary.has_side_effects = true;
+    step.dependOn(&summary.step);
     // The external fixture test is its own root so Zig actually discovers and runs it.
     const lua_probe = b.addRunArtifact(b.addTest(.{ .root_module = lua_test }));
     lua_probe.setCwd(b.path("."));
     lua_probe.has_side_effects = true;
-    lua_probe.removeEnvironmentVariable("AI_AGENT");
     step.dependOn(&lua_probe.step);
     return step;
 }
@@ -269,6 +274,8 @@ fn addCi(b: *std.Build, tests: *std.Build.Step, integration: *std.Build.Step, za
     // Checked, so it runs alongside the tests rather than holding the stderr lock, and rerun
     // every time, since the repository it reads is not among the step's inputs.
     self_check.expectExitCode(0);
+    self_check.expectStdOutEqual("");
+    self_check.expectStdErrMatch("no issues found");
     self_check.has_side_effects = true;
     ci.dependOn(&self_check.step);
     for (generated_checks) |generated| {
