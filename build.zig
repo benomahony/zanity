@@ -272,7 +272,7 @@ fn addCi(b: *std.Build, tests: *std.Build.Step, integration: *std.Build.Step, za
     ci.dependOn(integration);
     const self_check = b.addRunArtifact(zanity);
     self_check.setCwd(b.path("."));
-    self_check.addArgs(&.{ "check", ".", "--production", "--fail-on", "warning" });
+    self_check.addArgs(&.{ "check", ".", "--production", "--fail-on", "warning", "--plain" });
     if (semantic) self_check.addArg("--semantic");
     // Checked, so it runs alongside the tests rather than holding the stderr lock, and rerun
     // every time, since the repository it reads is not among the step's inputs.
