@@ -1,0 +1,3 @@
+rules: serial-test-runner,serial-test-command-chain
+exit: 0
+quoted.sh:11:1: warning [serial-test-runner]
