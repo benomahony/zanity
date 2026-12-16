@@ -57,6 +57,20 @@ pub fn loadSettings(ctx: *zclig.Context, ws: *Workspace, gpa: Allocator) !config
     return settings;
 }
 
+/// Refuses a --rule that names no rule a finding carries, which would otherwise filter every
+/// finding out and report a clean page; an alias is refused with the name it stands for.
+pub fn requireReportedRule(ctx: *zclig.Context, ws: *Workspace, rule: ?[]const u8, questions: []const rules.Rule) !void {
+    const text = &ws.text;
+    if (text.used > text.buffer.len) assert.panic("rule check text used {d} exceeds capacity; write to ws.text only through its copy() and format()", .{text.used});
+    for (questions) |question| if (question.name.len == 0) assert.panic("a question from zanity.toml has no name; the reader names each from its table", .{});
+    const name = rule orelse return;
+    if (name.len == 0) return ctx.fail(.usage, "--rule needs a rule name.", "Pass the name a finding shows in brackets, such as --rule assertion-message.");
+    for (questions) |question| if (std.mem.eql(u8, question.name, name)) return;
+    const found = rules.find(name) orelse return ctx.fail(.usage, try text.format("Unknown rule '{s}' for --rule.", .{name}), "Pass the name a finding shows in brackets, such as --rule assertion-message.");
+    if (std.mem.eql(u8, found.name, name)) return;
+    return ctx.fail(.usage, try text.format("'{s}' is an alias of {s}; --rule matches the name a finding shows, so pass {s}.", .{ name, found.name, found.name }), "Aliases select rules in --rules; --rule filters findings by their exact name.");
+}
+
 pub fn parseRules(ctx: *zclig.Context, ws: *Workspace, list: []const u8) !rules.RuleSet {
     var set: rules.RuleSet = .{};
     var it = std.mem.tokenizeScalar(u8, list, ',');

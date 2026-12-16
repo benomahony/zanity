@@ -94,6 +94,22 @@ test "explicit baseline records all 10000 findings and unchanged new-only succee
     try std.testing.expectEqual(@as(usize, 0), unchanged.summary.resolved);
 }
 
+test "--rule refuses a name no finding carries instead of filtering every finding out" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    var fixture = try Fixture.initFixture(arena_state.allocator());
+    defer fixture.tmp.cleanup();
+    try fixture.write("assert value\n");
+    const unknown = try fixture.check(&.{ "--rule", "assertion-messages" });
+    try std.testing.expectEqual(std.process.Child.Term{ .exited = 2 }, unknown.term);
+    try std.testing.expect(std.mem.indexOf(u8, unknown.stderr, "Unknown rule 'assertion-messages' for --rule.") != null);
+    const alias = try fixture.check(&.{ "--rule", "NASA05-A" });
+    try std.testing.expectEqual(std.process.Child.Term{ .exited = 2 }, alias.term);
+    try std.testing.expect(std.mem.indexOf(u8, alias.stderr, "'NASA05-A' is an alias of assertion-message; --rule matches the name a finding shows, so pass assertion-message.") != null);
+    const known = try fixture.json(&.{ "--rule", "assertion-message" }, 0);
+    try std.testing.expectEqual(@as(usize, 1), known.pagination.matching_total);
+}
+
 test "triage pages traverse 10000 IDs without duplication or loss" {
     if (!suite.slow_tests) return error.SkipZigTest;
     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
@@ -128,7 +144,7 @@ test "filtered export contains full details for matching rule and file only" {
         try std.testing.expectEqualStrings("assertion-message", row.rule);
         try std.testing.expect(row.message.len > 0 and row.fix.len > 0 and row.id.len == 64);
     }
-    const empty = try fixture.json(&.{ "--baseline", "backlog.json", "--new-only", "--rule", "other-rule" }, 0);
+    const empty = try fixture.json(&.{ "--baseline", "backlog.json", "--new-only", "--rule", "unbounded-loop" }, 0);
     try std.testing.expectEqual(@as(usize, 0), empty.pagination.matching_total);
 }
 
@@ -158,7 +174,7 @@ test "explicit update accepts all current findings despite report filters" {
     try fixture.write("assert old\n");
     _ = try fixture.json(&.{ "--baseline", "backlog.json", "--capture-baseline" }, 0);
     try fixture.write("assert new\n");
-    const update = try fixture.json(&.{ "--baseline", "backlog.json", "--update-baseline", "--rule", "nonmatching-rule", "--page-size", "1" }, 0);
+    const update = try fixture.json(&.{ "--baseline", "backlog.json", "--update-baseline", "--rule", "unbounded-loop", "--page-size", "1" }, 0);
     try std.testing.expectEqual(@as(usize, 1), update.summary.new);
     try std.testing.expectEqual(@as(usize, 1), update.summary.resolved);
     const accepted = try fixture.json(&.{ "--baseline", "backlog.json", "--new-only", "--fail-on", "warning" }, 0);

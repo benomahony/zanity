@@ -52,6 +52,7 @@ pub fn runCheck(ctx: *zclig.Context, requested: CheckOptions) ![]const Published
     try refuseStatisticsWith(ctx, requested);
     const agent = if (requested.statistics) false else try speaksToAgent(ctx, ws, requested.agent or requested.all);
     const settings = try loadSettings(ctx, ws, std.heap.page_allocator);
+    try check_paths.requireReportedRule(ctx, ws, requested.rule, settings.questionRules());
     const options = withSettings(requested, &settings);
     try beginBenchProfile(ctx, ws, options);
     if (options.watch) return watchCheck(ctx, ws, options, agent);
