@@ -108,7 +108,7 @@
           "description": "The server whose POST /v1/embeddings is called, such as llama-server --embedding, LM Studio or TEI.",
           "type": "string",
           "pattern": "^https?://",
-          "default": "http://127.0.0.1:8080"
+          "default": "http://127.0.0.1:9931"
         },
         "model": {
           "description": "The model to ask for vectors.",

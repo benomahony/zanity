@@ -5,7 +5,7 @@ llama=b12506
 revision=6ea3e3a309d12a4779cfda98b8c19800d2d5da71
 model=embeddinggemma-2-Q8_0.gguf
 cache=${ZANITY_SEMANTIC_CACHE:-$HOME/.cache/zanity-semantic}
-port=${ZANITY_SEMANTIC_PORT:-8080}
+port=${ZANITY_SEMANTIC_PORT:-9931}
 mkdir -p "$cache"
 
 server="$cache/llama-server-$llama"

@@ -15,7 +15,7 @@ const Words = @import("words.zig").Words;
 const max_embed_batch = @import("config.zig").max_embed_batch;
 const TermDescription = @import("config.zig").TermDescription;
 
-pub const default_url = "http://127.0.0.1:8080";
+pub const default_url = "http://127.0.0.1:9931";
 pub const default_model = "google/embeddinggemma-2";
 pub const default_batch = 32;
 pub const default_concurrency = 4;
@@ -70,7 +70,7 @@ fn isLoopbackHost(host: []const u8) bool {
 }
 
 test "embedding transport accepts remote HTTPS and only loopback HTTP" {
-    for ([_][]const u8{ default_url, "http://LOCALHOST:8080", "http://127.0.0.2:8080", "http://[::1]:8080", "https://embed.example.invalid:443/api" }) |url| {
+    for ([_][]const u8{ default_url, "http://LOCALHOST:9931", "http://127.0.0.2:9931", "http://[::1]:9931", "https://embed.example.invalid:443/api" }) |url| {
         try requireLoopbackOrHttps(url);
     }
     for ([_][]const u8{ "http://embed.example.invalid", "http://localhost.example.invalid", "http://127.0.0.1.example.invalid", "http://[2001:db8::1]" }) |url| {
@@ -335,7 +335,7 @@ pub const Embedding = struct {
         const detail = self.detail[0..self.detail_len];
         failure = try self.text.format("{s} could not embed {d} texts with {s}: {t}{s}{s}", .{ self.url, self.missing.len, self.model, err, if (detail.len > 0) ": " else "", detail });
         advice = switch (err) {
-            error.ConnectionFailed => "Start an OpenAI-compatible embeddings server at [semantic] url, such as llama-server --embedding --port 8080 with EmbeddingGemma 2, then run again; vectors already received are kept.",
+            error.ConnectionFailed => "Start an OpenAI-compatible embeddings server at [semantic] url, such as llama-server --embedding --port 9931 with EmbeddingGemma 2, then run again; vectors already received are kept.",
             error.ServerRefused => "Check [semantic] model names a model the server has loaded, and api_key_env if it needs a key, then run again; vectors already received are kept.",
             error.WrongDimensions => try self.text.format("The server's vectors are a different length from those stored for {s}, so the model it serves changed under the same name; name the new one in [semantic] model, or delete the embeddings table in {s}, then run again.", .{ self.model, self.store.path }),
             else => "The server's answer was not an OpenAI embeddings response with one vector per text, all of one length; check [semantic] url points at /v1/embeddings of an embeddings server.",

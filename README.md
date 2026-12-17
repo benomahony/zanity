@@ -392,10 +392,10 @@ duckdb -c "ATTACH '~/.cache/zanity/zanity.db' AS z (TYPE sqlite, READ_ONLY);
 
 Some problems are about meaning rather than structure: two names for one idea that share no word, a name that reads like another bounded context's vocabulary, two functions in different files doing one job in different code, or a function whose name, docstring and body tell different stories. `--semantic` finds these by embedding every name, docstring and function body with the configured embedding server, then comparing the vectors. The default server is on your own machine. If you configure a remote server, it receives names, docstrings, and source excerpts over HTTPS. Plain HTTP is only accepted for loopback addresses. No model judges anything: each rule is a cosine against a threshold.
 
-Any server with an OpenAI-compatible `POST /v1/embeddings` works: llama.cpp's `llama-server --embedding`, LM Studio, or Hugging Face's Text Embeddings Inference. The default is `llama-server` on its own default address with [EmbeddingGemma 2](https://ai.google.dev/gemma/docs/embeddinggemma/model_card_2), which leads the open models under 1B parameters on MTEB's code to code retrieval:
+Any server with an OpenAI-compatible `POST /v1/embeddings` works: llama.cpp's `llama-server --embedding`, LM Studio, or Hugging Face's Text Embeddings Inference. The default is `llama-server` on its own default port, 9931 since llama.cpp 0.7.0, with [EmbeddingGemma 2](https://ai.google.dev/gemma/docs/embeddinggemma/model_card_2), which leads the open models under 1B parameters on MTEB's code to code retrieval:
 
 ```sh
-llama-server --embedding -m embeddinggemma-2.gguf   # serves http://127.0.0.1:8080
+llama-server --embedding --port 9931 -m embeddinggemma-2.gguf   # serves http://127.0.0.1:9931
 zanity check . --semantic
 ```
 
@@ -403,7 +403,7 @@ Point `[semantic]` in `zanity.toml` at another server or model:
 
 ```toml
 [semantic]
-url = "http://127.0.0.1:1234"       # default: http://127.0.0.1:8080
+url = "http://127.0.0.1:1234"       # default: http://127.0.0.1:9931
 model = "google/embeddinggemma-2"   # default: google/embeddinggemma-2
 api_key_env = "EMBED_API_KEY"       # default: none; the key is read only from this variable
 ```
@@ -455,8 +455,8 @@ threshold = 0.9
 [semantic]
 # Embed on every check, as if run with --semantic (default: false).
 enabled = true
-# The OpenAI-compatible embeddings server (default: http://127.0.0.1:8080, llama-server's own).
-url = "http://127.0.0.1:8080"
+# The OpenAI-compatible embeddings server (default: http://127.0.0.1:9931, llama-server's own).
+url = "http://127.0.0.1:9931"
 # The model to ask (default: google/embeddinggemma-2).
 model = "google/embeddinggemma-2"
 # Texts in one request (1 to 256, default 32) and requests at once (1 to 64, default 4).
