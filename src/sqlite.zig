@@ -34,6 +34,7 @@ pub extern fn sqlite3_column_int64(stmt: *sqlite3_stmt, i: c_int) i64;
 pub extern fn sqlite3_changes(db: *sqlite3) c_int;
 pub extern fn sqlite3_column_type(stmt: *sqlite3_stmt, i: c_int) c_int;
 pub extern fn sqlite3_column_count(stmt: *sqlite3_stmt) c_int;
+pub extern fn sqlite3_txn_state(db: *sqlite3, schema: ?[*:0]const u8) c_int;
 
 pub const ok = 0;
 pub const row = 100;
@@ -43,6 +44,8 @@ pub const open_create = 0x4;
 pub const config_heap = 8;
 pub const transient: isize = -1;
 pub const column_null = 5;
+/// sqlite3_txn_state()'s answer for a connection holding a write transaction.
+pub const txn_write = 2;
 
 /// Process-lifetime ownership of SQLite's accepted heap and the lock guarding its initialization.
 const ProcessHeap = struct { configured: bool = false, mutex: Io.Mutex = .init };

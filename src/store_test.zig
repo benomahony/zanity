@@ -54,6 +54,19 @@ test "a vector kept in the store comes back as float16 kept it, under its model 
     try std.testing.expectEqual(@as(?usize, null), try store_vectors.cachedVector(&store, .{ .model = key.model, .kind = "name", .text = key.text }, &out));
 }
 
+test "a vector batch takes the write lock as it begins, so a write after its reads waits for other writers instead of failing" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const store = try openStore(arena, try tmp.dir.realPathFileAlloc(std.testing.io, ".", arena));
+    try store_vectors.batched(&store, .begin);
+    try std.testing.expectEqual(sqlite.txn_write, sqlite.sqlite3_txn_state(store.db, null));
+    try store_vectors.batched(&store, .commit);
+    try std.testing.expectEqual(@as(c_int, 0), sqlite.sqlite3_txn_state(store.db, null));
+}
+
 fn openStore(arena: std.mem.Allocator, dir: []const u8) !Store {
     var environ: std.process.Environ.Map = .init(arena);
     try environ.put("ZANITY_STORE", try std.fs.path.join(arena, &.{ dir, "store.db" }));

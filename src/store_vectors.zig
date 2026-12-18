@@ -46,7 +46,9 @@ pub fn keepVector(self: *const Store, key: Key, vector: []const f32) !void {
 
 pub fn batched(self: *const Store, comptime statement: enum { begin, commit }) !void {
     const sql = switch (statement) {
-        .begin => "BEGIN",
+        // IMMEDIATE, not deferred: in WAL a deferred transaction that reads and then writes gets
+        // "database is locked" at once, without busy_timeout, if another process committed in between.
+        .begin => "BEGIN IMMEDIATE",
         .commit => "COMMIT",
     };
     if (sql.len == 0) assert.panic("batching the store with no statement", .{});
