@@ -1,0 +1,3 @@
+rules: serial-test-runner,serial-test-command-chain
+exit: 0
+Makefile:6:2: warning [serial-test-runner]

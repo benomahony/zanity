@@ -112,7 +112,7 @@ fn serialFlags(runner: Runner, arguments: []const u8) bool {
         if (strings.contains(runner.switches, word)) return true;
         const equal = std.mem.indexOfScalar(u8, word, '=');
         const key = if (equal) |at| word[0..at] else word;
-        if (!strings.contains(runner.flags, key)) continue;
+        if (key.len == 0 or !strings.contains(runner.flags, key)) continue;
         const value = if (equal) |at| word[at + 1 ..] else words.next() orelse return false;
         if (std.mem.eql(u8, value, "1") or (pytest and std.mem.eql(u8, value, "0"))) return true;
     }
