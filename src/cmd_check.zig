@@ -17,6 +17,7 @@ const report_agent = @import("report_agent.zig");
 const report_statistics = @import("report_statistics.zig");
 const report_json = @import("report_json.zig");
 const infer = @import("infer.zig");
+const infer_server = @import("infer_server.zig");
 const embed = @import("embed.zig");
 const Live = @import("live.zig").Live;
 const config = @import("config.zig");
@@ -234,7 +235,7 @@ fn connectInference(ctx: *zclig.Context, ws: *Workspace, selected: *rules.RuleSe
     if (ws.inference != null) assert.panic("connecting to the decision model a second time; runCheck connects once per run", .{});
     const environ = ws.environ orelse assert.panic("--infer needs the process environment, but main did not store it in the workspace; main() must store the environment in the workspace before running a command", .{});
     const settings = ws.settings orelse assert.panic("connecting --infer before zanity.toml was read; runCheck() reads it first", .{});
-    const server: infer.Server = .{ .environ = environ, .url = settings.url, .model = settings.model, .api_key_env = settings.api_key_env };
+    const server: infer_server.Server = .{ .environ = environ, .url = settings.url, .model = settings.model, .api_key_env = settings.api_key_env };
     ws.inference = infer.Inference.initInference(std.heap.page_allocator, ws.io, ws.limits, server) catch |e| switch (e) {
         error.MissingApiKey => return ctx.fail(.usage, try ws.text.format("--infer asks {s}, which needs an API key in {s}.", .{ tai.Client.default_base_url, server.keyVariable() }), try ws.text.format("Set {s}; or point [infer] url in zanity.toml at another System One server, such as one on your own machine; or run without --infer.", .{server.keyVariable()})),
         error.StoreUnavailable => return ctx.fail(.io, try storeProblem(ws, check_paths.infer_store), "Check that the cache directory is writable, or set ZANITY_STORE to a file zanity can create."),
@@ -242,6 +243,7 @@ fn connectInference(ctx: *zclig.Context, ws: *Workspace, selected: *rules.RuleSe
     };
     ws.inference.?.concurrency = settings.concurrency orelse infer.default_concurrency;
     ws.inference.?.threshold = settings.threshold orelse infer.default_threshold;
+    ws.inference.?.max_request_bytes = settings.max_request_bytes;
     ws.facts.collect_units = true;
     if (add_inferred) for (rules.all) |r| if (r.question.len > 0) selected.include(r.name);
     if (selected.len == 0) assert.panic("--infer left no rules selected; connectInference() must keep the requested rules selected", .{});

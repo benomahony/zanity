@@ -91,6 +91,13 @@
           "maximum": 1,
           "exclusiveMinimum": 0,
           "default": 0.8
+        },
+        "max_request_bytes": {
+          "description": "The most bytes one request may carry, counting the unit's source once for each question it asks, as a System One server does. Set it a little under your server's limit: units are asked in batches that fit, and a unit whose single question does not fit is named and not asked. Unset, requests are not limited.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4294967295,
+          "examples": [250000]
         }
       }
     },

@@ -36,7 +36,7 @@ pub const Category = struct {
 };
 
 pub const RootKey = enum { rules, select, disable, exclude };
-pub const InferKey = enum { enabled, url, model, api_key_env, concurrency, threshold };
+pub const InferKey = enum { enabled, url, model, api_key_env, concurrency, threshold, max_request_bytes };
 pub const Table = enum { root, rules, infer, semantic, paths, vocabulary, synonyms, term, scope, questions };
 pub const ScopeKey = enum { include, forbidden };
 pub const contexts_key = "contexts";
@@ -72,6 +72,7 @@ pub const inference: Category = .{
         .{ .key = @tagName(InferKey.api_key_env), .doc = "The environment variable holding the API key, which only TypeSafe's API requires. Defaults to TYPESAFE_API_KEY.", .example = .{ .string = server_key_env }, .min_length = 1 },
         .{ .key = @tagName(InferKey.concurrency), .doc = std.fmt.comptimePrint("Requests sent to the model at once. From 1 to {d}.", .{config.max_concurrency}), .example = .{ .integer = infer.default_concurrency }, .written = true, .minimum = 1, .maximum = config.max_concurrency },
         .{ .key = @tagName(InferKey.threshold), .doc = "How sure the model must be for a judgement to become a finding. Above 0 and at most 1; 0.9 reports only what it is at least 90% sure of.", .example = .{ .decimal = infer.default_threshold }, .written = true, .exclusive_minimum = 0, .maximum = 1 },
+        .{ .key = @tagName(InferKey.max_request_bytes), .doc = "The most bytes one request may carry, counting the unit's source once for each question it asks, as a System One server does. Set it a little under your server's limit: units are asked in batches that fit, and a unit whose single question does not fit is named and not asked. Unset, requests are not limited.", .example = .{ .integer = 250000 }, .minimum = 1, .maximum = std.math.maxInt(u32) },
     },
 };
 

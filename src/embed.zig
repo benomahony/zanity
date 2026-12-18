@@ -4,7 +4,7 @@ const Io = std.Io;
 const Allocator = std.mem.Allocator;
 const memory = @import("memory.zig");
 const documentation = @import("documentation.zig");
-const infer = @import("infer.zig");
+const infer_server = @import("infer_server.zig");
 const store = @import("store.zig");
 const store_vectors = @import("store_vectors.zig");
 const facts_module = @import("facts.zig");
@@ -128,7 +128,7 @@ pub const Embedding = struct {
         if (limits.embeddings == 0 or limits.embedding_values == 0) assert.panic("memory.Limits allows {d} texts and {d} vector values to embed; both must be above 0", .{ limits.embeddings, limits.embedding_values });
         const url = std.mem.trimEnd(u8, server.url orelse default_url, "/");
         try requireLoopbackOrHttps(url);
-        const key = if (server.api_key_env) |name| infer.present(server.environ, name) else null;
+        const key = if (server.api_key_env) |name| infer_server.present(server.environ, name) else null;
         const served = server.model orelse default_model;
         var lookup: std.AutoHashMapUnmanaged(store.Digest, u32) = .empty;
         try lookup.ensureTotalCapacity(gpa, limits.embeddings);

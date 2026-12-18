@@ -107,6 +107,8 @@ pub const Config = struct {
     concurrency: ?u32 = null,
     /// How sure the model must be for a judgement to become a finding, above 0 and at most 1.
     threshold: ?f64 = null,
+    /// The most bytes one --infer request may carry; unset, requests are not limited.
+    max_request_bytes: ?u32 = null,
     semantic: Semantic = .{},
     paths: [max_path_sections]PathRules = undefined,
     paths_len: usize = 0,

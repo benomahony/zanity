@@ -177,7 +177,7 @@ exports = ["src/store.zig", "src/store_vectors.zig", "src/store_runs.zig", "src/
 # --infer: asking the decision model and describing its settings.
 [contexts.infer]
 include = ["src/infer*.zig"]
-exports = ["src/infer.zig", "src/infer_settings.zig"]
+exports = ["src/infer.zig", "src/infer_settings.zig", "src/infer_server.zig", "src/infer_report.zig"]
 
 # --semantic: embedding names, docstrings and bodies, and the rules that judge them.
 [contexts.semantic]

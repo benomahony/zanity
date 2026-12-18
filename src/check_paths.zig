@@ -20,6 +20,7 @@ const vocabulary = @import("vocabulary.zig");
 const project = @import("project.zig");
 const memory = @import("memory.zig");
 const infer = @import("infer.zig");
+const infer_report = @import("infer_report.zig");
 const embed = @import("embed.zig");
 const semantic = @import("semantic.zig");
 const semantic_judge = @import("semantic_judge.zig");
@@ -147,7 +148,7 @@ pub fn checkPaths(ctx: *zclig.Context, ws: *Workspace, options: CheckOptions, se
         error.StoreUnavailable => return ctx.fail(.io, try storeProblem(ws, infer_store), "Check that the cache directory is writable and not full, then run again."),
         else => return e,
     };
-    if (ws.inference) |*inference| try inference.summarise(ctx);
+    if (ws.inference) |*inference| try infer_report.summarise(inference, ctx);
     if (ws.embedding) |*embedding| try judgeEmbeddings(ctx, ws, embedding, .{ .selected = selected, .run = run });
     try dropDisabled(ws);
     report.sortFindings(ws.findings.items(), ws.finding_order);

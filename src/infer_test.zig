@@ -107,11 +107,44 @@ test "--infer names a unit too large to send and keeps every other answer, but s
     try std.testing.expectEqual(whole.term, huge.term);
     try std.testing.expectEqual(std.mem.count(u8, whole.stdout, "(jev-latest is"), std.mem.count(u8, huge.stdout, "(jev-latest is"));
     try expectOutput(huge.stdout, &.{"(jev-latest is 95% sure)"}, &.{});
-    try expectOutput(huge.stderr, &.{ "zanity: jev-latest refused 'huge' in huge.py as too large for one request", "so its questions were not asked; split it" }, &.{"could not judge"});
+    try expectOutput(huge.stderr, &.{ "zanity: jev-latest refused 'huge' in huge.py as too large for one request (", " questions, ", " bytes), so its questions were not asked; set max_request_bytes under [infer] in zanity.toml below ", " to send smaller batches, or split it." }, &.{ "could not judge", "under max_request_bytes =" });
     try project.tmp.dir.writeFile(io, .{ .sub_path = "locked.py", .data = "def locked():\n    # mock: unauthorized\n    return 1\n" });
     const locked = try project.checkInferring(arena, io);
     try std.testing.expectEqual(std.process.Child.Term{ .exited = 74 }, locked.term);
     try expectOutput(locked.stderr, &.{ "could not judge", "Unauthorized (HTTP 401", "Check the API key in TYPESAFE_API_KEY" }, &.{"Check TYPESAFE_BASE_URL"});
+}
+
+test "--infer keeps each request under [infer] max_request_bytes, and names a unit too large for one question without asking" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const io = std.testing.io;
+    var uncapped = try InferRun.initInferRun(arena, io);
+    defer uncapped.tmp.cleanup();
+    defer uncapped.mock.child.kill(io);
+    const whole = try uncapped.checkInferring(arena, io);
+    const whole_requests = try uncapped.tmp.dir.readFileAlloc(io, "requests.log", arena, .unlimited);
+    var capped = try InferRun.initInferRun(arena, io);
+    defer capped.tmp.cleanup();
+    defer capped.mock.child.kill(io);
+    try capped.tmp.dir.writeFile(io, .{ .sub_path = "zanity.toml", .data = "[infer]\nconcurrency = 1\nmax_request_bytes = 4000\n" });
+    const filler = try arena.alloc(u8, 5000);
+    @memset(filler, 'x');
+    try capped.tmp.dir.writeFile(io, .{ .sub_path = "huge.py", .data = try std.fmt.allocPrint(arena, "def huge():\n    return \"{s}\"\n", .{filler}) });
+    try capped.tmp.dir.writeFile(io, .{ .sub_path = "refused.py", .data = "def refused():\n    # mock: too-large\n    return 1\n" });
+    const run = try capped.checkInferring(arena, io);
+    try std.testing.expect(!std.meta.eql(run.term, std.process.Child.Term{ .exited = 74 }));
+    try std.testing.expectEqual(std.mem.count(u8, whole.stdout, "(jev-latest is"), std.mem.count(u8, run.stdout, "(jev-latest is"));
+    const requests = try capped.tmp.dir.readFileAlloc(io, "requests.log", arena, .unlimited);
+    try std.testing.expect(std.mem.count(u8, requests, "\n") > std.mem.count(u8, whole_requests, "\n"));
+    try std.testing.expectEqual(null, std.mem.indexOf(u8, requests, "def huge():"));
+    try expectOutput(run.stderr, &.{
+        "zanity: 'huge' in huge.py needs ",
+        " bytes for a single question, over max_request_bytes = 4000, so ",
+        " of its questions were not asked; raise max_request_bytes under [infer] in zanity.toml if your server takes more, or split it.",
+        "zanity: jev-latest refused 'refused' in refused.py as too large for one request (",
+        " bytes) under max_request_bytes = 4000, so its questions were not asked; lower max_request_bytes under [infer] in zanity.toml below ",
+    }, &.{"could not judge"});
 }
 
 test "--infer stops asking once a request fails before the server has answered any" {

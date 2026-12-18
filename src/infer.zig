@@ -5,6 +5,7 @@
 //! and question, so unchanged code is never asked about twice.
 const std = @import("std");
 const assert = @import("assert.zig");
+const infer_server = @import("infer_server.zig");
 const Io = std.Io;
 const Allocator = std.mem.Allocator;
 const tai = @import("tai");
@@ -34,7 +35,7 @@ const max_request_questions = 64;
 const AnswerSlot = struct { rule: *const rules.Rule, answer: ?f64 = null, known: bool = false };
 
 /// A unit's questions, `count` slots from `first` in Inference.slots.
-const Job = struct {
+pub const Job = struct {
     unit: *const Unit,
     unit_hash: store.Digest,
     first: usize = 0,
@@ -43,6 +44,14 @@ const Job = struct {
     failed: ?anyerror = null,
     /// Whether the server refused the request for its size, which leaves the run going.
     too_large: bool = false,
+    /// The questions and bytes, counted as requestBytes() counts them, of the request the server
+    /// refused for its size; 0 until one is.
+    refused_questions: usize = 0,
+    refused_bytes: usize = 0,
+    /// The questions left unasked because one alone is over [infer] max_request_bytes, and the
+    /// bytes the largest of them needs; 0 when every question fit.
+    over_cap_questions: usize = 0,
+    over_cap_bytes: usize = 0,
     input_tokens: u64 = 0,
     output_tokens: u64 = 0,
     /// What the HTTP client recorded when a request failed. tai calls these its diagnostics; in
@@ -71,23 +80,6 @@ pub fn failureMessage() struct { detail: []const u8, recovery: []const u8 } {
     return .{ .detail = failure, .recovery = advice };
 }
 
-/// Which System One server to ask, from [infer] in zanity.toml. Each unset field falls back to
-/// TypeSafe's variable in `environ`, then to TypeSafe's API and model.
-pub const Server = struct {
-    environ: *const std.process.Environ.Map,
-    url: ?[]const u8 = null,
-    model: ?[]const u8 = null,
-    /// The variable holding the key; only this one is read, so another server never gets TypeSafe's key.
-    api_key_env: ?[]const u8 = null,
-
-    pub fn keyVariable(server: Server) []const u8 {
-        const name = server.api_key_env orelse tai.Client.env.api_key;
-        if (name.len == 0) assert.panic("[infer] api_key_env is empty; config refuses an empty name", .{});
-        if (server.api_key_env != null and !std.mem.eql(u8, name, server.api_key_env.?)) assert.panic("reading the key from {s} instead of api_key_env", .{name});
-        return name;
-    }
-};
-
 pub const Inference = struct {
     client: tai.Client,
     /// What answers are stored under: the model, and the server when it isn't TypeSafe's.
@@ -101,6 +93,9 @@ pub const Inference = struct {
     concurrency: usize = default_concurrency,
     /// How sure the model must be for a judgement to become a finding; [infer] threshold sets it.
     threshold: f64 = default_threshold,
+    /// The most bytes one request may carry, as requestBytes() counts them; [infer]
+    /// max_request_bytes sets it, and null limits a request only to max_request_questions.
+    max_request_bytes: ?u32 = null,
     answered: std.atomic.Value(usize) = .init(0),
     /// Set by the first reply from the server, a refusal for size included, so a failure after it
     /// is taken for one bad request and the run goes on.
@@ -116,13 +111,13 @@ pub const Inference = struct {
     keep_failure_len: usize = 0,
 
     /// Fails with `error.MissingApiKey` when asking TypeSafe's API and the key variable is not set.
-    pub fn initInference(gpa: Allocator, io: Io, limits: memory.Limits, server: Server) !Inference {
+    pub fn initInference(gpa: Allocator, io: Io, limits: memory.Limits, server: infer_server.Server) !Inference {
         const environ = server.environ;
         if (limits.judgement_bytes == 0 or limits.store_bytes == 0) assert.panic("memory.Limits allows {d} bytes of --infer requests and a {d}-byte store; both must be above 0", .{ limits.judgement_bytes, limits.store_bytes });
         const client = try tai.Client.init(gpa, io, .{
-            .api_key = present(environ, server.keyVariable()),
-            .base_url = server.url orelse present(environ, tai.Client.env.base_url),
-            .model = server.model orelse present(environ, tai.Client.env.default_model),
+            .api_key = infer_server.present(environ, server.keyVariable()),
+            .base_url = server.url orelse infer_server.present(environ, tai.Client.env.base_url),
+            .model = server.model orelse infer_server.present(environ, tai.Client.env.default_model),
         });
         const remote = !std.mem.eql(u8, client.base_url, tai.Client.default_base_url);
         const inference: Inference = .{
@@ -271,28 +266,44 @@ pub const Inference = struct {
         if (start < slots.len) assert.panic("{s}: '{s}' still has questions from slot {d} of {d} after asking each at most once; advance the slot past every answered question", .{ job.unit.path, job.unit.name, start, slots.len });
     }
 
-    /// Asks up to max_request_questions unanswered questions from `start` in one request, and
-    /// returns where the next request starts.
+    /// Asks up to max_request_questions unanswered questions from `start` in one request, no more
+    /// than fit in max_request_bytes, and returns where the next request starts. A question that
+    /// does not fit even alone is marked known and counted on the job, and never sent.
     fn askFrom(self: *Inference, job: *Job, start: usize, semaphore: *Io.Semaphore) !usize {
         const slots = self.slotsOf(job);
         if (start >= slots.len) assert.panic("{s}: asking from slot {d} of {d}; start from a slot inside the pool", .{ job.unit.path, start, slots.len });
+        const cap: usize = self.max_request_bytes orelse std.math.maxInt(usize);
         var questions: [max_request_questions]tai.NamedQuestion = undefined;
         var count: usize = 0;
+        var bytes: usize = 0;
         var next = start;
         while (next < slots.len and count < max_request_questions) : (next += 1) {
-            const slot = slots[next];
+            const slot = &slots[next];
             if (slot.answer != null or slot.known) continue;
             const rule = slot.rule;
+            const alone = requestBytes(job.state, rule.question);
+            if (alone > cap) {
+                slot.known = true;
+                job.over_cap_questions += 1;
+                job.over_cap_bytes = @max(job.over_cap_bytes, alone);
+                continue;
+            }
+            if (count > 0 and bytes + alone > cap) break;
             questions[count] = .{ .name = rule.name, .question = .{ .noul = .{ .instructions = .{ .text = rule.question } } } };
             count += 1;
+            bytes += alone;
         }
-        if (count == 0) assert.panic("{s}: a request from slot {d} carried no questions; call askFrom() only for a unit with questions left", .{ job.unit.path, start });
+        if (next == start) assert.panic("{s}: a request from slot {d} neither asked nor skipped a question; call askFrom() only for a unit with questions left", .{ job.unit.path, start });
+        if (count == 0) return next;
+        if (bytes > cap) assert.panic("{s}: a request about '{s}' carries {d} bytes, over the {d} allowed; askFrom() must stop before a question that does not fit", .{ job.unit.path, job.unit.name, bytes, cap });
         const sent = slots[start..next];
         semaphore.waitUncancelable(self.io);
         defer semaphore.post(self.io);
         if (self.stopped.load(.acquire)) return error.Stopped;
         var response = self.client.systemOne(.{ .state = .{ .raw = job.state }, .questions = questions[0..count] }, .{ .diagnostics = &job.client_errors }) catch |err| {
             job.failed = err;
+            job.refused_questions = count;
+            job.refused_bytes = bytes;
             if (tooLarge(job, err)) self.acked.store(true, .release);
             if (!self.acked.load(.acquire) or err == error.ConnectionFailed) self.stopped.store(true, .release);
             return err;
@@ -423,29 +434,6 @@ pub const Inference = struct {
         return self.json.buffer[start..self.json.used];
     }
 
-    /// Says on stderr how many units --infer had questions about and how many it asked, unless
-    /// -q, then names each unit the server refused as too large, whose questions went unasked.
-    pub fn summarise(self: *Inference, ctx: anytype) !void {
-        const stats = self.stats;
-        if (stats.asked > stats.functions) assert.panic("--infer asked about {d} of {d} functions; askAll() must count only queued functions as asked", .{ stats.asked, stats.functions });
-        if (stats.seconds < 0) assert.panic("--infer took {d} seconds; measure the time with the .awake clock, which never runs backwards", .{stats.seconds});
-        if (!ctx.quiet and stats.functions > 0) try ctx.diagnostic(try self.json.format("zanity: --infer had questions about {d} {s}: {d} answered from the store, {d} asked of {s} in {d}m{d:0>2}s.", .{
-            stats.functions,
-            if (stats.functions == 1) "function" else "functions",
-            stats.functions - stats.asked,
-            stats.asked,
-            self.client.model,
-            @divTrunc(stats.seconds, 60),
-            @as(u64, @intCast(@mod(stats.seconds, 60))),
-        }));
-        for (self.jobs.items()) |job| {
-            const err = job.failed orelse continue;
-            if (!job.too_large) assert.panic("{s}: '{s}' failed with {t} but the run went on; askAll() stops at any failure but a unit too large to send", .{ job.unit.path, job.unit.name, err });
-            const unit = job.unit;
-            try ctx.diagnostic(try self.json.format("zanity: {s} refused '{s}' in {s} as too large for one request ({d} bytes), so its questions were not asked; split it into smaller files or functions to have them asked.", .{ self.client.model, unit.name, unit.path, unit.source.len }));
-        }
-    }
-
     fn describe(self: *Inference, job: *const Job, err: anyerror) ![]const u8 {
         if (job.failed == null) assert.panic("{s}: describing a failure ({t}) for '{s}', whose request succeeded; call describe() only for a job whose failed is set", .{ job.unit.path, err, job.unit.name });
         const d = job.client_errors;
@@ -456,6 +444,14 @@ pub const Inference = struct {
         return text;
     }
 };
+
+/// The bytes one question about a unit adds to a request: the unit's state again, since a System One
+/// server reads the state once for each question, and the question's own text.
+fn requestBytes(state: []const u8, question: []const u8) usize {
+    if (state.len == 0) assert.panic("measuring a question against an empty state; stateOf() writes the unit's language and source", .{});
+    if (question.len == 0) assert.panic("measuring an empty question; every rule asked by --infer has question text", .{});
+    return state.len + question.len;
+}
 
 /// Whether the server refused a request for its size: HTTP 413, or Jev's max_tokens_exceeded.
 fn tooLarge(job: *const Job, err: anyerror) bool {
@@ -480,14 +476,4 @@ fn adviceFor(err: anyerror) []const u8 {
     if (text.len == 0) assert.panic("no advice for {t}; give every case in adviceFor() a sentence", .{err});
     if (!std.mem.endsWith(u8, text, ".")) assert.panic("the advice for {t} is not a sentence: '{s}'", .{ err, text });
     return text;
-}
-
-/// The variable's value, or null when it is unset or blank, as tai treats the environment, or
-/// holds a line break, which no key or address does and which would split a request header.
-pub fn present(environ: *const std.process.Environ.Map, name: []const u8) ?[]const u8 {
-    if (name.len == 0) assert.panic("reading an unnamed environment variable; pass a name such as TYPESAFE_API_KEY", .{});
-    const value = std.mem.trim(u8, environ.get(name) orelse return null, " \t\r\n");
-    if (value.len == 0 or std.mem.indexOfAny(u8, value, "\r\n") != null) return null;
-    if (std.mem.indexOfScalar(u8, name, '=') != null) assert.panic("reading the variable '{s}', whose name holds an equals sign; pass only the name", .{name});
-    return value;
 }
