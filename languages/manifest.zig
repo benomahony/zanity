@@ -111,6 +111,11 @@ pub const Tables = struct {
     /// Typed requests whose second argument is a destination URI.
     http_uri_second_calls: []const []const u8 = &.{},
     http_response_option_calls: []const []const u8 = &.{},
+    /// Calls among `network_calls` and `filesystem_calls` that only name a resource, such as Kotlin's
+    /// `File`, so a test reaches nothing until it calls one of `opening_methods` on the result.
+    unopened_calls: []const []const u8 = &.{},
+    /// Methods that reach the resource an `unopened_calls` entry names, such as `readText`.
+    opening_methods: []const []const u8 = &.{},
     /// Calls that connect to a real database.
     database_calls: []const []const u8 = &.{},
     /// Database names that live only in memory, so a connection to one is isolated.
