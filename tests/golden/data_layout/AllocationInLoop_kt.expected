@@ -1,0 +1,4 @@
+rules: allocation-in-loop
+exit: 0
+AllocationInLoop_kt.kt:14:22: warning [allocation-in-loop]
+AllocationInLoop_kt.kt:4:20: warning [allocation-in-loop]

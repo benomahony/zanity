@@ -1,0 +1,4 @@
+rules: nested-regex-quantifier
+exit: 1
+RegexComplexity_kt.kt:3:23: error [nested-regex-quantifier]
+RegexComplexity_kt.kt:4:36: error [nested-regex-quantifier]

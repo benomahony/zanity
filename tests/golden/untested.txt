@@ -56,3 +56,5 @@ explicit-finalizer
 [lua]
 undocumented-test
 quantum-vulnerable-crypto
+
+[kotlin]

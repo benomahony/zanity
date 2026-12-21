@@ -1,0 +1,4 @@
+rules: parameter-template-source
+exit: 0
+template_source_kt.kt:10:35: warning [parameter-template-source]
+template_source_kt.kt:6:34: warning [parameter-template-source]

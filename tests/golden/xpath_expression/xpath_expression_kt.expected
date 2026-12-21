@@ -1,0 +1,4 @@
+rules: parameter-xpath-expression
+exit: 0
+xpath_expression_kt.kt:5:23: warning [parameter-xpath-expression]
+xpath_expression_kt.kt:9:24: warning [parameter-xpath-expression]

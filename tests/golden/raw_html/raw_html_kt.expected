@@ -1,0 +1,4 @@
+rules: parameter-raw-html
+exit: 1
+raw_html_kt.kt:4:52: error [parameter-raw-html]
+raw_html_kt.kt:7:20: error [parameter-raw-html]

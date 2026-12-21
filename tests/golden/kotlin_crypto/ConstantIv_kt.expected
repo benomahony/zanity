@@ -1,0 +1,8 @@
+rules: constant-cbc-iv
+exit: 1
+ConstantIv_kt.kt:13:28: error [constant-cbc-iv]
+ConstantIv_kt.kt:17:28: error [constant-cbc-iv]
+ConstantIv_kt.kt:21:28: error [constant-cbc-iv]
+ConstantIv_kt.kt:25:35: error [constant-cbc-iv]
+ConstantIv_kt.kt:5:28: error [constant-cbc-iv]
+ConstantIv_kt.kt:9:28: error [constant-cbc-iv]

@@ -1,0 +1,3 @@
+rules: extractable-block
+exit: 0
+extract_kt.kt:4:5: information [extractable-block]

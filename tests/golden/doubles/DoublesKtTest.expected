@@ -1,0 +1,5 @@
+rules: test-double
+exit: 0
+DoublesKtTest.kt:2:30: warning [test-double]
+DoublesKtTest.kt:6:9: warning [test-double]
+DoublesKtTest.kt:7:21: warning [test-double]

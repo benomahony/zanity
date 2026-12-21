@@ -13,7 +13,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 SOURCE = "https://github.com/benomahony/zanity/blob/main/"
 STRING = r'"(?:[^"\\]|\\.)*"'
-LABELS = {"python": "Python", "typescript": "TypeScript", "javascript": "JavaScript", "go": "Go", "rust": "Rust", "java": "Java", "csharp": "C#", "swift": "Swift", "lua": "Lua", "zig": "Zig"}
+LABELS = {"python": "Python", "typescript": "TypeScript", "javascript": "JavaScript", "go": "Go", "rust": "Rust", "java": "Java", "csharp": "C#", "swift": "Swift", "lua": "Lua", "kotlin": "Kotlin", "zig": "Zig"}
 SHORT_LABELS = {"python": "Py", "typescript": "TS", "javascript": "JS", "csharp": "C#"}
 STATES = {
     "covered": ("Tested", "✓", "Runs here, with a golden test that expects a finding."),

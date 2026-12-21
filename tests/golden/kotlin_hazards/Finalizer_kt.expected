@@ -1,0 +1,3 @@
+rules: explicit-finalizer
+exit: 0
+Finalizer_kt.kt:3:9: warning [explicit-finalizer]

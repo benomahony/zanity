@@ -1,0 +1,5 @@
+rules: debug-leftover
+exit: 1
+DebugLeftover_kt.kt:10:9: error [debug-leftover]
+DebugLeftover_kt.kt:5:9: error [debug-leftover]
+DebugLeftover_kt.kt:9:9: error [debug-leftover]

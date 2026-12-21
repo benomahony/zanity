@@ -1,0 +1,4 @@
+rules: parameter-header-value
+exit: 0
+HeaderValue_kt.kt:2:47: warning [parameter-header-value]
+HeaderValue_kt.kt:6:47: warning [parameter-header-value]

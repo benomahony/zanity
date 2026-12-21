@@ -1,0 +1,4 @@
+rules: parameter-ldap-filter
+exit: 0
+ldap_filter_kt.kt:10:41: warning [parameter-ldap-filter]
+ldap_filter_kt.kt:6:40: warning [parameter-ldap-filter]

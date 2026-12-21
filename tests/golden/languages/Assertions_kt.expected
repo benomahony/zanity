@@ -1,0 +1,7 @@
+rules: assertion-density,assertion-message,assertion-side-effect
+exit: 1
+Assertions_kt.kt:18:9: warning [assertion-message]
+Assertions_kt.kt:21:9: warning [assertion-message]
+Assertions_kt.kt:28:16: error [assertion-side-effect]
+Assertions_kt.kt:2:9: error [assertion-density]
+Assertions_kt.kt:6:9: error [assertion-density]

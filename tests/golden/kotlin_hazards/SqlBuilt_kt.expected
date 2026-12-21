@@ -1,0 +1,5 @@
+rules: sql-built-from-strings
+exit: 1
+SqlBuilt_kt.kt:13:27: error [sql-built-from-strings]
+SqlBuilt_kt.kt:5:32: error [sql-built-from-strings]
+SqlBuilt_kt.kt:9:33: error [sql-built-from-strings]

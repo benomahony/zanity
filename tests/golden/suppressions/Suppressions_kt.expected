@@ -1,0 +1,7 @@
+rules: relaxed-check
+exit: 0
+Suppressions_kt.kt:10:1: warning [relaxed-check]
+Suppressions_kt.kt:16:18: warning [relaxed-check]
+Suppressions_kt.kt:19:1: warning [relaxed-check]
+Suppressions_kt.kt:1:1: warning [relaxed-check]
+Suppressions_kt.kt:5:1: warning [relaxed-check]

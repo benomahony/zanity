@@ -1,8 +1,9 @@
 rules: term-without-type
 exit: 0
 Findings.cs:18:23: warning [term-without-type]
-findings.go:9:6: warning [term-without-type]
 Findings.java:14:23: warning [term-without-type]
+FindingsKt.kt:7:5: warning [term-without-type]
+findings.go:9:6: warning [term-without-type]
 findings.js:13:17: warning [term-without-type]
 findings.lua:8:16: warning [term-without-type]
 findings.py:13:5: warning [term-without-type]

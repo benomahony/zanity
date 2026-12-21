@@ -1,0 +1,4 @@
+rules: parameter-redirect-target
+exit: 0
+RedirectTarget_kt.kt:2:27: warning [parameter-redirect-target]
+RedirectTarget_kt.kt:6:26: warning [parameter-redirect-target]

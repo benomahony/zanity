@@ -1,0 +1,5 @@
+rules: quantum-vulnerable-crypto
+exit: 0
+QuantumVulnerable_kt.kt:7:34: information [quantum-vulnerable-crypto]
+QuantumVulnerable_kt.kt:8:27: information [quantum-vulnerable-crypto]
+QuantumVulnerable_kt.kt:9:30: information [quantum-vulnerable-crypto]

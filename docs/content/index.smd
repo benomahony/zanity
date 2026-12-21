@@ -139,7 +139,7 @@ call-verification [warning] 1 in 1 file: Assert on the result, or the state the 
 
 Keep your formatter, your linter and your type checker. They check that code is written well in its language. zanity checks whether the code and its tests can be trusted: that a test would fail if the behaviour broke, that a failure would be seen and explained, that the checks guarding the code are still switched on, and that the codebase isn't quietly growing two of everything.
 
-It checks Python, TypeScript, JavaScript, Go, Rust, Java, C#, Swift, Lua and Zig. Rule support varies by language. The checker is a single binary; `--semantic` and `--infer` additionally use configured model services, which can run locally or remotely.
+It checks Python, TypeScript, JavaScript, Go, Rust, Java, C#, Swift, Lua, Kotlin and Zig. Rule support varies by language. The checker is a single binary; `--semantic` and `--infer` additionally use configured model services, which can run locally or remotely.
 
 See [coverage by language]($link.page('coverage')) for the rules backed by golden tests, the tests still missing, and the rules each language does not support yet.
 

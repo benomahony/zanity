@@ -1,4 +1,6 @@
 rules: name-drift,duplicate-name
 exit: 0
+ChargeAKt.kt:1:5: warning [duplicate-name]
+ChargeBKt.kt:1:5: warning [duplicate-name]
 a.py:1:5: warning [duplicate-name]
 b.py:1:5: warning [duplicate-name]

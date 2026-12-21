@@ -1,0 +1,5 @@
+rules: obsolete-call
+exit: 0
+ObsoleteCall_kt.kt:3:9: warning [obsolete-call]
+ObsoleteCall_kt.kt:4:9: warning [obsolete-call]
+ObsoleteCall_kt.kt:5:9: warning [obsolete-call]

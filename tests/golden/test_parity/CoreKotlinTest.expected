@@ -1,0 +1,10 @@
+rules: sleep-in-test,polling-loop,nondeterministic-test,filesystem-in-test,network-in-test,process-in-test,stdin-in-test
+exit: 0
+CoreKotlinTest.kt:10:9: warning [network-in-test]
+CoreKotlinTest.kt:11:9: warning [process-in-test]
+CoreKotlinTest.kt:12:9: warning [stdin-in-test]
+CoreKotlinTest.kt:4:9: warning [sleep-in-test]
+CoreKotlinTest.kt:5:9: warning [polling-loop]
+CoreKotlinTest.kt:6:13: warning [sleep-in-test]
+CoreKotlinTest.kt:8:9: warning [nondeterministic-test]
+CoreKotlinTest.kt:9:9: warning [filesystem-in-test]
