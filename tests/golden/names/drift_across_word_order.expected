@@ -1,3 +1,4 @@
 rules: name-drift,duplicate-name
 exit: 0
+BillingKt.kt:1:7: warning [name-drift]
 billing.py:1:7: warning [name-drift]

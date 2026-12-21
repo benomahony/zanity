@@ -1,0 +1,5 @@
+rules: process-exit,wall-clock-duration
+exit: 0
+Hazards_kt.kt:10:9: warning [process-exit]
+Hazards_kt.kt:5:17: warning [wall-clock-duration]
+Hazards_kt.kt:6:9: warning [process-exit]

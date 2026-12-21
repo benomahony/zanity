@@ -1,0 +1,5 @@
+rules: call-verification
+exit: 0
+VerificationKtTest.kt:5:9: warning [call-verification]
+VerificationKtTest.kt:6:9: warning [call-verification]
+VerificationKtTest.kt:7:9: warning [call-verification]

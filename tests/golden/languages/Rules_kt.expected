@@ -1,0 +1,9 @@
+rules: recursion,unbounded-loop,long-parameter-list,passthrough-wrapper,swallowed-error
+exit: 0
+Rules_kt.kt:19:9: warning [long-parameter-list]
+Rules_kt.kt:23:9: warning [passthrough-wrapper]
+Rules_kt.kt:27:9: warning [passthrough-wrapper]
+Rules_kt.kt:2:9: warning [recursion]
+Rules_kt.kt:32:11: warning [swallowed-error]
+Rules_kt.kt:7:9: warning [unbounded-loop]
+Rules_kt.kt:8:9: warning [unbounded-loop]

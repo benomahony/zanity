@@ -1,0 +1,6 @@
+rules: parameter-file-path
+exit: 0
+file_path_kt.kt:11:28: warning [parameter-file-path]
+file_path_kt.kt:15:17: warning [parameter-file-path]
+file_path_kt.kt:19:5: warning [parameter-file-path]
+file_path_kt.kt:7:29: warning [parameter-file-path]

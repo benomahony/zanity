@@ -1,0 +1,5 @@
+[contexts.billing]
+include = ["src/billing/**"]
+
+[contexts.shipping]
+include = ["src/shipping/**"]

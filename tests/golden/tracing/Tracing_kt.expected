@@ -1,0 +1,4 @@
+rules: dynamic-span-name
+exit: 0
+Tracing_kt.kt:12:39: warning [dynamic-span-name]
+Tracing_kt.kt:7:39: warning [dynamic-span-name]

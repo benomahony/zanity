@@ -1,0 +1,5 @@
+rules: dead-symbol
+exit: 0
+Main.kt:14:17: warning [dead-symbol]
+Main.kt:27:15: warning [dead-symbol]
+Main.kt:29:14: warning [dead-symbol]

@@ -1,0 +1,5 @@
+rules: xml-entity-expansion
+exit: 1
+XmlEntities_kt.kt:4:39: error [xml-entity-expansion]
+XmlEntities_kt.kt:6:81: error [xml-entity-expansion]
+XmlEntities_kt.kt:8:80: error [xml-entity-expansion]

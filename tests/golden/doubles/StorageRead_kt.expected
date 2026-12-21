@@ -1,0 +1,3 @@
+rules: storage-read-in-test
+exit: 0
+StorageRead_kt.kt:4:20: warning [storage-read-in-test]

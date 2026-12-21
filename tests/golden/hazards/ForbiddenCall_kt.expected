@@ -1,0 +1,4 @@
+rules: forbidden-call
+exit: 0
+ForbiddenCall_kt.kt:15:16: warning [forbidden-call]
+ForbiddenCall_kt.kt:5:16: warning [forbidden-call]

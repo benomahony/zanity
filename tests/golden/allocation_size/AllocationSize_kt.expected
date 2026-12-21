@@ -1,0 +1,4 @@
+rules: parameter-allocation-size
+exit: 0
+AllocationSize_kt.kt:10:47: warning [parameter-allocation-size]
+AllocationSize_kt.kt:7:32: warning [parameter-allocation-size]

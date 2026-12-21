@@ -1,0 +1,5 @@
+rules: weak-hash
+exit: 0
+WeakHash_kt.kt:10:12: warning [weak-hash]
+WeakHash_kt.kt:14:12: warning [weak-hash]
+WeakHash_kt.kt:6:12: warning [weak-hash]

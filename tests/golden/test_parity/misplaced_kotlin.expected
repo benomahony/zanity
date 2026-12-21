@@ -1,0 +1,4 @@
+rules: misplaced-test
+exit: 0
+src/billing/Billing.kt:12:9: warning [misplaced-test]
+src/billing/Billing.kt:14:9: warning [misplaced-test]

@@ -1,0 +1,4 @@
+rules: dead-parameter
+exit: 0
+parameters_kt.kt:17:45: warning [dead-parameter]
+parameters_kt.kt:6:34: warning [dead-parameter]

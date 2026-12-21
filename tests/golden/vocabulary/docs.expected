@@ -1,8 +1,9 @@
 rules: term-doc-mismatch
 exit: 0
 Finding.cs:2:14: warning [term-doc-mismatch]
-finding.go:4:6: warning [term-doc-mismatch]
 Finding.java:2:14: warning [term-doc-mismatch]
+FindingKt.kt:2:7: warning [term-doc-mismatch]
+finding.go:4:6: warning [term-doc-mismatch]
 finding.js:2:14: warning [term-doc-mismatch]
 finding.py:1:7: warning [term-doc-mismatch]
 finding.rs:2:12: warning [term-doc-mismatch]

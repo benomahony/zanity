@@ -1,0 +1,3 @@
+rules: parameter-window-opener
+exit: 0
+window_opener_kt.kt:4:17: warning [parameter-window-opener]

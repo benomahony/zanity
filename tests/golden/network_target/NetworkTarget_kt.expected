@@ -1,0 +1,4 @@
+rules: parameter-network-target
+exit: 0
+NetworkTarget_kt.kt:4:9: warning [parameter-network-target]
+NetworkTarget_kt.kt:8:19: warning [parameter-network-target]

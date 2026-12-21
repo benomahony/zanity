@@ -1,0 +1,4 @@
+rules: suspicious-comment
+exit: 0
+Comments_kt.kt:3:1: warning [suspicious-comment]
+Comments_kt.kt:8:1: warning [suspicious-comment]

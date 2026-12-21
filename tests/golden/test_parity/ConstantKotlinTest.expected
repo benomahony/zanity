@@ -1,0 +1,5 @@
+rules: constant-test-assertion
+exit: 0
+ConstantKotlinTest.kt:4:9: warning [constant-test-assertion]
+ConstantKotlinTest.kt:5:9: warning [constant-test-assertion]
+ConstantKotlinTest.kt:6:9: warning [constant-test-assertion]

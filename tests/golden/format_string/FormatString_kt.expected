@@ -1,0 +1,4 @@
+rules: parameter-format-string
+exit: 0
+FormatString_kt.kt:10:23: warning [parameter-format-string]
+FormatString_kt.kt:2:26: warning [parameter-format-string]

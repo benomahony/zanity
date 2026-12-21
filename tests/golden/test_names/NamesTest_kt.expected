@@ -1,0 +1,4 @@
+rules: vague-test-name
+exit: 0
+NamesTest_kt.kt:5:9: warning [vague-test-name]
+NamesTest_kt.kt:8:9: warning [vague-test-name]

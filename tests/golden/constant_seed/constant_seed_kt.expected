@@ -1,0 +1,4 @@
+rules: constant-random-seed
+exit: 1
+constant_seed_kt.kt:4:28: error [constant-random-seed]
+constant_seed_kt.kt:9:38: error [constant-random-seed]

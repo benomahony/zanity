@@ -1,0 +1,7 @@
+rules: tls-verification-disabled
+exit: 1
+Tls_kt.kt:21:18: error [tls-verification-disabled]
+Tls_kt.kt:22:20: error [tls-verification-disabled]
+Tls_kt.kt:23:16: error [tls-verification-disabled]
+Tls_kt.kt:24:20: error [tls-verification-disabled]
+Tls_kt.kt:8:5: error [tls-verification-disabled]
