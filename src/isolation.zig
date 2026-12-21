@@ -32,9 +32,9 @@ pub fn checkIsolation(self: *File, ctx: Context, name: []const u8) !void {
     if (self.calleeIn(ctx, name, t.unmanaged_temp_calls)) |m| {
         _ = try self.report(at, "unmanaged-temp-in-test", try self.say("'{s}' makes a temporary file the test framework doesn't manage, so it can be left behind or collide with another test's.", .{m}));
     }
-    if (self.calleeIn(ctx, name, t.network_calls)) |m| {
+    if (self.calleeIn(ctx, name, t.network_calls)) |m| if (opens(self, ctx, m)) {
         _ = try self.report(at, "network-in-test", try self.say("'{s}' makes a real network request, so the test depends on a service being up and answering the same way every time.", .{m}));
-    }
+    };
     if (self.calleeIn(ctx, name, t.database_calls)) |m| if (!inMemory(self, ctx)) {
         _ = try self.report(at, "database-in-test", try self.say("'{s}' connects to a real database, so the test needs it running and can share rows with other tests.", .{m}));
     };
@@ -56,12 +56,26 @@ pub fn checkSharedStatement(self: *File, node: ts.Node) !void {
     if (self.s.diagnostics.len > self.s.diagnostics.capacity()) assert.panic("{s}: {d} findings in room for {d}; raise memory.Limits.per_file, or split the file", .{ self.work.facts.path, self.s.diagnostics.len, self.s.diagnostics.capacity() });
 }
 
+/// Whether the call matched as `callee` reaches its resource: always, unless it only names one, as
+/// Kotlin's `File("a.txt")` does until a method such as `readText` opens it.
+fn opens(self: *File, ctx: Context, callee: []const u8) bool {
+    if (callee.len == 0) assert.panic("{s}: asked whether the call {f} opens a resource without its matched table entry; pass what calleeIn() returned", .{ self.work.facts.path, ctx.node.where() });
+    if (!contains(self.tables.unopened_calls, callee)) return true;
+    const member = ctx.node.parent() orelse return false;
+    const start = ts.ts_node_end_byte(ctx.node);
+    const end = ts.ts_node_end_byte(member);
+    if (end < start) assert.panic("{s}: the call {f} ends after its parent {f}; a parent covers its children", .{ self.work.facts.path, ctx.node.where(), member.where() });
+    const method = std.mem.trim(u8, self.source[start..end], " \t\r\n?!.");
+    return method.len > 0 and contains(self.tables.opening_methods, method);
+}
+
 /// The file system call `ctx` makes, unless it works under the test's own temporary directory.
 fn filesystemCall(self: *File, ctx: Context, name: []const u8) !?[]const u8 {
     if (name.len == 0) assert.panic("{s}: looking up the file system call {f} by an empty name; call filesystemCall() only for a call with @call.name captured", .{ self.work.facts.path, ctx.node.where() });
     const t = self.tables;
     const matched = self.calleeIn(ctx, name, t.filesystem_calls) orelse
         (if (ctx.receiver != null and contains(t.filesystem_methods, name)) name else null) orelse return null;
+    if (!opens(self, ctx, matched)) return null;
     if (underTemp(self, ctx, name) or (readsDirectFixture(self, ctx, matched) or readsFixtureCwd(self, ctx.node))) return null;
     if (matched.len == 0) assert.panic("{s}: the file system call {f} matched an empty table entry; remove the empty entry from filesystem_calls in languages/tables.zon", .{ self.work.facts.path, ctx.node.where() });
     return matched;

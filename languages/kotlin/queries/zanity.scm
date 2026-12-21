@@ -161,6 +161,17 @@
   .
   "}") @catch.swallowed
 
+; The message of a thrown exception, for the error-message rules.
+(jump_expression
+  "throw"
+  .
+  (call_expression
+    (call_suffix
+      (value_arguments
+        .
+        (value_argument
+          (string_literal) @error.message)))))
+
 ; What an assignment or increment writes to, so an expression that reads it is known to change.
 [
   (assignment

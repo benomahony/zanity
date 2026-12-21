@@ -1,0 +1,7 @@
+rules: vague-error,cryptic-error,unconstructive-error
+exit: 0
+Messages_kt.kt:3:54: warning [vague-error]
+Messages_kt.kt:4:52: warning [cryptic-error]
+Messages_kt.kt:5:52: warning [vague-error]
+Messages_kt.kt:6:30: warning [vague-error]
+Messages_kt.kt:7:22: warning [vague-error]
