@@ -61,3 +61,4 @@ if __name__ == "__main__":
     missing = added - rules_with_public_goldens()
     if missing:
         raise SystemExit("\n".join(f"{rule}: record a reviewed public match and its golden" for rule in sorted(missing)))
+    print(f"{len(added)} new rules, all with public evidence: {', '.join(sorted(added))}" if added else "No new rules, so no evidence is needed.")
