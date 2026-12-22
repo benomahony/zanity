@@ -29,3 +29,8 @@ class Parameters : Greeter {
         println("done")
     }
 }
+
+actual fun platformLabel(name: String, suffix: String, unused: Int): String {
+    val base = "hello $name"
+    return base + suffix
+}

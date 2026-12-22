@@ -25,6 +25,11 @@ class IsolationTest {
         File("report.txt").readLines()
     }
 
+    @Test
+    fun callsAnInProcessClient() {
+        client.get("/health")
+    }
+
     fun helper() {
         System.setProperty("mode", "prod")
         Runtime.getRuntime().exec("ls")
