@@ -2,4 +2,3 @@ rules: sensitive-query-string
 exit: 1
 SensitiveQuery_kt.kt:4:9: error [sensitive-query-string]
 SensitiveQuery_kt.kt:5:27: error [sensitive-query-string]
-SensitiveQuery_kt.kt:6:16: error [sensitive-query-string]

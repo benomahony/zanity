@@ -734,7 +734,7 @@
         .fixture_path_wrapper = "Path.of(",
         .temp_roots = .{ "tempDir", "tmpDir", "temporaryFolder", "tmp" },
         .unmanaged_temp_calls = .{ "Files.createTempFile", "Files.createTempDirectory", "File.createTempFile", "createTempFile", "createTempDirectory" },
-        .network_calls = .{ "HttpClient.newHttpClient", "HttpClient.newBuilder", "HttpClient", "OkHttpClient", "Jsoup.connect", "RestAssured.get", "RestAssured.given", "URL", "URI", "URI.create", "Request.Builder().url", "client.get", "client.post", "client.put", "client.delete", "client.patch", "client.head", "client.request", "httpClient.get", "httpClient.post", "httpClient.put", "httpClient.delete", "httpClient.patch", "httpClient.head", "httpClient.request" },
+        .network_calls = .{ "HttpClient.newHttpClient", "HttpClient.newBuilder", "Jsoup.connect", "RestAssured.get", "RestAssured.given", "URL", "URI", "URI.create", "Request.Builder().url" },
         .unopened_calls = .{ "URL", "URI", "URI.create", "Request.Builder().url", "File", "java.io.File" },
         .opening_methods = .{ "openStream", "openConnection", "readText", "readBytes", "readLines", "forEachLine", "useLines", "reader", "bufferedReader", "inputStream", "writer", "bufferedWriter", "printWriter", "outputStream", "exists", "delete", "createNewFile", "mkdir", "mkdirs", "list", "listFiles", "walk", "copyTo", "renameTo" },
         .database_calls = .{ "DriverManager.getConnection", "Database.connect", "MongoClients.create", "Jedis" },

@@ -33,7 +33,12 @@
     (_) @parameter.type))
 
 ; A body that is one call, returned or not, in braces or after `=`.
-(function_declaration
+((function_declaration
+  (modifiers
+    [
+      (member_modifier)
+      (platform_modifier)
+    ] @_member)?
   (function_body
     (statements
       .
@@ -45,12 +50,19 @@
           (call_expression))
       ]
       .))) @function.passthrough
+  (#not-any-of? @_member "override" "actual"))
 
-(function_declaration
+((function_declaration
+  (modifiers
+    [
+      (member_modifier)
+      (platform_modifier)
+    ] @_member)?
   (function_body
     "="
     .
     (call_expression))) @function.passthrough
+  (#not-any-of? @_member "override" "actual"))
 
 ; A call. Kotlin writes a constructor call the same way, and indexing, `items[i]`, is its own node.
 (call_expression) @call.outer
@@ -197,8 +209,11 @@
 ; class lets others override, and an interface's members.
 ((function_declaration
   (modifiers
-    (member_modifier) @_override)) @method.override
-  (#eq? @_override "override"))
+    [
+      (member_modifier)
+      (platform_modifier)
+    ] @_override)) @method.override
+  (#any-of? @_override "override" "actual"))
 
 ((function_declaration
   (modifiers
@@ -223,7 +238,8 @@
           (user_type
             (type_identifier) @_test
             .))
-      ]))) @test.outer
+      ]))
+  (simple_identifier) @test.name) @test.outer
   (#eq? @_test "Test"))
 
 ((call_expression
@@ -639,3 +655,31 @@
   (call_suffix
     (annotated_lambda
       (lambda_literal) @call.handler)))
+
+(function_declaration
+  receiver: (receiver_type)) @member.field
+
+((function_declaration
+  (modifiers
+    [
+      (member_modifier)
+      (platform_modifier)
+    ] @_platform)) @member.field
+  (#any-of? @_platform "override" "actual" "expect"))
+
+(_
+  (modifiers
+    (annotation))) @visibility.public
+
+(companion_object) @visibility.public
+
+(class_declaration
+  (class_body
+    [
+      (function_declaration
+        (modifiers
+          (annotation)))
+      (class_declaration
+        (modifiers
+          (annotation)))
+    ])) @visibility.public
