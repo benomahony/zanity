@@ -3,4 +3,3 @@ exit: 1
 CleartextHttp_kt.kt:5:9: error [cleartext-http]
 CleartextHttp_kt.kt:6:16: error [cleartext-http]
 CleartextHttp_kt.kt:7:27: error [cleartext-http]
-CleartextHttp_kt.kt:8:16: error [cleartext-http]

@@ -34,3 +34,21 @@ fun main() {
     val ledger = Ledger()
     println(ledger.total(listOf(1, 2, 3)))
 }
+
+class Registry {
+    companion object Factory {
+        const val LIMIT = 3
+    }
+
+    @Deprecated("kept for callers")
+    private fun annotatedHelper(): Int {
+        return 4
+    }
+}
+
+internal class SettingsSpec {
+    @BeforeEach
+    fun prepare() {
+        println("prepare")
+    }
+}

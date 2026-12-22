@@ -42,3 +42,17 @@ class Rules {
         return helper(n - 1)
     }
 }
+
+interface Mapper {
+    fun toChange(x: Int): Int
+}
+
+class OverridingMapper : Mapper {
+    override fun toChange(x: Int): Int {
+        return target(x)
+    }
+}
+
+actual fun forwardPlatform(x: Int): Int {
+    return target(x)
+}
