@@ -281,6 +281,13 @@
     condition: [(false) (none)])
 ] @finding.constant-condition
 
+; A bare `yield` under `if False:` is how a function is made a generator, not dead code.
+(if_statement
+  condition: [(false) (none)]
+  consequence: (block
+    (yield) @unless.constant-condition
+    (#eq? @unless.constant-condition "yield")))
+
 ; CWE-1077: exact equality with a floating-point literal other than zero.
 ((comparison_operator
   ["==" "!="]
@@ -302,15 +309,19 @@
 ; CWE-561: the statement right after one that always leaves the block.
 ; One pattern per way of leaving: an alternation made the query engine track one state per
 ; kind through every nested block.
+; A bare `yield` that can never run is how a function that only raises or returns is made a
+; generator, so the first two patterns skip it. `yield value` and `yield from` are real code.
 (block
   (return_statement)
   .
-  (_) @finding.unreachable-code)
+  (_) @finding.unreachable-code
+  (#not-eq? @finding.unreachable-code "yield"))
 
 (block
   (raise_statement)
   .
-  (_) @finding.unreachable-code)
+  (_) @finding.unreachable-code
+  (#not-eq? @finding.unreachable-code "yield"))
 
 (block
   (break_statement)

@@ -1,0 +1,6 @@
+rules: constant-condition,unreachable-code
+exit: 0
+generator_idiom.py:26:5: warning [unreachable-code]
+generator_idiom.py:32:5: warning [unreachable-code]
+generator_idiom.py:37:5: warning [unreachable-code]
+generator_idiom.py:41:5: warning [constant-condition]
