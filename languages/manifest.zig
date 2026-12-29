@@ -101,6 +101,12 @@ pub const Tables = struct {
     /// File system calls whose path is their second argument, such as Neovim's
     /// `vim.fn.writefile(lines, path)`; the others take it first.
     filesystem_path_second_calls: []const []const u8 = &.{},
+    /// Words in the name of a layer that is the machine's own implementation of a service, such as
+    /// Blood's `std.sys.Net.Live`; a test that provides any other layer for a service fakes it.
+    real_layer_words: []const []const u8 = &.{},
+    /// Functions that call a service their own name doesn't show, as Blood's `std.time.sleep` calls
+    /// `Clock`; a method such as `std.sys.Fs.write` names its service itself.
+    service_wrappers: []const ServiceWrapper = &.{},
     /// Calls that make a temporary file or directory the test framework doesn't clean up.
     unmanaged_temp_calls: []const []const u8 = &.{},
     /// Calls that read what someone types, so a test that makes them waits for a person.
@@ -374,6 +380,9 @@ pub const Tables = struct {
 /// The bytes a field of `type` takes and the boundary it starts on; a `prefix` entry covers every
 /// type written starting with it, as `*` does a Go pointer.
 pub const FieldSize = struct { type: []const u8, size: u8, alignment: u8, prefix: bool = false };
+
+/// The functions in `calls` each call `service`.
+pub const ServiceWrapper = struct { service: []const u8, calls: []const []const u8 };
 
 pub const SpecificCheck = struct { when: []const u8, check: []const u8, negated: []const u8 = "" };
 

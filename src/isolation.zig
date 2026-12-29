@@ -6,6 +6,7 @@ const ts = @import("ts.zig");
 const check = @import("check.zig");
 const scope = @import("scope.zig");
 const test_process = @import("test_process.zig");
+const test_layers = @import("test_layers.zig");
 /// The longest text inspected for a leading name.
 const max_name_text_bytes = 1 << 20;
 /// Assignments followed to find a temporary directory.
@@ -32,16 +33,16 @@ pub fn checkIsolation(self: *File, ctx: Context, name: []const u8) !void {
     if (self.calleeIn(ctx, name, t.unmanaged_temp_calls)) |m| {
         _ = try self.report(at, "unmanaged-temp-in-test", try self.say("'{s}' makes a temporary file the test framework doesn't manage, so it can be left behind or collide with another test's.", .{m}));
     }
-    if (self.calleeIn(ctx, name, t.network_calls)) |m| if (opens(self, ctx, m)) {
+    if (test_layers.realCall(self, ctx, .{ .name = name, .table = t.network_calls })) |m| if (opens(self, ctx, m)) {
         _ = try self.report(at, "network-in-test", try self.say("'{s}' makes a real network request, so the test depends on a service being up and answering the same way every time.", .{m}));
     };
     if (self.calleeIn(ctx, name, t.database_calls)) |m| if (!inMemory(self, ctx)) {
         _ = try self.report(at, "database-in-test", try self.say("'{s}' connects to a real database, so the test needs it running and can share rows with other tests.", .{m}));
     };
-    if (self.calleeIn(ctx, name, t.stdin_reads)) |m| {
+    if (test_layers.realCall(self, ctx, .{ .name = name, .table = t.stdin_reads })) |m| {
         _ = try self.report(at, "stdin-in-test", try self.say("'{s}' waits for someone to type, so the test hangs wherever nobody is at the keyboard, such as CI.", .{m}));
     }
-    if (self.calleeIn(ctx, name, t.process_calls)) |m| if (!test_process.launchesFixture(self, ctx, m)) {
+    if (test_layers.realCall(self, ctx, .{ .name = name, .table = t.process_calls })) |m| if (!test_process.launchesFixture(self, ctx, m)) {
         _ = try self.report(at, "process-in-test", try self.say("'{s}' starts a real process, so the test depends on what the machine has installed and how fast it runs.", .{m}));
     };
 }
@@ -73,7 +74,7 @@ fn opens(self: *File, ctx: Context, callee: []const u8) bool {
 fn filesystemCall(self: *File, ctx: Context, name: []const u8) !?[]const u8 {
     if (name.len == 0) assert.panic("{s}: looking up the file system call {f} by an empty name; call filesystemCall() only for a call with @call.name captured", .{ self.work.facts.path, ctx.node.where() });
     const t = self.tables;
-    const matched = self.calleeIn(ctx, name, t.filesystem_calls) orelse
+    const matched = test_layers.realCall(self, ctx, .{ .name = name, .table = t.filesystem_calls }) orelse
         (if (ctx.receiver != null and contains(t.filesystem_methods, name)) name else null) orelse return null;
     if (!opens(self, ctx, matched)) return null;
     if (underTemp(self, ctx, name) or (readsDirectFixture(self, ctx, matched) or readsFixtureCwd(self, ctx.node))) return null;

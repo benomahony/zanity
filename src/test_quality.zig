@@ -9,6 +9,7 @@ const extract = @import("extract.zig");
 const check = @import("check.zig");
 const strings = @import("strings.zig");
 const isolation = @import("isolation.zig");
+const test_layers = @import("test_layers.zig");
 const naming = @import("naming.zig");
 const weak = @import("weak.zig");
 /// The most nodes walked to decide an expression is constant.
@@ -208,7 +209,7 @@ pub fn closeTest(self: *File, ctx: Context) !void {
 pub fn checkTestCall(self: *File, ctx: Context, name: []const u8) !void {
     if (ctx.family != .call) assert.panic("{s}: checking {f} as a test call, but it is a {t}; call checkTestCall() only from closeCall()", .{ self.work.facts.path, ctx.node.where(), ctx.family });
     if (name.len == 0) assert.panic("{s}: the test call {f} has an empty name; capture the callee as @call.name in the language's zanity.scm", .{ self.work.facts.path, ctx.node.where() });
-    if (self.calleeIn(ctx, name, self.tables.sleeps)) |callee| {
+    if (test_layers.realCall(self, ctx, .{ .name = name, .table = self.tables.sleeps })) |callee| {
         if (try self.report(ctx.node, "sleep-in-test", try self.say("'{s}' makes this test wait on the clock, which slows the suite and hides timing bugs.", .{callee}))) {
             const call = header(ctx.node.text(self.source));
             self.s.diagnostics.last().?.fix = if (self.innermost(.loop) != null)
@@ -220,7 +221,7 @@ pub fn checkTestCall(self: *File, ctx: Context, name: []const u8) !void {
             open_ctx.has_sleep = true;
         };
     }
-    if (self.calleeIn(ctx, name, self.tables.nondeterministic)) |callee| {
+    if (test_layers.realCall(self, ctx, .{ .name = name, .table = self.tables.nondeterministic })) |callee| {
         if (try self.report(ctx.node, "nondeterministic-test", try self.say("'{s}' returns a different value on every run, so this test can pass or fail by chance.", .{callee}))) {
             self.s.diagnostics.last().?.fix = try self.say("Give this test control of the value from `{s}`: supply a fixed return value, use a fake clock for time, or inject a seeded generator for randomness.", .{header(ctx.node.text(self.source))});
         }
