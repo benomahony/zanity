@@ -186,7 +186,7 @@ const Header = struct { header_start: u32, field: ?captures.Id };
 fn callerMustPass(self: *File, ctx: Context, parameter: ts.Node, header: Header) bool {
     const at = ts.ts_node_start_byte(parameter);
     if (at < header.header_start or at >= ctx.body_start or self.index.marks(parameter, header.field)) return false;
-    if (!declaredBy(self, ctx.node, parameter)) return false;
+    if (!ownParameter(self, ctx.node, parameter)) return false;
     const text = parameter.text(self.source);
     if (text.len > 0 and at + text.len > ts.ts_node_end_byte(ctx.span)) assert.panic("{s}: the parameter '{s}' runs past its function {f}; capture parameters inside @function.outer", .{ self.work.facts.path, text, ctx.node.where() });
     if (header.header_start > ctx.body_start) assert.panic("{s}: the header of {f} starts at {d}, after its body at {d}; the name comes before the body", .{ self.work.facts.path, ctx.node.where(), header.header_start, ctx.body_start });
@@ -278,7 +278,7 @@ fn referenced(self: *File, ctx: Context, parameter: ts.Node, reference: captures
 /// Whether `name` is one of the function's own parameters rather than one inside a parameter's type,
 /// such as `msg` in `logger: (msg: string) => void`: in every grammar a parameter's name sits at
 /// most three levels below its function (name, parameter, parameter list, function).
-fn declaredBy(self: *File, function: ts.Node, name: ts.Node) bool {
+fn ownParameter(self: *File, function: ts.Node, name: ts.Node) bool {
     if (ts.ts_node_start_byte(name) < ts.ts_node_start_byte(function)) assert.panic("{s}: the parameter {f} starts before its function {f}; capture parameters inside @function.outer", .{ self.work.facts.path, name.where(), function.where() });
     var current = name;
     for (0..3) |_| {
