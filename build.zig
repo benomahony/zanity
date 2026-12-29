@@ -76,6 +76,7 @@ pub fn build(b: *std.Build) void {
     if (tested != exe) tested.root_module.addOptions("build_info", build_info);
     const integration = addIntegrationTests(b, tested, target, test_optimize);
     addCi(b, test_step, integration, tested);
+    addRealProjects(b, tested);
 }
 
 /// Embed repository inputs and freshly rendered pages for the consistency tests.
@@ -258,6 +259,17 @@ const generated_checks = [_]struct { name: []const u8, argv: []const []const u8 
     .{ .name = "parity coverage holds its floors", .argv = &.{ "python3", "bench/parity/ratchet.py" } },
     .{ .name = "parity page, ratchet and score tests", .argv = &.{ "python3", "-m", "unittest", "bench.parity.test_page", "bench.parity.test_ratchet", "bench.parity.test_score" } },
 };
+
+/// `zig build real-projects`: checks the project files of real repositories with the zanity the tests
+/// use, so CI compiles nothing more for it. Apart from `ci`, as it downloads them.
+fn addRealProjects(b: *std.Build, zanity: *std.Build.Step.Compile) void {
+    if (zanity.kind != .exe) std.debug.panic("zig build real-projects runs the zanity executable, not a {t}", .{zanity.kind});
+    if (b.top_level_steps.contains("real-projects")) std.debug.panic("zig build real-projects is added twice; add it once from build()", .{});
+    const check = b.addSystemCommand(&.{"scripts/check-real-projects"});
+    check.addArtifactArg(zanity);
+    check.has_side_effects = true;
+    b.step("real-projects", "Check the project files of real repositories, failing if zanity crashes on one").dependOn(&check.step);
+}
 
 /// `zig build ci`: everything a commit must pass, the one gate CI and the pre-push hook both run.
 /// The tests, zanity checking every file in the repository with every rule as a user's CI would,

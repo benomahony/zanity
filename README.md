@@ -637,7 +637,7 @@ zig build bench -Dcompare=main
 
 `python3 bench/parity/ratchet.py` protects every covered comparison fixture, inference question, and language/rule match count in `bench/parity/results.json`. After the full parity benchmark improves coverage, run it with `--write` and commit the raised `bench/parity/floors.json`; it refuses to write over a regression.
 
-`scripts/check-real-projects zig-out/bin/zanity` checks the configuration files of nine real repositories, at pinned commits, and fails if zanity crashes on one. It downloads only those files, so it takes seconds, and CI runs it on Linux.
+`zig build real-projects` checks the configuration files of nine real repositories, at pinned commits, and fails if zanity crashes on one. It downloads only those files, so it takes seconds, and CI runs it on Linux.
 
 Zig does not prune `.zig-cache`; run `./scripts/zig-cache` when its old content is no longer worth keeping.
 
