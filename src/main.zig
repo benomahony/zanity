@@ -4,6 +4,7 @@ const Io = std.Io;
 const zclig = @import("zclig");
 
 const assert = @import("assert.zig");
+const connect = @import("connect.zig");
 const baseline = @import("baseline.zig");
 const PublishedFinding = baseline.PublishedFinding;
 const calibrate = @import("calibrate.zig");
@@ -152,7 +153,10 @@ pub const app: zclig.App = .{
     }, .{ .run = cmd_search.runSearch, .human = cmd_search.renderSearch }) },
 };
 
-pub fn main(init: std.process.Init) !u8 {
+pub fn main(start: std.process.Init) !u8 {
+    var io_functions: Io.VTable = undefined;
+    var init = start;
+    init.io = connect.withSteadyConnect(start.io, &io_functions);
     const minimal = init.minimal;
     const args = try minimal.args.toSlice(init.arena.allocator());
     if (args.len == 0) std.process.fatal("the process has no arguments, not even its own name; start zanity from a shell or exec, which always pass the program's name", .{});

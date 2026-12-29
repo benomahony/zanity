@@ -27,6 +27,7 @@ test {
     _ = @import("schema.zig");
     _ = @import("init.zig");
     _ = @import("assert.zig");
+    _ = @import("connect.zig");
     _ = @import("main.zig");
     _ = @import("upgrade.zig");
     _ = @import("lsp.zig");
