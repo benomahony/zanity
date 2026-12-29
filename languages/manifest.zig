@@ -201,6 +201,9 @@ pub const Tables = struct {
     ldap_third_methods: []const []const u8 = &.{},
     /// HTTP response APIs whose second method argument is a header value.
     header_second_methods: []const []const u8 = &.{},
+    /// HTTP response calls whose third argument is a header value, such as Odin's
+    /// `server.set_header(ctx, key, value)`.
+    header_third_calls: []const []const u8 = &.{},
     /// Template engines whose caller-supplied source is compiled from a call or method argument.
     template_first_calls: []const []const u8 = &.{},
     template_first_methods: []const []const u8 = &.{},
@@ -209,6 +212,9 @@ pub const Tables = struct {
     expression_first_methods: []const []const u8 = &.{},
     /// APIs that deliberately treat their first argument as already-safe HTML markup.
     raw_html_first_calls: []const []const u8 = &.{},
+    /// APIs that send their second argument as an HTML response, such as Odin's
+    /// `server.respond_html(ctx, html)`.
+    raw_html_second_calls: []const []const u8 = &.{},
     /// Integer parsers whose optional second argument selects the radix.
     integer_parse_calls: []const []const u8 = &.{},
     integer_auto_radix_third_calls: []const []const u8 = &.{},

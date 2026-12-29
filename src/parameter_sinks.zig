@@ -36,7 +36,7 @@ pub fn checkDirectParameterSinks(self: *File, ctx: Context, name: []const u8) !v
         .problem = "flows directly into an LDAP filter, so its operators can change which directory entries the query selects",
     });
     try checkDirectSinkParameter(self, ctx, name, .{
-        .sink = .{ .second_methods = t.header_second_methods },
+        .sink = .{ .third_calls = t.header_third_calls, .second_methods = t.header_second_methods },
         .rule = "parameter-header-value",
         .problem = "flows directly into an HTTP header value, so carriage returns or line feeds can create additional headers or a response body",
     });
@@ -51,7 +51,7 @@ pub fn checkDirectParameterSinks(self: *File, ctx: Context, name: []const u8) !v
         .problem = "is parsed as expression-language code, so its operators can access or invoke unintended application objects",
     });
     try checkDirectSinkParameter(self, ctx, name, .{
-        .sink = .{ .first_calls = t.raw_html_first_calls },
+        .sink = .{ .first_calls = t.raw_html_first_calls, .second_calls = t.raw_html_second_calls },
         .rule = "parameter-raw-html",
         .problem = "is marked as already-safe HTML, so markup and script in it bypass automatic output escaping",
     });

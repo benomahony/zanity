@@ -277,11 +277,12 @@ fn referenced(self: *File, ctx: Context, parameter: ts.Node, reference: captures
 
 /// Whether `name` is one of the function's own parameters rather than one inside a parameter's type,
 /// such as `msg` in `logger: (msg: string) => void`: in every grammar a parameter's name sits at
-/// most three levels below its function (name, parameter, parameter list, function).
+/// most four levels below its function: name, parameter, parameter list, function, and in Odin the
+/// declaration, `name :: proc(...)`, that binds the function's value to its name.
 fn ownParameter(self: *File, function: ts.Node, name: ts.Node) bool {
     if (ts.ts_node_start_byte(name) < ts.ts_node_start_byte(function)) assert.panic("{s}: the parameter {f} starts before its function {f}; capture parameters inside @function.outer", .{ self.work.facts.path, name.where(), function.where() });
     var current = name;
-    for (0..3) |_| {
+    for (0..4) |_| {
         current = current.parent() orelse return false;
         if (current.eql(function)) return true;
     }
