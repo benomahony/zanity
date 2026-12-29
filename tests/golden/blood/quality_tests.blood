@@ -1,0 +1,33 @@
+namespace shop
+
+test "works" { // want: vague-test-name
+    assert add(1, 2) == 3
+}
+
+test "adds two negative numbers" {
+    assert add(-1, -2) == -3
+}
+
+test "rejects an empty name" {
+    assert (try parse("")) is .Err(_) // want: broad-expected-error
+    let read = try parse("")
+    assert read.is_err() // want: broad-expected-error
+    assert read is .Err(.Empty)
+}
+
+@skip("the parser isn't written") test "parses a date" { // want: skipped-test
+    assert parse_date("x") == 1
+}
+
+test "reads a leap second" {
+    std.test.skip("no leap seconds yet") // want: skipped-test
+}
+
+@target(os: "linux") test "reads a linux clock" {
+    if !supported() { std.test.skip("no clock here") }
+    assert clock() == 1
+}
+
+prop "adding zero changes nothing" (n: u64) {
+    assert add(n, 0) == n
+}

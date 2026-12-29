@@ -1,0 +1,15 @@
+namespace charges
+
+fn charge(amount: u64) -> u64 { // want: duplicate-name
+    amount * 3
+}
+
+impl Priced for InvoiceLine {
+    fn price(line: Self) -> u64 { line.total }
+}
+
+struct InvoiceLine { // want: name-drift
+    total: u64,
+}
+
+fn InvoiceLine.label(line: InvoiceLine) -> str { "charge" }

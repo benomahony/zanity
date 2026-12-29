@@ -1,0 +1,69 @@
+namespace shop
+
+fn countdown(n: u64) -> u64 { // want: recursion
+    if n == 0 { 0 } else { countdown(n - 1) }
+}
+
+fn spin() {
+    loop { // want: unbounded-loop
+        tick()
+    }
+}
+
+fn spin_on_true() {
+    while true { // want: unbounded-loop
+        tick()
+    }
+}
+
+fn bounded(xs: [u64]) {
+    for x in xs {
+        use(x)
+    }
+    for i in 0..10 {
+        use(i)
+    }
+    while !done() {
+        tick()
+    }
+}
+
+fn place(a: u64, b: u64, c: u64, d: u64, e: u64, f: u64, g: u64, h: u64) { // want: long-parameter-list
+    use(a, b, c, d, e, f, g, h)
+}
+
+// want-next: passthrough-wrapper
+fn forward(x: u64) -> u64 {
+    compute(x)
+}
+
+fn passes_on(x: u64) -> u64 = compute(x) // want: passthrough-wrapper
+
+fn unfinished() {
+    todo("later")
+}
+
+// The service fixes this signature, so a layer can only forward.
+layer Remote: Store {
+    fn read(path: str) -> str { fetch(path) }
+}
+
+fn ignore(path: str) {
+    let _ = try save(path) // want: swallowed-error
+    try save(path) // want: swallowed-error
+    save(path) catch { _ => {} } // want: swallowed-error
+    defer { let _ = try close(path) }
+    let count = load(path) catch { _ => 0 }
+    use(count)
+}
+
+fn on_error(reason: str) {} // want: swallowed-error
+
+fn write_err_bytes(_bytes: [u8]) {}
+
+fn handled(path: str) fails { IoError } {
+    save(path)?
+    save(path) catch {
+        .Full => retry(path)
+    }
+}

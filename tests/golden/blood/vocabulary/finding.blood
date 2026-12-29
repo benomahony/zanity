@@ -1,0 +1,21 @@
+namespace shop
+
+/// A complaint. // want-next: term-doc-mismatch
+struct Finding {
+    rule: str,
+}
+
+/// The database kept between runs.
+struct Store {
+    path: str,
+}
+
+fn client_total(amount: u64) -> u64 { amount * 2 } // want: non-canonical-term
+
+struct QueueManager { // want: forbidden-term
+    size: u64,
+}
+
+fn sort_finding(finding: Finding) { use(finding) }
+
+fn drop_finding(count: u64) { use(count) } // want: term-without-type

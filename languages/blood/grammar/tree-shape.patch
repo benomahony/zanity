@@ -1,0 +1,174 @@
+--- a/grammar.js
++++ b/grammar.js
+@@ -72,6 +72,9 @@
+ 
+   word: $ => $.identifier,
+ 
++  // A name, literal or list stands where it is written, with no node of its own around it.
++  supertypes: $ => [$.primary],
++
+   extras: $ => [
+     $.doc_comment,
+     $.line_comment,
+@@ -99,6 +102,7 @@
+     $._tag_open,
+     $._plain_string_hole,
+     $._invalid_plain_string_hole,
++    $._interpolation_dollar,
+     $._error_sentinel,
+   ],
+ 
+@@ -210,7 +214,8 @@
+     ),
+ 
+     _fn_body: $ => choice(
+-      field('body', alias($._header_block, $.block)),
++      // Outweighs a contract such as `requires n <= xs.len()` taking the body as a closure.
++      prec.dynamic(4, field('body', alias($._header_block, $.block))),
+       seq('=', field('body', choice($._expr, $.attribute)), optional(';')),
+       ';',
+     ),
+@@ -233,7 +238,8 @@
+       ),
+     ),
+ 
+-    _closure_from_clause: $ => seq('from', $.brace_list),
++    // Outweighs a literal of a type named `from`, which `from { c }` could also be.
++    _closure_from_clause: $ => prec.dynamic(5, seq('from', $.brace_list)),
+     needs_clause: $ => seq('needs', $.brace_list),
+     fails_clause: $ => choice(seq('fails', $.brace_list), seq('fails', $.path)),
+     where_clause: $ => prec.right(seq('where', repeat1(seq($.type_parameter, optional(','))))),
+@@ -908,11 +914,12 @@
+ 
+     path_segment: $ => field('name', choice($._name, alias($.scalar_type, $.identifier))),
+ 
+-    tagged_string: $ => prec(PREC.POSTFIX, seq(
++    // `assert std.url"…"` checks the tagged string, rather than `std.url` before a string.
++    tagged_string: $ => prec.dynamic(1, prec(PREC.POSTFIX, seq(
+       field('tag', alias($._tag_path, $.path)),
+       $._tag_open,
+       field('body', choice($.string, $.block_string)),
+-    )),
++    ))),
+ 
+     // Only the trailing segment takes type arguments (`parse_type_atom` in
+     // `compiler/syntax/parse/type.blood`), so `|v| -> view Option<u64> .None`
+@@ -1037,7 +1044,8 @@
+       )),
+     ),
+ 
+-    construct_expr: $ => seq(
++    // `Errno { code }` is also a path and then a block holding `code`; the literal is what is meant.
++    construct_expr: $ => prec.dynamic(2, seq(
+       choice(
+         '.',
+         $.path,
+@@ -1051,7 +1059,7 @@
+       '{',
+       repeat(seq($.field_initializer, optional(','))),
+       '}',
+-    ),
++    )),
+ 
+     field_initializer: $ => choice(
+       seq(field('name', $._name), ':', field('value', $._expr)),
+@@ -1235,11 +1243,12 @@
+       seq('$', '(', $._expr, ')'),
+     )),
+ 
+-    assert_expr: $ => prec.dynamic(1, prec.right(PREC.PREFIX, seq('assert', choice($._no_postfix_open, $._no_detached_dot, $._expr)))),
+-    fail_expr: $ => prec.dynamic(1, prec.right(PREC.PREFIX, seq('fail', choice($._no_postfix_open, $._no_postfix_brace, $._no_detached_dot, $._expr)))),
++    assert_expr: $ => prec.dynamic(2, prec.right(PREC.PREFIX, seq('assert', choice($._no_postfix_open, $._no_detached_dot, $._expr)))),
++    fail_expr: $ => prec.dynamic(2, prec.right(PREC.PREFIX, seq('fail', choice($._no_postfix_open, $._no_postfix_brace, $._no_detached_dot, $._expr)))),
+ 
+-    return_expr: $ => prec(PREC.PREFIX, seq('return', optional($._expr))),
+-    break_expr: $ => prec(PREC.PREFIX, seq('break', optional($._expr))),
++    // `return x` returns `x`, rather than being a bare `return` before a statement `x`.
++    return_expr: $ => choice(prec.dynamic(1, prec(PREC.PREFIX, seq('return', $._expr))), prec(PREC.PREFIX, 'return')),
++    break_expr: $ => choice(prec.dynamic(1, prec(PREC.PREFIX, seq('break', $._expr))), prec(PREC.PREFIX, 'break')),
+     continue_expr: $ => prec.right(seq(
+       'continue',
+       optional($._arg_list),
+@@ -1349,12 +1358,18 @@
+ 
+     boolean: _ => choice('true', 'false'),
+ 
+-    number: _ => token(choice(
++    // A number with a fraction or an exponent holds a `float`, so a tool can tell it from a whole one.
++    number: $ => choice($._whole, $.float),
++
++    float: _ => token(choice(
++      /[0-9]([0-9_]*[0-9])?\.[0-9]([0-9_]*[0-9])?([eE][-+]?[0-9]([0-9_]*[0-9])?)?_?(f32|f64)?/,
++      /[0-9]([0-9_]*[0-9])?[eE][-+]?[0-9]([0-9_]*[0-9])?_?(f32|f64)?/,
++    )),
++
++    _whole: _ => token(choice(
+       /0[xX][0-9a-fA-F]([0-9a-fA-F_]*[0-9a-fA-F])?(u8|u16|u32|u64|i8|i16|i32|i64)?/,
+       /0[oO][0-7]([0-7_]*[0-7])?(u8|u16|u32|u64|i8|i16|i32|i64)?/,
+       /0[bB][01]([01_]*[01])?(u8|u16|u32|u64|i8|i16|i32|i64)?/,
+-      /[0-9]([0-9_]*[0-9])?\.[0-9]([0-9_]*[0-9])?([eE][-+]?[0-9]([0-9_]*[0-9])?)?_?(f32|f64)?/,
+-      /[0-9]([0-9_]*[0-9])?[eE][-+]?[0-9]([0-9_]*[0-9])?_?(f32|f64)?/,
+       /[0-9]([0-9_]*[0-9])?(_?(f32|f64)|u8|u16|u32|u64|i8|i16|i32|i64)?/,
+     )),
+ 
+@@ -1377,7 +1392,7 @@
+     _plain_string: $ => seq(
+       '"',
+       repeat(choice(
+-        alias($.interpolation_name, $.string_content),
++        alias($._plain_dollar_name, $.string_content),
+         alias($._plain_string_hole, $.string_content),
+         seq(token(/\$\{/), $._invalid_plain_string_hole),
+         $.escape_sequence,
+@@ -1393,7 +1408,13 @@
+ 
+     string_dollar_raw: _ => token(prec(-1, /\$/)),
+ 
+-    interpolation_name: _ => token(seq('$', /[A-Za-z_][A-Za-z0-9_]*/)),
++    // The name is an identifier of its own, so a tool sees `$name` as a use of `name`.
++    interpolation_name: $ => seq(
++      $._interpolation_dollar,
++      alias(token.immediate(/[A-Za-z_][A-Za-z0-9_]*/), $.identifier),
++    ),
++
++    _plain_dollar_name: _ => token(seq('$', /[A-Za-z_][A-Za-z0-9_]*/)),
+ 
+     interpolation_expression: $ => seq(token(/\$\{/), $._expr, '}'),
+ 
+--- a/src/scanner.c
++++ b/src/scanner.c
+@@ -98,6 +98,7 @@
+   TAG_OPEN,
+   PLAIN_STRING_HOLE,
+   INVALID_PLAIN_STRING_HOLE,
++  INTERPOLATION_DOLLAR,
+   ERROR_SENTINEL,
+ };
+ 
+@@ -144,6 +145,10 @@
+          c == 0x2060 || c == 0x200B;
+ }
+ 
++static bool is_ascii_name_start(int32_t c) {
++  return c == '_' || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
++}
++
+ static bool is_string_stop(int32_t c) {
+   return c == '"' || c == '\\' || c == '$';
+ }
+@@ -645,6 +650,15 @@
+                                              const bool *valid_symbols) {
+   (void)payload;
+   if (valid_symbols[ERROR_SENTINEL]) return false;
++
++  // The `$` of `$name`; `$$`, `${` and a lone `$` are left to the lexer.
++  if (valid_symbols[INTERPOLATION_DOLLAR] && lexer->lookahead == '$') {
++    lexer->advance(lexer, false);
++    if (lexer->eof(lexer) || !is_ascii_name_start(lexer->lookahead)) return false;
++    lexer->mark_end(lexer);
++    lexer->result_symbol = INTERPOLATION_DOLLAR;
++    return true;
++  }
+ 
+   if (valid_symbols[STRING_CONTENT] && !lexer->eof(lexer) &&
+       !is_string_stop(lexer->lookahead)) {

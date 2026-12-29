@@ -1,0 +1,7 @@
+rules: broad-expected-error,skipped-test,vague-test-name
+exit: 0
+quality_tests.blood:12:5: warning [broad-expected-error]
+quality_tests.blood:14:5: warning [broad-expected-error]
+quality_tests.blood:18:40: warning [skipped-test]
+quality_tests.blood:23:5: warning [skipped-test]
+quality_tests.blood:3:6: warning [vague-test-name]

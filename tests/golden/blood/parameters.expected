@@ -1,0 +1,3 @@
+rules: dead-parameter
+exit: 0
+parameters.blood:3:34: warning [dead-parameter]

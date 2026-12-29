@@ -1,0 +1,11 @@
+rules: assertion-density,assertion-side-effect,constant-assertion,guaranteed-length,guarded-assertion
+exit: 1
+assertions.blood:13:4: error [assertion-density]
+assertions.blood:21:4: error [assertion-density]
+assertions.blood:22:12: error [assertion-side-effect]
+assertions.blood:23:5: information [guaranteed-length]
+assertions.blood:25:5: information [guaranteed-length]
+assertions.blood:27:5: error [constant-assertion]
+assertions.blood:30:4: error [assertion-density]
+assertions.blood:34:5: warning [guarded-assertion]
+assertions.blood:3:4: error [assertion-density]

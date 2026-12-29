@@ -1,0 +1,42 @@
+namespace shop
+
+fn main() {
+    let sum = total([1, 2, 3])
+    std.os.print("${rounded(sum)} $LABEL")
+}
+
+priv const LABEL: str = "orders"
+
+pub fn total(items: [u64]) -> u64 {
+    let sum = 0
+    for item in items {
+        sum += scaled(item)
+    }
+    sum
+}
+
+priv fn rounded(value: u64) -> u64 { value + 1 }
+
+priv fn scaled(value: u64) -> u64 { value * 2 }
+
+priv fn never_used(value: u64) -> u64 { value + 3 } // want: dead-symbol
+
+@inline priv fn never_inlined(value: u64) -> u64 { value + 4 } // want: dead-symbol
+
+priv struct Orphan { // want: dead-symbol
+    name: str,
+}
+
+// Another package can call a function that doesn't say `priv`.
+pub fn public_but_unused() -> u64 { 1 }
+
+@derive(Copy) @repr(C) struct Wire { size: u64 }
+
+fn bare_and_unused() -> u64 { 2 }
+
+@inline fn inlined_and_unused() -> u64 { 3 }
+
+@derive(Route) priv fn get_orders() -> u64 { 4 }
+
+// C calls an exported function by its symbol.
+@export("shop_reset") priv fn reset() { clear_all() }

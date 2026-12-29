@@ -1,0 +1,7 @@
+rules: deep-nesting,pointer-collection,suspicious-comment,wide-scope
+exit: 0
+nesting.blood:32:9: warning [wide-scope]
+nesting.blood:54:1: warning [suspicious-comment]
+nesting.blood:61:11: warning [pointer-collection]
+nesting.blood:62:12: warning [pointer-collection]
+nesting.blood:8:21: warning [deep-nesting]

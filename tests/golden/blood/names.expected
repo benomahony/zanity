@@ -1,0 +1,5 @@
+rules: duplicate-name,name-drift
+exit: 0
+charges.blood:11:8: warning [name-drift]
+charges.blood:3:4: warning [duplicate-name]
+refunds.blood:3:4: warning [duplicate-name]

@@ -1,0 +1,12 @@
+rules: long-parameter-list,passthrough-wrapper,recursion,swallowed-error,unbounded-loop
+exit: 0
+structure.blood:14:5: warning [unbounded-loop]
+structure.blood:31:4: warning [long-parameter-list]
+structure.blood:36:4: warning [passthrough-wrapper]
+structure.blood:3:4: warning [recursion]
+structure.blood:40:4: warning [passthrough-wrapper]
+structure.blood:52:5: warning [swallowed-error]
+structure.blood:53:5: warning [swallowed-error]
+structure.blood:54:24: warning [swallowed-error]
+structure.blood:60:1: warning [swallowed-error]
+structure.blood:8:5: warning [unbounded-loop]

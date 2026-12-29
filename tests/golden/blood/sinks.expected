@@ -1,0 +1,13 @@
+rules: dynamic-span-name,parameter-allocation-size,parameter-file-path,parameter-header-value,parameter-log-message,parameter-network-target,parameter-raw-html,wall-clock-duration
+exit: 1
+sinks.blood:14:18: warning [parameter-network-target]
+sinks.blood:19:31: error [parameter-raw-html]
+sinks.blood:21:46: warning [parameter-header-value]
+sinks.blood:25:32: warning [parameter-allocation-size]
+sinks.blood:26:32: warning [parameter-allocation-size]
+sinks.blood:31:19: warning [wall-clock-duration]
+sinks.blood:32:39: warning [wall-clock-duration]
+sinks.blood:38:30: warning [dynamic-span-name]
+sinks.blood:40:42: warning [dynamic-span-name]
+sinks.blood:4:30: warning [parameter-file-path]
+sinks.blood:9:18: warning [parameter-log-message]

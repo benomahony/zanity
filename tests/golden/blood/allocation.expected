@@ -1,0 +1,12 @@
+rules: allocation-in-loop,duplicated-expression,dynamic-allocation,field-chain-in-loop,invariant-in-loop,message-chain
+exit: 1
+allocation.blood:12:9: error [dynamic-allocation]
+allocation.blood:29:13: warning [field-chain-in-loop]
+allocation.blood:37:13: warning [message-chain]
+allocation.blood:38:13: warning [field-chain-in-loop]
+allocation.blood:44:18: warning [invariant-in-loop]
+allocation.blood:49:9: warning [message-chain]
+allocation.blood:50:9: warning [message-chain]
+allocation.blood:55:8: warning [duplicated-expression]
+allocation.blood:5:21: error [dynamic-allocation]
+allocation.blood:5:21: warning [allocation-in-loop]

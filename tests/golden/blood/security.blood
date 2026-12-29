@@ -1,0 +1,73 @@
+namespace shop
+
+fn digests(data: [u8]) {
+    use(std.crypto.md5(data)) // want: weak-hash
+    use(std.crypto.sha1(data)) // want: weak-hash
+    use(std.crypto.sha256(data))
+}
+
+fn keys(seed: [u8; 32]) {
+    let signing = tls.ServerKey.ed25519(seed) // want: quantum-vulnerable-crypto
+    let shared = tls.x25519(seed, peer) // want: quantum-vulnerable-crypto
+    let both = tls.ServerKey.rsa(n, e, d, p, q, dp, dq, q_inv)? // want: quantum-vulnerable-crypto
+    use(signing, shared, both)
+}
+
+fn generators(seed: u64) {
+    let token_generator = std.rand.seeded(seed) // want: weak-random
+    let shuffled = std.rand.seeded(42) // want: constant-random-seed, weak-random
+    use(token_generator, shuffled)
+}
+
+fn seals(key: Key, iv: [u8], aad: [u8], plain: [u8]) {
+    let fixed = crypto.aes_gcm.Nonce.from_bytes(b"000000000000")? // want: constant-aead-nonce
+    let fresh = crypto.aes_gcm.Nonce.from_bytes(iv)?
+    use(key.seal(fixed, aad, plain)?, key.seal(fresh, aad, plain)?)
+}
+
+fn derives(password: [u8], salt: [u8]) {
+    use(crypto.pbkdf2.sha256(password, b"salt", 600_000, 32)?) // want: constant-password-salt
+    use(crypto.argon2.hash(password, [1, 2, 3, 4])?) // want: constant-password-salt
+    use(crypto.pbkdf2.sha256(password, salt, 600_000, 32)?)
+}
+
+fn shells(command: str) {
+    use(std.sys.shell_command(command)) // want: shell-command
+    use(std.sys.shell_command("ls"))
+    use(std.sys.command("git"))
+}
+
+fn secrets(password: str) {
+    let api_key = "hunter2-prod-9f8e7d" // want: hardcoded-secret
+    std.Log.info("signing in with $password") // want: secret-in-log
+    use(std.os.temp_name("/tmp", "orders", 1, 2)) // want: insecure-temp-file
+    use(api_key)
+}
+
+fn addresses() {
+    use(http.get("http://localhost:8080/orders")?)
+    use(http.get("http://api.example.com/orders")?) // want: cleartext-http
+    use(http.get("https://user:hunter2@example.com/orders")?)
+    use(http.get("http://user:hunter2@example.com/orders")?) // want: cleartext-credential-url, cleartext-http
+    use(http.get("https://example.com/orders?token=abc123")?) // want: sensitive-query-string
+}
+
+fn queries(id: u64, conn: Conn) {
+    sql.exec("DELETE FROM orders WHERE id = $id", [])? // want: sql-built-from-strings
+    sql.unsafe_raw("DELETE FROM orders WHERE id = ${id}").exec()? // want: sql-built-from-strings
+    sql"DELETE FROM orders WHERE id = $id".exec()?
+    sql.exec("DELETE FROM orders WHERE id = ?", [sql.int(id)])?
+}
+
+fn patterns() {
+    use(regex.compile_pcre("(a+)+$")?) // want: nested-regex-quantifier
+    use(regex.compile_pcre("a+$")?)
+}
+
+fn signature_name(kind: SignatureKind) -> str {
+    match kind {
+        .Ed25519 => "elliptic"
+        SignatureKind.Ed448 => "elliptic"
+        .MlDsa65 => "lattice"
+    }
+}

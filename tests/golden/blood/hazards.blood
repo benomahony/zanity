@@ -1,0 +1,101 @@
+namespace shop
+
+fn conditions(x: f64, n: u64) {
+    if n > 1 {} // want: empty-block
+    if n > 2 {
+        use(n)
+    } else {} // want: empty-block
+    while n > 3 {} // want: empty-block
+    while heap.pop() is .Some(_) {}
+    while read(mut buffer) > 0 {}
+    for i in 0..n {} // want: empty-block
+    if n > 4 {
+        // Nothing to do yet.
+    }
+    if true { // want: constant-condition
+        use(n)
+    }
+    while false { // want: constant-condition
+        use(n)
+    }
+    if x == 0.1 { // want: float-equality
+        use(n)
+    }
+    if x == 0.0 {
+        use(n)
+    }
+    if n == 10 {
+        use(n)
+    }
+    use(n / 0) // want: divide-by-zero
+    use(n % 0u64) // want: divide-by-zero
+    use(n / 2)
+    use(-1.0 / 0.0)
+}
+
+fn fails(code: u64) fails { Errno } {
+    if code == 1 {
+        fail std.os.Errno { code }
+    }
+    fail Errno { code }
+}
+
+fn discards(n: u64) -> bool {
+    n == 1 // want: discarded-comparison
+    n // want: no-effect-statement
+    use(n)
+    n == 2
+}
+
+fn leaves(n: u64) -> u64 {
+    if n == 1 {
+        return 2
+        use(n) // want: unreachable-code
+    }
+    if n == 2 { return 3 }
+    use(n)
+    n
+}
+
+fn locks(state: Shared) {
+    state.with_mutex { s => } // want: empty-synchronized
+    state.with_mutex { s =>
+        s.count += 1
+    }
+}
+
+fn debugging(n: u64) {
+    dbg(n) // want: debug-leftover
+}
+
+fn leave() {
+    std.os.exit(1) // want: process-exit
+}
+
+fn main() {
+    std.os.exit(0)
+}
+
+fn script(source: [u8]) {
+    lua.eval(source)? // want: forbidden-call
+}
+
+trait Priced { // want: single-impl-abstraction
+    fn price(item: Self) -> u64;
+}
+
+impl Priced for Order {
+    fn price(item: Order) -> u64 { item.cost * 2 }
+}
+
+trait Named {
+    fn title(item: Self) -> str;
+}
+
+impl Named for Order {
+    fn title(item: Order) -> str { "order" }
+}
+
+impl Named for Customer {
+    fn title(item: Customer) -> str { "customer" }
+}

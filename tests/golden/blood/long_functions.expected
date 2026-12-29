@@ -1,0 +1,4 @@
+rules: complex-function,long-function
+exit: 0
+long_functions.blood:3:4: warning [long-function]
+long_functions.blood:78:4: warning [complex-function]

@@ -1,0 +1,18 @@
+rules: database-in-test,filesystem-in-test,insecure-temp-file,network-in-test,nondeterministic-test,polling-loop,process-in-test,sleep-in-test,stdin-in-test,storage-read-in-test,unmanaged-temp-in-test
+exit: 1
+core_tests.blood:10:18: warning [network-in-test]
+core_tests.blood:11:16: warning [network-in-test]
+core_tests.blood:12:18: warning [process-in-test]
+core_tests.blood:13:18: warning [stdin-in-test]
+core_tests.blood:14:14: warning [database-in-test]
+core_tests.blood:15:19: error [insecure-temp-file]
+core_tests.blood:15:19: warning [unmanaged-temp-in-test]
+core_tests.blood:16:16: warning [storage-read-in-test]
+core_tests.blood:33:9: warning [filesystem-in-test]
+core_tests.blood:36:22: warning [network-in-test]
+core_tests.blood:37:9: warning [sleep-in-test]
+core_tests.blood:4:5: warning [sleep-in-test]
+core_tests.blood:5:5: warning [polling-loop]
+core_tests.blood:6:9: warning [sleep-in-test]
+core_tests.blood:8:14: warning [nondeterministic-test]
+core_tests.blood:9:16: warning [filesystem-in-test]

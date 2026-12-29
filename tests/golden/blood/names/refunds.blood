@@ -1,0 +1,16 @@
+namespace refunds
+
+fn charge(amount: u64, rate: u64) -> u64 { // want: duplicate-name
+    std.Log.info("refunding")
+    amount - rate
+}
+
+impl Priced for LineInvoice {
+    fn price(line: Self) -> u64 { line.total * 2 }
+}
+
+struct LineInvoice {
+    total: u64,
+}
+
+fn LineInvoice.label(line: LineInvoice) -> str { "refund ${line.total}" }

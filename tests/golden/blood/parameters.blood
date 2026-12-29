@@ -1,0 +1,45 @@
+namespace shop
+
+fn area(width: u64, height: u64, depth: u64) -> u64 { // want: dead-parameter
+    width * height
+}
+
+// The callback's type fixes this signature, so the unused parameter has to stay.
+fn on_key(window: Window, key: u64) {
+    record(key)
+}
+
+fn on_mouse(window: Window, button: u64) {
+    record(button)
+}
+
+fn setup(window: Window) {
+    set_key_callback(window, on_key)
+    install(Callbacks { mouse: on_mouse })
+}
+
+// `quote` builds with the builder in scope.
+fn doubled(mut b: std.meta.Builder, value: std.meta.Expr) -> std.meta.Expr {
+    let factor = 2
+    quote { $value * $factor }
+}
+
+fn discarded(_x: u64, y: u64) -> u64 { y + 1 }
+
+fn greets(name: str) -> str { "hello, $name" }
+
+impl Show for Order {
+    fn show(order: Order, indent: u64) -> str { "order" }
+}
+
+service Store {
+    fn read(path: str) -> str;
+}
+
+layer Empty: Store {
+    fn read(path: str) -> str { "" }
+}
+
+@target(os: "windows") fn set_mode(path: str, mode: u64) {
+    touch(path)
+}

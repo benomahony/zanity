@@ -1,0 +1,4 @@
+rules: structural-twins
+exit: 0
+invoices.blood:3:4: warning [structural-twins]
+orders.blood:3:4: warning [structural-twins]

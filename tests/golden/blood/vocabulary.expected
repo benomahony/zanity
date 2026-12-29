@@ -1,0 +1,6 @@
+rules: forbidden-term,non-canonical-term,term-doc-mismatch,term-without-type
+exit: 0
+finding.blood:13:4: warning [non-canonical-term]
+finding.blood:15:8: warning [forbidden-term]
+finding.blood:21:4: warning [term-without-type]
+finding.blood:4:8: warning [term-doc-mismatch]

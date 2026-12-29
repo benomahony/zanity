@@ -1,0 +1,69 @@
+namespace shop
+
+fn collect(names: [str]) {
+    for name in names {
+        let label = std.bytes.Bytes.with_capacity(16) // want: allocation-in-loop, dynamic-allocation
+        use(name, label)
+    }
+}
+
+fn gather(names: [str], mut found: Vec<str>) {
+    for name in names {
+        found.push(name) // want: dynamic-allocation
+    }
+}
+
+fn init_table() -> Vec<u64> { Vec.with_capacity<u64>(64) }
+
+struct Address {
+    city: str,
+}
+
+struct Order {
+    customer: Box<Customer>,
+    inline: Address,
+}
+
+fn totals(orders: [Order]) {
+    for order in orders {
+        use(order.customer.name) // want: field-chain-in-loop
+        use(order.inline.city)
+    }
+}
+
+fn local_totals() {
+    let orders: Vec<Order> = load_orders()
+    for order in orders {
+        use(order.customer.name.len()) // want: message-chain
+        use(order.customer.name()) // want: field-chain-in-loop
+    }
+}
+
+fn measures(rows: [Row], title: str) {
+    for row in rows {
+        use(row, title.trim()) // want: invariant-in-loop
+    }
+}
+
+fn reaches(order: Order) {
+    use(order.customer.address.country.region.name) // want: message-chain
+    use(order.customer.address.country.region.name()) // want: message-chain
+    use(std.sys.Stdio.Capture.stdout_text())
+}
+
+fn prices(order: Order, rate: u64) -> u64 {
+    if order.total * rate + order.shipping > 100 { // want: duplicated-expression
+        return order.total * rate + order.shipping
+    }
+    std.os.print("${order.total * rate + order.shipping}")
+    0
+}
+
+fn matches(order: Option<Order>, other: Option<Order>) -> u64 {
+    if order is .Some(found) { return found.total }
+    if other is .Some(found) { return found.total }
+    match order {
+        .Some(found) => found.total + 1
+        .None => 0
+    }
+}

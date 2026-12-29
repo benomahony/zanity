@@ -1,0 +1,5 @@
+rules: dead-symbol
+exit: 0
+main.blood:22:9: warning [dead-symbol]
+main.blood:24:17: warning [dead-symbol]
+main.blood:26:13: warning [dead-symbol]

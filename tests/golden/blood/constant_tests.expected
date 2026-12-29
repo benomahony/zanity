@@ -1,0 +1,7 @@
+rules: constant-test-assertion
+exit: 0
+constant_tests.blood:15:5: warning [constant-test-assertion]
+constant_tests.blood:4:5: warning [constant-test-assertion]
+constant_tests.blood:5:5: warning [constant-test-assertion]
+constant_tests.blood:6:5: warning [constant-test-assertion]
+constant_tests.blood:7:5: warning [constant-test-assertion]

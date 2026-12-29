@@ -1,0 +1,64 @@
+namespace shop
+
+fn nested(rows: [Row]) {
+    for row in rows {
+        if row.ready {
+            for cell in row.cells {
+                if cell > 0 {
+                    for i in 0..cell { // want: deep-nesting
+                        use(i)
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn flat(rows: [Row]) {
+    for row in rows {
+        if row.size == 0 {
+            use(0)
+        } else if row.size == 1 {
+            use(1)
+        } else if row.size == 2 {
+            use(2)
+        } else if row.size == 3 {
+            use(3)
+        }
+    }
+}
+
+fn scoped(enabled: bool, base: u64) {
+    let limit = base * 2 // want: wide-scope
+    if enabled {
+        use(limit)
+    }
+}
+
+fn shared(enabled: bool, base: u64) {
+    let limit = base * 2
+    if enabled {
+        use(limit)
+    }
+    use(limit)
+}
+
+// Reading the clock before the closure runs is the point.
+fn deferred(base: u64) {
+    let started = base * 2
+    names.each { name =>
+        use(name, started)
+    }
+}
+
+// FIXME: handle the empty list // want: suspicious-comment
+fn later() {
+    use(1)
+}
+
+struct Node {
+    next: Box<Node>,
+    kids: Vec<Box<Node>>, // want: pointer-collection
+    named: Map<str, Box<Node>>, // want: pointer-collection
+    sizes: Vec<u64>,
+}

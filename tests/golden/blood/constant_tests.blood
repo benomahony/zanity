@@ -1,0 +1,22 @@
+namespace shop
+
+test "rejects constant checks" {
+    assert true // want: constant-test-assertion
+    assert 1 + 1 == 2 // want: constant-test-assertion
+    std.test.assert_eq("sum", 2, 2) // want: constant-test-assertion
+    std.test.assert_msg(true, "always") // want: constant-test-assertion
+    let actual = calculate()
+    assert actual == 2
+    std.test.assert_eq("sum", actual, 2)
+    std.test.assert_msg(actual > 1, "more than one")
+    let .Some(found) = search() else { assert false; return }
+    assert try { let _ = load()?; found } catch { _ => false }
+    try { load()?; assert false } catch { _ => {} }
+    assert false // want: constant-test-assertion
+    assert std.url"https://$host:$port/v1"? == "https://api.example.com:8443/v1"
+    assert Mods {} == Mods.none()
+}
+
+fn helper() {
+    std.test.assert_eq("sum", 2, 2)
+}

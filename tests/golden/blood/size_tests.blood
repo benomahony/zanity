@@ -1,0 +1,193 @@
+namespace shop
+
+test "checks too much at once" { // want: eager-test
+    assert field_0() == 0
+    std.test.assert_eq("field 1", field_1(), 1)
+    assert field_2() == 2
+    std.test.assert_eq("field 3", field_3(), 3)
+    assert field_4() == 4
+    std.test.assert_eq("field 5", field_5(), 5)
+    assert field_6() == 6
+    std.test.assert_eq("field 7", field_7(), 7)
+    assert field_8() == 8
+    std.test.assert_eq("field 9", field_9(), 9)
+    assert field_10() == 10
+}
+
+test "checks just enough" {
+    assert field_0() == 0
+    std.test.assert_eq("field 1", field_1(), 1)
+    assert field_2() == 2
+    std.test.assert_eq("field 3", field_3(), 3)
+    assert field_4() == 4
+    std.test.assert_eq("field 5", field_5(), 5)
+    assert field_6() == 6
+    std.test.assert_eq("field 7", field_7(), 7)
+    assert field_8() == 8
+    std.test.assert_eq("field 9", field_9(), 9)
+}
+
+test "counts_for_a_long_time" { // want: long-test, undocumented-test
+    let n = start()
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    n += 1
+    assert n == 160
+}

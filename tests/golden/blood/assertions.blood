@@ -1,0 +1,45 @@
+namespace shop
+
+fn unexplained(n: u64) -> u64 { // want: assertion-density
+    assert n > 0
+    n
+}
+
+fn required(xs: [u64]) -> u64 requires xs.len > 0 {
+    assert xs[0] > 0
+    xs[0]
+}
+
+fn first(xs: [u64], n: u64) -> u64 requires n <= xs.len() { // want: assertion-density
+    let at = n
+    at = at + 1
+    if at > 3 { return at }
+    // The value is the last thing the function works out.
+    return at
+}
+
+fn pops(mut xs: Vec<u64>) { // want: assertion-density
+    assert xs.pop() == 1 // want: assertion-side-effect
+    assert xs.len() >= 0 // want: guaranteed-length
+    let size = xs.cap()
+    assert size >= 0 // want: guaranteed-length
+    let limit = 5
+    assert limit == 5 // want: constant-assertion
+}
+
+fn guarded(n: u64) -> u64 { // want: assertion-density
+    if n == 0 {
+        return 0
+    }
+    assert n != 0 // want: guarded-assertion
+    n + 1
+}
+
+fn unproven(n: u64) -> u64 {
+    if !ready() {
+        return 0
+    }
+    assert ready()
+    assert n > 0
+    n + 1
+}

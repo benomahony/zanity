@@ -1,0 +1,53 @@
+namespace shop
+
+test "reaches real resources" {
+    std.time.sleep(std.time.millis(5)) // want: sleep-in-test
+    while !ready() { // want: polling-loop
+        std.sys.Clock.sleep(5) // want: sleep-in-test
+    }
+    let at = std.sys.Clock.now() // want: nondeterministic-test
+    let text = std.sys.Fs.read_text("config")? // want: filesystem-in-test
+    let socket = std.sys.Net.connect(address)? // want: network-in-test
+    let page = http.get("https://example.com/orders")? // want: network-in-test
+    let output = std.sys.Process.run(std.sys.command("ls"))? // want: process-in-test
+    let answer = std.sys.Stdio.read_in(64)? // want: stdin-in-test
+    let db = redis.Client.connect_url("redis://localhost")? // want: database-in-test
+    let scratch = std.os.temp_name("/tmp", "orders", 1, 2) // want: insecure-temp-file, unmanaged-temp-in-test
+    let rows = sql"SELECT id FROM orders".query_as<Order>()? // want: storage-read-in-test
+    use(at, text, socket, page, output, answer, db, scratch, rows)
+}
+
+test "uses the services it provides" provide { std.sys.MemFs, std.sys.Clock.Fixed } {
+    std.sys.Fs.write("orders", "1")?
+    let at = std.sys.Clock.now()
+    provide { std.sys.Stdio.Capture, Client.Stub(replies()) } {
+        let answer = std.sys.Stdio.read_in(64)?
+        let page = http.get("https://example.com/orders")?
+        use(answer, page)
+    }
+    assert std.sys.Fs.read_text("orders")? == "1" && at == 3
+}
+
+test "provides the machine's own services" provide { std.sys.Host } {
+    provide { std.sys.SystemFs, Arena } {
+        std.sys.Fs.write("orders", "1")? // want: filesystem-in-test
+    }
+    provide { std.sys.Net.Live } {
+        let socket = std.sys.Net.connect(address)? // want: network-in-test
+        std.time.sleep(std.time.millis(5)) // want: sleep-in-test
+        use(socket)
+    }
+}
+
+test "works in its own directory" {
+    std.test.with_temp_dir("orders") { dir =>
+        std.sys.Fs.write("$dir/orders", "1")?
+        assert std.sys.Fs.read_text("$dir/orders")? == "1"
+    }
+}
+
+fn helper() {
+    std.time.sleep(std.time.millis(5))
+    let text = std.sys.Fs.read_text("config")?
+    use(text)
+}

@@ -1,0 +1,41 @@
+namespace shop
+
+fn reads(path: str) {
+    use(std.sys.Fs.read_text(path)?) // want: parameter-file-path
+    use(std.sys.Fs.read_text("config.json")?)
+}
+
+fn logs(message: str) {
+    std.Log.info(message) // want: parameter-log-message
+    std.Log.info("received an order")
+}
+
+fn dials(address: str) {
+    use(http.get(address)?) // want: parameter-network-target
+    use(http.get("https://example.com")?)
+}
+
+fn responds(move response: Response, markup: str, language: str) -> Response {
+    use(html.Html.raw_trusted(markup)) // want: parameter-raw-html
+    use(html.Html.raw_trusted("<p>ok</p>"))
+    response.with_header("Content-Language", language) // want: parameter-header-value
+}
+
+fn reserves(count: u64) {
+    use(Vec.with_capacity<u64>(count)) // want: parameter-allocation-size
+    use(Vec<u64>.with_capacity(count)) // want: parameter-allocation-size
+    use(Vec.with_capacity<u64>(16))
+}
+
+fn times(start: u64) {
+    let elapsed = std.sys.Clock.wall() - start // want: wall-clock-duration
+    let gap = std.time.between(start, std.time.wall_ns()) // want: wall-clock-duration
+    let steady = std.sys.Clock.now() - start
+    use(elapsed, gap, steady)
+}
+
+fn traces(tracer: Tracer, id: u64) {
+    let named = std.Log.span("order $id") // want: dynamic-span-name
+    let steady = std.Log.span("order")
+    use(named, steady, tracer.start_root("order ${id}", 1)) // want: dynamic-span-name
+}

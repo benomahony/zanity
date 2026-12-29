@@ -1,0 +1,62 @@
+namespace shop
+
+fn report(orders: [Order], rate: u64) -> u64 {
+    let paid = 0 // want: extractable-block
+    let total = 0
+    for order in orders {
+        if order.paid {
+            paid += 1
+            total += order.amount * rate
+        }
+    }
+    std.os.print("Report")
+    std.os.print("paid $paid")
+    std.os.print("orders ${orders.len}")
+    std.os.print("total $total")
+    std.os.print("line 0")
+    std.os.print("line 1")
+    std.os.print("line 2")
+    std.os.print("line 3")
+    std.os.print("line 4")
+    std.os.print("line 5")
+    std.os.print("line 6")
+    std.os.print("line 7")
+    std.os.print("line 8")
+    std.os.print("line 9")
+    std.os.print("line 10")
+    std.os.print("line 11")
+    std.os.print("line 12")
+    std.os.print("line 13")
+    std.os.print("line 14")
+    std.os.print("line 15")
+    std.os.print("line 16")
+    std.os.print("line 17")
+    std.os.print("line 18")
+    std.os.print("line 19")
+    std.os.print("line 20")
+    std.os.print("line 21")
+    std.os.print("line 22")
+    std.os.print("line 23")
+    std.os.print("line 24")
+    std.os.print("line 25")
+    std.os.print("line 26")
+    std.os.print("line 27")
+    std.os.print("line 28")
+    std.os.print("line 29")
+    std.os.print("line 30")
+    std.os.print("line 31")
+    std.os.print("line 32")
+    std.os.print("line 33")
+    std.os.print("line 34")
+    std.os.print("line 35")
+    std.os.print("line 36")
+    std.os.print("line 37")
+    std.os.print("line 38")
+    std.os.print("line 39")
+    std.os.print("line 40")
+    std.os.print("line 41")
+    std.os.print("line 42")
+    std.os.print("line 43")
+    std.os.print("line 44")
+    total
+}
