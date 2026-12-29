@@ -267,3 +267,35 @@ test "a setting that only turns off rules banning what zanity requires weakens n
     try std.testing.expect(!onlyContradicted("ignore = [\"S101\", \"E501\"]"));
     try std.testing.expect(!onlyContradicted("line-length = 200"));
 }
+
+/// Pieces of project file lines, which the test below joins in every order.
+const line_pieces = [_][]const u8{ ":", "=", "\"", "'", " ", "0", "#", "-", ",", "[", "&&", "|", "@", "${{", "run:", "uses:", "pytest", "-n", "csrf", "password", "FROM", "zanity: ignore" };
+
+test "a project file line made of any three pieces is checked without a panic" {
+    const io = std.testing.io;
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var lines: std.ArrayList(u8) = .empty;
+    for (line_pieces) |first| for (line_pieces) |second| for (line_pieces) |third| {
+        try lines.print(arena, "{s}{s}{s}\n", .{ first, second, third });
+    };
+    const root = try tmp.dir.realPathFileAlloc(io, ".", arena);
+    try tmp.dir.createDirPath(io, ".github/workflows");
+    const names = [_][]const u8{ ".github/workflows/ci.yml", "jest.config.js", "pytest.ini", "run.sh", "Dockerfile", "main.tf", "Makefile", "requirements.txt" };
+    var paths: [names.len][]const u8 = undefined;
+    for (names, &paths) |name, *path| {
+        try tmp.dir.writeFile(io, .{ .sub_path = name, .data = lines.items });
+        path.* = try std.fs.path.join(arena, &.{ root, name });
+    }
+    var text = try memory.Text.initText(arena, 1 << 24);
+    var facts = try Facts.initFacts(arena, .{ .definitions = 4, .functions = 4, .calls = 4, .references = 4 }, &text);
+    var findings = try memory.Bounded(Finding).initBounded(arena, 1 << 17, "project findings");
+    var enabled: rules.RuleSet = .{};
+    try std.testing.expect(enabled.includeNamed("all"));
+    const buffer = try arena.alloc(u8, lines.items.len + 1);
+    try checkProjectFiles(.{ .io = io, .buffer = buffer, .facts = &facts, .enabled = enabled, .findings = &findings }, &paths, &.{});
+    try std.testing.expect(findings.len > 0);
+}
