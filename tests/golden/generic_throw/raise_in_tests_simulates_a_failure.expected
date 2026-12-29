@@ -1,0 +1,3 @@
+rules: generic-throw
+exit: 0
+service.py:3:9: warning [generic-throw]

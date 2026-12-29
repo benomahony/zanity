@@ -339,7 +339,9 @@ fn excludedPattern(self: *File, node: ts.Node, rule: []const u8) !bool {
     if (rule.len == 0) assert.panic("checked an unnamed rule; pass the finding's registered rule ID", .{});
     if (ts.ts_node_is_null(node)) assert.panic("checked a null pattern finding for {s}; pass a captured node", .{rule});
     if (self.index.marks(node, self.v.comment)) return true;
-    if (try cancelled(self, node, rule)) return true;
+    // A test raises the most general exception to stand in for a collaborator failing, so no caller
+    // needs to tell that failure from another: generic-throw is left to production code.
+    if (try cancelled(self, node, rule) or (std.mem.eql(u8, rule, "generic-throw") and (self.inTest() or self.inTestFile()))) return true;
     if (std.mem.eql(u8, rule, "blocking-async-test")) return !try test_async.inAsyncTest(self, node);
     if (!std.mem.eql(u8, rule, "lost-request-context")) return false;
     if (!self.checker.enabled.enabled(rule)) return true;
