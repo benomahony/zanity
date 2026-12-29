@@ -139,6 +139,9 @@ pub const Tables = struct {
     protocol_names: []const []const u8 = &.{},
     /// Functions a framework finds by name in files of a given name, so nothing refers to them.
     hooks: []const Hook = &.{},
+    /// Functions a framework finds by name because of what else their file defines at the top
+    /// level, such as a migration's `upgrade` in a file that also defines `revision`.
+    file_hooks: []const FileHook = &.{},
     /// Calls whose first argument is an error message, such as `logging.error` or `errors.New`.
     error_calls: []const []const u8 = &.{},
     /// Methods whose first argument is an error message on any receiver, such as Rust's `expect`.
@@ -392,6 +395,10 @@ pub const FieldSize = struct { type: []const u8, size: u8, alignment: u8, prefix
 /// Functions at the top level of a file named `file` whose names start with `prefix`, such as
 /// pytest's `pytest_configure` in `conftest.py`.
 pub const Hook = struct { file: []const u8, prefix: []const u8 };
+
+/// Top-level functions called `names`, in a file that also defines every one of `with` at its top
+/// level, such as Alembic's `upgrade` and `downgrade` beside `revision` and `down_revision`.
+pub const FileHook = struct { names: []const []const u8, with: []const []const u8 };
 
 /// The functions in `calls` each call `service`.
 pub const ServiceWrapper = struct { service: []const u8, calls: []const []const u8 };

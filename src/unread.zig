@@ -136,6 +136,7 @@ pub const looked_up = [_][]const u8{
     "storage.read",
     "test.layer",
     "function.not_test",
+    "toplevel.name",
     "local.reference",
     "local.scope",
     "method.override",
