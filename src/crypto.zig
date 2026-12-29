@@ -288,6 +288,8 @@ fn checkAlgorithmConstant(self: *File, node: ts.Node) !void {
     if (last.len >= text.len) assert.panic("{s}: the last name of {f} is as long as the whole path; take it from after the last separator", .{ self.work.facts.path, node.where() });
     const after = std.mem.trimStart(u8, self.source[ts.ts_node_end_byte(node)..], " \t");
     if (after.len > 0 and after[0] == '(') return;
+    // A match arm's pattern asks which algorithm a value is and chooses none.
+    if (std.mem.startsWith(u8, after, "=>")) return;
     const use = algorithmUse(last, .identified) orelse suffixUse(last) orelse return;
     if (!self.index.marks(node, self.v.expression_path)) assert.panic("{s}: checking {f} as a dotted name, but the query doesn't capture it as one; call only for @expression.path", .{ self.work.facts.path, node.where() });
     try reportQuantumVulnerable(self, node, text, use);

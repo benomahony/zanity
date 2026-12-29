@@ -10,3 +10,11 @@ fn migrated() {
     SigningKey::<MlDsa65>::generate();
     Header::new(Algorithm::HS256);
 }
+
+// A match arm's pattern asks which algorithm a value is and chooses none.
+fn algorithm_name(algorithm: Algorithm) -> &'static str {
+    match algorithm {
+        Algorithm::RS256 => "rsa",
+        _ => "other",
+    }
+}
