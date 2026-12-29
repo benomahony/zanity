@@ -1,6 +1,7 @@
 //! Small comparisons of text that several checks share.
 const std = @import("std");
 const assert = @import("assert.zig");
+const memory = @import("memory.zig");
 /// The most prefixes one table in languages/tables.zon lists.
 const max_prefixes = 16;
 
@@ -90,6 +91,83 @@ pub fn header(text: []const u8) []const u8 {
     const result = if (trimmed.len == 0) line else trimmed;
     if (result.len > line_end) assert.panic("the first line of '{s}' came out longer than the line itself ({d} > {d}); header() must only trim the line, so check its slicing", .{ text[0..line_end], result.len, line_end });
     return result;
+}
+
+/// The most bytes bracketedHeader() will quote.
+pub const max_bracketed_header = 160;
+
+/// The whole header of a statement whose first line ends in an opening parenthesis or bracket,
+/// through its matching closer, such as the parenthesised `with (` ... `):` of a Python statement
+/// split over several lines, which header() would cut to `with (`. Null when the first line
+/// doesn't end that way, or the closer is missing or more than max_bracketed_header bytes away,
+/// so the caller falls back to header().
+pub fn bracketedHeader(text: []const u8) ?[]const u8 {
+    if (text.len == 0) assert.panic("asked for the bracketed header of an empty node; the capture matched no text", .{});
+    const line_end = std.mem.indexOfScalar(u8, text, '\n') orelse return null;
+    const line = std.mem.trimEnd(u8, text[0..line_end], " \t\r");
+    if (line.len == 0 or (line[line.len - 1] != '(' and line[line.len - 1] != '[')) return null;
+    var depth: usize = 0;
+    for (text[0..@min(text.len, max_bracketed_header)], 0..) |c, i| switch (c) {
+        '(', '[', '{' => depth += 1,
+        ')', ']', '}' => {
+            if (depth == 0) return null;
+            depth -= 1;
+            if (depth == 0) {
+                if (i + 1 > max_bracketed_header) assert.panic("the bracketed header of '{s}' ends at byte {d}, past the {d} it may span; the loop stops at that limit", .{ text[0..line_end], i + 1, max_bracketed_header });
+                return text[0 .. i + 1];
+            }
+        },
+        else => {},
+    };
+    return null;
+}
+
+test "a header split over lines is quoted through its closing bracket, and any other is left to header()" {
+    try std.testing.expectEqualStrings("with (\n    a(),\n    b(),\n)", bracketedHeader("with (\n    a(),\n    b(),\n):\n    pass").?);
+    try std.testing.expectEqualStrings("call([\n  1,\n])", bracketedHeader("call([\n  1,\n])\nnext").?);
+    try std.testing.expectEqual(null, bracketedHeader("with a():\n    pass"));
+    try std.testing.expectEqual(null, bracketedHeader("with ("));
+    try std.testing.expectEqual(null, bracketedHeader("f(\n" ++ "x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, x, " ++ ")"));
+    try std.testing.expectEqualStrings("f(\n)", bracketedHeader("f(\n)\n)").?);
+    try std.testing.expectEqual(null, bracketedHeader("f(\n    unclosed"));
+}
+
+/// Copies `code` into `text` on one line: a header split over lines, such as `with (` ... `)`,
+/// has each run of whitespace made one space, none after an opening bracket or before a closing
+/// one, and a trailing comma before the closer dropped, so `with (\n    a(),\n    b(),\n)` reads
+/// `with (a(), b())`. Code on one line is copied as it is.
+pub fn copyOnOneLine(text: *memory.Text, code: []const u8) error{LimitExceeded}!void {
+    if (code.len == 0) assert.panic("copying an empty header into a message; the capture matched no text", .{});
+    if (std.mem.indexOfScalar(u8, code, '\n') == null) {
+        _ = try text.copy(code);
+        return;
+    }
+    const start = text.used;
+    var words = std.mem.tokenizeAny(u8, code, " \t\r\n");
+    while (words.next()) |word| try joinWord(text, start, word);
+    if (text.used == start) assert.panic("collapsing '{s}' onto one line left nothing; it holds only whitespace", .{code});
+}
+
+/// Appends `word` to what copyOnOneLine() has written since `start`, spaced from it as that fn says.
+fn joinWord(text: *memory.Text, start: usize, word: []const u8) error{LimitExceeded}!void {
+    if (word.len == 0) assert.panic("joining an empty word; tokenizeAny() never yields one, so check the caller's delimiters", .{});
+    if (start > text.used) assert.panic("the header began at byte {d} but the text holds {d}; start is where copyOnOneLine() began writing", .{ start, text.used });
+    const closes = word[0] == ')' or word[0] == ']';
+    const written = text.buffer[start..text.used];
+    if (closes and std.mem.endsWith(u8, written, ",")) text.used -= 1;
+    const after_opener = std.mem.endsWith(u8, written, "(") or std.mem.endsWith(u8, written, "[");
+    if (text.used > start and !closes and !after_opener) _ = try text.copy(" ");
+    _ = try text.copy(word);
+}
+
+test "a header split over lines is copied onto one line, and one line is copied as it is" {
+    var text = try memory.Text.initText(std.testing.allocator, 128);
+    defer std.testing.allocator.free(text.buffer);
+    try copyOnOneLine(&text, "with (\n    a(x),\n    b(y, z),\n)");
+    try std.testing.expectEqualStrings("with (a(x), b(y, z))", text.buffer[0..text.used]);
+    text.used = 0;
+    try copyOnOneLine(&text, "with  a(  x )");
+    try std.testing.expectEqualStrings("with  a(  x )", text.buffer[0..text.used]);
 }
 
 /// One line's value without its trailing comment: a `#` after whitespace, as YAML, TOML and INI
