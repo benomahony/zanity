@@ -1,0 +1,3 @@
+rules: extractable-block
+exit: 0
+extract.odin:4:2: information [extractable-block]

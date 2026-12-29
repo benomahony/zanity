@@ -1,0 +1,18 @@
+rules: constant-condition,debug-leftover,divide-by-zero,empty-block,empty-synchronized,float-equality,forbidden-call,missing-default,obsolete-call,process-exit,relaxed-check
+exit: 1
+hazards.odin:12:2: warning [constant-condition]
+hazards.odin:15:5: warning [float-equality]
+hazards.odin:21:6: error [divide-by-zero]
+hazards.odin:22:6: error [divide-by-zero]
+hazards.odin:27:2: warning [missing-default]
+hazards.odin:49:2: warning [empty-synchronized]
+hazards.odin:4:2: warning [empty-block]
+hazards.odin:51:2: warning [empty-synchronized]
+hazards.odin:59:45: warning [relaxed-check]
+hazards.odin:64:2: error [debug-leftover]
+hazards.odin:68:2: warning [process-exit]
+hazards.odin:76:9: warning [obsolete-call]
+hazards.odin:7:4: warning [empty-block]
+hazards.odin:80:2: warning [forbidden-call]
+hazards.odin:8:2: warning [empty-block]
+hazards.odin:9:2: warning [constant-condition]

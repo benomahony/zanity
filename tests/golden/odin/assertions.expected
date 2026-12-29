@@ -1,0 +1,14 @@
+rules: assertion-density,assertion-message,assertion-side-effect,constant-assertion,guaranteed-length,guarded-assertion,redundant-null-check
+exit: 1
+assertions.odin:14:1: error [assertion-density]
+assertions.odin:15:9: error [assertion-side-effect]
+assertions.odin:16:2: information [guaranteed-length]
+assertions.odin:18:2: information [guaranteed-length]
+assertions.odin:20:2: error [constant-assertion]
+assertions.odin:23:1: error [assertion-density]
+assertions.odin:27:2: warning [guarded-assertion]
+assertions.odin:31:1: error [assertion-density]
+assertions.odin:32:2: warning [redundant-null-check]
+assertions.odin:36:1: error [assertion-density]
+assertions.odin:3:1: error [assertion-density]
+assertions.odin:4:2: warning [assertion-message]

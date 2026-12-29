@@ -1,0 +1,10 @@
+rules: long-parameter-list,passthrough-wrapper,recursion,swallowed-error,unbounded-loop
+exit: 0
+structure.odin:14:2: warning [unbounded-loop]
+structure.odin:20:2: warning [unbounded-loop]
+structure.odin:32:2: warning [unbounded-loop]
+structure.odin:39:1: warning [long-parameter-list]
+structure.odin:3:1: warning [recursion]
+structure.odin:44:1: warning [passthrough-wrapper]
+structure.odin:50:2: warning [swallowed-error]
+structure.odin:54:1: warning [swallowed-error]

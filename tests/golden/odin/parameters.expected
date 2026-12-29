@@ -1,0 +1,4 @@
+rules: dead-parameter,variadic-parameter
+exit: 0
+parameters.odin:31:18: information [variadic-parameter]
+parameters.odin:3:29: warning [dead-parameter]

@@ -1,0 +1,4 @@
+rules: complex-function,long-function
+exit: 0
+long_procedures.odin:3:1: warning [long-function]
+long_procedures.odin:78:1: warning [complex-function]

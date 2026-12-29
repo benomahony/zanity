@@ -1,0 +1,6 @@
+rules: forbidden-term,non-canonical-term,term-doc-mismatch,term-without-type
+exit: 0
+finding.odin:13:1: warning [non-canonical-term]
+finding.odin:17:1: warning [forbidden-term]
+finding.odin:25:1: warning [term-without-type]
+finding.odin:4:1: warning [term-doc-mismatch]

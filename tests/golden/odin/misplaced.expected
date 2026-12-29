@@ -1,0 +1,3 @@
+rules: misplaced-test
+exit: 0
+src/billing/billing.odin:11:1: warning [misplaced-test]

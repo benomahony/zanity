@@ -1,0 +1,9 @@
+rules: allocation-in-loop,duplicated-expression,dynamic-allocation,field-chain-in-loop,invariant-in-loop,message-chain
+exit: 1
+allocation.odin:13:3: error [dynamic-allocation]
+allocation.odin:32:7: warning [field-chain-in-loop]
+allocation.odin:39:12: warning [invariant-in-loop]
+allocation.odin:44:6: warning [message-chain]
+allocation.odin:48:5: warning [duplicated-expression]
+allocation.odin:5:12: error [dynamic-allocation]
+allocation.odin:5:12: warning [allocation-in-loop]

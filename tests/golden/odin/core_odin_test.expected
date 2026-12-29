@@ -1,0 +1,12 @@
+rules: filesystem-in-test,network-in-test,nondeterministic-test,polling-loop,process-in-test,shared-state-in-test,sleep-in-test,stdin-in-test,unmanaged-temp-in-test
+exit: 0
+core_odin_test.odin:11:2: warning [nondeterministic-test]
+core_odin_test.odin:12:2: warning [filesystem-in-test]
+core_odin_test.odin:13:2: warning [network-in-test]
+core_odin_test.odin:14:2: warning [process-in-test]
+core_odin_test.odin:15:2: warning [stdin-in-test]
+core_odin_test.odin:16:2: warning [shared-state-in-test]
+core_odin_test.odin:17:2: warning [unmanaged-temp-in-test]
+core_odin_test.odin:7:2: warning [sleep-in-test]
+core_odin_test.odin:8:2: warning [polling-loop]
+core_odin_test.odin:9:3: warning [sleep-in-test]

@@ -1,0 +1,565 @@
+diff --git a/grammar.js b/grammar.js
+index eb89d05..24e1cbf 100644
+--- a/grammar.js
++++ b/grammar.js
+@@ -41,6 +41,13 @@ export default grammar({
+     [$.array_type],
+     // lol: size_of(Map_Cell(T){}.data) / size_of(T) when size_of(T) > 0 else 1
+     [$._expression_no_tag, $.struct],
++    // #partial [E]T{}: the tag belongs to the literal, not to the statement or block before it
++    [$.struct],
++    // struct{a: int}{b, c}: a brace after struct holds members or, the second time, values
++    [$._expression_no_tag, $.struct_member],
++    [$._expression_no_tag, $.named_type],
++    [$._expression_no_tag, $.type],
++    [$._expression_no_tag, $.type, $.struct],
+   ],
+ 
+   externals: $ => [
+@@ -112,7 +119,7 @@ export default grammar({
+         $.string,
+         seq(
+           '{',
+-          commaSep1(choice($.string, $.identifier)),
++          commaSep1(choice($.string, $.identifier, $.ternary_expression)),
+           optional(','),
+           '}',
+         ),
+@@ -121,10 +128,10 @@ export default grammar({
+ 
+     procedure_declaration: $ => seq(
+       optional($.attributes),
+-      $.expression,
++      field('name', $.expression),
+       '::',
+       optional($.tag),
+-      $.procedure,
++      field('procedure', $.procedure),
+     ),
+     procedure: $ => prec.right(seq(
+       'proc',
+@@ -138,7 +145,7 @@ export default grammar({
+       )),
+       optional($.where_clause),
+       optional($.tag),
+-      optional(choice($.block, $.uninitialized)),
++      optional(choice(field('body', $.block), $.uninitialized)),
+     )),
+ 
+     where_clause: $ => prec.right(seq('where', commaSep1(prec.right($.expression)))),
+@@ -154,11 +161,19 @@ export default grammar({
+       '"fast"',
+       '"none"',
+       '"system"',
++      '"com"',
++      '"vectorcall"',
++      '"sysv"',
++      '"win64"',
++      '"naked"',
++      '"preserve/none"',
++      '"preserve/most"',
++      '"preserve/all"',
+     ),
+ 
+     overloaded_procedure_declaration: $ => seq(
+       optional($.attributes),
+-      $.expression,
++      field('name', $.expression),
+       '::',
+       'proc',
+       '{',
+@@ -171,11 +186,11 @@ export default grammar({
+ 
+     struct_declaration: $ => seq(
+       optional($.attributes),
+-      $.expression,
++      field('name', $.expression),
+       '::',
+       'struct',
+       optional($.polymorphic_parameters),
+-      repeat(seq($.tag, optional(choice($.identifier, $.number)))), // #align 16
++      repeat(seq($.tag, optional(choice($.identifier, $.number, $.parenthesized_expression)))), // #align 16, #align (16)
+       optional($.where_clause),
+       '{',
+       optional(seq(
+@@ -188,13 +203,13 @@ export default grammar({
+     enum_declaration: $ => seq(
+       optional($.attributes),
+       optional('using'),
+-      $.expression,
++      field('name', $.expression),
+       '::',
+       'enum',
+       optional($.type),
+       '{',
+       optional(seq(
+-        commaSep1(seq($.identifier, optional(seq('=', $.expression)))),
++        commaSep1(seq(field('member', $.identifier), optional(seq('=', $.expression)))),
+         optional(','),
+       )),
+       '}',
+@@ -202,7 +217,7 @@ export default grammar({
+ 
+     union_declaration: $ => seq(
+       optional($.attributes),
+-      $.expression,
++      field('name', $.expression),
+       '::',
+       'union',
+       optional($.polymorphic_parameters),
+@@ -217,7 +232,7 @@ export default grammar({
+ 
+     bit_field_declaration: $ => seq(
+       optional($.attributes),
+-      $.expression,
++      field('name', $.expression),
+       '::',
+       'bit_field',
+       $.type,
+@@ -231,18 +246,18 @@ export default grammar({
+ 
+     variable_declaration: $ => seq(
+       optional($.attributes),
+-      commaSep1($.expression),
++      field('left', commaSep1($.expression)),
+       ':=',
+-      commaSep1(choice($.expression, $.procedure)),
++      field('right', commaSep1(choice($.expression, $.procedure))),
+       optional(','),
+     ),
+ 
+     const_declaration: $ => seq(
+       optional($.attributes),
+-      commaSep1($.expression),
++      field('left', commaSep1($.expression)),
+       '::',
+       optional($.tag),
+-      commaSep1(
++      field('right', commaSep1(
+         choice(
+           $.expression,
+           seq(alias('#type', $.tag), $.type),
+@@ -250,7 +265,7 @@ export default grammar({
+           $.bit_set_type,
+           $.pointer_type,
+         ),
+-      ),
++      )),
+     ),
+ 
+     const_type_declaration: $ => prec(1, seq(
+@@ -274,10 +289,10 @@ export default grammar({
+     attribute: $ => seq(
+       '@',
+       choice(
+-        $.identifier,
++        field('name', $.identifier),
+         seq(
+           '(',
+-          commaSep1(seq($.identifier, optional(seq('=', $.expression)))),
++          commaSep1(seq(field('name', $.identifier), optional(seq('=', field('value', $.expression))))),
+           ')',
+         ),
+       ),
+@@ -300,7 +315,7 @@ export default grammar({
+       optional('using'),
+       optional('$'),
+       choice(
+-        $.identifier,
++        field('name', $.identifier),
+         $.variadic_type,
+         $.array_type,
+         $.pointer_type,
+@@ -311,18 +326,18 @@ export default grammar({
+     _param_type: $ => seq(
+       ':',
+       optional($.tag),
+-      $.type,
++      field('type', $.type),
+       optional($.identifier),
+-      optional(seq('=', $.expression)),
++      optional(seq('=', field('default', $.expression))),
+     ),
+ 
+ 
+     default_parameter: $ => seq(
+       optional($.tag),
+       optional('using'),
+-      $.identifier,
++      field('name', $.identifier),
+       ':=',
+-      $.expression,
++      field('default', $.expression),
+     ),
+ 
+     polymorphic_parameters: $ => seq(
+@@ -336,10 +351,10 @@ export default grammar({
+     ),
+ 
+     field: $ => prec.right(seq(
+-      commaSep1(seq(optional($.tag), optional('using'), $.identifier)),
++      commaSep1(seq(optional($.tag), optional('using'), field('name', $.identifier))),
+       ':',
+       optional($.tag),
+-      $.type,
++      field('type', $.type),
+       optional($.string),
+     )),
+ 
+@@ -374,16 +389,16 @@ export default grammar({
+ 
+     assignment_statement: $ => prec(PREC.ASSIGNMENT, seq(
+       optional(seq($.attributes, optional($.tag))),
+-      commaSep1($.expression),
++      field('left', commaSep1($.expression)),
+       choice('=', ':='),
+       optional($.tag),
+-      commaSep1(choice($.expression, $.procedure)),
++      field('right', commaSep1(choice($.expression, $.procedure))),
+     )),
+ 
+     update_statement: $ => seq(
+-      commaSep1($.expression),
+-      choice('+=', '-=', '*=', '/=', '%=', '&=', '|=', '^=', '<<=', '>>=', '||=', '&&=', '&~='),
+-      commaSep1($.expression),
++      field('left', commaSep1($.expression)),
++      choice('+=', '-=', '*=', '/=', '%=', '&=', '|=', '^=', '<<=', '>>=', '||=', '&&=', '&~=', '%%='),
++      field('right', commaSep1($.expression)),
+     ),
+ 
+     if_statement: $ => prec.right(seq(
+@@ -396,7 +411,7 @@ export default grammar({
+       field('condition', $.expression),
+       choice(
+         field('consequence', $.block),
+-        seq('do', field('consequence', $.statement)),
++        seq('do', optional($.tag), field('consequence', $.statement)),
+       ),
+       repeat($.else_if_clause),
+       optional($.else_clause),
+@@ -412,7 +427,7 @@ export default grammar({
+       field('condition', $.expression),
+       choice(
+         field('consequence', $.block),
+-        seq('do', field('consequence', $.statement)),
++        seq('do', optional($.tag), field('consequence', $.statement)),
+       ),
+     ),
+ 
+@@ -420,14 +435,14 @@ export default grammar({
+       'else',
+       choice(
+         field('consequence', $.block),
+-        seq('do', field('consequence', $.statement)),
++        seq('do', optional($.tag), field('consequence', $.statement)),
+       ),
+     ),
+ 
+     when_statement: $ => prec.right(seq(
+       'when',
+-      $.expression,
+-      choice($.block, seq('do', $.statement)),
++      field('condition', $.expression),
++      choice($.block, seq('do', optional($.tag), $.statement)),
+       repeat($.else_when_clause),
+       optional($.else_clause),
+     )),
+@@ -435,8 +450,8 @@ export default grammar({
+     else_when_clause: $ => seq(
+       'else',
+       'when',
+-      $.expression,
+-      $.block,
++      field('condition', $.expression),
++      choice($.block, seq('do', optional($.tag), $.statement)),
+     ),
+ 
+     for_statement: $ => seq(
+@@ -459,21 +474,28 @@ export default grammar({
+             ),
+           )),
+         ),
+-        $._for_in_expression,
++        // for it := make(&items); item, i in next(&it) {
++        seq(
++          optional(seq(
++            field('initializer', choice($.assignment_statement, $.var_declaration)),
++            ';',
++          )),
++          $._for_in_expression,
++        ),
+       )),
+       field('consequence', choice($.block, seq('do', $.statement))),
+     ),
+     _for_in_expression: $ => seq(
+-      commaSep($.expression),
++      field('left', commaSep($.expression)),
+       'in',
+-      $.expression,
++      field('iterable', $.expression),
+     ),
+ 
+     _simple_assignment_statement: $ => seq(
+       optional($.attributes),
+-      commaSep1($.expression),
++      field('left', commaSep1($.expression)),
+       choice('=', ':='),
+-      commaSep1(choice($.expression)),
++      field('right', commaSep1(choice($.expression))),
+     ),
+ 
+     switch_statement: $ => seq(
+@@ -507,11 +529,11 @@ export default grammar({
+ 
+     var_declaration: $ => prec.right(seq(
+       optional($.attributes),
+-      commaSep1($.expression),
++      field('left', commaSep1($.expression)),
+       ':',
+       optional($.tag),
+       choice(
+-        seq($.type, optional(seq(choice('=', ':'), commaSep1($.expression)))),
++        seq(field('type', $.type), optional(seq(choice('=', ':'), field('right', commaSep1(choice($.expression, $.procedure)))))),
+         // seq('=', $.expression), // +2k state count no ty
+       ),
+     )),
+@@ -600,23 +622,25 @@ export default grammar({
+           field('left', $.expression),
+           // @ts-ignore
+           field('operator', operator),
+-          field('right', $.expression),
++          // a typeid compared with a pointer type, T == ^Element
++          field('right', operator === '==' || operator === '!=' ? choice($.expression, $.pointer_type) : $.expression),
+         ));
+       }));
+     },
+ 
+     ternary_expression: $ => prec.right(seq(
+-      field('condition', choice($._expression_no_tag, $.struct)),
+       choice(
+-        prec(PREC.TERNARY, seq(
++        prec.right(seq(
++          field('condition', choice($._expression_no_tag, $.struct)),
+           '?',
+           field('consequence', $.expression),
+           ':',
+           field('alternative', $.expression),
+         )),
+         seq(
++          field('consequence', choice($._expression_no_tag, $.struct)),
+           choice('if', 'when'),
+-          field('consequence', $.expression),
++          field('condition', $.expression),
+           'else',
+           field('alternative', $.expression),
+         ),
+@@ -627,9 +651,9 @@ export default grammar({
+       field('function', choice(seq($.tag, $.identifier), $._expression_no_tag, $.tag)),
+       '(',
+       optional(seq(
+-        commaSep1(seq(
++        commaSep1(choice(
+           field('argument', choice($.expression, $.array_type, $.struct_type, $.pointer_type, $.procedure)),
+-          optional(seq('=', choice($.expression))),
++          seq(field('name', $.identifier), '=', field('argument', choice($.expression, $.procedure))),
+         )),
+         optional(','),
+       )),
+@@ -637,27 +661,41 @@ export default grammar({
+     )),
+ 
+     selector_call_expression: $ => prec.left(PREC.CALL, seq(
+-      field('function', $.expression),
++      field('object', $.expression),
+       '->',
+-      $.call_expression,
++      field('function', $.identifier),
++      '(',
++      optional(seq(
++        commaSep1(choice(
++          field('argument', choice($.expression, $.array_type, $.struct_type, $.pointer_type, $.procedure)),
++          seq(field('name', $.identifier), '=', field('argument', choice($.expression, $.procedure))),
++        )),
++        optional(','),
++      )),
++      ')',
+     )),
+ 
++    // The property is a name, so fmt.println(x) calls fmt.println and a.b[0] indexes a.b.
+     member_expression: $ => prec.left(PREC.MEMBER, seq(
+-      optional($.expression),
++      optional(field('object', $.expression)),
+       '.',
+-      $.expression,
++      choice(
++        field('property', $.identifier),
++        '?',
++        seq('(', field('type', $.type), ')'),
++      ),
+     )),
+ 
+     index_expression: $ => prec.left(PREC.MEMBER, seq(
+-      $.expression,
++      field('object', $.expression),
+       '[',
+-      $.expression,
++      field('index', $.expression),
+       optional(seq(',', $.expression)),
+       ']',
+     )),
+ 
+     slice_expression: $ => prec.left(PREC.MEMBER, seq(
+-      $.expression,
++      field('object', $.expression),
+       '[',
+       optional(field('start', $.expression)),
+       ':',
+@@ -685,7 +723,7 @@ export default grammar({
+ 
+     parenthesized_expression: $ => seq('(', $.expression, ')'),
+ 
+-    or_return_expression: $ => seq($.expression, 'or_return'),
++    or_return_expression: $ => seq(field('value', $.expression), 'or_return'),
+ 
+     or_continue_expression: $ => prec.right(seq(
+       $.expression,
+@@ -695,7 +733,7 @@ export default grammar({
+ 
+     or_break_expression: $ => prec.right(seq($.expression, 'or_break', optional($.expression))),
+ 
+-    address: $ => seq($.expression, '^'),
++    address: $ => seq(field('object', $.expression), '^'),
+ 
+     type: $ => prec.right(choice(
+       $.identifier,
+@@ -728,14 +766,17 @@ export default grammar({
+     array_type: $ => prec(1, seq(
+       optional($.tag),
+       '[',
+-      optional(seq(optional('$'), choice('dynamic', '^', '?', $.expression))),
++      optional(choice(
++        seq('dynamic', ';', optional('$'), $.expression),
++        seq(optional('$'), choice('dynamic', '^', '?', $.expression)),
++      )),
+       ']',
+       optional($.type),
+     )),
+ 
+     map_type: $ => prec.right(seq('map', '[', $.type, ']', $.type)),
+ 
+-    union_type: $ => prec.right(seq('union', '{', commaSep1($.type), optional(','), '}')),
++    union_type: $ => prec.right(seq('union', optional($.tag), '{', commaSep1($.type), optional(','), '}')),
+ 
+     bit_set_type: $ => seq(
+       'bit_set',
+@@ -769,10 +810,14 @@ export default grammar({
+     struct_type: $ => prec(1, seq(
+       'struct',
+       optional($.polymorphic_parameters),
+-      repeat(seq($.tag, optional($.number))), // #align 16
++      repeat(seq($.tag, optional(choice($.number, $.parenthesized_expression)))), // #align 16, #align (16)
+       repeat1(seq(
+         '{',
+-        optional($._struct_members),
++        optional(choice(
++          $._struct_members,
++          // the values of struct{a: int}{a = 1}
++          seq(commaSep1($.struct_field), optional(',')),
++        )),
+         '}',
+       )),
+     )),
+@@ -783,10 +828,10 @@ export default grammar({
+     ),
+ 
+     struct_member: $ => seq(
+-      commaSep1(seq(optional('using'), $.identifier)),
++      commaSep1(seq(optional('using'), field('name', $.identifier))),
+       ':',
+       optional($.tag),
+-      $.type,
++      field('type', $.type),
+       optional($.string),
+ 
+     ),
+@@ -809,7 +854,7 @@ export default grammar({
+       '}',
+     ),
+ 
+-    named_type: $ => prec.right(seq($.identifier, ':', $.type, optional(seq('=', $.literal)))),
++    named_type: $ => prec.right(seq(field('name', $.identifier), ':', $.type, optional(seq('=', $.literal)))),
+ 
+     default_type: $ => seq($.identifier, ':=', $.expression),
+ 
+@@ -843,8 +888,10 @@ export default grammar({
+ 
+     struct: $ => seq(
+       optional(choice(
+-        seq('[', optional(choice('dynamic', '^', '?', $.expression)), ']', $.type),
+-        seq(choice($.identifier, $.field_identifier), optional(seq('(', commaSep($.identifier), ')'))),
++        seq('[', optional(choice('dynamic', seq('dynamic', ';', $.expression), '^', '?', $.expression)), ']', $.type),
++        // #partial [E]T{}, #simd[4]f32{}, #soa[]T{}: a tag is never indexed, so [ after one starts a type
++        prec(PREC.MEMBER + 1, seq($.tag, '[', optional(choice('dynamic', seq('dynamic', ';', $.expression), '?', $.expression)), ']', $.type)),
++        seq(choice($.identifier, $.member_expression), optional(seq('(', commaSep($.identifier), ')'))),
+       )),
+       // $.type,
+       '{',
+@@ -899,18 +946,15 @@ export default grammar({
+       '}',
+     ),
+ 
+-    struct_field: $ => prec.right(seq(
+-      $.expression,
+-      optional(seq(
+-        '=',
+-        choice($.expression, $._procedure_type),
+-      )),
++    struct_field: $ => prec.right(choice(
++      field('value', choice($.expression, $.procedure)),
++      seq(field('name', $.expression), '=', field('value', choice($.expression, $.procedure))),
+     )),
+ 
+     number: _ => {
+       const decimal = /[0-9][0-9_]*[ijk]?/;
+       const hex = /0[xh][0-9a-fA-F_]+[ijk]?/;
+-      const octal = /0o[0-7][0-7]*[ijk]?/;
++      const octal = /0o[0-7][0-7_]*[ijk]?/;
+       const binary = /0b[01][01_]*[ijk]?/;
+       // no float
+ 
+@@ -979,8 +1023,6 @@ export default grammar({
+ 
+     identifier: _ => /[_\p{XID_Start}][_\p{XID_Continue}]*/u,
+ 
+-    field_identifier: $ => prec(-1, seq($.identifier, repeat1(seq('.', $.identifier)))),
+-
+     keyword_identifier: _ => prec(-3, choice(
+       'nil',
+       'false',
+diff --git a/src/scanner.c b/src/scanner.c
+index 3f09d09..a26fe1e 100644
+--- a/src/scanner.c
++++ b/src/scanner.c
+@@ -101,12 +101,21 @@ bool tree_sitter_odin_external_scanner_scan(void *payload, TSLexer *lexer, const
+                 case '-':
+                     if (i == 0 || (found_exponent && !found_number_after_expontent)) {
+                         advance(lexer);
++                    } else if ((found_decimal || found_exponent) &&
++                               (found_number_after_decimal || found_number_before_decimal)) {
++                        // the operator after a float, as in 1.0+x
++                        lexer->result_symbol = FLOAT;
++                        lexer->mark_end(lexer);
++                        return true;
+                     } else {
+                         goto newline;
+                     }
+                     break;
+                 default:
+-                    if (iswdigit(lexer->lookahead)) {
++                    // a separator inside a number, as in 100_000.0
++                    if (lexer->lookahead == '_' && (found_number_before_decimal || found_number_after_decimal)) {
++                        advance(lexer);
++                    } else if (iswdigit(lexer->lookahead)) {
+                         advance(lexer);
+                         if (found_decimal) {
+                             found_number_after_decimal = true;

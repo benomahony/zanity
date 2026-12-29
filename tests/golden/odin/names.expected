@@ -1,0 +1,5 @@
+rules: duplicate-name,name-drift
+exit: 0
+charges.odin:3:1: warning [duplicate-name]
+charges.odin:7:1: warning [name-drift]
+refunds.odin:3:1: warning [duplicate-name]

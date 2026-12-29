@@ -1,0 +1,5 @@
+rules: deep-nesting,suspicious-comment,wide-scope
+exit: 0
+nesting.odin:34:2: warning [wide-scope]
+nesting.odin:48:1: warning [suspicious-comment]
+nesting.odin:8:6: warning [deep-nesting]

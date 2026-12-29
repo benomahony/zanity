@@ -1,0 +1,7 @@
+rules: dead-symbol
+exit: 0
+main.odin:23:1: warning [dead-symbol]
+main.odin:28:1: warning [dead-symbol]
+main.odin:53:2: warning [dead-symbol]
+main.odin:67:1: warning [dead-symbol]
+main.odin:72:1: warning [dead-symbol]

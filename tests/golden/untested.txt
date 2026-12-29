@@ -58,3 +58,5 @@ undocumented-test
 quantum-vulnerable-crypto
 
 [kotlin]
+
+[odin]

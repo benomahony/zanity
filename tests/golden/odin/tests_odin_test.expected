@@ -1,0 +1,5 @@
+rules: eager-test,long-test,undocumented-test
+exit: 0
+tests_odin_test.odin:35:1: warning [long-test]
+tests_odin_test.odin:35:1: warning [undocumented-test]
+tests_odin_test.odin:6:1: warning [eager-test]

@@ -1,0 +1,14 @@
+rules: missing-integer-radix,parameter-allocation-size,parameter-file-path,parameter-format-string,parameter-header-value,parameter-log-message,parameter-network-target,parameter-raw-html,wall-clock-duration
+exit: 1
+sinks.odin:10:25: warning [parameter-format-string]
+sinks.odin:15:11: warning [parameter-log-message]
+sinks.odin:20:15: warning [parameter-network-target]
+sinks.odin:25:27: error [parameter-raw-html]
+sinks.odin:26:45: warning [parameter-header-value]
+sinks.odin:31:20: warning [parameter-allocation-size]
+sinks.odin:37:28: warning [missing-integer-radix]
+sinks.odin:43:13: warning [wall-clock-duration]
+sinks.odin:44:26: warning [wall-clock-duration]
+sinks.odin:4:22: warning [parameter-file-path]
+sinks.odin:9:13: warning [parameter-format-string]
+sinks.odin:9:13: warning [parameter-log-message]

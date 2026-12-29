@@ -1,0 +1,6 @@
+rules: constant-test-assertion
+exit: 0
+constant_odin_test.odin:10:2: warning [constant-test-assertion]
+constant_odin_test.odin:7:2: warning [constant-test-assertion]
+constant_odin_test.odin:8:2: warning [constant-test-assertion]
+constant_odin_test.odin:9:2: warning [constant-test-assertion]

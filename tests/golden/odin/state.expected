@@ -1,0 +1,7 @@
+rules: padded-struct,pointer-collection,public-static-field
+exit: 0
+state.odin:17:8: warning [pointer-collection]
+state.odin:18:9: warning [pointer-collection]
+state.odin:22:1: warning [padded-struct]
+state.odin:3:1: warning [public-static-field]
+state.odin:5:1: warning [public-static-field]

@@ -1,0 +1,2 @@
+rules: public-static-field
+exit: 0

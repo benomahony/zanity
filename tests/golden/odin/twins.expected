@@ -1,0 +1,4 @@
+rules: structural-twins
+exit: 0
+invoices.odin:3:1: warning [structural-twins]
+orders.odin:3:1: warning [structural-twins]

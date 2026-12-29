@@ -1,0 +1,13 @@
+[vocabulary]
+forbidden = ["manager"]
+
+[vocabulary.synonyms]
+customer = ["client"]
+
+[vocabulary.terms.finding]
+description = "Something a rule reports about the code."
+type = "Finding"
+
+[vocabulary.terms.store]
+description = "The database kept between runs."
+type = "Store"

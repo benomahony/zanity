@@ -1,0 +1,2 @@
+rules: dead-parameter,invariant-in-loop,passthrough-wrapper
+exit: 0

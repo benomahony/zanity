@@ -1,0 +1,7 @@
+rules: broad-expected-error,opaque-check,skipped-test,vague-test-name
+exit: 0
+quality_odin_test.odin:11:1: warning [vague-test-name]
+quality_odin_test.odin:17:2: warning [opaque-check]
+quality_odin_test.odin:25:2: warning [broad-expected-error]
+quality_odin_test.odin:31:2: warning [skipped-test]
+quality_odin_test.odin:6:1: warning [vague-test-name]
