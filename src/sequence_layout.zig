@@ -17,8 +17,10 @@ pub fn followsPointer(self: *File, loop: *const Context, chain: ts.Node, root: [
     const collection = loop.iterable orelse return false;
     const scopes = try self.ancestorsOf(collection);
     const element = declaredElement(self, collection, scopes) orelse return false;
-    const base = ts.ts_node_named_child(chain, 0);
-    if (ts.ts_node_is_null(base) or ts.ts_node_named_child_count(base) != 2) return false;
+    // A grammar that keeps the whole chain in one node lists its names side by side.
+    const flat = self.index.marks(chain, self.v.chain_names);
+    const base = if (flat) chain else ts.ts_node_named_child(chain, 0);
+    if (ts.ts_node_is_null(base) or ts.ts_node_named_child_count(base) != @as(u32, if (flat) 3 else 2)) return false;
     const field = ts.ts_node_named_child(base, 1);
     return pointedField(self, element, field, scopes);
 }
@@ -37,10 +39,18 @@ fn declaredElement(self: *const File, collection: ts.Node, scopes: []const ts.No
         if (!std.mem.eql(u8, candidate.node.text(self.source), name)) continue;
         const declaration = candidate.node.parent() orelse continue;
         const group = declaration.parent() orelse continue;
-        const owner = if (candidate.id == parameter_id) group.parent() orelse continue else group;
+        const owner = if (candidate.id == parameter_id or wrapsStatement(self, group, declaration)) group.parent() orelse continue else group;
         if (ownsScope(owner, scopes)) return self.index.within(declaration, query.id("layout.element_type"));
     }
     return null;
+}
+
+/// Whether `group` is only the statement node a grammar puts around `declaration`, so the block
+/// that owns the declaration is one step further out.
+fn wrapsStatement(self: *const File, group: ts.Node, declaration: ts.Node) bool {
+    if (ts.ts_node_start_byte(group) > ts.ts_node_start_byte(declaration)) assert.panic("{s}: {f} starts after the declaration {f} it holds", .{ self.work.facts.path, group.where(), declaration.where() });
+    if (ts.ts_node_end_byte(group) < ts.ts_node_end_byte(declaration)) assert.panic("{s}: {f} ends before the declaration {f} it holds", .{ self.work.facts.path, group.where(), declaration.where() });
+    return ts.ts_node_named_child_count(group) == 1 and self.index.marks(group, self.checker.compiled.id("statement.outer"));
 }
 
 /// Only a pointer declaration on this exact aggregate, not an unrelated field with the same name.

@@ -24,9 +24,16 @@ pub fn checkChain(self: *File, node: ts.Node) !void {
         if (self.index.marks(parent, link) and objectOf(parent).eql(node)) return;
     }
     if (self.inTest() or self.inTestFile()) return;
-    var links: u32 = 1;
-    var root = objectOf(node);
+    var links: u32 = 0;
+    var root = node;
     for (0..max_chain_links) |_| {
+        if (self.index.marks(root, self.v.chain_names)) {
+            const names = ts.ts_node_named_child_count(root);
+            if (names < 2) assert.panic("{s}: {f} holds {d} names, too few for a member access; put @chain.names only on a node with two or more", .{ self.work.facts.path, root.where(), names });
+            links = @min(links + names - 1, max_chain_links);
+            root = objectOf(root);
+            break;
+        }
         if (!self.index.marks(root, link)) break;
         links += 1;
         root = objectOf(root);

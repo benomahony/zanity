@@ -41,6 +41,7 @@ pub const looked_up = [_][]const u8{
     "span.start",
     "call.paired",
     "chain.link",
+    "chain.names",
     "comment.outer",
     "compare.equal",
     "opaque.key",

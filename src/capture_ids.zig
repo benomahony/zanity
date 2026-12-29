@@ -94,6 +94,8 @@ pub const Vocabulary = struct {
     test_constant: ?captures.Id,
     test_shared_state: ?captures.Id,
     chain_link: ?captures.Id,
+    /// The names of a member access the grammar keeps in one node, as Blood's `order.address.city`.
+    chain_names: ?captures.Id,
     /// A struct whose fields sit in the order they are written, for padded-struct.
     layout_struct: ?captures.Id,
     expression_repeatable: ?captures.Id,
