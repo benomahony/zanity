@@ -172,6 +172,8 @@ fn authenticationPolicy(lower: []const u8) ?PolicyFinding {
     if (std.mem.indexOfAny(u8, lower, "\r\n") != null) assert.panic("checking multiple authentication-policy lines; split the project file first", .{});
     const separator = std.mem.indexOfAny(u8, lower, ":=") orelse return null;
     const key = std.mem.trim(u8, lower[0..separator], " \t\r\"'");
+    // The last line of a conditional in a JavaScript config, `: 0`, has a value and names no setting.
+    if (key.len == 0) return null;
     const value = std.mem.trim(u8, lower[separator + 1 ..], " \t\r\"',;");
     if (disabledSettingValue(value)) if (disabledAuthenticationPolicy(key)) |policy| return policy;
     const password_length = std.mem.indexOf(u8, key, "password") != null and (std.mem.indexOf(u8, key, "min_length") != null or std.mem.indexOf(u8, key, "minimum_length") != null or std.mem.indexOf(u8, key, "minlength") != null);
