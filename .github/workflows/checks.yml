@@ -61,6 +61,12 @@ jobs:
           key: zanity-semantic-${{ runner.os }}-${{ runner.arch }}-b12506-6ea3e3a
       - name: zig build ci, naming the test steps it includes
         run: zig build test test-integration ci --summary all -Dslow-tests ${{ runner.os == 'Linux' && '-Dsemantic' || '' }}
+      # Real configuration files crash zanity in ways its own fixtures have not. It takes seconds: only
+      # those files are downloaded, and the timings of whole repositories stay in bench.yml.
+      - name: Check the project files of real repositories
+        if: runner.os == 'Linux'
+        timeout-minutes: 3
+        run: zig build && scripts/check-real-projects zig-out/bin/zanity
       # Saved even when a check fails, so the answers it paid for are not asked again.
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: always()

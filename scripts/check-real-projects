@@ -1,0 +1,70 @@
+#!/bin/sh
+# Checks the project files of real repositories, each at a pinned commit, and fails if zanity
+# crashes or refuses one. Findings pass: it is what zanity survives that is tested here. Only the
+# files src/project.zig's patterns name are downloaded, so the whole run takes seconds.
+#
+# Usage: scripts/check-real-projects path/to/zanity
+set -eu
+
+if [ "$#" -ne 1 ] || [ ! -x "$1" ]; then
+  echo "usage: scripts/check-real-projects path/to/zanity" >&2
+  exit 2
+fi
+zanity=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
+root=$(cd "$(dirname "$0")/.." && pwd)
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+sed -n '/^pub const patterns/,/^};/p' "$root/src/project.zig" | grep -o '"[^"]*"' | tr -d '"' >"$work/patterns"
+if [ ! -s "$work/patterns" ]; then
+  echo "check-real-projects: found no file patterns in src/project.zig; update the sed that reads them" >&2
+  exit 1
+fi
+
+fetch() {
+  git init -q "$2"
+  git -C "$2" remote add origin "https://github.com/$1"
+  git -C "$2" sparse-checkout set --no-cone --stdin <"$work/patterns"
+  git -C "$2" fetch -q --depth 1 --filter=blob:none origin "$3" || git -C "$2" fetch -q --depth 1 --filter=blob:none origin "$3"
+  git -C "$2" -c advice.detachedHead=false checkout -q "$3"
+}
+
+check() {
+  name=$(basename "$1")
+  if ! fetch "$1" "$work/$name" "$2" >"$work/$name.log" 2>&1; then
+    echo "$1: could not download $2" >"$work/$name.failed"
+    return
+  fi
+  code=0
+  (cd "$work/$name" && XDG_CACHE_HOME="$work/$name.cache" "$zanity" check . --rules all --plain) >"$work/$name.log" 2>&1 || code=$?
+  # 0 is a clean check and 1 one with findings; a crash or a refused file is anything else.
+  if [ "$code" -gt 1 ]; then
+    echo "$1 at $2: zanity check exited $code" >"$work/$name.failed"
+  elif ! grep -q '^zanity: .* files\{0,1\}' "$work/$name.log"; then
+    echo "$1 at $2: zanity check printed no totals" >"$work/$name.failed"
+  else
+    echo "$1: $(tail -n 1 "$work/$name.log")"
+  fi
+}
+
+while read -r repository commit; do
+  check "$repository" "$commit" &
+done <<'REPOSITORIES'
+django/django 1c6bee038b760a3d79ca83d535ffe4e039334d80
+microsoft/vscode ad79150669ec7bdb26575cddb46783b9c3595d87
+webpack/webpack 7c8d2a308a64ce99f41102beb0f2d234a145599c
+kubernetes/kubernetes 9480e9938fca1537028d590d2e266f0b73108c19
+rust-lang/rust-analyzer fbe7817207cf3e3163db4a1255bd5fad30cf91bd
+spring-projects/spring-framework 78fae73d87405f09e7ea52129434195f66416ade
+dotnet/roslyn 3d56c95bad984d562e02812340f7f0b9c7d11723
+swiftlang/swift-syntax 54fe234b7946bc74195d6143fa903ed28b0eba2c
+neovim/neovim baeccad32ecce632b77a62d14e5b037272fc9a9c
+REPOSITORIES
+wait
+
+for failed in "$work"/*.failed; do
+  [ -e "$failed" ] || exit 0
+  cat "$failed" >&2
+  tail -n 20 "${failed%.failed}.log" >&2
+done
+exit 1
