@@ -61,6 +61,39 @@ pub fn isHook(d: Definition, hooks: []const language.Hook) bool {
     return false;
 }
 
+/// Whether `ctx` is a top-level function a framework finds by name because its file also
+/// defines, at its top level, each name the language's tables pair with it: a migration's
+/// `upgrade` in a file that defines `revision` and `down_revision`, but not the `upgrade` of an
+/// ordinary module.
+fn fileHook(self: *File, ctx: Context, name: []const u8) bool {
+    if (name.len == 0) assert.panic("{s}: asked whether an empty name is a file hook; the @name capture matched an empty node", .{self.work.facts.path});
+    if (!std.mem.eql(u8, ctx.kind, "function") or isMember(self, ctx)) return false;
+    for (self.tables.file_hooks) |hook| {
+        if (hook.names.len == 0 or hook.with.len == 0) assert.panic("a file hook in {s}'s tables pairs no names or no companions; it would match every function", .{self.tables.ecosystem});
+        if (strings.contains(hook.names, name) and definesAtTopLevel(self, ctx.node, hook.with)) return true;
+    }
+    return false;
+}
+
+/// Whether the file holding `node` assigns each of `names` at its top level, a name the language's
+/// queries capture as `@toplevel.name`.
+fn definesAtTopLevel(self: *File, node: ts.Node, names: []const []const u8) bool {
+    if (names.len == 0) assert.panic("{s}: asked whether the file assigns none of no names, which is true of every file; a file hook must pair at least one name", .{self.work.facts.path});
+    const assigned = self.checker.compiled.id("toplevel.name");
+    const root = ts.ts_tree_root_node(node.tree orelse assert.panic("{s}: {f} belongs to a tree that was deleted; look while it is alive", .{ self.work.facts.path, node.where() }));
+    var missing = names.len;
+    for (names) |wanted| {
+        if (wanted.len == 0) assert.panic("{s}: a file hook pairs an empty name; remove it from languages/tables.zon", .{self.work.facts.path});
+        for (0..ts.ts_node_named_child_count(root)) |i| {
+            const defined = self.index.within(ts.ts_node_named_child(root, @intCast(i)), assigned) orelse continue;
+            if (!std.mem.eql(u8, defined.text(self.source), wanted)) continue;
+            missing -= 1;
+            break;
+        }
+    }
+    return missing == 0;
+}
+
 pub fn unmarkedName(text: *memory.Text, path: []const u8, tables: *const Tables, name: []const u8) error{LimitExceeded}![]const u8 {
     if (name.len == 0) assert.panic("{s}: asked for the unmarked spelling of an empty name; the @name capture matched an empty node", .{path});
     const bare = std.mem.trimStart(u8, name, tables.private_prefixes);
@@ -77,7 +110,7 @@ pub fn closeDefinition(self: *File, ctx: Context) !void {
     const name = name_node.text(self.source);
     if (self.checker.enabled.enabled("dead-symbol")) try self.s.names.tally(facts_module.nameHash(name), -1);
     if (std.mem.eql(u8, ctx.kind, "constant") and !std.ascii.isUpper(name[0])) return;
-    if (protocolName(self.tables, name)) return;
+    if (protocolName(self.tables, name) or fileHook(self, ctx, name)) return;
     const at = ts.ts_node_start_point(name_node);
     const public = self.index.marks(ctx.node, self.v.visibility_public) or (self.tables.exported_by_case and std.ascii.isUpper(name[0]));
     const method = std.mem.eql(u8, ctx.kind, "function") and self.innermost(.function) != null and self.definedInClass();

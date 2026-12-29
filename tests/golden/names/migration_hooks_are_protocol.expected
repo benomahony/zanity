@@ -1,0 +1,7 @@
+rules: name-drift,duplicate-name
+exit: 0
+0001_create_orders.py:15:5: warning [duplicate-name]
+0002_add_users.py:15:5: warning [duplicate-name]
+app.py:4:5: warning [duplicate-name]
+billing.py:4:5: warning [duplicate-name]
+half_migration.py:6:5: warning [duplicate-name]

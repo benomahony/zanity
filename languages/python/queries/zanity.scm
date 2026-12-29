@@ -1021,3 +1021,9 @@
             attribute: (identifier) @field.name)))))
   (#eq? @_initializer "__init__")
   (#eq? @_instance "self"))
+
+; A name assigned at the top level of a module, for a file hook to tell an Alembic revision, which
+; defines `revision` and `down_revision`, from an ordinary module.
+(module
+  (assignment
+    left: (identifier) @toplevel.name))
