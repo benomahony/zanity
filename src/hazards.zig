@@ -356,13 +356,13 @@ pub fn reportPatternCapture(self: *File, node: ts.Node, rule_name: []const u8) !
     if (std.mem.eql(u8, rule.name, "public-static-array") and !array_exposure.permitsElementWrites(self, node)) return;
     if (std.mem.eql(u8, rule.name, "unreachable-code") and try followsLocalTerminator(self, node)) return;
     const specific = if (std.mem.eql(u8, rule.name, "opaque-check")) (try specificCheck(self, node)) orelse return else null;
-    const code = header(node.text(self.source));
+    const code = strings.bracketedHeader(node.text(self.source)) orelse header(node.text(self.source));
     const text = self.work.text;
     const start = text.used;
     var parts = std.mem.splitSequence(u8, rule.pattern, "$code");
     _ = try text.copy(parts.first());
     while (parts.next()) |part| {
-        _ = try text.copy(code);
+        try strings.copyOnOneLine(text, code);
         _ = try text.copy(part);
     }
     const message = text.buffer[start..text.used];

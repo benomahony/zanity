@@ -1,0 +1,4 @@
+rules: empty-block
+exit: 0
+multiline_with.py:5:5: warning [empty-block]
+multiline_with.py:13:5: warning [empty-block]
