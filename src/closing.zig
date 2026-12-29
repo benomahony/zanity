@@ -147,7 +147,9 @@ pub fn closeLoop(self: *File, ctx: Context) !void {
 
 pub fn closeAssignment(self: *File, ctx: Context) !void {
     if (ctx.family != .assignment) assert.panic("{s}: closing {f} as an assignment, but it is a {t}; close() must dispatch each construct by its family, so check its switch", .{ self.work.facts.path, ctx.node.where(), ctx.family });
-    if (inAssertionCondition(self, ctx.node)) {
+    // A name declared inside the assertion is gone when it ends, so nothing outside can depend on it.
+    const declares = if (ctx.lhs) |lhs| self.index.marks(lhs, self.v.value_binding) else false;
+    if (!declares and inAssertionCondition(self, ctx.node)) {
         _ = try self.report(ctx.node, "assertion-side-effect", try self.say("This assertion assigns a variable, so the program behaves differently when assertions are disabled.", .{}));
     }
     if (self.index.marks(ctx.node, self.v.assignment_compound)) return;
