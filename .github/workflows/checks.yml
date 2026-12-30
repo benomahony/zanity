@@ -1,7 +1,6 @@
 name: Checks
 
-# Everything zig build ci -Dsemantic runs, on Linux: its three steps, test, self-check and
-# test-integration, on two runners at once, as they keep every core busy. macOS is checked by
+# Everything a commit must pass, as zig build ci -Dsemantic runs it, on Linux. macOS is checked by
 # the same command in .githooks, on the Mac a commit is sent from: GitHub often had no macOS runner
 # to give, which stopped releases. CI calls this; nothing else starts it.
 on:
@@ -11,7 +10,7 @@ permissions:
   contents: read
 
 jobs:
-  self:
+  test:
     # The --semantic check embeds what changed on a CPU: slow when a run finds the store cold.
     timeout-minutes: 90
     runs-on: ubuntu-latest
@@ -34,8 +33,11 @@ jobs:
             zanity-checks-store-${{ runner.os }}-
             zanity-semantic-store-${{ runner.os }}-
             zanity-store-${{ runner.os }}-
-      # The embeddings server for the --semantic check, started before the build so the model loads
-      # while zanity compiles.
+      # The --fix behaviour tests run what --fix writes, with the interpreter each probe's #! names.
+      - name: Install Lua
+        run: sudo apt-get update -q && sudo apt-get install -y -q lua5.4 && lua -v
+      # The embeddings server for the --semantic check, started before zig build ci so the model loads
+      # while the tests compile; the tests' own mock servers listen on other ports.
       - id: server-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -49,45 +51,19 @@ jobs:
         with:
           path: ~/.cache/zanity-semantic
           key: zanity-semantic-${{ runner.os }}-${{ runner.arch }}-b12506-6ea3e3a
-      - name: Unit tests, and zanity's check of its own repository
-        run: zig build test self-check --summary all -Dsemantic
+      - name: zig build ci, naming the test steps it includes
+        run: zig build test test-integration ci --summary all -Dslow-tests -Dsemantic
+      # Real configuration files crash zanity in ways its own fixtures have not. It takes seconds: only
+      # those files are downloaded, and the timings of whole repositories stay in bench.yml.
+      - name: Check the project files of real repositories
+        timeout-minutes: 3
+        run: zig build real-projects
       # Saved even when a check fails, so the answers it paid for are not asked again.
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: always()
         with:
           path: ~/.cache/zanity
           key: zanity-checks-store-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
-      - name: Zig cache size
-        if: always() && env.ZIG_GLOBAL_CACHE_DIR != ''
-        run: |
-          bytes=$(python3 -c 'import os, sys; print(sum(os.path.getsize(os.path.join(d, f)) for d, _, fs in os.walk(sys.argv[1]) for f in fs if os.path.isfile(os.path.join(d, f))))' "$ZIG_GLOBAL_CACHE_DIR")
-          used=$((bytes / 1048576))
-          echo "Zig cache: ${used} MB of ${ZIG_CACHE_LIMIT_MB} MB" >> "$GITHUB_STEP_SUMMARY"
-          if [ "$bytes" -gt $((ZIG_CACHE_LIMIT_MB * 1048576)) ]; then
-            echo "::warning::The Zig cache is ${used} MB, past its ${ZIG_CACHE_LIMIT_MB} MB limit, so it is emptied and the next run builds from scratch. If this shows on every run, one build needs more: raise ZIG_CACHE_LIMIT_MB in .github/workflows/checks.yml."
-          fi
-
-  integration:
-    timeout-minutes: 30
-    runs-on: ubuntu-latest
-    env:
-      ZIG_CACHE_LIMIT_MB: 2048
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-      # Installs the Zig in build.zig.zon's minimum_zig_version.
-      - uses: xyzzylabs/setup-zig@7e5af686da64007a0797898801de180e5f4d3762 # v1.0.5
-        with:
-          cache-size-limit: ${{ env.ZIG_CACHE_LIMIT_MB }}
-      # The --fix behaviour tests run what --fix writes, with the interpreter each probe's #! names.
-      - name: Install Lua
-        run: sudo apt-get update -q && sudo apt-get install -y -q lua5.4 && lua -v
-      - name: Integration tests
-        run: zig build test-integration --summary all -Dslow-tests
-      # Real configuration files crash zanity in ways its own fixtures have not. It takes seconds: only
-      # those files are downloaded, and the timings of whole repositories stay in bench.yml.
-      - name: Check the project files of real repositories
-        timeout-minutes: 3
-        run: zig build real-projects
       - name: Zig cache size
         if: always() && env.ZIG_GLOBAL_CACHE_DIR != ''
         run: |
