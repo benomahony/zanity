@@ -63,8 +63,9 @@ jobs:
         timeout-minutes: 3
         run: zig build real-projects
       # The action as this commit has it, with the zanity it built, so a broken default is caught
-      # before it is released. Code scanning refuses a log it cannot process.
-      - run: zig build
+      # before it is released. Code scanning refuses a log it cannot process. This is the Debug zanity
+      # the tests ran, already built; without -Doptimize it would be compiled again, which takes minutes.
+      - run: zig build -Doptimize=debug
       - uses: ./
         with:
           binary: zig-out/bin/zanity
