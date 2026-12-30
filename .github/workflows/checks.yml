@@ -1,7 +1,8 @@
 name: Checks
 
-# Everything a commit must pass, as zig build ci runs it, on Linux and macOS; on Linux with
-# --semantic. CI calls it; nothing else starts it.
+# Everything a commit must pass, as zig build ci -Dsemantic runs it, on Linux. macOS is checked by
+# the same command in .githooks, on the Mac a commit is sent from: GitHub often had no macOS runner
+# to give, which stopped releases. CI calls this; nothing else starts it.
 on:
   workflow_call:
 
@@ -10,14 +11,9 @@ permissions:
 
 jobs:
   test:
-    # Linux also runs the --semantic check, which embeds what changed on a CPU: slow when a run
-    # finds the store cold.
+    # The --semantic check embeds what changed on a CPU: slow when a run finds the store cold.
     timeout-minutes: 90
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     env:
       ZIG_CACHE_LIMIT_MB: 2048
     steps:
@@ -39,32 +35,27 @@ jobs:
             zanity-store-${{ runner.os }}-
       # The --fix behaviour tests run what --fix writes, with the interpreter each probe's #! names.
       - name: Install Lua
-        run: |
-          if [ "$RUNNER_OS" = Linux ]; then sudo apt-get update -q && sudo apt-get install -y -q lua5.4; else brew install lua; fi
-          lua -v
+        run: sudo apt-get update -q && sudo apt-get install -y -q lua5.4 && lua -v
       # The embeddings server for the --semantic check, started before zig build ci so the model loads
       # while the tests compile; the tests' own mock servers listen on other ports.
       - id: server-cache
-        if: runner.os == 'Linux'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/zanity-semantic
           key: zanity-semantic-${{ runner.os }}-${{ runner.arch }}-b12506-6ea3e3a
-      - if: runner.os == 'Linux'
-        run: scripts/semantic-server
+      - run: scripts/semantic-server
       # Saved once the server runs, so a run that starts while a cold one is still embedding gets the
       # built server and the model instead of making its own.
-      - if: runner.os == 'Linux' && steps.server-cache.outputs.cache-hit != 'true'
+      - if: steps.server-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/zanity-semantic
           key: zanity-semantic-${{ runner.os }}-${{ runner.arch }}-b12506-6ea3e3a
       - name: zig build ci, naming the test steps it includes
-        run: zig build test test-integration ci --summary all -Dslow-tests ${{ runner.os == 'Linux' && '-Dsemantic' || '' }}
+        run: zig build test test-integration ci --summary all -Dslow-tests -Dsemantic
       # Real configuration files crash zanity in ways its own fixtures have not. It takes seconds: only
       # those files are downloaded, and the timings of whole repositories stay in bench.yml.
       - name: Check the project files of real repositories
-        if: runner.os == 'Linux'
         timeout-minutes: 3
         run: zig build real-projects
       # Saved even when a check fails, so the answers it paid for are not asked again.
