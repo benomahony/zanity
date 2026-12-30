@@ -1,0 +1,7 @@
+rules: invariant-in-loop
+exit: 0
+shared_memory.py:65:18: warning [invariant-in-loop]
+shared_memory.py:73:18: warning [invariant-in-loop]
+shared_memory.py:81:18: warning [invariant-in-loop]
+shared_memory.py:82:18: warning [invariant-in-loop]
+shared_memory.py:92:22: warning [invariant-in-loop]

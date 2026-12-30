@@ -317,6 +317,12 @@ pub const Tables = struct {
     /// Calls that give the same value for the same arguments and change nothing, such as `len` or
     /// `toLowerCase`; one written with its module, such as `re.compile`, matches only in full.
     pure_calls: []const []const u8 = &.{},
+    /// How an expression that makes memory other processes can write starts, up to its arguments,
+    /// such as `multiprocessing.Array(`.
+    shared_memory: []const []const u8 = &.{},
+    /// How an expression that views another object's memory rather than copying it starts, such as
+    /// `np.frombuffer(`.
+    memory_views: []const []const u8 = &.{},
     /// Lowercase words the language reserves that read no variable, such as `and`, `nil` or `await`.
     reserved_words: []const []const u8 = &.{},
     /// How many bytes a field of each type takes and the boundary it is aligned to, for the

@@ -8,6 +8,7 @@ const rules = @import("rules.zig");
 const repeats = @import("repeats.zig");
 const captures = @import("captures.zig");
 const scope = @import("scope.zig");
+const shared_memory = @import("shared_memory.zig");
 const sequence_layout = @import("sequence_layout.zig");
 const File = check.File;
 const Context = check.Context;
@@ -54,7 +55,8 @@ pub fn checkInvariant(self: *File, node: ts.Node) !void {
     _ = try self.report(node, "invariant-in-loop", try self.say("'{s}' is computed on every pass of the loop on line {d}, but nothing it reads changes in the loop, so every pass gets the same value.", .{ check.header(node.text(self.source)), ts.ts_node_start_point(loop.node).row + 1 }));
 }
 
-/// Whether `node` is a call whose every call is pure and whose every name the loop leaves alone.
+/// Whether `node` is a call whose every call is pure and whose every name the loop leaves alone,
+/// and reads no memory that something outside the loop can change.
 fn hoistable(self: *File, node: ts.Node, loop: *const Context) bool {
     if (ts.ts_node_start_byte(node) < ts.ts_node_start_byte(loop.node)) assert.panic("{s}: the expression {f} starts before its loop {f}; pass the loop around it", .{ self.work.facts.path, node.where(), loop.node.where() });
     if (ts.ts_node_end_byte(node) > ts.ts_node_end_byte(loop.node)) assert.panic("{s}: the expression {f} ends after its loop {f}; pass the loop around it", .{ self.work.facts.path, node.where(), loop.node.where() });
@@ -64,9 +66,9 @@ fn hoistable(self: *File, node: ts.Node, loop: *const Context) bool {
     var read: u32 = 0;
     while (reads.next()) |word| {
         read += 1;
-        if (changesElsewhere(self, loop, word, node)) return false;
+        if (changesElsewhere(self, loop, word, node) or shared_memory.holdsShared(self, word, node)) return false;
     }
-    return read > 0;
+    return read > 0 and !shared_memory.rereads(self, loop.node, text);
 }
 
 /// Whether every call in `text` is one of the language's pure calls, and there is at least one.

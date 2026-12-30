@@ -3,6 +3,8 @@
         .ecosystem = "python",
         .instrumentation_markers = .{ "opentelemetry-instrument", "instrumentation.opentelemetry.io/inject-python" },
         .reserved_words = .{ "and", "or", "not", "in", "is", "await", "lambda", "if", "else", "for" },
+        .shared_memory = .{ "multiprocessing.Array(", "multiprocessing.Value(", "multiprocessing.RawArray(", "multiprocessing.RawValue(", "mp.Array(", "mp.Value(", "mp.RawArray(", "mp.RawValue(", "ctx.Array(", "ctx.Value(", "ctx.RawArray(", "ctx.RawValue(", "Array(", "Value(", "RawArray(", "RawValue(", "shared_memory.SharedMemory(", "multiprocessing.shared_memory.SharedMemory(", "SharedMemory(", "mmap.mmap(-1" },
+        .memory_views = .{ "np.frombuffer(", "np.ndarray(", "np.asarray(", "np.ctypeslib.as_array(", "numpy.frombuffer(", "numpy.ndarray(", "numpy.asarray(", "numpy.ctypeslib.as_array(", "memoryview(" },
         .pure_calls = .{ "len", "str", "int", "float", "abs", "min", "max", "round", "lower", "upper", "strip", "lstrip", "rstrip", "casefold", "startswith", "endswith", "re.compile", "re.escape", "os.path.join", "os.path.basename", "os.path.dirname", "os.path.splitext", "math.sqrt", "math.log", "math.floor", "math.ceil" },
         .growth_calls = .{ "append", "add" },
         .allocating_calls = .{ "list", "dict", "tuple", "bytearray", "copy.copy", "copy.deepcopy", "deepcopy" },
