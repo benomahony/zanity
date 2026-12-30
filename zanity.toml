@@ -18,6 +18,7 @@ exclude = [
   "bench/parity/fixtures/",
   "tests/infer/calibration/",
   "tests/infer/project/",
+  "tests/sarif/a.py",
 ]
 
 # `zanity check --infer` also asks a decision model what code structure can't settle, such

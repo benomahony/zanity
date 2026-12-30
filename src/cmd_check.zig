@@ -11,11 +11,9 @@ const assert = @import("assert.zig");
 const zclig = @import("zclig");
 const tai = @import("tai");
 const rules = @import("rules.zig");
-const report = @import("report.zig");
 const report_totals = @import("report_totals.zig");
-const report_agent = @import("report_agent.zig");
 const report_statistics = @import("report_statistics.zig");
-const report_json = @import("report_json.zig");
+const check_report = @import("check_report.zig");
 const infer = @import("infer.zig");
 const infer_server = @import("infer_server.zig");
 const embed = @import("embed.zig");
@@ -64,6 +62,7 @@ pub fn runCheck(ctx: *zclig.Context, given: CheckOptions) ![]const PublishedFind
     const requested = try withCurrentClassification(ctx, given);
     try baseline.validateOptions(ctx, ws, requested);
     try refuseStatisticsWith(ctx, requested);
+    try refuseReportsWhileWatching(ctx, requested);
     const agent = if (requested.statistics) false else try speaksToAgent(ctx, ws, requested.agent or requested.all);
     const settings = try loadSettings(ctx, ws, std.heap.page_allocator);
     try check_paths.requireReportedRule(ctx, ws, requested.rule, settings.questionRules());
@@ -83,31 +82,27 @@ pub fn runCheck(ctx: *zclig.Context, given: CheckOptions) ![]const PublishedFind
     var live = Live.initLive(console(ctx, ctx.runtime.err), ws.io, !ctx.quiet);
     ws.live = &live;
     defer ws.live = null;
-    ws.keep_runs = !watching(ws);
+    ws.keep_runs = !watch.isRerun(ws.environ);
     const counts = checkPaths(ctx, ws, options, selected) catch |e| return check_paths.failCheck(ctx, ws, e);
     if (triage.failsReview(options, counts, ws.review)) ctx.status = .failure;
     if (!triage.special(options) and ws.rows.len != counts.errors + counts.warnings) assert.panic("{d} output rows for {d} errors and {d} warnings; runCheck() must add one row per error or warning", .{ ws.rows.len, counts.errors, counts.warnings });
-    if (triage.special(options)) {
-        try triage.renderOutput(ctx, ws, options, .{ .agent = agent, .totals = report_json.jsonTotals(counts) });
-        ctx.format = .plain;
-        return &.{};
-    }
     if (options.statistics) return reportStatistics(ctx, ws, counts);
-    if (agent) return reportToAgent(ctx, ws, options, counts);
-    return reportRows(ctx, ws, counts);
+    if (agent) {
+        ctx.format = .application;
+        ctx.format_name = "agent";
+    }
+    ws.reporting = options;
+    try check_report.noteBeside(ctx, ws);
+    return ws.rows.items();
 }
 
-/// Hands the rows to zclig, which prints them for a person or as --plain records, with the totals
-/// on stderr for --plain and --json; --json writes its own object, findings and totals together.
-fn reportRows(ctx: *zclig.Context, ws: *Workspace, counts: report_totals.Counts) ![]const PublishedFinding {
-    if (ws.rows.len != counts.errors + counts.warnings) assert.panic("{d} output rows for {d} errors and {d} warnings; runCheck() adds one row per finding before reporting them", .{ ws.rows.len, counts.errors, counts.warnings });
-    if (counts.flagged > counts.files) assert.panic("{d} files flagged out of {d} checked; count() flags each file at most once", .{ counts.flagged, counts.files });
-    if (ctx.format != .human) try report_totals.summarise(console(ctx, ctx.runtime.err), counts);
-    if (ctx.format != .json) return ws.rows.items();
-    const out = ctx.runtime.out;
-    try report_json.renderJson(out.writer, ws.rows.items(), counts);
-    ctx.format = .plain;
-    return &.{};
+/// Stops a check under --watch that would write a report meant for one check: a file, or a SARIF
+/// log, which holds one run and has no place for the next.
+fn refuseReportsWhileWatching(ctx: *zclig.Context, requested: CheckOptions) !void {
+    if (requested.paths.len == 0) assert.panic("check ran with no paths; zclig supplies '.' when none are given", .{});
+    if (ctx.rendering_file) |path| assert.panic("already writing {s} before the check has run", .{path});
+    if (!requested.watch) return;
+    if (ctx.outputs.len > 0 or std.mem.eql(u8, ctx.format_name, "sarif")) return ctx.fail(.usage, "--watch cannot be combined with --output or --format sarif.", "Each is a report of one check; run zanity check without --watch to write it.");
 }
 
 /// The private profile build cannot start any remote work or run a persistent watch.
@@ -124,10 +119,11 @@ inline fn beginBenchProfile(ctx: *zclig.Context, ws: *Workspace, options: CheckO
 
 /// Whether to write for a coding agent: when --agent asks, or when one is running zanity and the
 /// command line chose no other format.
-fn speaksToAgent(ctx: *zclig.Context, ws: *const Workspace, asked: bool) !bool {
-    if (asked and ws.chose_format) return ctx.fail(.usage, "--agent and --all cannot be combined with --json or --plain.", "Choose one: --agent or --all to read, --json or --plain for a program to parse; --json and --plain always list every finding.");
-    const agent = asked or (!ws.chose_format and agentRunning(ws));
-    if (agent and ws.chose_format) assert.panic("writing for an agent although the command line chose --json or --plain; speaksToAgent() must refuse that", .{});
+fn speaksToAgent(ctx: *zclig.Context, ws: *Workspace, asked: bool) !bool {
+    const other = check_report.choseOther(ctx);
+    if (asked and other) return ctx.fail(.usage, try ws.text.format("--agent and --all cannot be combined with --format {s}.", .{ctx.format_name}), "Choose one: --agent or --all to read, or a format for a program to parse, which always lists every finding.");
+    const agent = asked or (!other and (ctx.chose_format or agentRunning(ws)));
+    if (agent and other) assert.panic("writing for an agent although the command line chose --format {s}; speaksToAgent() must refuse that", .{ctx.format_name});
     if (asked and !agent) assert.panic("--agent was given but agent output is off; speaksToAgent() must honour --agent", .{});
     return agent;
 }
@@ -138,7 +134,8 @@ fn refuseStatisticsWith(ctx: *zclig.Context, requested: CheckOptions) !void {
     if (requested.paths.len == 0) assert.panic("check ran with no paths; zclig supplies '.' when none are given", .{});
     if (requested.paths[0].len == 0) assert.panic("check's first path is empty; zclig supplies '.' when none are given", .{});
     if (!requested.statistics) return;
-    if (requested.agent or requested.all or requested.watch or triage.special(requested)) return ctx.fail(.usage, "--statistics cannot be combined with --agent, --all, --watch, --triage, --baseline or a report filter.", "--statistics counts every finding of the run; choose its format with --plain or --json.");
+    const report_only = ctx.format == .application or ctx.outputs.len > 0;
+    if (report_only or requested.agent or requested.all or requested.watch or triage.special(requested)) return ctx.fail(.usage, "--statistics cannot be combined with --agent, --all, --watch, --triage, --baseline, --output, --format sarif or a report filter.", "--statistics counts every finding of the run; choose its format with --plain or --json.");
 }
 
 /// Writes how many findings each rule made in place of zclig's rows, in the format the command line
@@ -152,42 +149,17 @@ fn reportStatistics(ctx: *zclig.Context, ws: *Workspace, counts: report_totals.C
         .human => try report_statistics.renderTable(console(ctx, out), &ws.text, findings),
         .json => try report_statistics.renderStatistics(out.writer, findings, .json),
         .plain => try report_statistics.renderStatistics(out.writer, findings, .plain),
+        .application => assert.panic("counting findings per rule as {s}; refuseStatisticsWith() refuses that", .{ctx.format_name}),
     }
     ctx.format = .plain;
     return &.{};
-}
-
-/// Writes the findings for the agent in place of zclig's rows, which it then has none of to print.
-fn reportToAgent(ctx: *zclig.Context, ws: *Workspace, options: CheckOptions, counts: report_totals.Counts) ![]const PublishedFinding {
-    const paths = options.paths;
-    if (paths.len == 0) assert.panic("reporting to an agent with no checked paths to name; zclig supplies '.' when none are given", .{});
-    if (ws.findings.len != counts.errors + counts.warnings) assert.panic("{d} findings for {d} errors and {d} warnings; count the findings being reported", .{ ws.findings.len, counts.errors, counts.warnings });
-    const out = ctx.runtime.out;
-    try report_agent.renderAgent(out.writer, .{ .findings = ws.findings.items(), .counts = counts, .paths = paths, .limit = options.limit, .watching = watching(ws), .all = options.all });
-    try triage.continuation(out.writer, ws.args, 0, 10000);
-    if (ws.cache_hits > 0) {
-        const err = ctx.runtime.err;
-        try err.writer.print("zanity: reused cached deterministic analysis for {d} of {d} source files; query {s}'s source_analyses table for the cached facts and findings.\n", .{ ws.cache_hits, ws.checked, ws.source_cache.?.path });
-    }
-    ctx.format = .plain;
-    return &.{};
-}
-
-/// Whether this check is a rerun of `zanity check --watch`, which saving a file starts again.
-fn watching(ws: *const Workspace) bool {
-    const environ = ws.environ orelse return false;
-    const value = environ.get(watch.env_var) orelse return false;
-    if (ws.args.len == 0) assert.panic("a rerun of zanity check --watch with no arguments; the watcher passes check and its options", .{});
-    const text = &ws.text;
-    if (text.used > text.buffer.len) assert.panic("{d} of {d} text bytes used; write to ws.text only through its copy() and format()", .{ text.used, text.buffer.len });
-    return std.mem.eql(u8, value, "1");
 }
 
 /// Whether a coding agent is running zanity, by AI_AGENT in its commands' environment: the name
 /// of the agent, as the agents that follow that convention set it, or anything but an empty
 /// value or one that says no.
 fn agentRunning(ws: *const Workspace) bool {
-    if (ws.chose_format) assert.panic("asked whether an agent runs zanity after the command line chose a format; speaksToAgent() checks chose_format first", .{});
+    if (ws.args.len == 0) assert.panic("asked whether an agent runs zanity before it had its command line; main() passes it to the workspace", .{});
     const environ = ws.environ orelse return false;
     const value = std.mem.trim(u8, environ.get("AI_AGENT") orelse return false, " \t");
     var running = value.len > 0;
@@ -199,26 +171,14 @@ fn agentRunning(ws: *const Workspace) bool {
 /// The AI_AGENT values that say no agent is running.
 const agent_off_values = [_][]const u8{ "0", "false", "no", "off" };
 
-/// The file-oriented terminal layout; `--plain` and `--json` stay zclig's record formats.
-pub fn renderHuman(ctx: *zclig.Context, rows: []const PublishedFinding) !void {
-    const ws = workspaceOf(ctx);
-    const findings = ws.findings.items();
-    if (rows.len != findings.len) assert.panic("rendering {d} rows for {d} findings; rows are built one per finding", .{ rows.len, findings.len });
-    try report.render(.{ .console = console(ctx, ctx.runtime.out), .scratch = &ws.table, .text = &ws.text }, findings);
-    try report_totals.summarise(console(ctx, ctx.runtime.err), check_paths.totals(ws));
-    if (ws.checked > ws.files.len) assert.panic("checked {d} files out of {d} collected; count a file as checked only once, in checkFiles()", .{ ws.checked, ws.files.len });
-    const err = ctx.runtime.err;
-    try ws.notice.finish(ws.io, err.writer, build_version);
-}
-
 /// Starts the newer-release notice when a person reads the check at a terminal; agents, --json,
 /// --plain, --quiet and pipes get none.
 fn startNotice(ctx: *zclig.Context, ws: *Workspace, options: CheckOptions, agent: bool) void {
-    if (agent and ws.chose_format) assert.panic("writing for an agent although the command line chose --json or --plain; speaksToAgent() must refuse that", .{});
-    if (ws.chose_format and ctx.format == .human) assert.panic("the command line chose --json or --plain, but zclig formats for a person; zclig sets the format before running the command", .{});
+    if (agent and check_report.choseOther(ctx)) assert.panic("writing for an agent although the command line chose --format {s}; speaksToAgent() must refuse that", .{ctx.format_name});
+    if (options.watch) assert.panic("starting the notice for a watched check of {s}; only a check that ends finishes it", .{options.paths[0]});
     const environ = ws.environ orelse assert.panic("zanity check ran without the environment; main() passes it to the workspace", .{});
     const err = ctx.runtime.err;
-    const person = !agent and !ws.chose_format and !triage.special(options) and ctx.format == .human and !ctx.quiet and err.capabilities.interactive;
+    const person = !agent and !triage.special(options) and ctx.format == .human and !ctx.quiet and err.capabilities.interactive;
     if (person) ws.notice.start(ws.io, environ, build_version);
 }
 

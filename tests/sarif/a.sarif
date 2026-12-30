@@ -1,0 +1,154 @@
+{
+  "$schema": "https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "zanity",
+          "informationUri": "https://benomahony.github.io/zanity/",
+          "rules": [
+            {
+              "id": "assertion-message",
+              "shortDescription": {
+                "text": "An assertion has no message explaining what must hold and why a failure matters."
+              },
+              "fullDescription": {
+                "text": "An assertion has no message explaining what must hold and why a failure matters."
+              },
+              "help": {
+                "text": "Add a message saying what must be true and why, so whoever fixes a failure can tell whether the code or the expectation is wrong."
+              },
+              "helpUri": "https://benomahony.github.io/zanity/rules/#assertion-message",
+              "defaultConfiguration": {
+                "level": "warning"
+              }
+            }
+          ]
+        }
+      },
+      "columnKind": "unicodeCodePoints",
+      "originalUriBaseIds": {
+        "%SRCROOT%": {
+          "description": {
+            "text": "The root of the repository zanity checked."
+          }
+        }
+      },
+      "results": [
+        {
+          "ruleId": "assertion-message",
+          "ruleIndex": 0,
+          "level": "warning",
+          "message": {
+            "text": "This assertion has no message, so when it fails nobody will know which invariant broke, why it must hold, or with what values."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "sub/a.py",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 3,
+                  "startColumn": 18
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "zanityIdentity/v1": "27284c540d9be97e0838df15fded03d6b589bf4a3e7bab253df1158bcd0be630"
+          },
+          "fixes": [
+            {
+              "description": {
+                "text": "Write it as `assert name != None, f\"expected name != None, got name={name!r}\"`, so a failure says what broke and with which values."
+              },
+              "artifactChanges": [
+                {
+                  "artifactLocation": {
+                    "uri": "sub/a.py",
+                    "uriBaseId": "%SRCROOT%"
+                  },
+                  "replacements": [
+                    {
+                      "deletedRegion": {
+                        "startLine": 3,
+                        "startColumn": 1,
+                        "endLine": 3,
+                        "endColumn": 37
+                      },
+                      "insertedContent": {
+                        "text": "    # TODO: say why this must hold and what to look at when it fails.\n    title = \"é\"; assert name != None, f\"expected name != None, got name={name!r}\""
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "properties": {
+            "fix": "Write it as `assert name != None, f\"expected name != None, got name={name!r}\"`, so a failure says what broke and with which values."
+          }
+        },
+        {
+          "ruleId": "assertion-message",
+          "ruleIndex": 0,
+          "level": "warning",
+          "message": {
+            "text": "This assertion has no message, so when it fails nobody will know which invariant broke, why it must hold, or with what values."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "sub/a.py",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 4,
+                  "startColumn": 5
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "zanityIdentity/v1": "ff4022cbb139e35d221713441d267aad01d874f3b1274240537d4f6cb58dfa8e"
+          },
+          "fixes": [
+            {
+              "description": {
+                "text": "Write it as `assert name, f\"expected name, got name={name!r}\"`, so a failure says what broke and with which values."
+              },
+              "artifactChanges": [
+                {
+                  "artifactLocation": {
+                    "uri": "sub/a.py",
+                    "uriBaseId": "%SRCROOT%"
+                  },
+                  "replacements": [
+                    {
+                      "deletedRegion": {
+                        "startLine": 4,
+                        "startColumn": 1,
+                        "endLine": 4,
+                        "endColumn": 16
+                      },
+                      "insertedContent": {
+                        "text": "    # TODO: say why this must hold and what to look at when it fails.\n    assert name, f\"expected name, got name={name!r}\""
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "properties": {
+            "fix": "Write it as `assert name, f\"expected name, got name={name!r}\"`, so a failure says what broke and with which values."
+          }
+        }
+      ]
+    }
+  ]
+}

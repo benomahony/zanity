@@ -72,8 +72,8 @@ pub const Workspace = struct {
     environ: ?*std.process.Environ.Map = null,
     /// The command line after the program's name, which --watch reruns.
     args: []const []const u8 = &.{},
-    /// Whether the command line chose --json or --plain, which turns off agent output.
-    chose_format: bool = false,
+    /// The options of the check that has finished, for whatever formats report it.
+    reporting: ?@import("triage.zig").CheckOptions = null,
     inference: ?infer.Inference = null,
     embedding: ?embed.Embedding = null,
     source_cache: ?store.Store = null,

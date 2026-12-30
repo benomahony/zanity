@@ -105,7 +105,7 @@ pub fn rerunArgs(out: [][]const u8, exe: []const u8, args: []const []const u8) [
     var chosen = false;
     for (args) |arg| {
         if (std.mem.eql(u8, arg, "--watch") or std.mem.eql(u8, arg, "--watch=true")) continue;
-        chosen = chosen or std.mem.eql(u8, arg, "--json") or std.mem.eql(u8, arg, "--plain") or std.mem.startsWith(u8, arg, "--agent");
+        chosen = chosen or std.mem.eql(u8, arg, "--json") or std.mem.eql(u8, arg, "--plain") or std.mem.startsWith(u8, arg, "--agent") or std.mem.startsWith(u8, arg, "--format");
         out[len] = arg;
         len += 1;
     }
@@ -124,6 +124,15 @@ pub const Watcher = switch (builtin.os.tag) {
 };
 
 pub const Error = error{ WatchUnavailable, TooManyWatches, LimitExceeded } || Io.Cancelable;
+
+/// Whether this check is a rerun of `zanity check --watch`, which saving a file starts again.
+pub fn isRerun(environment: ?*std.process.Environ.Map) bool {
+    if (env_var.len == 0) assert.panic("the variable that marks a rerun has no name", .{});
+    const environ = environment orelse return false;
+    const value = environ.get(env_var) orelse return false;
+    if (std.mem.indexOfScalar(u8, value, 0) != null) assert.panic("{s} holds a zero byte, which no environment can", .{env_var});
+    return std.mem.eql(u8, value, "1");
+}
 
 /// Watch defaults to agent output unless the command chose a format or explicitly turned it off.
 pub fn agentOutput(args: []const []const u8, chose_format: bool, asked: bool) bool {

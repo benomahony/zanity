@@ -6,6 +6,7 @@ const Io = std.Io;
 const assert = @import("assert.zig");
 const paths = @import("paths");
 const zanity_cli = @import("zanity_cli");
+const Repository = @import("scratch_repository_test.zig").Repository;
 
 const Finding = struct {
     path: []const u8,
@@ -45,22 +46,9 @@ const unasserted = "def f(x):\n    return x\n";
 fn checkJsonLine(arena: std.mem.Allocator, source: []const u8, flags: []const []const u8, status: u8) ![]const u8 {
     if (source.len == 0) assert.panic("checking an empty a.py; give it source to check", .{});
     if (status > 1) assert.panic("expected exit status {d}; a check exits 0 when clean and 1 on findings", .{status});
-    var tmp = std.testing.tmpDir(.{});
-    defer tmp.cleanup();
-    try tmp.dir.writeFile(std.testing.io, .{ .sub_path = "a.py", .data = source });
-    const work = try tmp.dir.realPathFileAlloc(std.testing.io, ".", arena);
-    var environ = std.process.Environ.Map.init(arena);
-    try environ.put("ZANITY_STORE", try std.fs.path.join(arena, &.{ work, "store.sqlite" }));
-    var argv: std.ArrayList([]const u8) = .empty;
-    try argv.appendSlice(arena, &.{ "check", ".", "--rules", "assertion-density", "--json" });
-    try argv.appendSlice(arena, flags);
-    const run = try zanity_cli.runBuiltZanityFixture(arena, std.testing.io, .{
-        .argv = argv.items,
-        .cwd = .{ .path = work },
-        .environ_map = &environ,
-    });
-    if (run.term != .exited or run.term.exited != status) std.debug.print("unexpected check:\n{s}\n{s}\n", .{ run.stdout, run.stderr });
-    try std.testing.expectEqual(std.process.Child.Term{ .exited = status }, run.term);
+    var repository = try Repository.initRepository(arena, "assertion-density", source);
+    defer repository.tmp.cleanup();
+    const run = try repository.check(try std.mem.concat(arena, []const u8, &.{ &.{"--json"}, flags }), status);
     try std.testing.expect(std.mem.endsWith(u8, run.stdout, "}\n"));
     try std.testing.expectEqual(@as(?usize, run.stdout.len - 1), std.mem.indexOfScalar(u8, run.stdout, '\n'));
     return run.stdout;

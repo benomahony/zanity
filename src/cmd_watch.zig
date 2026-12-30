@@ -105,14 +105,13 @@ pub fn watchCheck(ctx: *zclig.Context, ws: *Workspace, options: CheckOptions, as
     const checks = try workspace_init.initWorkspace(Workspace, std.heap.page_allocator, ws.io, ws.limits);
     checks.environ = ws.environ;
     checks.args = ws.args;
-    checks.chose_format = ws.chose_format;
     if (checks.environ == null) assert.panic("zanity check --watch ran without the environment; main() passes it to the workspace", .{});
     var resident: Resident = .{ .checks = checks };
     defer resident.settings_arena.deinit();
     const terminal = Io.File.stdout().isTty(ws.io) catch false;
     const out = ctx.runtime.out;
     const err = ctx.runtime.err;
-    const agent = watch.agentOutput(ws.args, ws.chose_format, asked_for_agent);
+    const agent = watch.agentOutput(ws.args, @import("check_report.zig").choseOther(ctx), asked_for_agent);
     for (0..max_watch_runs) |_| {
         if (terminal) try out.writer.writeAll(watch.clear_screen);
         const counts = checkAgain(ctx, &resident, options) catch |e| switch (e) {

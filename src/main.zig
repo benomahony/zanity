@@ -10,7 +10,7 @@ const PublishedFinding = baseline.PublishedFinding;
 const calibrate = @import("calibrate.zig");
 const cmd_check = @import("cmd_check.zig");
 const runCheck = cmd_check.runCheck;
-const renderHuman = cmd_check.renderHuman;
+const check_report = @import("check_report.zig");
 const cmd_init = @import("cmd_init.zig");
 const InitOptions = cmd_init.InitOptions;
 const InitRow = cmd_init.InitRow;
@@ -77,11 +77,11 @@ pub const app: zclig.App = .{
     .commands = &.{ zclig.command(CheckOptions, PublishedFinding, .{
         .name = "check",
         .description = "Check files and directories. Exits 1 when an error-level rule fires, or with --fail-on warning when any rule does.",
-        .examples = &.{ "zanity check .", "zanity check src tests --rules unbounded-loop,long-function", "zanity check . --json", "zanity check . --fix", "zanity check . --fail-on warning", "zanity check . --production", "zanity check . --watch" },
+        .examples = &.{ "zanity check .", "zanity check src tests --rules unbounded-loop,long-function", "zanity check . --json", "zanity check . --output sarif:zanity.sarif", "zanity check . --fix", "zanity check . --fail-on warning", "zanity check . --production", "zanity check . --watch" },
         .result_title = "Findings",
         .positional = .{ .name = "paths", .metavar = "PATH", .help = "Files or directories to check.", .default = &.{"."} },
         .options = triage.check_options,
-    }, .{ .run = runCheck, .human = renderHuman }), zclig.command(InitOptions, InitRow, .{
+    }, .{ .run = runCheck, .human = check_report.renderHuman, .json = check_report.renderRun, .formats = check_report.formats }), zclig.command(InitOptions, InitRow, .{
         .name = "init",
         .description = "Write a starter configuration in TOML or YAML.",
         .examples = &.{ "zanity init", "zanity init --minimal", "zanity init --yaml", "zanity init path/to/project", "zanity init --force" },
@@ -170,7 +170,6 @@ pub fn main(start: std.process.Init) !u8 {
     const rest = try init.arena.allocator().dupe(@TypeOf(args[0]), args[1..]);
     ws.args = rest;
     if (ws.args.len + 1 != args.len) assert.panic("the workspace holds {d} of {d} arguments; main() must give it all but the program's name", .{ ws.args.len, args.len });
-    for (rest) |arg| ws.chose_format = ws.chose_format or std.mem.eql(u8, arg, "--json") or std.mem.eql(u8, arg, "--plain");
     for (rest) |*arg| if (renamedFlag(arg.*)) |current| {
         try err_writer.interface.print("zanity: {s} is deprecated and runs as {s}, which runs every rule; write {s} instead.\n", .{ arg.*, current, current });
         arg.* = current;

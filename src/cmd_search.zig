@@ -53,10 +53,9 @@ pub fn runSearch(ctx: *zclig.Context, options: SearchOptions) ![]const SearchRow
     };
     const found = try rank(ws, e, .{ .kind = kind, .wanted = wanted[0..e.dimensions], .limit = options.limit });
     if (found.len > options.limit) assert.panic("zanity search found {d} matches past --limit {d}", .{ found.len, options.limit });
-    if (ws.chose_format) return found;
-    try renderSearch(ctx, found);
-    ctx.format = .plain;
-    return &.{};
+    // Matches read as path:line:col: text wherever they go, unless a format was chosen.
+    if (!ctx.chose_format) ctx.format = .human;
+    return found;
 }
 
 fn keep(hits: []SearchRow, count: *usize, limit: usize, hit: SearchRow) void {

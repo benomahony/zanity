@@ -117,11 +117,9 @@ pub fn selectRows(ws: anytype, options: anytype, absent: []const PublishedFindin
     }
 }
 
-pub fn renderReview(ctx: anytype, ws: anytype, options: anytype, agent: bool) !void {
+pub fn renderReview(out: *std.Io.Writer, ws: anytype, options: anytype, agent: bool) !void {
     if (ws.rows.len > ws.review.matching) assert.panic("display has {d} rows over matching total", .{ws.rows.len});
     if (options.paths.len == 0) assert.panic("display requires checked paths", .{});
-    const output = ctx.runtime.out;
-    const out = output.writer;
     const review = ws.review;
     if (options.baseline != null) try out.print("Baseline: {d} new, {d} unchanged (inherited backlog), {d} absent.\n", .{ review.new, review.unchanged, review.absent }) else try out.print("Current findings: {d} matching; no baseline comparison requested.\n", .{review.matching});
     const history = &ws.history;
@@ -167,7 +165,7 @@ fn writeCommand(out: *std.Io.Writer, args: []const []const u8, offset: usize, si
             skip = false;
             continue;
         }
-        if (std.mem.eql(u8, arg, "--offset") or std.mem.eql(u8, arg, "--page-size") or std.mem.eql(u8, arg, "--limit")) {
+        if (droppedWithValue(arg)) {
             skip = true;
             continue;
         }
@@ -196,12 +194,20 @@ fn renderBatch(out: *std.Io.Writer, rows: []const PublishedFinding, options: any
     return shown;
 }
 
+/// Whether `arg` and the value after it are left out of that command.
+fn droppedWithValue(arg: []const u8) bool {
+    if (arg.len == 0) assert.panic("command argument is empty; skip empty arguments before building the next command", .{});
+    if (arg.len > max_argument_bytes) assert.panic("command argument has {d} bytes; refuse oversized arguments when parsing them", .{arg.len});
+    for ([_][]const u8{ "--offset", "--page-size", "--limit", "--format", "--output" }) |flag| if (std.mem.eql(u8, arg, flag)) return true;
+    return false;
+}
+
 /// Whether `arg` is left out of the inspect and export command the report suggests next: paging
 /// and output-mode flags, which that command sets for itself.
 fn droppedFromInspectCommand(arg: []const u8) bool {
     if (arg.len == 0) assert.panic("command argument is empty; skip empty arguments before building the next command", .{});
     if (arg.len > max_argument_bytes) assert.panic("command argument has {d} bytes; refuse oversized arguments when parsing them", .{arg.len});
-    for ([_][]const u8{ "--offset=", "--page-size=", "--limit=", "--watch=", "--agent=", "--capture-baseline=", "--update-baseline=", "--fix=" }) |prefix| if (std.mem.startsWith(u8, arg, prefix)) return true;
+    for ([_][]const u8{ "--offset=", "--page-size=", "--limit=", "--format=", "--output=", "--watch=", "--agent=", "--capture-baseline=", "--update-baseline=", "--fix=" }) |prefix| if (std.mem.startsWith(u8, arg, prefix)) return true;
     for ([_][]const u8{ "--agent", "--watch", "--capture-baseline", "--update-baseline", "--fix", "--json", "--plain" }) |flag| if (std.mem.eql(u8, arg, flag)) return true;
     return false;
 }
@@ -246,7 +252,7 @@ pub const check_options: []const @import("zclig").OptionInfo = &.{
     .{ .name = "production", .help = "Run every rule, adding what safety-critical code needs and most code doesn't, such as two assertions in every function; --prod for short." },
     .{ .name = "watch", .help = "Check again each time a file it checks, or zanity.toml, changes, until Ctrl-C." },
     .{ .name = "fail-on", .metavar = "SEVERITY", .help = "Exit 1 on findings this severe or worse: error, or warning as a pre-commit hook or CI should.", .example = "warning" },
-    .{ .name = "agent", .help = "Print findings for a coding agent: totals and the next command first, then each finding with its fix. On by default when AI_AGENT names a coding agent, as agents that follow that convention set it, unless --json or --plain is given." },
+    .{ .name = "agent", .help = "Print findings for a coding agent: totals and the next command first, then each finding with its fix. On by default when AI_AGENT names a coding agent, as agents that follow that convention set it, unless another format is chosen." },
     .{ .name = "limit", .metavar = "N", .help = "With --agent, show at most N findings in all, rules first to last, and list the other rules by name; 0 shows them all.", .example = "0" },
     .{ .name = "infer", .help = "Also ask a decision model what no deterministic check can decide, such as whether an error message misleads: TypeSafe's Jev, which needs TYPESAFE_API_KEY, or the System One server [infer] in zanity.toml names, such as a local Kev." },
     .{ .name = "semantic", .help = "Also embed every name, docstring and body with the OpenAI-compatible /v1/embeddings server [semantic] in zanity.toml names, by default llama-server at http://127.0.0.1:9931 with EmbeddingGemma 2, for near-synonym, context-outlier, semantic-coupling and intent-mismatch, and for zanity search." },
@@ -255,30 +261,42 @@ pub const check_options: []const @import("zclig").OptionInfo = &.{
 /// How a run is rendered: for an agent or not, and the run's totals, which --json writes.
 pub const Rendering = struct { agent: bool, totals: @import("report_json.zig").Totals };
 
+/// Writes a selection of findings under --watch, which renders each check itself.
 pub fn renderOutput(ctx: anytype, ws: anytype, options: anytype, rendering: Rendering) !void {
     const agent = rendering.agent;
     if (ws.rows.len > ws.review.matching) assert.panic("output has {d} rows over matching total; count every selected row in review.matching", .{ws.rows.len});
     if (options.paths.len == 0) assert.panic("output requires checked paths; pass the checked paths to renderOutput()", .{});
-    if (ctx.format == .human or agent) return renderReview(ctx, ws, options, agent);
     const output = ctx.runtime.out;
-    if (ctx.format == .json) {
-        const history = &ws.history;
-        try std.json.Stringify.value(.{
-            .schema_version = @as(u32, 1),
-            .identity_version = @as(u32, 1),
-            .summary = .{ .new = ws.review.new, .unchanged = ws.review.unchanged, .absent = ws.review.absent },
-            .totals = rendering.totals,
-            .absent_since_previous = history.absent.items(),
-            .pagination = .{ .matching_total = ws.review.matching, .returned = ws.rows.len, .offset = options.offset, .next_offset = ws.review.next, .next_command = try nextCommand(ws, options) },
-            .findings = ws.rows.items(),
-        }, .{}, output.writer);
-        try output.writer.writeByte('\n');
-    } else {
-        try @import("watch.zig").renderRows(PublishedFinding, output.writer, ws.rows.items());
-        const err = ctx.runtime.err;
-        try err.writer.print("Matching total {d}; returned {d}; next offset {?d}.\n", .{ ws.review.matching, ws.rows.len, ws.review.next });
-        try continuation(err.writer, ws.args, ws.review.next orelse options.offset, options.@"page-size" orelse 20);
-    }
+    if (ctx.format == .human or agent) return renderReview(output.writer, ws, options, agent);
+    if (ctx.format == .json) return renderEnvelope(output.writer, ws, options, rendering.totals);
+    try @import("watch.zig").renderRows(PublishedFinding, output.writer, ws.rows.items());
+    const err = ctx.runtime.err;
+    try notePage(err.writer, ws, options);
+}
+
+/// Says how much of a selection --plain listed, and how to list the rest.
+pub fn notePage(out: *std.Io.Writer, ws: anytype, options: anytype) !void {
+    if (ws.rows.len > ws.review.matching) assert.panic("noting {d} rows over matching total; count every selected row in review.matching", .{ws.rows.len});
+    if (options.paths.len == 0) assert.panic("noting a page of no checked paths; pass the check's options", .{});
+    try out.print("Matching total {d}; returned {d}; next offset {?d}.\n", .{ ws.review.matching, ws.rows.len, ws.review.next });
+    try continuation(out, ws.args, ws.review.next orelse options.offset, options.@"page-size" orelse 20);
+}
+
+/// Writes a selection of findings as --json does, on one line, with what the comparison found.
+pub fn renderEnvelope(out: *std.Io.Writer, ws: anytype, options: anytype, totals: @import("report_json.zig").Totals) !void {
+    if (ws.rows.len > ws.review.matching) assert.panic("writing {d} rows over matching total; count every selected row in review.matching", .{ws.rows.len});
+    if (options.paths.len == 0) assert.panic("writing a selection of no checked paths; pass the check's options", .{});
+    const history = &ws.history;
+    try std.json.Stringify.value(.{
+        .schema_version = @as(u32, 1),
+        .identity_version = @as(u32, 1),
+        .summary = .{ .new = ws.review.new, .unchanged = ws.review.unchanged, .absent = ws.review.absent },
+        .totals = totals,
+        .absent_since_previous = history.absent.items(),
+        .pagination = .{ .matching_total = ws.review.matching, .returned = ws.rows.len, .offset = options.offset, .next_offset = ws.review.next, .next_command = try nextCommand(ws, options) },
+        .findings = ws.rows.items(),
+    }, .{}, out);
+    try out.writeByte('\n');
 }
 
 fn nextCommand(ws: anytype, options: anytype) !?[]const u8 {

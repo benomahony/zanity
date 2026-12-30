@@ -39,7 +39,7 @@ pub fn isolatedCheck(ctx: anytype, ws: anytype, rerun: anytype, options: anytype
     try ws.history.describeChanges(&ws.text, ws.rows.items());
     try triage.selectRows(ws, options, &.{});
     ctx.status = if (run.term.exited == 1) .failure else .success;
-    const agent = @import("watch.zig").agentOutput(ws.args, ws.chose_format, options.agent);
+    const agent = @import("watch.zig").agentOutput(ws.args, @import("check_report.zig").choseOther(ctx), options.agent);
     try triage.renderOutput(ctx, ws, options, .{ .agent = agent, .totals = result.totals });
 }
 
@@ -68,7 +68,7 @@ fn machineArgs(buffer: [][]const u8, original: []const []const u8) []const []con
 fn reportValueFlag(arg: []const u8) bool {
     if (arg.len == 0) assert.panic("isolated argument is empty; skip empty arguments before isolating the command", .{});
     if (arg.len > max_argument_bytes) assert.panic("isolated argument has {d} bytes; refuse oversized arguments when parsing them", .{arg.len});
-    for ([_][]const u8{ "--rule", "--file", "--classification", "--page-size", "--offset" }) |flag| if (std.mem.eql(u8, arg, flag)) return true;
+    for ([_][]const u8{ "--rule", "--file", "--classification", "--page-size", "--offset", "--format" }) |flag| if (std.mem.eql(u8, arg, flag)) return true;
     return false;
 }
 
@@ -77,7 +77,7 @@ fn reportValueFlag(arg: []const u8) bool {
 fn droppedFromMachineRun(arg: []const u8) bool {
     if (arg.len == 0) assert.panic("report argument is empty; skip empty arguments before filtering report flags", .{});
     if (arg.len > max_argument_bytes) assert.panic("report argument has {d} bytes; refuse oversized arguments when parsing them", .{arg.len});
-    for ([_][]const u8{ "--agent", "--json", "--plain", "--triage", "--rule=", "--file=", "--classification=", "--page-size=", "--offset=" }) |prefix| if (std.mem.startsWith(u8, arg, prefix)) return true;
+    for ([_][]const u8{ "--agent", "--json", "--plain", "--triage", "--rule=", "--file=", "--classification=", "--page-size=", "--offset=", "--format=" }) |prefix| if (std.mem.startsWith(u8, arg, prefix)) return true;
     return false;
 }
 
