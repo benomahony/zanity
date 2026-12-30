@@ -1,0 +1,8 @@
+rules: dead-parameter
+exit: 0
+omitted.py:1:31: warning [dead-parameter]
+omitted.py:6:22: warning [dead-parameter]
+omitted.py:11:19: warning [dead-parameter]
+omitted.py:16:19: warning [dead-parameter]
+omitted.py:21:26: warning [dead-parameter]
+omitted.py:27:28: warning [dead-parameter]

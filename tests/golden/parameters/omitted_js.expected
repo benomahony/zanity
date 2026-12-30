@@ -1,0 +1,3 @@
+rules: dead-parameter
+exit: 0
+omitted_js.js:1:35: warning [dead-parameter]

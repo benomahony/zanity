@@ -12,6 +12,7 @@ const facts_module = @import("facts.zig");
 const strings = @import("strings.zig");
 const rules = @import("rules.zig");
 const naming = @import("naming.zig");
+const call_arguments = @import("call_arguments.zig");
 
 /// Parameters a long list is read with when advising how to group them.
 const max_listed = 32;
@@ -186,7 +187,7 @@ const Header = struct { header_start: u32, field: ?captures.Id };
 fn callerMustPass(self: *File, ctx: Context, parameter: ts.Node, header: Header) bool {
     const at = ts.ts_node_start_byte(parameter);
     if (at < header.header_start or at >= ctx.body_start or self.index.marks(parameter, header.field)) return false;
-    if (!ownParameter(self, ctx.node, parameter)) return false;
+    if (!call_arguments.ownParameter(self, ctx.node, parameter)) return false;
     const text = parameter.text(self.source);
     if (text.len > 0 and at + text.len > ts.ts_node_end_byte(ctx.span)) assert.panic("{s}: the parameter '{s}' runs past its function {f}; capture parameters inside @function.outer", .{ self.work.facts.path, text, ctx.node.where() });
     if (header.header_start > ctx.body_start) assert.panic("{s}: the header of {f} starts at {d}, after its body at {d}; the name comes before the body", .{ self.work.facts.path, ctx.node.where(), header.header_start, ctx.body_start });
@@ -197,14 +198,17 @@ fn callerMustPass(self: *File, ctx: Context, parameter: ts.Node, header: Header)
 fn reportUnused(self: *File, ctx: Context, parameter: ts.Node, name: []const u8) !void {
     const text = parameter.text(self.source);
     if (text.len == 0 or name.len == 0) assert.panic("{s}: reporting the parameter '{s}' of '{s}', and one is empty; checkUnusedParameters() skips unnamed ones", .{ self.work.facts.path, text, name });
-    if (!try self.report(parameter, "dead-parameter", try self.say("'{s}' is a parameter of '{s}' that its body never uses, so every caller passes a value for nothing.", .{ text, name }))) return;
-    const calls = callsIn(self.source, name, ts.ts_node_start_byte(ctx.name orelse ctx.node));
+    const calls = call_arguments.countCalls(self, ctx, name, parameter);
+    const effect = if (calls.passing < calls.total) "a value passed for it has no effect" else "every caller passes a value for nothing";
+    if (!try self.report(parameter, "dead-parameter", try self.say("'{s}' is a parameter of '{s}' that its body never uses, so {s}.", .{ text, name, effect }))) return;
     const finding = self.s.diagnostics.last().?;
     finding.subject = facts_module.nameHash(name);
-    finding.fix = if (calls == 0)
+    finding.fix = if (calls.total == 0)
         try self.say("Remove '{s}' from '{s}', and its argument from the calls to '{s}' in other files; if the body was meant to use '{s}', that is the bug to fix instead.", .{ text, name, name, text })
+    else if (calls.passing == 0)
+        try self.say("Remove '{s}' from '{s}'; no call in this file passes it, but calls in other files might. If the body was meant to use '{s}', that is the bug to fix instead.", .{ text, name, text })
     else
-        try self.say("Remove '{s}' from '{s}' and its argument from the {d} {s} to '{s}' in this file, and from any in other files; if the body was meant to use '{s}', that is the bug to fix instead.", .{ text, name, calls, if (calls == 1) "call" else "calls", name, text });
+        try self.say("Remove '{s}' from '{s}' and its argument from the {d} {s} to '{s}' in this file, and from any in other files; if the body was meant to use '{s}', that is the bug to fix instead.", .{ text, name, calls.passing, if (calls.passing == 1) "call" else "calls", name, text });
     if (finding.fix.len == 0) assert.panic("{s}: the dead-parameter fix for '{s}' came out empty; say() always writes text", .{ self.work.facts.path, text });
 }
 
@@ -239,25 +243,6 @@ fn passedAsValue(self: *File, name: []const u8, own: usize) bool {
     return false;
 }
 
-/// How many times `name` is called in `source` as a whole word, other than at `own`.
-fn callsIn(source: []const u8, name: []const u8, own: usize) usize {
-    if (name.len == 0) assert.panic("counting calls to an empty name; skip unnamed functions first", .{});
-    var count: usize = 0;
-    var from: usize = 0;
-    for (0..source.len + 1) |_| {
-        const at = std.mem.indexOfPos(u8, source, from, name) orelse break;
-        from = at + name.len;
-        if (at == own or (at > 0 and std.mem.indexOfScalar(u8, word_bytes, source[at - 1]) != null) or (from < source.len and std.mem.indexOfScalar(u8, word_bytes, source[from]) != null)) continue;
-        const after = std.mem.trimStart(u8, source[from..], " \t");
-        if (after.len > 0 and after[0] == '(') count += 1;
-    }
-    if (count > source.len / (name.len + 2)) assert.panic("counted {d} calls to '{s}' in {d} bytes, more than fit; count each occurrence once", .{ count, name, source.len });
-    return count;
-}
-
-/// Name bytes, which a whole-word match must not touch on either side.
-const word_bytes = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_";
-
 /// Whether anything in the function, besides the parameter's own name, refers to it.
 fn referenced(self: *File, ctx: Context, parameter: ts.Node, reference: captures.Id) bool {
     const text = parameter.text(self.source);
@@ -272,21 +257,6 @@ fn referenced(self: *File, ctx: Context, parameter: ts.Node, reference: captures
         if (ts.ts_node_start_byte(t.node) == ts.ts_node_start_byte(parameter)) continue;
         if (std.mem.eql(u8, t.node.text(self.source), text)) return true;
     }
-    return false;
-}
-
-/// Whether `name` is one of the function's own parameters rather than one inside a parameter's type,
-/// such as `msg` in `logger: (msg: string) => void`: in every grammar a parameter's name sits at
-/// most four levels below its function: name, parameter, parameter list, function, and in Odin the
-/// declaration, `name :: proc(...)`, that binds the function's value to its name.
-fn ownParameter(self: *File, function: ts.Node, name: ts.Node) bool {
-    if (ts.ts_node_start_byte(name) < ts.ts_node_start_byte(function)) assert.panic("{s}: the parameter {f} starts before its function {f}; capture parameters inside @function.outer", .{ self.work.facts.path, name.where(), function.where() });
-    var current = name;
-    for (0..4) |_| {
-        current = current.parent() orelse return false;
-        if (current.eql(function)) return true;
-    }
-    if (current.eql(name)) assert.panic("{s}: climbing from {f} stayed on it; parent() must return the enclosing node", .{ self.work.facts.path, name.where() });
     return false;
 }
 

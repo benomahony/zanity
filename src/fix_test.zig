@@ -151,6 +151,23 @@ test "--fix renames a non-canonical name in every file that writes it, unless th
     }
 }
 
+test "dead-parameter counts only the calls that pass the parameter, and says so when none does" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const run = try zanity_cli.runBuiltZanityFixture(arena_state.allocator(), std.testing.io, .{ .argv = &.{ "check", "--plain", "--rules", "dead-parameter", "omitted.py", "omitted_js.js" }, .cwd = .{ .path = "tests/golden/parameters" } });
+    try expectOutput(run.stdout, &.{
+        "'seed' is a parameter of 'omitted' that its body never uses, so a value passed for it has no effect.",
+        "Remove 'seed' from 'omitted'; no call in this file passes it, but calls in other files might. If the body was meant to use 'seed', that is the bug to fix instead.",
+        "Remove 'seed' from 'sometimes' and its argument from the 2 calls to 'sometimes' in this file",
+        "'seed' is a parameter of 'always' that its body never uses, so every caller passes a value for nothing.",
+        "Remove 'seed' from 'always' and its argument from the 2 calls to 'always' in this file",
+        "Remove 'seed' from 'spread' and its argument from the 1 call to 'spread' in this file",
+        "Remove 'seed' from 'by_name_only' and its argument from the 1 call to 'by_name_only' in this file",
+        "Remove 'seed' from 'solve' and its argument from the 2 calls to 'solve' in this file",
+        "Remove 'seed' from 'sized'; no call in this file passes it",
+    }, &.{"from the 3 calls"});
+}
+
 test "context-leak tells Java, which cannot re-export, to call through the exported class" {
     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena_state.deinit();
