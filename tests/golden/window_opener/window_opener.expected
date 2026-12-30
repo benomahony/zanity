@@ -1,3 +1,4 @@
 rules: parameter-window-opener
 exit: 0
 window_opener.ts:2:22: warning [parameter-window-opener]
+window_opener.ts:22:22: warning [parameter-window-opener]

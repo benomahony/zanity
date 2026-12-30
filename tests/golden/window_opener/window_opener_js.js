@@ -9,3 +9,7 @@ function leaveSafely(url) {
 function unrelated(windowFactory, url) {
   return windowFactory.open(url, "_blank");
 }
+
+function leaveUntargeted(url) {
+  return window.open(url);
+}

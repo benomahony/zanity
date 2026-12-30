@@ -17,3 +17,7 @@ function fixed() {
 function configured(url: string, features: string) {
   return window.open(url, "_blank", features);
 }
+
+function leaveUntargeted(url: string) {
+  return window.open(url);
+}

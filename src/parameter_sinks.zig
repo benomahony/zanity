@@ -69,9 +69,11 @@ pub fn checkWindowOpener(self: *File, ctx: Context, name: []const u8) !void {
     if (self.v.browser_opener != null and !browserOpener(self, ctx, name)) return;
     const url = ctx.arguments[0] orelse return;
     if (!directFunctionParameter(self, url)) return;
-    const target = ctx.arguments[1] orelse return;
-    if (!self.index.marks(target, self.v.literal_string)) return;
-    if (!std.ascii.eqlIgnoreCase(std.mem.trim(u8, target.text(self.source), "\"'`"), "_blank")) return;
+    // With no target, the browser opens a new tab, as it does for "_blank".
+    if (ctx.arguments[1]) |target| {
+        if (!self.index.marks(target, self.v.literal_string)) return;
+        if (!std.ascii.eqlIgnoreCase(std.mem.trim(u8, target.text(self.source), "\"'`"), "_blank")) return;
+    }
     if (ctx.arguments[2]) |features| {
         if (!self.index.marks(features, self.v.literal_string)) return;
         const text = features.text(self.source);
