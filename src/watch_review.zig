@@ -13,7 +13,7 @@ const rerun_stderr_bytes = 1 << 24;
 const max_argument_bytes = 1 << 20;
 
 const Envelope = struct {
-    summary: struct { new: usize, existing: usize, resolved: usize },
+    summary: struct { new: usize, unchanged: usize, absent: usize },
     pagination: struct { matching_total: usize, next_offset: ?usize },
     totals: @import("report_json.zig").Totals,
     findings: []const baseline.PublishedFinding,
@@ -35,7 +35,7 @@ pub fn isolatedCheck(ctx: anytype, ws: anytype, rerun: anytype, options: anytype
     if (run.term.exited > 1) return ctx.fail(.io, "The isolated watched check failed; see its error above.", "Correct the baseline or check options and restart watch.");
     const result = try std.json.parseFromSliceLeaky(Envelope, arena.allocator(), run.stdout, .{ .ignore_unknown_fields = true });
     for (result.findings) |row| try ws.rows.add(row);
-    ws.review = .{ .new = result.summary.new, .existing = result.summary.existing, .resolved = result.summary.resolved, .matching = result.pagination.matching_total, .next = result.pagination.next_offset };
+    ws.review = .{ .new = result.summary.new, .unchanged = result.summary.unchanged, .absent = result.summary.absent, .matching = result.pagination.matching_total, .next = result.pagination.next_offset };
     try ws.history.describeChanges(&ws.text, ws.rows.items());
     try triage.selectRows(ws, options, &.{});
     ctx.status = if (run.term.exited == 1) .failure else .success;

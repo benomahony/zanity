@@ -46,9 +46,22 @@ fn withSettings(requested: CheckOptions, settings: *const config.Config) CheckOp
     return options;
 }
 
-pub fn runCheck(ctx: *zclig.Context, requested: CheckOptions) ![]const PublishedFinding {
-    if (requested.paths.len == 0) assert.panic("check ran with no paths; zclig supplies '.' when none are given", .{});
+/// The check's options with a classification's former name replaced by the one zanity uses now.
+fn withCurrentClassification(ctx: *zclig.Context, given: CheckOptions) !CheckOptions {
+    if (given.paths.len == 0) assert.panic("check ran with no paths; zclig supplies '.' when none are given", .{});
+    const former = given.classification orelse return given;
+    const current = triage.currentClassification(former) orelse return given;
+    if (std.mem.eql(u8, former, current)) assert.panic("classification {s} was renamed to itself; currentClassification() names the new word", .{former});
+    try check_paths.deprecated(ctx, try workspaceOf(ctx).text.format("--classification {s} is deprecated and runs as {s}; write {s} instead.", .{ former, current, current }));
+    var options = given;
+    options.classification = current;
+    return options;
+}
+
+pub fn runCheck(ctx: *zclig.Context, given: CheckOptions) ![]const PublishedFinding {
+    if (given.paths.len == 0) assert.panic("check ran with no paths; zclig supplies '.' when none are given", .{});
     const ws = workspaceOf(ctx);
+    const requested = try withCurrentClassification(ctx, given);
     try baseline.validateOptions(ctx, ws, requested);
     try refuseStatisticsWith(ctx, requested);
     const agent = if (requested.statistics) false else try speaksToAgent(ctx, ws, requested.agent or requested.all);

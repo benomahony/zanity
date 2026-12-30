@@ -1,5 +1,5 @@
 //! Comparing a check with a saved snapshot of findings. Each finding gets an identity from its rule,
-//! message and line text, so it survives lines moving, and is classified as new, existing or resolved.
+//! message and line text, so it survives lines moving, and is classified as new, unchanged or absent.
 const triage = @import("triage.zig");
 const std = @import("std");
 const assert = @import("assert.zig");
@@ -109,17 +109,17 @@ pub fn writeBaseline(gpa: std.mem.Allocator, io: std.Io, target: struct { path: 
     if (target.replace) try atomic.replace(io) else try atomic.link(io);
 }
 
-pub fn classifyFindings(gpa: std.mem.Allocator, rows: []PublishedFinding, old: []const PublishedFinding, resolved: *std.ArrayList(PublishedFinding)) !Review {
+pub fn classifyFindings(gpa: std.mem.Allocator, rows: []PublishedFinding, old: []const PublishedFinding, absent: *std.ArrayList(PublishedFinding)) !Review {
     var prior: std.StringHashMapUnmanaged(PublishedFinding) = .empty;
     defer prior.deinit(gpa);
-    if (resolved.items.len != 0) assert.panic("comparison received {d} old resolutions; pass an empty list for classifyFindings() to fill", .{resolved.items.len});
-    prior = try initComparisonIndex(gpa, old, resolved);
+    if (absent.items.len != 0) assert.panic("comparison received {d} old absent findings; pass an empty list for classifyFindings() to fill", .{absent.items.len});
+    prior = try initComparisonIndex(gpa, old, absent);
 
     var result: Review = .{};
     for (rows) |*row| {
         if (prior.fetchRemove(row.id) != null) {
-            row.classification = "existing";
-            result.existing += 1;
+            row.classification = "unchanged";
+            result.unchanged += 1;
         } else {
             row.classification = "new";
             result.new += 1;
@@ -129,12 +129,12 @@ pub fn classifyFindings(gpa: std.mem.Allocator, rows: []PublishedFinding, old: [
     var remaining = prior.valueIterator();
     while (remaining.next()) |value| {
         var row = value.*;
-        row.classification = "resolved";
-        resolved.appendAssumeCapacity(row);
+        row.classification = "absent";
+        absent.appendAssumeCapacity(row);
     }
-    result.resolved = resolved.items.len;
-    if (result.new + result.existing != rows.len) assert.panic("comparison counted {d} new + {d} existing among {d} rows; count each row as exactly one of new or existing in classifyFindings()", .{ result.new, result.existing, rows.len });
-    if (result.resolved + result.existing != old.len) assert.panic("comparison counted {d} resolved + {d} existing among {d} baseline rows; give every baseline row exactly one outcome in classifyFindings()", .{ result.resolved, result.existing, old.len });
+    result.absent = absent.items.len;
+    if (result.new + result.unchanged != rows.len) assert.panic("comparison counted {d} new + {d} unchanged among {d} rows; count each row as exactly one of new or unchanged in classifyFindings()", .{ result.new, result.unchanged, rows.len });
+    if (result.absent + result.unchanged != old.len) assert.panic("comparison counted {d} absent + {d} unchanged among {d} baseline rows; give every baseline row exactly one outcome in classifyFindings()", .{ result.absent, result.unchanged, old.len });
     return result;
 }
 
@@ -145,13 +145,13 @@ pub fn prepare(ctx: anytype, ws: anytype, options: anytype) !void {
     var arena = std.heap.FixedBufferAllocator.init(ws.baseline_buffer);
     const gpa = arena.allocator();
     try identify(gpa, ws);
-    var resolved: std.ArrayList(PublishedFinding) = .empty;
-    defer resolved.deinit(gpa);
+    var absent: std.ArrayList(PublishedFinding) = .empty;
+    defer absent.deinit(gpa);
     ws.review = .{};
     if (options.baseline) |path| {
         if (!options.@"capture-baseline") {
             const snapshot = initSnapshot(&arena, ws.io, path) catch |e| return ctx.fail(.usage, try ws.text.format("Cannot load baseline {s}: {t}.", .{ path, e }), "No findings were accepted. Restore a compatible baseline or explicitly capture a new file.");
-            ws.review = try classifyFindings(gpa, ws.rows.items(), snapshot.findings, &resolved);
+            ws.review = try classifyFindings(gpa, ws.rows.items(), snapshot.findings, &absent);
         }
         if (options.@"capture-baseline") {
             ws.review.new = ws.rows.len;
@@ -160,11 +160,11 @@ pub fn prepare(ctx: anytype, ws: anytype, options: anytype) !void {
         if (options.@"capture-baseline" or options.@"update-baseline") {
             writeBaseline(gpa, ws.io, .{ .path = path, .replace = options.@"update-baseline" }, ws.rows.items()) catch |e| return ctx.fail(.io, try ws.text.format("Cannot write baseline {s}: {t}.", .{ path, e }), "Capture refuses to overwrite; use --update-baseline deliberately to accept current findings.");
             const err = ctx.runtime.err;
-            try err.writer.print("Baseline recorded: {d} findings; {d} added, {d} retained, {d} resolved.\n", .{ ws.rows.len, ws.review.new, ws.review.existing, ws.review.resolved });
+            try err.writer.print("Baseline recorded: {d} findings; {d} added, {d} retained, {d} absent.\n", .{ ws.rows.len, ws.review.new, ws.review.unchanged, ws.review.absent });
         }
     }
     if (options.baseline != null) try ws.history.describeChanges(&ws.text, ws.rows.items());
-    try triage.selectRows(ws, options, resolved.items);
+    try triage.selectRows(ws, options, absent.items);
 }
 
 fn validatePublishedFinding(row: PublishedFinding) !void {
@@ -184,15 +184,15 @@ fn initIdentityIndex(gpa: std.mem.Allocator, capacity: usize) !std.StringHashMap
     return index;
 }
 
-fn initComparisonIndex(gpa: std.mem.Allocator, old: []const PublishedFinding, resolved: *std.ArrayList(PublishedFinding)) !std.StringHashMapUnmanaged(PublishedFinding) {
+fn initComparisonIndex(gpa: std.mem.Allocator, old: []const PublishedFinding, absent: *std.ArrayList(PublishedFinding)) !std.StringHashMapUnmanaged(PublishedFinding) {
     if (old.len > max_baseline_findings) return error.TooManyBaselineFindings;
     var index: std.StringHashMapUnmanaged(PublishedFinding) = .empty;
     errdefer index.deinit(gpa);
     try index.ensureTotalCapacity(gpa, @intCast(old.len));
-    try resolved.ensureTotalCapacity(gpa, old.len);
+    try absent.ensureTotalCapacity(gpa, old.len);
     for (old) |row| index.putAssumeCapacity(row.id, row);
     if (index.count() != old.len) assert.panic("baseline has {d} unique IDs among {d} findings; reject duplicate IDs when loading, as initSnapshot() does", .{ index.count(), old.len });
-    if (resolved.capacity < old.len) assert.panic("resolution capacity {d} is below {d}; reserve one resolution per baseline row in initComparisonIndex()", .{ resolved.capacity, old.len });
+    if (absent.capacity < old.len) assert.panic("capacity for {d} absent findings is below {d}; reserve one per baseline row in initComparisonIndex()", .{ absent.capacity, old.len });
     return index;
 }
 

@@ -18,7 +18,7 @@ pub fn initWorkspace(comptime Workspace: type, gpa: std.mem.Allocator, process_i
     const max_capacity = std.math.maxInt(usize);
     const finding_count: usize = limits.findings;
     const source_bytes: usize = limits.file_bytes;
-    // Each review may contain current and resolved rows; replacement storage allows two source
+    // Each review may contain current and absent rows; replacement storage allows two source
     // copies. These bounds also make the extra source terminator byte safe before allocation.
     if (finding_count > max_capacity / review_snapshots or source_bytes > max_capacity / replacement_copies) return error.OutOfMemory;
     const row_capacity = finding_count * review_snapshots;
@@ -46,7 +46,7 @@ pub fn initWorkspace(comptime Workspace: type, gpa: std.mem.Allocator, process_i
         .dirs = try .initBounded(gpa, limits.files, "directories"),
         .order = try memory.reserveUninitialized(gpa, batch.Sized, limits.files),
         .finding_order = try memory.reserveUninitialized(gpa, u32, limits.findings),
-        .rows = try .initBounded(gpa, row_capacity, "findings and resolved baseline entries"),
+        .rows = try .initBounded(gpa, row_capacity, "findings and absent baseline entries"),
         .table = try .initTableScratch(gpa, limits.files),
         .history = try .initHistory(gpa, limits.findings),
         .baseline_buffer = try memory.reserveUninitialized(gpa, u8, baseline_review_bytes),

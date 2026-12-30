@@ -26,8 +26,8 @@ pub const PublishedFinding = struct {
 /// and where the next page of matching rows starts.
 pub const Review = struct {
     new: usize = 0,
-    existing: usize = 0,
-    resolved: usize = 0,
+    unchanged: usize = 0,
+    absent: usize = 0,
     matching: usize = 0,
     next: ?usize = null,
     new_counts: @import("report_totals.zig").Counts = .{ .files = 0 },

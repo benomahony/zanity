@@ -59,6 +59,16 @@ pub fn special(options: anytype) bool {
     return options.baseline != null or options.triage or options.file != null or options.rule != null or options.classification != null or options.@"page-size" != null or options.offset != 0;
 }
 
+/// What a classification is called now, if `former` is a name it had before.
+pub fn currentClassification(former: []const u8) ?[]const u8 {
+    if (former.len > max_argument_bytes) assert.panic("a classification of {d} bytes; refuse oversized arguments when parsing them", .{former.len});
+    for ([_][2][]const u8{ .{ "existing", "unchanged" }, .{ "resolved", "absent" } }) |names| {
+        if (names[0].len == 0 or names[1].len == 0) assert.panic("a renamed classification has no former or no current name; give both", .{});
+        if (std.mem.eql(u8, former, names[0])) return names[1];
+    }
+    return null;
+}
+
 pub fn validate(options: anytype) !void {
     if (options.paths.len == 0) assert.panic("validation requires checked paths", .{});
     if (options.paths[0].len == 0) assert.panic("first validated path is empty", .{});
@@ -67,7 +77,7 @@ pub fn validate(options: anytype) !void {
     if (options.watch and (options.@"capture-baseline" or options.@"update-baseline")) return error.BaselineMutationCannotWatch;
     if (options.@"page-size") |size| if (size == 0 or size > max_page_size) return error.PageSizeMustBeBetween1And10000;
     if (options.classification) |status| {
-        for ([_][]const u8{ "new", "existing", "resolved", "unclassified" }) |valid| if (std.mem.eql(u8, status, valid)) return;
+        for ([_][]const u8{ "new", "unchanged", "absent", "unclassified" }) |valid| if (std.mem.eql(u8, status, valid)) return;
         return error.InvalidClassification;
     }
 }
@@ -81,11 +91,11 @@ fn matches(row: PublishedFinding, options: anytype) bool {
     return true;
 }
 
-pub fn selectRows(ws: anytype, options: anytype, resolved: []const PublishedFinding) !void {
+pub fn selectRows(ws: anytype, options: anytype, absent: []const PublishedFinding) !void {
     if (ws.rows.len > ws.rows.capacity()) assert.panic("selection has {d} rows over capacity; bound the rows before adding to the selection", .{ws.rows.len});
-    if (resolved.len > ws.limits.findings) assert.panic("selection has {d} resolutions over capacity; bound the resolutions before adding to the selection", .{resolved.len});
+    if (absent.len > ws.limits.findings) assert.panic("selection has {d} absent findings over capacity; bound them before adding to the selection", .{absent.len});
     if (!special(options)) return;
-    for (resolved) |row| try ws.rows.add(row);
+    for (absent) |row| try ws.rows.add(row);
     std.mem.sort(PublishedFinding, ws.rows.items(), {}, order);
     var kept: usize = 0;
     var matching: usize = 0;
@@ -113,10 +123,10 @@ pub fn renderReview(ctx: anytype, ws: anytype, options: anytype, agent: bool) !v
     const output = ctx.runtime.out;
     const out = output.writer;
     const review = ws.review;
-    if (options.baseline != null) try out.print("Baseline: {d} new, {d} existing (inherited backlog), {d} resolved.\n", .{ review.new, review.existing, review.resolved }) else try out.print("Current findings: {d} matching; no baseline comparison requested.\n", .{review.matching});
+    if (options.baseline != null) try out.print("Baseline: {d} new, {d} unchanged (inherited backlog), {d} absent.\n", .{ review.new, review.unchanged, review.absent }) else try out.print("Current findings: {d} matching; no baseline comparison requested.\n", .{review.matching});
     const history = &ws.history;
-    if (history.resolved.len > 0) try out.print("Resolved since previous check: {d} previously new findings.\n", .{history.resolved.len});
-    if (agent) try out.writeAll(if (selectedBatch(options)) "Assignment: fix only current findings in this selected batch. Resolved findings require no work.\n" else "Assignment: fix new findings only. Inherited backlog is not a correction assignment.\n");
+    if (history.absent.len > 0) try out.print("Absent since previous check: {d} previously new findings.\n", .{history.absent.len});
+    if (agent) try out.writeAll(if (selectedBatch(options)) "Assignment: fix only current findings in this selected batch. Absent findings require no work.\n" else "Assignment: fix new findings only. Inherited backlog is not a correction assignment.\n");
     const shown = try renderBatch(out, ws.rows.items(), options, agent);
     try out.print("Shown {d}; matching total {d}; omitted {d}.\n", .{ shown, review.matching, review.matching - shown });
     try continuation(out, ws.args, review.next orelse options.offset, options.@"page-size" orelse if (options.triage) @as(u32, triage_page_size) else @as(u32, max_page_size));
@@ -228,7 +238,7 @@ pub const check_options: []const @import("zclig").OptionInfo = &.{
     .{ .name = "all", .help = "Print every finding on its own line, as path:line:column: severity [rule] message, without grouping or a limit." },
     .{ .name = "rule", .metavar = "RULE", .help = "Filter report to this exact rule without changing baseline comparison." },
     .{ .name = "file", .metavar = "PATH", .help = "Filter report to this exact reported path." },
-    .{ .name = "classification", .metavar = "STATUS", .help = "Filter to new, existing, resolved, or unclassified." },
+    .{ .name = "classification", .metavar = "STATUS", .help = "Filter to new, unchanged, absent, or unclassified." },
     .{ .name = "offset", .metavar = "N", .help = "Skip N matching findings in deterministic order." },
     .{ .name = "page-size", .metavar = "N", .help = "Return at most N matching findings (1 to 10000)." },
     .{ .name = "rules", .metavar = "RULES", .help = "Comma-separated rules to run instead of the defaults.", .example = "unbounded-loop,long-function" },
@@ -256,9 +266,9 @@ pub fn renderOutput(ctx: anytype, ws: anytype, options: anytype, rendering: Rend
         try std.json.Stringify.value(.{
             .schema_version = @as(u32, 1),
             .identity_version = @as(u32, 1),
-            .summary = .{ .new = ws.review.new, .existing = ws.review.existing, .resolved = ws.review.resolved },
+            .summary = .{ .new = ws.review.new, .unchanged = ws.review.unchanged, .absent = ws.review.absent },
             .totals = rendering.totals,
-            .resolved_since_previous = history.resolved.items(),
+            .absent_since_previous = history.absent.items(),
             .pagination = .{ .matching_total = ws.review.matching, .returned = ws.rows.len, .offset = options.offset, .next_offset = ws.review.next, .next_command = try nextCommand(ws, options) },
             .findings = ws.rows.items(),
         }, .{}, output.writer);
@@ -286,7 +296,7 @@ fn nextCommand(ws: anytype, options: anytype) !?[]const u8 {
 test "new-only thresholds ignore inherited errors but still fail on new errors" {
     var options: CheckOptions = .{ .paths = &.{"."}, .baseline = "baseline.json", .@"new-only" = true };
     const counts: @import("report_totals.zig").Counts = .{ .files = 1, .errors = 10000, .warnings = 1 };
-    var review: @import("rows.zig").Review = .{ .new = 1, .existing = 10000, .new_counts = .{ .files = 1, .warnings = 1 } };
+    var review: @import("rows.zig").Review = .{ .new = 1, .unchanged = 10000, .new_counts = .{ .files = 1, .warnings = 1 } };
     try std.testing.expectEqual(false, failsReview(options, counts, review));
     options.@"fail-on" = .warning;
     try std.testing.expectEqual(true, failsReview(options, counts, review));

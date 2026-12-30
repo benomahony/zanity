@@ -113,7 +113,7 @@ description = "zanity's SQLite database of answers, observations, embeddings and
 type = "Store"
 
 [vocabulary.terms.baseline]
-description = "The findings a project has accepted, in a file it keeps, matched by message and line text so they survive lines moving; each finding is then new, existing or resolved."
+description = "The findings a project has accepted, in a file it keeps, matched by message and line text so they survive lines moving; each finding is then new, unchanged or absent, the words SARIF uses for them."
 type = "Baseline"
 
 [vocabulary.terms.row]
@@ -198,6 +198,14 @@ exports = ["src/release_calls.zig", "src/release_text.zig"]
 [contexts.config]
 include = ["src/config*.zig"]
 exports = ["src/config.zig", "src/config_file.zig"]
+
+# Comparing findings with a baseline, in SARIF's words, so a finding has one name in every output.
+[contexts.baseline]
+include = ["src/baseline*.zig", "src/triage.zig", "src/history.zig", "src/watch_review.zig", "src/rows.zig"]
+
+[contexts.baseline.synonyms]
+unchanged = ["existing"]
+absent = ["resolved"]
 
 [rules]
 # Which rules run. "all" is every rule, including those off by default; leave `select` out to

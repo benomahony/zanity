@@ -15,7 +15,7 @@ const legacy_page_size = 1000;
 const max_cli_status = 2;
 
 const Envelope = struct {
-    summary: struct { new: usize, existing: usize, resolved: usize },
+    summary: struct { new: usize, unchanged: usize, absent: usize },
     pagination: struct { matching_total: usize, returned: usize, next_offset: ?usize },
     findings: []const PublishedFinding,
 };
@@ -89,9 +89,9 @@ test "explicit baseline records all 10000 findings and unchanged new-only succee
     const saved = try std.json.parseFromSliceLeaky(struct { findings: []const PublishedFinding }, arena, original, .{ .ignore_unknown_fields = true });
     try std.testing.expectEqual(@as(usize, legacy_findings), saved.findings.len);
     const unchanged = try fixture.json(&.{ "--baseline", "backlog.json", "--new-only", "--fail-on", "warning" }, 0);
-    try std.testing.expectEqual(@as(usize, legacy_findings), unchanged.summary.existing);
+    try std.testing.expectEqual(@as(usize, legacy_findings), unchanged.summary.unchanged);
     try std.testing.expectEqual(@as(usize, 0), unchanged.summary.new);
-    try std.testing.expectEqual(@as(usize, 0), unchanged.summary.resolved);
+    try std.testing.expectEqual(@as(usize, 0), unchanged.summary.absent);
 }
 
 test "--rule refuses a name no finding carries instead of filtering every finding out" {
@@ -161,7 +161,7 @@ test "fixing 100 findings cannot hide one new warning and checks never update ba
     try fixture.write(changed.written());
     const regression = try fixture.json(&.{ "--baseline", "backlog.json", "--new-only", "--fail-on", "warning" }, 1);
     try std.testing.expectEqual(@as(usize, 1), regression.summary.new);
-    try std.testing.expectEqual(@as(usize, 100), regression.summary.resolved);
+    try std.testing.expectEqual(@as(usize, 100), regression.summary.absent);
     try std.testing.expectEqualStrings(original, try fixture.tmp.dir.readFileAlloc(std.testing.io, "backlog.json", arena, .unlimited));
     _ = try fixture.json(&.{ "--baseline", "backlog.json", "--new-only" }, 0);
 }
@@ -176,9 +176,9 @@ test "explicit update accepts all current findings despite report filters" {
     try fixture.write("assert new\n");
     const update = try fixture.json(&.{ "--baseline", "backlog.json", "--update-baseline", "--rule", "unbounded-loop", "--page-size", "1" }, 0);
     try std.testing.expectEqual(@as(usize, 1), update.summary.new);
-    try std.testing.expectEqual(@as(usize, 1), update.summary.resolved);
+    try std.testing.expectEqual(@as(usize, 1), update.summary.absent);
     const accepted = try fixture.json(&.{ "--baseline", "backlog.json", "--new-only", "--fail-on", "warning" }, 0);
-    try std.testing.expectEqual(@as(usize, 1), accepted.summary.existing);
+    try std.testing.expectEqual(@as(usize, 1), accepted.summary.unchanged);
     try std.testing.expectEqual(@as(usize, 0), accepted.summary.new);
 }
 
@@ -195,20 +195,39 @@ test "identity survives line shifts and same-file moves but changes for renamed 
     try std.testing.expectEqual(@as(u32, 2), unique.count());
     try fixture.write("# unrelated\n\ndef f(x):\n    assert x\n    assert x\n");
     const shifted = try fixture.json(&.{ "--baseline", "b.json", "--new-only" }, 0);
-    try std.testing.expectEqual(@as(usize, 2), shifted.summary.existing);
+    try std.testing.expectEqual(@as(usize, 2), shifted.summary.unchanged);
     try std.testing.expectEqualStrings(captured.findings[0].id, shifted.findings[0].id);
     try std.testing.expectEqual(captured.findings[0].line + 2, shifted.findings[0].line);
     try fixture.write("def moved(x):\n    assert x\n    assert x\n");
     const moved = try fixture.json(&.{ "--baseline", "b.json", "--new-only" }, 0);
-    try std.testing.expectEqual(@as(usize, 2), moved.summary.existing);
+    try std.testing.expectEqual(@as(usize, 2), moved.summary.unchanged);
     try fixture.write("def moved(x):\n    assert x\n    assert x > 0\n");
     const edited = try fixture.json(&.{ "--baseline", "b.json", "--new-only", "--fail-on", "warning" }, 1);
     try std.testing.expectEqual(@as(usize, 1), edited.summary.new);
-    try std.testing.expectEqual(@as(usize, 1), edited.summary.resolved);
+    try std.testing.expectEqual(@as(usize, 1), edited.summary.absent);
     try fixture.tmp.dir.rename("a.py", fixture.tmp.dir, "renamed.py", std.testing.io);
     const renamed = try fixture.json(&.{ "--baseline", "b.json", "--new-only", "--fail-on", "warning" }, 1);
     try std.testing.expectEqual(@as(usize, 2), renamed.summary.new);
-    try std.testing.expectEqual(@as(usize, 2), renamed.summary.resolved);
+    try std.testing.expectEqual(@as(usize, 2), renamed.summary.absent);
+}
+
+test "a classification's former name selects what its new name does, and says to write that" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    var fixture = try Fixture.initFixture(arena_state.allocator());
+    defer fixture.tmp.cleanup();
+    try fixture.write("def f(x):\n    assert x\n    assert x\n");
+    _ = try fixture.json(&.{ "--baseline", "b.json", "--capture-baseline" }, 0);
+    try fixture.write("def f(x):\n    assert x\n    assert x > 0\n");
+    for ([_][2][]const u8{ .{ "existing", "unchanged" }, .{ "resolved", "absent" } }) |names| {
+        const run = try fixture.check(&.{ "--baseline", "b.json", "--classification", names[0], "--json" });
+        try std.testing.expectEqualStrings(try std.fmt.allocPrint(fixture.arena, "--classification {s} is deprecated and runs as {s}; write {s} instead.\n", .{ names[0], names[1], names[1] }), run.stderr);
+        const former = try std.json.parseFromSliceLeaky(Envelope, fixture.arena, run.stdout, .{ .ignore_unknown_fields = true });
+        const current = try fixture.json(&.{ "--baseline", "b.json", "--classification", names[1] }, 0);
+        try std.testing.expectEqual(1, current.findings.len);
+        try std.testing.expectEqualStrings(names[1], current.findings[0].classification);
+        try std.testing.expectEqualDeep(current.findings, former.findings);
+    }
 }
 
 test "corrupt incompatible and accidental baseline mutations fail explicitly" {
@@ -243,7 +262,7 @@ test "agent distinguishes 10000 inherited findings from two new correction targe
     const original = try fixture.tmp.dir.readFileAlloc(std.testing.io, "a.py", arena, .unlimited);
     try fixture.write(try std.mem.concat(arena, u8, &.{ original, "assert regression_one\nassert regression_two\n" }));
     const run = try fixture.check(&.{ "--baseline", "backlog.json", "--agent" });
-    for ([_][]const u8{ "2 new, 10000 existing (inherited backlog), 0 resolved", "Assignment: fix new findings only.", "Shown 2; matching total 10002", "Inspect/export: zanity", "--json --offset 0 --page-size 10000" }) |expected| try std.testing.expect(std.mem.indexOf(u8, run.stdout, expected) != null);
+    for ([_][]const u8{ "2 new, 10000 unchanged (inherited backlog), 0 absent", "Assignment: fix new findings only.", "Shown 2; matching total 10002", "Inspect/export: zanity", "--json --offset 0 --page-size 10000" }) |expected| try std.testing.expect(std.mem.indexOf(u8, run.stdout, expected) != null);
     try std.testing.expectEqual(@as(?usize, null), std.mem.indexOf(u8, run.stdout, "Resolve every finding"));
     const current = try fixture.json(&.{ "--baseline", "backlog.json", "--new-only", "--limit", "1" }, 0);
     try std.testing.expectEqual(@as(usize, 10002), current.findings.len);
@@ -259,17 +278,17 @@ const watch_probe =
     \\threading.Thread(target=lambda: [q.put(line) for line in p.stdout], daemon=True).start()
     \\try:
     \\    first = json.loads(q.get(timeout=30))
-    \\    assert first['summary'] == {'new': 2, 'existing': 10000, 'resolved': 0}, first
+    \\    assert first['summary'] == {'new': 2, 'unchanged': 10000, 'absent': 0}, first
     \\    source = root / 'a.py'
     \\    source.write_text(''.join(source.read_text().splitlines(keepends=True)[:-2]))
     \\    for _ in range(8):
     \\        after = json.loads(q.get(timeout=30))
     \\        if after['summary']['new'] == 0:
     \\            break
-    \\    assert after['summary'] == {'new': 0, 'existing': 10000, 'resolved': 0}, after
-    \\    assert len(after['resolved_since_previous']) == 2, after['resolved_since_previous']
+    \\    assert after['summary'] == {'new': 0, 'unchanged': 10000, 'absent': 0}, after
+    \\    assert len(after['absent_since_previous']) == 2, after['absent_since_previous']
     \\    assert (root / 'backlog.json').read_bytes() == baseline, 'watch rewrote the baseline'
-    \\    print(len(after['resolved_since_previous']))
+    \\    print(len(after['absent_since_previous']))
     \\finally:
     \\    p.terminate()
     \\    p.wait(timeout=10)
