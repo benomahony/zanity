@@ -509,6 +509,101 @@
   .
   [(switch_case) (switch_default)])
 
+; CWE-78: child_process given a `shell` option and a command line built at runtime. Node joins the
+; argument list onto the command, so a value in either is parsed as shell source.
+((call_expression
+  function: [
+    (member_expression
+      property: (property_identifier) @_launch)
+    (identifier) @_launch
+  ]
+  arguments: (arguments
+    .
+    [
+      (identifier)
+      (member_expression)
+      (subscript_expression)
+      (call_expression)
+      (binary_expression operator: "+")
+      (template_string (template_substitution))
+    ]
+    (object
+      (pair
+        key: [(property_identifier) (string)] @_shell
+        value: [(true) (string)])))) @finding.shell-command
+  (#any-of? @_launch "spawn" "spawnSync" "execFile" "execFileSync")
+  (#any-of? @_shell "shell" "\"shell\"" "'shell'"))
+
+((call_expression
+  function: [
+    (member_expression
+      property: (property_identifier) @_launch)
+    (identifier) @_launch
+  ]
+  arguments: (arguments
+    .
+    (_)
+    .
+    [
+      (array [
+        (identifier)
+        (member_expression)
+        (subscript_expression)
+        (call_expression)
+        (spread_element)
+        (binary_expression operator: "+")
+        (template_string (template_substitution))
+      ])
+      (identifier)
+      (member_expression)
+      (subscript_expression)
+      (call_expression)
+    ]
+    (object
+      (pair
+        key: [(property_identifier) (string)] @_shell
+        value: [(true) (string)])))) @finding.shell-command
+  (#any-of? @_launch "spawn" "spawnSync" "execFile" "execFileSync")
+  (#any-of? @_shell "shell" "\"shell\"" "'shell'"))
+
+; CWE-78: `sh -c`, as the program and its arguments or inside one argument list. Only the item after
+; `-c` is parsed as shell source; the ones after it are data.
+((call_expression
+  arguments: (arguments
+    .
+    (string) @_shell
+    .
+    (array
+      .
+      (string) @_flag
+      .
+      [
+        (identifier)
+        (member_expression)
+        (subscript_expression)
+        (call_expression)
+        (binary_expression operator: "+")
+        (template_string (template_substitution))
+      ]))) @finding.shell-command
+  (#any-of? @_shell "\"sh\"" "'sh'" "\"/bin/sh\"" "'/bin/sh'" "\"/usr/bin/sh\"" "'/usr/bin/sh'" "\"bash\"" "'bash'" "\"/bin/bash\"" "'/bin/bash'" "\"/usr/bin/bash\"" "'/usr/bin/bash'" "\"zsh\"" "'zsh'" "\"/bin/zsh\"" "'/bin/zsh'" "\"dash\"" "'dash'" "\"ksh\"" "'ksh'")
+  (#any-of? @_flag "\"-c\"" "'-c'" "\"-lc\"" "'-lc'" "\"-ec\"" "'-ec'" "\"-xc\"" "'-xc'"))
+
+((array
+  (string) @_shell
+  .
+  (string) @_flag
+  .
+  [
+    (identifier)
+    (member_expression)
+    (subscript_expression)
+    (call_expression)
+    (binary_expression operator: "+")
+    (template_string (template_substitution))
+  ]) @finding.shell-command
+  (#any-of? @_shell "\"sh\"" "'sh'" "\"/bin/sh\"" "'/bin/sh'" "\"/usr/bin/sh\"" "'/usr/bin/sh'" "\"bash\"" "'bash'" "\"/bin/bash\"" "'/bin/bash'" "\"/usr/bin/bash\"" "'/usr/bin/bash'" "\"zsh\"" "'zsh'" "\"/bin/zsh\"" "'/bin/zsh'" "\"dash\"" "'dash'" "\"ksh\"" "'ksh'")
+  (#any-of? @_flag "\"-c\"" "'-c'" "\"-lc\"" "'-lc'" "\"-ec\"" "'-ec'" "\"-xc\"" "'-xc'"))
+
 ; CWE-478: a switch without a default case.
 (switch_statement) @finding.missing-default
 

@@ -1,0 +1,14 @@
+rules: shell-command
+exit: 0
+shell_ts.ts:6:3: warning [shell-command]
+shell_ts.ts:7:3: warning [shell-command]
+shell_ts.ts:8:3: warning [shell-command]
+shell_ts.ts:9:3: warning [shell-command]
+shell_ts.ts:10:3: warning [shell-command]
+shell_ts.ts:11:3: warning [shell-command]
+shell_ts.ts:12:3: warning [shell-command]
+shell_ts.ts:13:3: warning [shell-command]
+shell_ts.ts:14:3: warning [shell-command]
+shell_ts.ts:15:3: warning [shell-command]
+shell_ts.ts:16:3: warning [shell-command]
+shell_ts.ts:17:19: warning [shell-command]
