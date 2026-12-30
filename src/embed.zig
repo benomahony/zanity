@@ -176,8 +176,9 @@ pub const Embedding = struct {
         return hash;
     }
 
-    fn want(self: *Embedding, kind: TextKind, text: []const u8) !u32 {
-        if (text.len == 0) assert.panic("embedding an empty {t} text; collect() must skip what has none", .{kind});
+    fn want(self: *Embedding, kind: TextKind, quoted: []const u8) !u32 {
+        if (quoted.len == 0) assert.panic("embedding an empty {t} text; collect() must skip what has none", .{kind});
+        const text = try self.text.readable(quoted);
         const hash = store.digest(&.{ @tagName(kind), text });
         if (self.lookup.get(hash)) |found| return found;
         if (self.lookup.count() >= self.entries.capacity()) {

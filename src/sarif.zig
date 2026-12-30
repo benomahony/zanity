@@ -5,37 +5,13 @@ const assert = @import("assert.zig");
 const rules = @import("rules.zig");
 const PublishedFinding = @import("rows.zig").PublishedFinding;
 const Places = @import("sarif_places.zig").Places;
-const characterLength = @import("sarif_places.zig").characterLength;
 const Region = @import("sarif_places.zig").Region;
 const ArtifactLocation = @import("sarif_places.zig").ArtifactLocation;
 
 const schema_uri = "https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json";
 const site = "https://benomahony.github.io/zanity/";
 
-/// Words that may quote a file in another encoding. JSON is UTF-8, so a byte that is not is
-/// written as U+FFFD, the replacement character.
-const Words = struct {
-    bytes: []const u8,
-
-    pub fn jsonStringify(self: Words, json: *std.json.Stringify) !void {
-        if (std.unicode.utf8ValidateSlice(self.bytes)) return json.write(self.bytes);
-        if (self.bytes.len == 0) assert.panic("no bytes were taken for text that is not UTF-8", .{});
-        try json.beginWriteRaw();
-        const out = json.writer;
-        try out.writeByte('"');
-        var at: usize = 0;
-        while (at < self.bytes.len) {
-            const length = characterLength(self.bytes[at..]);
-            if (length == 0) try out.writeAll("\u{FFFD}") else try std.json.Stringify.encodeJsonStringChars(self.bytes[at..][0..length], .{}, out);
-            at += @max(length, 1);
-        }
-        if (at != self.bytes.len) assert.panic("wrote {d} of {d} bytes; characterLength() must not pass the end", .{ at, self.bytes.len });
-        try out.writeByte('"');
-        json.endWriteRaw();
-    }
-};
-
-const Text = struct { text: Words };
+const Text = struct { text: []const u8 };
 
 /// The page of the site that describes a rule, written as its address.
 const Page = struct {
@@ -74,7 +50,7 @@ const Result = struct {
     baselineState: ?[]const u8,
     fixes: ?[1]Fix,
     /// The advice for this finding, which may say more than its rule's.
-    properties: struct { fix: Words },
+    properties: struct { fix: []const u8 },
 };
 
 /// Writes `rows` as one log. `arena` holds what the log is made of, and must outlive the call.
@@ -131,12 +107,12 @@ fn describe(name: []const u8) Descriptor {
     const rule = rules.find(name) orelse return .{ .id = name };
     if (rule.description.len == 0) assert.panic("rule {s} has no description; add it in src/rules.zig", .{rule.name});
     if (rule.advice.len == 0) assert.panic("rule {s} has no advice; add it in src/rules.zig", .{rule.name});
-    const description: Text = .{ .text = .{ .bytes = rule.description } };
+    const description: Text = .{ .text = rule.description };
     return .{
         .id = name,
         .shortDescription = description,
         .fullDescription = description,
-        .help = .{ .text = .{ .bytes = rule.advice } },
+        .help = .{ .text = rule.advice },
         // A project's own question has no page on the site.
         .helpUri = if (rules.ruleIndex(name) == null) null else .{ .rule = rule.name },
         .defaultConfiguration = .{ .level = levelOf(@tagName(rule.severity)) },
@@ -151,21 +127,20 @@ fn resultOf(places: *Places, row: PublishedFinding, rule_index: usize) !Result {
     // An absent finding was located in a file that has changed since, so only its line is given.
     const region: Region = if (absent) .{ .startLine = row.line } else try places.finding(row);
     var fixes: ?[1]Fix = null;
-    // An edit is applied as it is written, so one that UTF-8 cannot hold is left to --fix.
-    if (row.edit_text) |text| if (!absent and std.unicode.utf8ValidateSlice(text)) {
-        const replacement: Replacement = .{ .deletedRegion = try places.replaced(row), .insertedContent = .{ .text = .{ .bytes = text } } };
-        fixes = .{.{ .description = .{ .text = .{ .bytes = row.fix } }, .artifactChanges = .{.{ .artifactLocation = artifact, .replacements = .{replacement} }} }};
+    if (row.edit_text) |text| if (!absent) {
+        const replacement: Replacement = .{ .deletedRegion = try places.replaced(row), .insertedContent = .{ .text = text } };
+        fixes = .{.{ .description = .{ .text = row.fix }, .artifactChanges = .{.{ .artifactLocation = artifact, .replacements = .{replacement} }} }};
     };
     return .{
         .ruleId = row.rule,
         .ruleIndex = rule_index,
         .level = levelOf(row.severity),
-        .message = .{ .text = .{ .bytes = row.message } },
+        .message = .{ .text = row.message },
         .locations = .{.{ .physicalLocation = .{ .artifactLocation = artifact, .region = region } }},
         .partialFingerprints = .{ .@"zanityIdentity/v1" = row.id },
         .baselineState = if (std.mem.eql(u8, row.classification, "unclassified")) null else row.classification,
         .fixes = fixes,
-        .properties = .{ .fix = .{ .bytes = row.fix } },
+        .properties = .{ .fix = row.fix },
     };
 }
 

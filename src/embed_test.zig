@@ -179,6 +179,19 @@ test "zanity search lists the function closest to the query as path:line:col: te
     try expectOutput(names.stdout, &.{"\"text\":\"function retrieve_purchase\""}, &.{});
 }
 
+test "--semantic sends a function that is not UTF-8 as text" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const io = std.testing.io;
+    var project = try EmbedRun.initEmbedRun(arena, io, true);
+    defer project.tmp.cleanup();
+    defer project.child.kill(io);
+    try project.tmp.dir.writeFile(io, .{ .sub_path = "src/core/latin.py", .data = "def charge_cafe(order):\n    label = 'caf\xe9'\n    return send(order, label)\n" });
+    const run = try project.run(arena, io, &.{ "check", ".", "--semantic", "--plain" });
+    try expectOutput(run.stderr, &.{"embedded by google/embeddinggemma-2"}, &.{"ConnectionFailed"});
+}
+
 test "--semantic with no server listening says how to start one" {
     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena_state.deinit();

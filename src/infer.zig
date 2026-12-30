@@ -415,15 +415,16 @@ pub const Inference = struct {
     /// The request state: the language and the function's source, as JSON.
     fn stateOf(self: *Inference, unit: *const Unit) ![]const u8 {
         if (unit.language.len == 0) assert.panic("{s}: '{s}' has no language to tell the model; facts.unit() must record the file's language with each function", .{ unit.path, unit.name });
+        const source = try self.json.readable(unit.source);
         const start = self.json.used;
         var writer: Io.Writer = .fixed(self.json.buffer[start..]);
         var json: std.json.Stringify = .{ .writer = &writer };
         const written = switch (unit.kind) {
-            .function, .fixture, .@"test" => json.write(.{ .language = unit.language, .function = unit.source }),
-            .file => json.write(.{ .language = unit.language, .file = unit.path, .source = unit.source }),
-            .setting => json.write(.{ .file = unit.path, .line = unit.source }),
-            .project => json.write(.{ .files = unit.source }),
-            .cluster => json.write(.{ .language = unit.language, .repeated = unit.source }),
+            .function, .fixture, .@"test" => json.write(.{ .language = unit.language, .function = source }),
+            .file => json.write(.{ .language = unit.language, .file = unit.path, .source = source }),
+            .setting => json.write(.{ .file = unit.path, .line = source }),
+            .project => json.write(.{ .files = source }),
+            .cluster => json.write(.{ .language = unit.language, .repeated = source }),
         };
         written catch {
             memory.setExceededLimit("bytes of --infer requests; raise memory.Limits.judgement_bytes");

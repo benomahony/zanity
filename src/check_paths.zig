@@ -153,25 +153,34 @@ pub fn checkPaths(ctx: *zclig.Context, ws: *Workspace, options: CheckOptions, se
     try dropDisabled(ws);
     report.sortFindings(ws.findings.items(), ws.finding_order);
     if (options.fix) try applyEdits(ctx, ws);
+    try publishRows(ws);
+    try baseline.prepare(ctx, ws, options);
+    return totals(ws);
+}
+
+/// Writes each finding as a row: its place, rule, message, fix and edit, ready to print.
+fn publishRows(ws: *Workspace) !void {
     const findings = ws.findings.items();
+    if (findings.len > ws.rows.capacity()) assert.panic("{d} findings in room for {d} rows; reserve both from memory.Limits.findings", .{ findings.len, ws.rows.capacity() });
     ws.rows.clear();
     for (findings) |f| {
         const rule = rules.find(f.rule) orelse unreachable;
+        // An edit is applied as it is written, so one UTF-8 cannot hold is left to --fix.
+        const edit = if (f.edit) |e| if (std.unicode.utf8ValidateSlice(e.replacement)) e else null else null;
         try ws.rows.add(.{
             .path = f.path,
             .line = f.line + 1,
             .column = f.column + 1,
             .severity = @tagName(rule.severity),
             .rule = rule.name,
-            .message = f.message,
-            .fix = f.advice(),
-            .edit_start = if (f.edit) |e| e.start else null,
-            .edit_end = if (f.edit) |e| e.end else null,
-            .edit_text = if (f.edit) |e| e.replacement else null,
+            .message = try ws.text.readable(f.message),
+            .fix = try ws.text.readable(f.advice()),
+            .edit_start = if (edit) |e| e.start else null,
+            .edit_end = if (edit) |e| e.end else null,
+            .edit_text = if (edit) |e| e.replacement else null,
         });
     }
-    try baseline.prepare(ctx, ws, options);
-    return totals(ws);
+    if (ws.rows.len != findings.len) assert.panic("published {d} rows for {d} findings; each finding is one row", .{ ws.rows.len, findings.len });
 }
 
 /// The latest check's totals, with the time it has taken so far.

@@ -69,6 +69,25 @@ test "--json writes one object, on one line, with each finding and totals that c
     try std.testing.expectEqual(Totals{ .errors = 1, .warnings = 0, .files = 1, .flagged = 1, .skipped = 0, .elapsed_ms = run.totals.elapsed_ms }, run.totals);
 }
 
+test "--json and --plain quote a file that is not UTF-8 as text, and offer no edit JSON cannot hold" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var repository = try Repository.initRepository(arena, "assertion-message", "def f(x):\n    assert x\n    assert x == '\xe9'\n");
+    defer repository.tmp.cleanup();
+    const run = try std.json.parseFromSliceLeaky(Run, arena, (try repository.check(&.{"--json"}, 0)).stdout, .{});
+    try std.testing.expectEqual(2, run.findings.len);
+    try std.testing.expect(run.findings[0].edit_text != null);
+    try std.testing.expectEqual(null, run.findings[1].edit_text);
+    try std.testing.expect(std.mem.indexOf(u8, run.findings[1].fix, "assert x == '\u{FFFD}'") != null);
+    for ([_][]const u8{ "--json", "--plain" }) |format| {
+        const printed = (try repository.check(&.{format}, 0)).stdout;
+        try std.testing.expect(std.unicode.utf8ValidateSlice(printed));
+        // The replacement character is written as itself; a list of byte values has no quotes.
+        try std.testing.expectEqual(null, std.mem.indexOf(u8, printed, "[87,"));
+    }
+}
+
 test "--json on a clean run still writes the object, with no findings and zero totals" {
     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena_state.deinit();

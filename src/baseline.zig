@@ -81,19 +81,22 @@ pub fn initSnapshot(region: *std.heap.FixedBufferAllocator, io: std.Io, operator
     const data = try std.Io.Dir.cwd().readFileAlloc(io, path, gpa, .limited(max_baseline_bytes));
     const versions = std.json.parseFromSliceLeaky(struct { schema_version: u32, identity_version: u32 }, gpa, data, .{ .ignore_unknown_fields = true }) catch return error.CorruptBaseline;
     if (versions.schema_version != snapshot_schema_version or versions.identity_version != snapshot_identity_version) return error.IncompatibleBaselineVersion;
-    const snapshot = std.json.parseFromSliceLeaky(Baseline, gpa, data, .{}) catch return error.CorruptBaseline;
+    const snapshot = std.json.parseFromSliceLeaky(struct { schema_version: u32, identity_version: u32, findings: []PublishedFinding }, gpa, data, .{}) catch return error.CorruptBaseline;
     var ids: std.StringHashMapUnmanaged(void) = .empty;
     defer ids.deinit(gpa);
     if (snapshot.findings.len > max_baseline_findings) return error.BaselineTooLarge;
     try ids.ensureTotalCapacity(gpa, @intCast(snapshot.findings.len));
     if (ids.count() != 0) assert.panic("baseline validation map must start empty; build a fresh map for each snapshot", .{});
-    for (snapshot.findings) |row| {
-        try validatePublishedFinding(row);
+    for (snapshot.findings) |*row| {
+        try validatePublishedFinding(row.*);
+        // Baselines saved before 0.8.0 can quote a file as it was, in any encoding.
+        row.message = try std.fmt.allocPrint(gpa, "{f}", .{std.unicode.fmtUtf8(row.message)});
+        row.fix = try std.fmt.allocPrint(gpa, "{f}", .{std.unicode.fmtUtf8(row.fix)});
         const entry = ids.getOrPutAssumeCapacity(row.id);
         if (entry.found_existing) return error.DuplicateBaselineIdentity;
     }
     if (ids.count() != snapshot.findings.len) assert.panic("validated {d} identities among {d} rows; add every row's ID to the map in initSnapshot()", .{ ids.count(), snapshot.findings.len });
-    return snapshot;
+    return .{ .schema_version = snapshot.schema_version, .identity_version = snapshot.identity_version, .findings = snapshot.findings };
 }
 
 pub fn writeBaseline(gpa: std.mem.Allocator, io: std.Io, target: struct { path: []const u8, replace: bool }, rows: []const PublishedFinding) !void {

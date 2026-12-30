@@ -123,7 +123,7 @@ fn characters(text: []const u8) usize {
 }
 
 /// The bytes the character `text` starts with takes, or 0 when it starts with none.
-pub fn characterLength(text: []const u8) usize {
+fn characterLength(text: []const u8) usize {
     if (text.len == 0) assert.panic("asked for the first character of no text", .{});
     const length = std.unicode.utf8ByteSequenceLength(text[0]) catch return 0;
     if (length > 4) assert.panic("a character of {d} bytes; UTF-8 has none over 4", .{length});

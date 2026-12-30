@@ -165,6 +165,16 @@ pub const Text = struct {
         return written;
     }
 
+    /// `bytes` as UTF-8, which JSON has to be: itself, or a copy with U+FFFD, the replacement
+    /// character, where a file in another encoding was quoted.
+    pub fn readable(self: *Text, bytes: []const u8) error{LimitExceeded}![]const u8 {
+        if (std.unicode.utf8ValidateSlice(bytes)) return bytes;
+        const replaced = try self.format("{f}", .{std.unicode.fmtUtf8(bytes)});
+        if (replaced.len == 0) assert.panic("replacing what is not UTF-8 in {d} bytes left nothing", .{bytes.len});
+        if (!std.unicode.utf8ValidateSlice(replaced)) assert.panic("{d} bytes are still not UTF-8 after replacing what was not", .{replaced.len});
+        return replaced;
+    }
+
     pub fn copy(self: *Text, bytes: []const u8) error{LimitExceeded}![]const u8 {
         if (self.used > self.buffer.len) assert.panic("Text buffer: {d} bytes marked used out of {d}; something moved used past the end, so only copy() and format() may move used forward", .{ self.used, self.buffer.len });
         if (self.buffer.len - self.used < bytes.len) {
@@ -178,6 +188,14 @@ pub const Text = struct {
         return out;
     }
 };
+
+test "text that is not UTF-8 is copied with U+FFFD in place of what is not, and other text is itself" {
+    var buffer: [32]u8 = undefined;
+    var text: Text = .{ .buffer = &buffer };
+    try std.testing.expectEqualStrings("café", try text.readable("café"));
+    try std.testing.expectEqual(0, text.used);
+    try std.testing.expectEqualStrings("caf\u{FFFD} \"x\"", try text.readable("caf\xe9 \"x\""));
+}
 
 test "bounded containers refuse to grow past their limit" {
     var numbers = try Bounded(u32).initBounded(std.testing.allocator, 2, "numbers");
