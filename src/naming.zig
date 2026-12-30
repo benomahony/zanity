@@ -255,7 +255,11 @@ fn keyedBy(s: *ConceptScratch, definitions: []const Definition, by: KeyBy) error
         // An import or alias names a definition made elsewhere, so it is no second one.
         if (strings.contains(&removable_kinds, d.kind)) continue;
         const key = switch (by) {
-            .concept => try conceptKey(s, d.language, d.name),
+            .concept => try conceptKey(s, d.language, d.name) orelse {
+                if (s.wordy == 0) s.first_wordy = @intCast(i);
+                s.wordy += 1;
+                continue;
+            },
             .name => try s.words.format("{s} {s} {s}", .{ d.language, d.scope, d.name }),
         };
         try s.keyed.add(.{ .key = key, .index = @intCast(i) });

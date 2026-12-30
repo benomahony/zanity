@@ -31,9 +31,11 @@ pub fn tokenise(s: *ConceptScratch, name: []const u8) error{LimitExceeded}![]con
 }
 
 /// The language plus the name's words in sorted order, so that reorderings
-/// and respellings of the same words share a key.
-pub fn conceptKey(s: *ConceptScratch, language: []const u8, name: []const u8) error{LimitExceeded}![]const u8 {
-    const tokens = s.tokens.buffer[0..(try tokenise(s, name)).len];
+/// and respellings of the same words share a key. Null when the name has more words than
+/// `[limits] name_words`.
+pub fn conceptKey(s: *ConceptScratch, language: []const u8, name: []const u8) error{LimitExceeded}!?[]const u8 {
+    const split = tokenise(s, name) catch |err| return if (s.tokens.len == s.tokens.capacity()) null else err;
+    const tokens = s.tokens.buffer[0..split.len];
     std.mem.sort([]const u8, tokens, {}, strings.lessThan);
     const start = s.words.used;
     _ = try s.words.copy(language);
@@ -129,6 +131,9 @@ pub const ConceptScratch = struct {
     tokens: memory.Bounded([]const u8),
     words: memory.Text,
     directional: []const []const u8 = &default_directional,
+    /// Names with too many words to compare, and the definition of the first.
+    wordy: usize = 0,
+    first_wordy: u32 = 0,
 
     pub fn initNamingScratch(gpa: Allocator, limits: memory.Limits) Allocator.Error!ConceptScratch {
         if (limits.definitions == 0) assert.panic("memory.Limits.definitions is 0, so naming checks have no room for any name", .{});
@@ -147,6 +152,7 @@ pub const ConceptScratch = struct {
     /// Restores configuration that may differ between watched checks.
     pub fn reset(self: *ConceptScratch) void {
         self.directional = &default_directional;
+        self.wordy = 0;
         if (self.directional.len != default_directional.len) assert.panic("reset naming to {d} directional words, expected the {d} defaults", .{ self.directional.len, default_directional.len });
         if (self.words.buffer.len == 0) assert.panic("reset naming lost its word buffer; reset() retains every allocation", .{});
     }

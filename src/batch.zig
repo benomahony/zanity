@@ -24,8 +24,6 @@ const store_failure = @import("store_failure.zig");
 const Store = store.Store;
 const adapters = @import("adapters");
 /// What a file's cached analysis ran out of, when it doesn't fit the room the cache keeps for one.
-pub const analysis_room = "bytes in one file's cached analysis";
-
 /// More workers than this would each wait on the lock more than they check.
 pub const max_workers = 64;
 
@@ -126,6 +124,9 @@ pub const Batch = struct {
     mutex: Io.Mutex = .init,
     checked: usize = 0,
     cached: usize = 0,
+    /// Files checked but not kept in the cache, for want of room, and the first of them.
+    uncached: usize = 0,
+    first_uncached: usize = 0,
     failure: ?Failure = null,
     /// SQLite's words for the kept failure, copied from the worker thread that saw them.
     reason: [store_failure.max_failure_reason_bytes]u8 = undefined,
@@ -202,33 +203,39 @@ pub const Batch = struct {
             error.LimitExceeded => return self.commitOversized(worker, path, checker),
             else => return e,
         };
-        const encoded: ?[]const u8 = if (self.caching) cache_module.encode(worker.analysis, cache_context, &worker.facts, result.diagnostics) catch |err| switch (err) {
-            error.WriteFailed => {
-                memory.setExceededLimit(analysis_room);
-                return error.LimitExceeded;
-            },
+        // Only as much as replayCached() has room to read back.
+        const room = worker.analysis[0 .. worker.analysis.len / 2];
+        const encoded: ?[]const u8 = if (self.caching) cache_module.encode(room, cache_context, &worker.facts, result.diagnostics) catch |err| switch (err) {
+            error.WriteFailed => null,
         } else null;
         self.mutex.lockUncancelable(self.io);
         defer self.mutex.unlock(self.io);
-        try self.keepEncoded(cached_file, encoded);
+        if (encoded) |payload| try self.keepEncoded(cached_file, payload) else if (self.caching) self.noteUncached(index);
         try self.commit(worker, path, result.diagnostics);
         if (self.checked > self.files.len) assert.panic("committed {d} of {d} files; each file is committed once", .{ self.checked, self.files.len });
     }
 
+    /// Counts a file whose analysis has no room in the cache; the caller holds `mutex`.
+    fn noteUncached(self: *Batch, index: usize) void {
+        if (index >= self.files.len) assert.panic("noting file {d} of {d} as uncached; work() hands out indexes below the file count", .{ index, self.files.len });
+        self.first_uncached = if (self.uncached == 0) index else @min(index, self.first_uncached);
+        self.uncached += 1;
+        if (self.uncached > self.files.len) assert.panic("{d} of {d} files had no room in the cache; count each file once", .{ self.uncached, self.files.len });
+    }
+
     /// Keeps a checked file's encoded analysis; the caller holds `mutex`. A store that fails
     /// stops the run.
-    fn keepEncoded(self: *Batch, file: CachedFile, encoded: ?[]const u8) error{StoreUnavailable}!void {
+    fn keepEncoded(self: *Batch, file: CachedFile, payload: []const u8) error{StoreUnavailable}!void {
         if (file.path.len == 0 or file.language.len == 0) assert.panic("keeping an analysis without its path or language; checkFile supplies both", .{});
-        if (encoded) |payload| if (payload.len == 0) assert.panic("{s} encoded as no bytes; JSON always holds the snapshot's fields", .{file.path});
+        if (payload.len == 0) assert.panic("{s} encoded as no bytes; JSON always holds the snapshot's fields", .{file.path});
         const source_cache = self.cache orelse return;
-        const payload = encoded orelse assert.panic("{s} wasn't encoded, though the run keeps analyses; checkFile() encodes whenever Batch.caching is set", .{file.path});
         try source_cache.keepAnalysis(.{ .key = file.key, .context = file.context, .source = file.source, .path = file.path, .language = file.language, .result = payload });
     }
 
     /// Replays one valid cache row into the worker, as checking the file would fill it, then
     /// commits it as a checked file is. Only reading the row and the commit hold the lock, so
-    /// workers parse rows in parallel. A missing or malformed row is a miss for that file; a store
-    /// that fails, or a row too large to parse, stops the run.
+    /// workers parse rows in parallel. A missing or malformed row, or one too large to parse, is a
+    /// miss for that file; a store that fails stops the run.
     fn replayCached(self: *Batch, worker: *Worker, file: CachedFile) !bool {
         if (worker.analysis.len < 2) assert.panic("replaying cached files with {d} bytes; reserve memory.Limits.analysis_bytes for each worker", .{worker.analysis.len});
         if (file.path.len == 0 or file.language.len == 0) assert.panic("replaying a cached file without its path or language; checkFile supplies both", .{});
@@ -238,12 +245,8 @@ pub const Batch = struct {
         const diagnostics = &worker.scratch.diagnostics;
         diagnostics.clear();
         cache_module.fillFromCache(.{ .payload = json, .scratch = worker.analysis[middle..], .path = file.path, .language = file.language, .text = &worker.text, .facts = &worker.facts, .diagnostics = diagnostics }) catch |err| switch (err) {
-            error.InvalidCache => return false,
-            error.OutOfMemory => {
-                memory.setExceededLimit(analysis_room);
-                return error.LimitExceeded;
-            },
-            error.LimitExceeded => return error.LimitExceeded,
+            // A row kept under other limits may not fit these; checking the file again finds out.
+            error.InvalidCache, error.OutOfMemory, error.LimitExceeded => return false,
         };
         self.mutex.lockUncancelable(self.io);
         defer self.mutex.unlock(self.io);

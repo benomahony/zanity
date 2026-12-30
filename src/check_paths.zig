@@ -41,6 +41,9 @@ const Workspace = workspace.Workspace;
 const Finding = @import("facts.zig").Finding;
 const console = workspace.console;
 
+/// What the [limits] setting for a cached analysis says it covers.
+const analysis_room = "bytes in one file's cached analysis";
+
 /// Reads zanity.toml, opens the cache, and applies the file's excludes to the walk.
 pub fn loadSettings(ctx: *zclig.Context, ws: *Workspace, gpa: Allocator) !config.Config {
     const settings = config_file.initConfig(gpa, ws.io) catch |e| switch (e) {
@@ -205,7 +208,8 @@ fn checkOrReplay(ctx: *zclig.Context, ws: *Workspace, options: CheckOptions, sel
     const run = if (options.fix) null else try run_cache.runKey(ws, options.paths, selected);
     if (run) |k| if (try run_cache.replayRun(ws, k)) return run;
     try checkFiles(ctx, ws, selected);
-    if (run) |k| if (ws.keep_runs) run_cache.keep(ws, k);
+    // A replayed run would skip the same names without saying so.
+    if (run) |k| if (ws.keep_runs and ws.naming.wordy == 0) run_cache.keep(ws, k);
     return run;
 }
 
@@ -219,10 +223,6 @@ fn failBatch(ctx: *zclig.Context, ws: *Workspace, cache: ?*const store.Store, fa
     if (failure.err == error.StoreUnavailable) {
         const used = cache orelse assert.panic("{s} failed on the analysis cache, but the run had none; only a store call returns error.StoreUnavailable", .{path});
         return ctx.fail(.io, try ws.text.format("Could not use the analysis cache for {s} in {s}: {s}.", .{ path, used.path, failure.reason }), "Check the disk is not full and the store is writable, or set ZANITY_STORE to a file zanity can write.");
-    }
-    if (failure.err == error.LimitExceeded and std.mem.eql(u8, failure.exceeded, batch.analysis_room)) {
-        const advice = limit_settings.adviceFor(failure.exceeded) orelse assert.panic("no [limits] setting covers '{s}'; list it in limit_settings.zig", .{failure.exceeded});
-        return ctx.fail(.usage, try ws.text.format("{s} has more {s} than zanity has room for.", .{ path, failure.exceeded }), advice);
     }
     if (failure.err == error.LimitExceeded) memory.setExceededLimit(failure.exceeded);
     return failure.err;
@@ -248,12 +248,11 @@ fn checkFiles(ctx: *zclig.Context, ws: *Workspace, selected: rules.RuleSet) !voi
         if (try run.run(try ws.checkWorkers(std.heap.page_allocator, ws.files.len))) |failure| try failBatch(ctx, ws, run.cache, failure);
         ws.checked = run.checked;
         ws.cache_hits = run.cached;
+        try warnUncached(ctx, ws, &run);
         var contexts: [language.count]store.Digest = undefined;
         if (run.cache) |source_cache| source_cache.useContexts(run.contexts(&contexts), ws.limits.cached_contexts) catch {
             const line = try ws.text.format("zanity: could not trim the analysis cache in {s} to its {d} most recently used contexts: {s}. Check the disk is not full and the store is writable.", .{ source_cache.path, ws.limits.cached_contexts, store_failure.failureReason() });
-            const err = console(ctx, ctx.runtime.err);
-            try err.styled(line, .{ .fg = .{ .named = .yellow } });
-            try err.writer.writeByte('\n');
+            try warn(ctx, line);
         };
     }
     if (ws.live) |live| live.restart();
@@ -263,6 +262,7 @@ fn checkFiles(ctx: *zclig.Context, ws: *Workspace, selected: rules.RuleSet) !voi
         if (a.config.directional_len > 0) ws.naming.directional = a.config.directional[0..a.config.directional_len];
     }
     try naming.crossCheck(&ws.naming, &ws.facts, selected, &ws.findings);
+    try warnWordy(ctx, ws);
     if (anchor) |a| try vocabulary.checkVocabulary(.{ .anchor = a, .text = ws.facts.text, .enabled = selected, .findings = &ws.findings, .reading = .{ .io = ws.io, .buffer = ws.source }, .renames = &ws.renames }, &ws.facts, ws.files.items());
     if (selected.enabled("recursion")) try graph.recursion(&ws.graph, &ws.facts, &ws.findings);
     if (selected.enabled("dead-parameter")) parameters.dropPassed(&ws.facts, &ws.findings);
@@ -271,6 +271,42 @@ fn checkFiles(ctx: *zclig.Context, ws: *Workspace, selected: rules.RuleSet) !voi
     try structure.checkStructure(&ws.facts, selected, &ws.findings, .{ .sources = sources, .live = &ws.liveness, .cycles = &ws.cycles, .files = ws.files.items(), .anchor = anchor });
     if (ws.facts.collect_units and selected.enabled("repeated-mechanics")) try structure.clusterUnits(&ws.facts, sources);
     if (ws.checked > ws.files.len) assert.panic("checked {d} files out of {d} collected; count a file as checked only once per file collected", .{ ws.checked, ws.files.len });
+}
+
+/// Says which files had no room in the analysis cache, as checking them again slows every run.
+fn warnUncached(ctx: *zclig.Context, ws: *Workspace, run: *const batch.Batch) !void {
+    if (run.uncached == 0) return;
+    if (run.cache == null) assert.panic("{d} files had no room in a cache the run doesn't have; Batch notes them only while caching", .{run.uncached});
+    if (run.first_uncached >= run.files.len) assert.panic("file {d} of {d} had no room in the cache; Batch notes only files it handed out", .{ run.first_uncached, run.files.len });
+    const advice = limit_settings.adviceFor(analysis_room) orelse assert.panic("no [limits] setting covers '{s}'; list it in limit_settings.zig", .{analysis_room});
+    const path = run.files[run.first_uncached];
+    const line = if (run.uncached == 1)
+        try ws.text.format("zanity: the analysis of {s} is too large to cache, so every run checks it again. {s}", .{ path, advice })
+    else
+        try ws.text.format("zanity: the analyses of {d} files, such as {s}, are too large to cache, so every run checks them again. {s}", .{ run.uncached, path, advice });
+    try warn(ctx, line);
+}
+
+/// Says which names name-drift had no room to compare, as nothing else shows they were left out.
+fn warnWordy(ctx: *zclig.Context, ws: *Workspace) !void {
+    const names = &ws.naming;
+    if (names.wordy == 0) return;
+    const definitions = ws.facts.definitions;
+    if (names.first_wordy >= definitions.len) assert.panic("name {d} of {d} had too many words; keyedBy() notes only names it was given", .{ names.first_wordy, definitions.len });
+    if (names.wordy > definitions.len) assert.panic("{d} of {d} names had too many words; keyedBy() counts each once", .{ names.wordy, definitions.len });
+    const tokens = names.tokens;
+    const advice = limit_settings.adviceFor(tokens.what) orelse assert.panic("no [limits] setting covers '{s}'; list it in limit_settings.zig", .{tokens.what});
+    const first = definitions.items()[names.first_wordy];
+    try warn(ctx, try ws.text.format("zanity: name-drift skipped {d} {s} with more than {d} words, the first at {s}:{d}. {s}", .{ names.wordy, if (names.wordy == 1) "name" else "names", tokens.capacity(), first.path, first.line + 1, advice }));
+}
+
+/// Writes a line about the run itself, not a finding, to stderr.
+fn warn(ctx: *zclig.Context, line: []const u8) !void {
+    if (line.len == 0) assert.panic("warning about nothing; say what the run could not do", .{});
+    if (std.mem.indexOfScalar(u8, line, '\n') != null) assert.panic("the warning '{s}' spans lines; write it on one", .{line});
+    const err = console(ctx, ctx.runtime.err);
+    try err.styled(line, .{ .fg = .{ .named = .yellow } });
+    try err.writer.writeByte('\n');
 }
 
 /// The rules a run judges embeddings for, and the key its insights are kept under, when it has one.
@@ -395,8 +431,6 @@ fn dropDisabled(ws: *Workspace) !void {
 /// Warns that a deprecated spelling was used, saying what to write instead; the run goes on.
 pub fn deprecated(ctx: *zclig.Context, warning: []const u8) !void {
     if (warning.len == 0) assert.panic("warning of a deprecation without saying what replaces it", .{});
-    const err = console(ctx, ctx.runtime.err);
-    try err.styled(warning, .{ .fg = .{ .named = .yellow } });
-    try err.writer.writeByte('\n');
-    if (err.writer.buffered().len == 0 and !std.mem.endsWith(u8, warning, ".")) assert.panic("the deprecation '{s}' should end in a full stop", .{warning});
+    try warn(ctx, warning);
+    if (!std.mem.endsWith(u8, warning, ".")) assert.panic("the deprecation '{s}' should end in a full stop", .{warning});
 }

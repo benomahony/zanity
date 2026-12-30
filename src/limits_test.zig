@@ -1,5 +1,5 @@
-//! The [limits] table end to end: a run that runs out of room names the setting to raise, and
-//! raising it lets the run finish.
+//! The [limits] table end to end: running out of room costs only the name, file or cache entry
+//! that needed it, and names the setting to raise.
 
 const std = @import("std");
 const assert = @import("assert.zig");
@@ -23,18 +23,19 @@ const sixteen_words = "a_b_c_d_e_f_g_h_i_j_k_l_m_n_o_p_";
 const long_name = "def " ++ sixteen_words ++ sixteen_words ++ sixteen_words ++ sixteen_words ++ "end():\n    return 1\n";
 const spin = "def spin():\n    while True:\n        pass\n";
 
-test "a name with too many words names the setting to raise, and raising it lets the run finish" {
+test "a name with too many words is left out of name-drift, and the rest of the run is reported with the setting to raise" {
     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
-    const stopped = try checkUnder(arena, .{ .settings = "" }, long_name);
-    try std.testing.expect(stopped.term.exited != 0);
-    try std.testing.expect(std.mem.find(u8, stopped.stderr, "more words in one name than zanity has room for") != null);
-    try std.testing.expect(std.mem.find(u8, stopped.stderr, "Raise name_words under [limits] in zanity.toml; it is 64 by default.") != null);
+    const skipped = try checkUnder(arena, .{ .settings = "" }, spin ++ "\n\n" ++ long_name);
+    try std.testing.expect(std.mem.find(u8, skipped.stdout, "rule=\"empty-block\"") != null);
+    try std.testing.expect(std.mem.find(u8, skipped.stderr, "name-drift skipped 1 name with more than 64 words, the first at app.py:6. Raise name_words under [limits] in zanity.toml; it is 64 by default.") != null);
     const raised = try checkUnder(arena, .{ .settings = "[limits]\nname_words = 128\n" }, long_name);
     try std.testing.expect(std.mem.find(u8, raised.stderr, "in 1 of 1 file") != null);
+    try std.testing.expectEqual(null, std.mem.find(u8, raised.stderr, "skipped"));
     const yaml = try checkUnder(arena, .{ .name = "zanity.yaml", .settings = "limits:\n  name_words: 128\n" }, long_name);
     try std.testing.expect(std.mem.find(u8, yaml.stderr, "in 1 of 1 file") != null);
+    try std.testing.expectEqual(null, std.mem.find(u8, yaml.stderr, "skipped"));
 }
 
 test "a file past file_bytes is an oversized-file error whose fix names the setting" {
@@ -45,13 +46,12 @@ test "a file past file_bytes is an oversized-file error whose fix names the sett
     try std.testing.expect(std.mem.find(u8, run.stdout, "Raise file_bytes under [limits]") != null);
 }
 
-test "a file whose analysis is too large to cache is named, with the setting" {
+test "a file whose analysis is too large to cache is still reported, and named with the setting" {
     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena_state.deinit();
     const run = try checkUnder(arena_state.allocator(), .{ .settings = "[limits]\nanalysis_bytes = 64\n" }, spin);
-    try std.testing.expect(run.term.exited != 0);
-    try std.testing.expect(std.mem.find(u8, run.stderr, "app.py has more bytes in one file's cached analysis than zanity has room for") != null);
-    try std.testing.expect(std.mem.find(u8, run.stderr, "Raise analysis_bytes under [limits]") != null);
+    try std.testing.expect(std.mem.find(u8, run.stdout, "rule=\"empty-block\"") != null);
+    try std.testing.expect(std.mem.find(u8, run.stderr, "the analysis of app.py is too large to cache, so every run checks it again. Raise analysis_bytes under [limits]") != null);
 }
 
 test "every limit at its most still starts and checks" {

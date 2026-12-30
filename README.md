@@ -459,8 +459,9 @@ Everything is optional:
 # Paths to skip, in .gitignore syntax, relative to this file.
 exclude = ["vendor/", "tests/fixtures/**"]
 
-# How much zanity reserves room for. When it runs out, it names the setting to raise; the other
-# settings are in the schema. Each can be up to 8 times its default.
+# How much zanity reserves room for. When a file or a name needs more, zanity skips
+# only what has no room; past a limit on the whole run, it stops. Either way it names the setting
+# to raise. The schema lists the others; each can be up to 8 times its default.
 [limits]
 file_bytes = 8388608
 name_words = 128
