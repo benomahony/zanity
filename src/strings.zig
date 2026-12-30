@@ -77,13 +77,47 @@ test "a header drops the punctuation that opens a body, but is never empty" {
     try std.testing.expectEqualStrings("{", header("{\n}"));
 }
 
+test "a header keeps a brace inside a string, which opens no body" {
+    try std.testing.expectEqualStrings("run(f\"tar {folder}\", shell=True)", header("run(f\"tar {folder}\", shell=True)"));
+    try std.testing.expectEqualStrings("run(f'a \\' {b}')", header("run(f'a \\' {b}')"));
+    try std.testing.expectEqualStrings("if (a == \"b {c}\")", header("if (a == \"b {c}\") {\n  d();\n}"));
+    try std.testing.expectEqualStrings("impl<'a> Lines<'a>", header("impl<'a> Lines<'a> {\n}"));
+    try std.testing.expectEqualStrings("impl Lines<'a>", header("impl Lines<'a> {\n}"));
+}
+
+/// Where the body in `line` starts, at its ` {`, or null when no body starts there. A brace inside
+/// a string, as in `f"tar {folder}"`, starts none. A quote that never closes, such as the one of
+/// Rust's `'a`, starts no string.
+fn bodyStart(line: []const u8) ?usize {
+    if (std.mem.indexOfScalar(u8, line, '\n') != null) assert.panic("'{s}' spans lines, but a header is the first line only", .{line});
+    var i: usize = 0;
+    while (i < line.len) : (i += 1) switch (line[i]) {
+        '"', '\'', '`' => i = closingQuote(line, i) orelse i,
+        ' ' => if (i + 1 < line.len and line[i + 1] == '{') return i,
+        else => {},
+    };
+    if (i < line.len) assert.panic("stopped looking for a brace at byte {d} of {d}; the loop must read the whole line", .{ i, line.len });
+    return null;
+}
+
+/// Where the string opened by the quote at `open` closes, or null when it doesn't on this line.
+fn closingQuote(line: []const u8, open: usize) ?usize {
+    if (open >= line.len) assert.panic("a quote at byte {d} of a line of {d}; pass where the quote is", .{ open, line.len });
+    var i = open + 1;
+    while (i < line.len) : (i += 1) {
+        if (line[i] == '\\') i += 1 else if (line[i] == line[open]) return i;
+    }
+    if (i < line.len) assert.panic("stopped looking for a closing quote at byte {d} of {d}; the loop must read the whole line", .{ i, line.len });
+    return null;
+}
+
 /// The first line of a node's text, without the punctuation that opens its body, to quote in a
 /// message. A line that is only that punctuation, such as an empty block's `{}`, is kept.
 pub fn header(text: []const u8) []const u8 {
     if (text.len == 0) assert.panic("asked for the first line of an empty node; the capture matched no text", .{});
     const line_end = std.mem.indexOfScalar(u8, text, '\n') orelse text.len;
     var line = std.mem.trim(u8, text[0..line_end], " \t\r");
-    if (std.mem.indexOf(u8, line, " {")) |brace| {
+    if (bodyStart(line)) |brace| {
         const before = line[0..brace];
         if (before.len > 0 and (before[before.len - 1] == ')' or std.ascii.isAlphanumeric(before[before.len - 1]))) line = before;
     }
