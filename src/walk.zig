@@ -11,6 +11,7 @@ const crypto = @import("crypto.zig");
 const types = @import("types.zig");
 const test_quality = @import("test_quality.zig");
 const isolation = @import("isolation.zig");
+const naming = @import("naming.zig");
 const notes = @import("notes.zig");
 const padding = @import("padding.zig");
 const check = @import("check.zig");
@@ -103,6 +104,7 @@ pub fn enterCapture(self: *File, node: ts.Node, name: captures.Name) !void {
         return;
     }
     if (std.mem.eql(u8, name.part, "outer")) return;
+    if (std.mem.eql(u8, name.full, "field.name")) return naming.noteField(self, node);
     if (std.mem.eql(u8, name.family, "parameter")) return recordSignaturePart(self, name.part, node);
     if (std.mem.eql(u8, name.family, "type")) return types.capture(self, name.part, node);
     if (std.mem.eql(u8, name.family, "local.definition") and (std.mem.eql(u8, name.part, "var") or std.mem.eql(u8, name.part, "parameter"))) {

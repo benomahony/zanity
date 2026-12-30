@@ -120,6 +120,7 @@ pub const looked_up = [_][]const u8{
     "literal.none",
     "literal.string",
     "literal.true",
+    "field.name",
     "member.field",
     "module.syntax",
     "reference.field",

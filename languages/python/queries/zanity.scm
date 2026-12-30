@@ -868,3 +868,21 @@
     attribute: (identifier) @_blocking)) @finding.blocking-async-test
   (#eq? @_module "time")
   (#eq? @_blocking "sleep"))
+
+; Fields and enum members, whose names the vocabulary checks read.
+(class_definition
+  body: (block
+    (assignment
+      left: (identifier) @field.name)))
+
+(class_definition
+  body: (block
+    (function_definition
+      name: (identifier) @_initializer
+      body: (block
+        (assignment
+          left: (attribute
+            object: (identifier) @_instance
+            attribute: (identifier) @field.name)))))
+  (#eq? @_initializer "__init__")
+  (#eq? @_instance "self"))

@@ -1068,3 +1068,16 @@
 
 (property_declaration
   computed_value: (computed_property)) @layout.skip
+
+; Fields and enum members, whose names the vocabulary checks read.
+(class_body
+  (property_declaration
+    name: (pattern
+      bound_identifier: (simple_identifier) @field.name)))
+
+(protocol_property_declaration
+  name: (pattern
+    bound_identifier: (simple_identifier) @field.name))
+
+(enum_entry
+  name: (simple_identifier) @field.name)

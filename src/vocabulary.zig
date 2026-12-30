@@ -17,24 +17,25 @@ const Config = config_module.Config;
 const Anchor = config_module.Anchor;
 const VocabularyWord = config_module.VocabularyWord;
 const Facts = facts_module.Facts;
+const Definition = facts_module.Definition;
 const Finding = facts_module.Finding;
 
 /// Words in a name the vocabulary checks look at; longer names are checked by their first ones.
 const max_words = 16;
 
 /// Records which domain or context each definition belongs to, so duplicate-name and the checks
-/// here can tell bounded contexts apart.
+/// here can tell bounded contexts apart, and each field, for the words its context settled on.
 pub fn assignScopes(anchor: Anchor, facts: *Facts) void {
     const settings = anchor.config;
     if (settings.dir.len == 0) assert.panic("assigning scopes with no zanity.toml; anchorOf() returns null without one", .{});
     const scopes = settings.domainsAndContexts();
     if (scopes.len == 0) return;
     var buffer: [std.fs.max_path_bytes]u8 = undefined;
-    for (facts.definitions.items()) |*d| {
+    for ([_][]Definition{ facts.definitions.items(), facts.fields.items() }) |named| for (named) |*d| {
         const relative = anchor.relative(d.path, &buffer);
         if (relative.len == 0) continue;
         if (settings.scopeOf(relative)) |i| d.scope = scopes[i].name;
-    }
+    };
     if (facts.definitions.len > facts.definitions.capacity()) assert.panic("{d} definitions in room for {d}; Bounded.add() refuses more", .{ facts.definitions.len, facts.definitions.capacity() });
 }
 
@@ -49,6 +50,14 @@ pub const Run = struct {
     renames: *memory.Bounded(Finding),
     pending: ?*rename.RequestedRenames = null,
 };
+
+/// Whether checkVocabulary() will read the names of fields, which each file's facts then keep.
+pub fn readsFields(found: ?*const Config, enabled: rules.RuleSet) bool {
+    if (enabled.len == 0) assert.panic("asked what the vocabulary checks read with no rules enabled; runCheck always enables at least one", .{});
+    const settings = found orelse return false;
+    if (settings.terms_len > settings.terms.len) assert.panic("{d} vocabulary terms in room for {d}", .{ settings.terms_len, settings.terms.len });
+    return settings.terms_len > 0 and (enabled.enabled("forbidden-term") or enabled.enabled("non-canonical-term"));
+}
 
 /// Checks the project's names against its vocabulary: conflicts within the vocabulary itself,
 /// names that use a banned word or an alias, functions named for a word without its types, and
@@ -67,6 +76,7 @@ pub fn checkVocabulary(asked: Run, facts: *Facts, files: []const []const u8) err
     if (enabled.enabled("vocabulary-conflict")) try conflicts(run);
     if (settings.terms_len > 0) {
         for (facts.definitions.items()) |d| try checkName(run, .{ .name = d.name, .path = d.path, .line = d.line, .column = d.column, .scope = d.scope });
+        for (facts.fields.items()) |f| try checkName(run, .{ .name = f.name, .path = f.path, .line = f.line, .column = f.column, .scope = f.scope, .kind = .field });
         try checkPaths(run, files);
         if (pending.len > 0) try renameEverywhere(run, &pending, files);
     }
@@ -76,7 +86,8 @@ pub fn checkVocabulary(asked: Run, facts: *Facts, files: []const []const u8) err
     if (findings.len < before) assert.panic("vocabulary checks dropped findings from {d} to {d}; they may only add", .{ before, findings.len });
 }
 
-/// A name the vocabulary checks read: a definition's, or a module's or package's, which a reader
+/// A name the vocabulary checks read: a definition's; a field's, which --fix leaves, since it may
+/// be spelled in data and settings zanity does not check; or a module's or package's, which a reader
 /// meets in every import and which only a rename of the file or directory changes.
 const Named = struct {
     name: []const u8,
@@ -84,7 +95,7 @@ const Named = struct {
     line: u32 = 0,
     column: u32 = 0,
     scope: []const u8 = "",
-    kind: enum { definition, module, package } = .definition,
+    kind: enum { definition, field, module, package } = .definition,
 };
 
 /// Checks each file's module name, and each directory's package name once, on the first file in
@@ -158,6 +169,7 @@ fn reportTerm(run: Run, d: Named, word: []const u8, term: VocabularyWord) error{
     if (@intFromPtr(word.ptr) < @intFromPtr(d.name.ptr)) assert.panic("the word '{s}' is not inside '{s}'; pass a slice of the name from Words", .{ word, d.name });
     const what = switch (d.kind) {
         .definition => "",
+        .field => "The field ",
         .module => "The module ",
         .package => "The package ",
     };
@@ -170,7 +182,7 @@ fn reportTerm(run: Run, d: Named, word: []const u8, term: VocabularyWord) error{
     if (!run.enabled.enabled("non-canonical-term")) return;
     const renamed = try respelled(text, d.name, word, term.canonical);
     const thing = switch (d.kind) {
-        .definition => "it",
+        .definition, .field => "it",
         .module => "the file",
         .package => "the directory",
     };

@@ -639,3 +639,16 @@
   (call_suffix
     (annotated_lambda
       (lambda_literal) @call.handler)))
+
+; Fields and enum members, whose names the vocabulary checks read.
+(class_body
+  (property_declaration
+    (variable_declaration
+      (simple_identifier) @field.name)))
+
+(class_parameter
+  (binding_pattern_kind)
+  (simple_identifier) @field.name)
+
+(enum_entry
+  (simple_identifier) @field.name)

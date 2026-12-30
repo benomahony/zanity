@@ -286,6 +286,8 @@ pub const Facts = struct {
     path: []const u8 = "",
     language: []const u8 = "",
     definitions: memory.Bounded(Definition),
+    /// The fields of types and the members of enums, whose names the vocabulary checks read.
+    fields: memory.Bounded(Definition),
     functions: memory.Bounded(Function),
     calls: memory.Bounded(Edge),
     units: memory.Bounded(Unit),
@@ -314,6 +316,8 @@ pub const Facts = struct {
     tracing: memory.Bounded(Definition),
     /// Whether to keep `units`; only `check --infer` needs them.
     collect_units: bool = false,
+    /// Whether to keep `fields`; only a project that sets a vocabulary needs them.
+    collect_fields: bool = false,
 
     pub fn initFacts(gpa: Allocator, limits: memory.Limits, text: *memory.Text) Allocator.Error!Facts {
         if (limits.definitions == 0 or limits.functions == 0 or limits.calls == 0) assert.panic("memory.Limits allows {d} definitions, {d} functions and {d} calls; each must be above 0", .{ limits.definitions, limits.functions, limits.calls });
@@ -321,6 +325,7 @@ pub const Facts = struct {
         return .{
             .text = text,
             .definitions = try .initBounded(gpa, limits.definitions, "definitions across all files"),
+            .fields = try .initBounded(gpa, limits.definitions, "fields across all files"),
             .functions = try .initBounded(gpa, limits.functions, "functions across all files"),
             .calls = try .initBounded(gpa, limits.calls, "calls across all files"),
             .units = try .initBounded(gpa, limits.functions, "functions with error messages across all files"),
@@ -340,10 +345,11 @@ pub const Facts = struct {
 
     /// Empties one run's facts while retaining their allocations.
     pub fn reset(self: *Facts) void {
-        inline for (.{ "definitions", "functions", "calls", "units", "references", "shapes", "uses", "holds", "abstractions", "implemented", "passed", "imports", "untraced", "routes", "tracing" }) |field| @field(self, field).clear();
+        inline for (.{ "definitions", "fields", "functions", "calls", "units", "references", "shapes", "uses", "holds", "abstractions", "implemented", "passed", "imports", "untraced", "routes", "tracing" }) |field| @field(self, field).clear();
         self.path = "";
         self.language = "";
         self.collect_units = false;
+        self.collect_fields = false;
         if (self.definitions.len != 0 or self.units.len != 0) assert.panic("reset facts left {d} definitions and {d} units; reset() must empty every collection", .{ self.definitions.len, self.units.len });
         if (self.path.len != 0 or self.language.len != 0) assert.panic("reset facts kept path '{s}' or language '{s}'; both belong to one file", .{ self.path, self.language });
     }
@@ -425,6 +431,13 @@ pub const Facts = struct {
             .delete_end = place.delete[1],
             .doc = .{ .words = try self.text.copy(place.doc.words), .start = place.doc.start, .end = place.doc.end, .prefix = try self.text.copy(place.doc.prefix) },
         });
+    }
+
+    /// Records a field of a type, or a member of an enum, by its name.
+    pub fn addField(self: *Facts, name: []const u8, at: [2]u32) error{LimitExceeded}!void {
+        if (self.path.len == 0 or self.language.len == 0) assert.panic("recording field '{s}' before the file is known; set facts.path and facts.language first", .{name});
+        if (name.len == 0) assert.panic("a field in {s} at {d}:{d} has an empty name; check the @field.name capture", .{ self.path, at[0] + 1, at[1] + 1 });
+        try self.fields.add(.{ .path = self.path, .language = self.language, .name = try self.text.copy(name), .kind = "field", .line = at[0], .column = at[1] });
     }
 
     /// Records an interface, trait, protocol or abstract class by its name.

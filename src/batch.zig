@@ -52,13 +52,14 @@ pub const Worker = struct {
         worker.facts = try .initFacts(gpa, limits, &worker.text);
     }
 
-    fn startFile(self: *Worker, path: []const u8, name: []const u8, collect_units: bool) void {
+    fn startFile(self: *Worker, path: []const u8, name: []const u8, wanted: *const Facts) void {
         if (path.len == 0 or name.len == 0) assert.panic("starting a worker on path '{s}' in language '{s}'; both must be known before checking", .{ path, name });
         self.text.used = 0;
         self.facts.reset();
         self.facts.path = path;
         self.facts.language = name;
-        self.facts.collect_units = collect_units;
+        self.facts.collect_units = wanted.collect_units;
+        self.facts.collect_fields = wanted.collect_fields;
         if (self.facts.functions.len != 0 or self.text.used != 0) assert.panic("a worker starting a file still holds {d} functions and {d} bytes of text; startFile() must empty both", .{ self.facts.functions.len, self.text.used });
     }
 
@@ -156,7 +157,7 @@ pub const Batch = struct {
         for (self.checkers, adapters.all) |slot, *adapter| {
             const checker = slot orelse continue;
             if (checker.enabled.len == 0) continue;
-            out[count] = cache_module.contextOf(.{ .language = adapter.name, .query = adapter.query, .revision = adapter.revision, .enabled = checker.enabled, .collect_units = self.facts.collect_units });
+            out[count] = cache_module.contextOf(.{ .language = adapter.name, .query = adapter.query, .revision = adapter.revision, .enabled = checker.enabled, .collect_units = self.facts.collect_units, .collect_fields = self.facts.collect_fields });
             count += 1;
         }
         if (count > out.len) assert.panic("{d} contexts in room for {d}; there is one checker slot per language", .{ count, out.len });
@@ -191,11 +192,11 @@ pub const Batch = struct {
             memory.setExceededLimit("bytes in one file");
             return self.commitOversized(worker, path, checker);
         }
-        const cache_context: cache_module.AnalysisContext = .{ .language = adapter.name, .query = adapter.query, .revision = adapter.revision, .enabled = checker.enabled, .collect_units = self.facts.collect_units };
+        const cache_context: cache_module.AnalysisContext = .{ .language = adapter.name, .query = adapter.query, .revision = adapter.revision, .enabled = checker.enabled, .collect_units = self.facts.collect_units, .collect_fields = self.facts.collect_fields };
         const context = cache_module.contextOf(cache_context);
         const cached_file: CachedFile = .{ .key = cache_module.key(context, path), .context = context, .source = @import("store.zig").digest(&.{ adapter.name, source }), .path = path, .language = adapter.name };
         if (try self.replayCached(worker, cached_file)) return;
-        worker.startFile(path, adapter.name, self.facts.collect_units);
+        worker.startFile(path, adapter.name, self.facts);
         const result = analysis.checkFile(checker, .{ .scratch = &worker.scratch, .text = &worker.text, .facts = &worker.facts }, source) catch |e| switch (e) {
             error.LimitExceeded => return self.commitOversized(worker, path, checker),
             else => return e,
@@ -232,7 +233,7 @@ pub const Batch = struct {
         if (file.path.len == 0 or file.language.len == 0) assert.panic("replaying a cached file without its path or language; checkFile supplies both", .{});
         const middle = worker.analysis.len / 2;
         const json = (try self.cachedRow(worker.analysis[0..middle], file)) orelse return false;
-        worker.startFile(file.path, file.language, self.facts.collect_units);
+        worker.startFile(file.path, file.language, self.facts);
         const diagnostics = &worker.scratch.diagnostics;
         diagnostics.clear();
         cache_module.fillFromCache(.{ .payload = json, .scratch = worker.analysis[middle..], .path = file.path, .language = file.language, .text = &worker.text, .facts = &worker.facts, .diagnostics = diagnostics }) catch |err| switch (err) {
@@ -268,7 +269,7 @@ pub const Batch = struct {
         const adapter = language.forPath(path) orelse assert.panic("{s} is too large to check but has no language; checkFile() returns before then", .{path});
         const exceeded = memory.exceededLimit();
         if (exceeded.len == 0) assert.panic("{s} ran out of room, but memory.exceededLimit() doesn't say which limit; every Bounded and Text sets it before returning error.LimitExceeded", .{path});
-        worker.startFile(path, adapter.name, self.facts.collect_units);
+        worker.startFile(path, adapter.name, self.facts);
         if (!std.mem.eql(u8, worker.facts.path, path)) assert.panic("starting {s} left the worker on {s}; startFile() sets the path it is given", .{ path, worker.facts.path });
         const message = try worker.text.format("This file is too large for zanity to check: it has more {s} than zanity can hold, so no rule checked it.", .{exceeded});
         const found = [_]check.Diagnostic{.{ .line = 0, .column = 0, .rule = "oversized-file", .message = message }};
@@ -319,6 +320,11 @@ pub const Batch = struct {
             var kept = shape;
             kept.function = @intCast(first + shape.function);
             try facts.shapes.add(kept);
+        }
+        for (recorded.fields.items()) |f| {
+            var kept = f;
+            kept.name = try worker.retain(self.text, f.name);
+            try facts.fields.add(kept);
         }
         for (recorded.abstractions.items()) |a| {
             var kept = a;

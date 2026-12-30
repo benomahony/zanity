@@ -554,3 +554,7 @@
 
 ; A lone type declaration belongs to the type it declares, so its doc comment does too.
 (type_declaration) @unit.prefix
+
+; Fields and enum members, whose names the vocabulary checks read.
+(field_declaration
+  name: (field_identifier) @field.name)

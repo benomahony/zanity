@@ -90,6 +90,23 @@ pub fn closeDefinition(self: *File, ctx: Context) !void {
     try self.work.facts.define(name, if (method) "method" else ctx.kind, .{ .at = .{ at.row, at.column }, .public = public, .member = member, .importable = importable, .unmarked = try unmarkedName(self.work.facts.text, self.work.facts.path, self.tables, name), .local = scoped.local, .delete = scoped.delete, .doc = doc });
 }
 
+/// Records a field of a type or a member of an enum, for a project with a vocabulary, unless
+/// closeDefinition() records it as a definition.
+pub fn noteField(self: *File, node: ts.Node) error{LimitExceeded}!void {
+    const facts = self.work.facts;
+    if (!facts.collect_fields) return;
+    const name = node.text(self.source);
+    if (name.len == 0) assert.panic("{s}: the field {f} has no name; @field.name matched an empty node", .{ facts.path, node.where() });
+    if (self.index.marks(node, self.checker.compiled.id("name"))) if (self.innermost(.definition)) |definition| {
+        const names = if (definition.name) |given| given.eql(node) else true;
+        if (names and (!std.mem.eql(u8, definition.kind, "constant") or std.ascii.isUpper(name[0]))) return;
+    };
+    const at = ts.ts_node_start_point(node);
+    const before = facts.fields.len;
+    try facts.addField(name, .{ at.row, at.column });
+    if (facts.fields.len != before + 1) assert.panic("{s}: recording field '{s}' left {d} fields after {d}", .{ facts.path, name, facts.fields.len, before });
+}
+
 /// The docstring of the type `ctx` declares, while term-doc-mismatch runs: the comments above it,
 /// or the docstring opening it. None for any other definition.
 fn typeDoc(self: *File, ctx: Context) error{LimitExceeded}!Doc {

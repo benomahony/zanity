@@ -1112,3 +1112,10 @@
       name: (identifier) @type.name)
     .)
   type: (_) @type.declared)
+
+; Fields and enum members, whose names the vocabulary checks read.
+(field
+  name: (identifier) @field.name)
+
+(variant
+  name: (identifier) @field.name)

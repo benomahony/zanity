@@ -850,3 +850,13 @@
     (attribute
       value: (string) @_linked))) @visibility.public
   (#any-word? @_linked "private"))
+
+; Fields and enum members, whose names the vocabulary checks read.
+(field
+  name: (identifier) @field.name)
+
+(enum_declaration
+  (identifier) @_enum
+  .
+  "::"
+  (identifier) @field.name)

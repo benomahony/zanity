@@ -1,0 +1,3 @@
+struct Invoice { client_id: u64 }
+enum Kind { Client, Other }
+fn f(client: u64) -> u64 { client }

@@ -1057,3 +1057,23 @@
 ((call_expression
   function: (_) @_blocking) @finding.blocking-async-test
   (#any-of? @_blocking "execSync" "execFileSync" "spawnSync" "child_process.execSync" "child_process.execFileSync" "child_process.spawnSync" "childProcess.execSync" "childProcess.execFileSync" "childProcess.spawnSync" "Atomics.wait"))
+
+; Fields and enum members, whose names the vocabulary checks read.
+(public_field_definition
+  name: [
+    (property_identifier)
+    (private_property_identifier)
+  ] @field.name)
+
+(property_signature
+  name: (property_identifier) @field.name)
+
+(required_parameter
+  (accessibility_modifier)
+  pattern: (identifier) @field.name)
+
+(enum_body
+  name: (property_identifier) @field.name)
+
+(enum_assignment
+  name: (property_identifier) @field.name)

@@ -1265,3 +1265,7 @@
   (#any-of? @_factory "b.addRunArtifact" "b.addSystemCommand" "Run.create" "std.Build.Step.Run.create" "Build.Step.Run.create")
   (#eq? @_stdio "stdio")
   (#eq? @_mode ".inherit"))
+
+; Fields and enum members, whose names the vocabulary checks read.
+(container_field
+  name: (identifier) @field.name)

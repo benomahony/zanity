@@ -541,3 +541,10 @@
 ((macro_invocation
   macro: (identifier) @_format) @string.built
   (#eq? @_format "format"))
+
+; Fields and enum members, whose names the vocabulary checks read.
+(field_declaration
+  name: (field_identifier) @field.name)
+
+(enum_variant
+  name: (identifier) @field.name)

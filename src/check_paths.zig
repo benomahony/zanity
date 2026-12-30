@@ -226,6 +226,7 @@ fn failBatch(ctx: *zclig.Context, ws: *Workspace, cache: ?*const store.Store, fa
 fn checkFiles(ctx: *zclig.Context, ws: *Workspace, selected: rules.RuleSet) !void {
     if (selected.len == 0) assert.panic("checking files with no rules selected; runCheck always selects at least one", .{});
     if (ws.findings.len != 0) assert.panic("{d} findings are left from an earlier run; checkFiles expects a fresh workspace", .{ws.findings.len});
+    ws.facts.collect_fields = vocabulary.readsFields(ws.settings, selected);
     if (ws.files.len > 0) {
         var run: batch.Batch = .{
             .io = ws.io,

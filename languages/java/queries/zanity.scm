@@ -827,3 +827,16 @@
 (object_creation_expression
   arguments: (argument_list
     (_) @call.argument))
+
+; Fields and enum members, whose names the vocabulary checks read.
+(field_declaration
+  declarator: (variable_declarator
+    name: (identifier) @field.name))
+
+(enum_constant
+  name: (identifier) @field.name)
+
+(record_declaration
+  parameters: (formal_parameters
+    (formal_parameter
+      name: (identifier) @field.name)))

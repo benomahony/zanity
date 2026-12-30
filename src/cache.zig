@@ -75,6 +75,7 @@ pub const AnalysisContext = struct {
     revision: []const u8,
     enabled: rules.RuleSet,
     collect_units: bool,
+    collect_fields: bool,
 };
 
 pub const Snapshot = struct {
@@ -82,6 +83,8 @@ pub const Snapshot = struct {
     path: []const u8,
     language: []const u8,
     collect_units: bool,
+    collect_fields: bool,
+    fields: []const Definition,
     diagnostics: []const Diagnostic,
     definitions: []const Definition,
     functions: []const Function,
@@ -106,13 +109,14 @@ pub const Snapshot = struct {
 pub fn contextOf(context: AnalysisContext) store.Digest {
     if (context.language.len == 0 or context.query.len == 0 or context.revision.len == 0) assert.panic("caching a language without a name, query or revision; adapters provide all three", .{});
     if (context.enabled.len == 0) assert.panic("caching {s} with no rules enabled; a check enables at least one", .{context.language});
-    var parts: [rules.all.len + 5][]const u8 = undefined;
+    var parts: [rules.all.len + 6][]const u8 = undefined;
     parts[0] = &analyzer_revision;
     parts[1] = context.language;
     parts[2] = context.query;
     parts[3] = if (context.collect_units) "units" else "no-units";
     parts[4] = context.revision;
-    var count: usize = 5;
+    parts[5] = if (context.collect_fields) "fields" else "no-fields";
+    var count: usize = 6;
     for (context.enabled.names()) |name| {
         parts[count] = name;
         count += 1;
@@ -139,6 +143,8 @@ pub fn encode(buffer: []u8, context: AnalysisContext, facts: *const Facts, findi
         .path = facts.path,
         .language = facts.language,
         .collect_units = facts.collect_units,
+        .collect_fields = facts.collect_fields,
+        .fields = facts.fields.items(),
         .diagnostics = findings,
         .definitions = facts.definitions.items(),
         .untraced = facts.untraced.items(),
@@ -204,6 +210,7 @@ fn validateHeader(snapshot: Snapshot, run: Replay) ReplayError!void {
     if (run.language.len == 0) assert.panic("validating a cache row against an unnamed language; adapters always have names", .{});
     if (!std.mem.eql(u8, snapshot.format, cache_format) or !std.mem.eql(u8, snapshot.path, run.path)) return error.InvalidCache;
     if (!std.mem.eql(u8, snapshot.language, run.language) or snapshot.collect_units != run.facts.collect_units) return error.InvalidCache;
+    if (snapshot.collect_fields != run.facts.collect_fields) return error.InvalidCache;
 }
 
 fn validateDefinitions(snapshot: Snapshot, run: Replay) ReplayError!void {
@@ -216,6 +223,7 @@ fn validateDefinitions(snapshot: Snapshot, run: Replay) ReplayError!void {
         const doc = definition.doc;
         if (doc.end < doc.start or (doc.end > 0 and doc.prefix.len == 0)) return error.InvalidCache;
     }
+    for (snapshot.fields) |field| if (field.name.len == 0 or !std.mem.eql(u8, field.path, run.path)) return error.InvalidCache;
 }
 
 fn validateHandlers(snapshot: Snapshot, run: Replay) ReplayError!void {
@@ -297,6 +305,7 @@ fn commitFacts(snapshot: Snapshot, run: Replay) error{LimitExceeded}!void {
         kept.function = @intCast(first + shape.function);
         try facts.shapes.add(kept);
     }
+    for (snapshot.fields) |field| try facts.fields.add(.{ .path = run.path, .language = run.language, .name = try run.text.copy(field.name), .kind = "field", .line = field.line, .column = field.column });
     for (snapshot.abstractions) |abstraction| try facts.abstractions.add(try copied(abstraction, run));
     for (snapshot.imports) |i| try facts.imports.add(.{ .path = run.path, .language = run.language, .spec = try run.text.copy(i.spec), .line = i.line, .column = i.column, .names = i.names, .shown = try run.text.copy(i.shown), .submodule = i.submodule, .bound = i.bound, .spec_start = i.spec_start, .spec_end = i.spec_end });
     for (snapshot.implemented) |hash| try facts.implemented.add(hash);
@@ -414,7 +423,7 @@ test "a cached analysis replays local findings and cross-file facts" {
     try source_facts.references.add(.{ .name = 7 });
     try source_facts.references.add(.{ .name = 7 });
     const checker = try check.Checker.initChecker(arena, loaded, rules.RuleSet.defaults());
-    const context: AnalysisContext = .{ .language = loaded.adapter.name, .query = loaded.adapter.query, .revision = loaded.adapter.revision, .enabled = checker.enabled, .collect_units = false };
+    const context: AnalysisContext = .{ .language = loaded.adapter.name, .query = loaded.adapter.query, .revision = loaded.adapter.revision, .enabled = checker.enabled, .collect_units = false, .collect_fields = true };
     const diagnostic: Diagnostic = .{ .line = 2, .column = 4, .rule = "long-function", .message = "too long" };
     var encoded: [8192]u8 = undefined;
     const payload = try encode(&encoded, context, &source_facts, &.{diagnostic});

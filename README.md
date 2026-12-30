@@ -502,7 +502,8 @@ threshold = 0.95
 disable = ["process-in-test", "network-in-test"]
 
 # The project's words for things: names using a banned word, or an alias of the word the
-# project settled on, are reported, with the name respelled.
+# project settled on, are reported, with the name respelled. They are the names of files,
+# functions, types, fields and enum members; --fix leaves fields, which data may spell too.
 [vocabulary]
 forbidden = ["util", "manager"]
 # Words that give a name a direction, so us_to_uk and uk_to_us aren't name drift.

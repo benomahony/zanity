@@ -1313,3 +1313,20 @@
 (assignment_expression
   left: (member_access_expression)
   right: (identifier) @binding.handed_off)
+
+; Fields and enum members, whose names the vocabulary checks read.
+(field_declaration
+  (variable_declaration
+    (variable_declarator
+      name: (identifier) @field.name)))
+
+(property_declaration
+  name: (identifier) @field.name)
+
+(enum_member_declaration
+  name: (identifier) @field.name)
+
+(record_declaration
+  (parameter_list
+    (parameter
+      name: (identifier) @field.name)))
