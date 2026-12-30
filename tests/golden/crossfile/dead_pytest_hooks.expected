@@ -1,0 +1,5 @@
+rules: dead-symbol
+exit: 0
+helpers.py:1:5: warning [dead-symbol]
+tests/conftest.py:14:9: warning [dead-symbol]
+tests/conftest.py:9:5: warning [dead-symbol]

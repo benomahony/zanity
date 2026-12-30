@@ -4,6 +4,7 @@ const std = @import("std");
 const manifest = @import("manifest.zig");
 
 pub const Tables = manifest.Tables;
+pub const Hook = manifest.Hook;
 
 pub const Grammar = fn () callconv(.c) *const anyopaque;
 

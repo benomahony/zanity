@@ -430,7 +430,7 @@ fn candidate(d: Definition) bool {
     const t = adapter.tables;
     if (t.test_prefixes.len > 16) assert.panic("{s} lists {d} test prefixes; more than 16 means the table is wrong", .{ t.ecosystem, t.test_prefixes.len });
     for (t.test_prefixes) |prefix| if (std.mem.startsWith(u8, d.name, prefix)) return false;
-    if (naming.testNamed(d.name)) return false;
+    if (naming.testNamed(d.name) or naming.isHook(d, t.hooks)) return false;
     return !check.contains(t.protocol_names, d.name) and !check.contains(t.fixed_signatures, d.name);
 }
 

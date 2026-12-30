@@ -137,6 +137,8 @@ pub const Tables = struct {
     /// Names the language or its standard library requires, such as Zig's `format` for `{f}`
     /// or Go's `String`; many types define them, so they are not duplicate names.
     protocol_names: []const []const u8 = &.{},
+    /// Functions a framework finds by name in files of a given name, so nothing refers to them.
+    hooks: []const Hook = &.{},
     /// Calls whose first argument is an error message, such as `logging.error` or `errors.New`.
     error_calls: []const []const u8 = &.{},
     /// Methods whose first argument is an error message on any receiver, such as Rust's `expect`.
@@ -386,6 +388,10 @@ pub const Tables = struct {
 /// The bytes a field of `type` takes and the boundary it starts on; a `prefix` entry covers every
 /// type written starting with it, as `*` does a Go pointer.
 pub const FieldSize = struct { type: []const u8, size: u8, alignment: u8, prefix: bool = false };
+
+/// Functions at the top level of a file named `file` whose names start with `prefix`, such as
+/// pytest's `pytest_configure` in `conftest.py`.
+pub const Hook = struct { file: []const u8, prefix: []const u8 };
 
 /// The functions in `calls` each call `service`.
 pub const ServiceWrapper = struct { service: []const u8, calls: []const []const u8 };

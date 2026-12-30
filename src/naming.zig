@@ -18,7 +18,8 @@ const Doc = facts_module.Doc;
 const documentation = @import("documentation.zig");
 const Facts = facts_module.Facts;
 const Finding = facts_module.Finding;
-const Tables = @import("language.zig").Tables;
+const language = @import("language.zig");
+const Tables = language.Tables;
 const check = @import("check.zig");
 /// How many other holders a duplicate-name fix names before counting the rest.
 const max_others_listed = 3;
@@ -46,6 +47,18 @@ pub fn protocolName(tables: *const Tables, name: []const u8) bool {
     const affix = tables.protocol_affix;
     const wrapped = affix.len > 0 and name.len > affix.len * 2 and std.mem.startsWith(u8, name, affix) and std.mem.endsWith(u8, name, affix);
     return wrapped or strings.contains(tables.protocol_names, name);
+}
+
+/// Whether a framework finds `d` by its name and its file's: a function at the top level.
+pub fn isHook(d: Definition, hooks: []const language.Hook) bool {
+    if (d.path.len == 0) assert.panic("'{s}' was defined in a file with no path", .{d.name});
+    if (d.member or !std.mem.eql(u8, d.kind, "function")) return false;
+    const file = std.fs.path.basename(d.path);
+    for (hooks) |hook| {
+        if (hook.file.len == 0 or hook.prefix.len == 0) assert.panic("a hook in {s}'s tables has no file or no prefix; it would match every function", .{d.language});
+        if (std.mem.eql(u8, file, hook.file) and std.mem.startsWith(u8, d.name, hook.prefix)) return true;
+    }
+    return false;
 }
 
 pub fn unmarkedName(text: *memory.Text, path: []const u8, tables: *const Tables, name: []const u8) error{LimitExceeded}![]const u8 {

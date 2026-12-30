@@ -9,6 +9,7 @@ const query_analysis = @import("query_analysis");
 
 pub const Adapter = adapters.Adapter;
 pub const Tables = adapters.Tables;
+pub const Hook = adapters.Hook;
 /// How many languages zanity checks.
 pub const count = adapters.all.len;
 
