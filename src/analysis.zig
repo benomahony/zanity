@@ -6,6 +6,7 @@ const walk = @import("walk.zig");
 const assert = @import("assert.zig");
 const ts = @import("ts.zig");
 const captures = @import("captures.zig");
+const comment_markers = @import("comment_markers.zig");
 const hazards = @import("hazards.zig");
 const suppress = @import("suppress.zig");
 const scope = @import("scope.zig");
@@ -44,7 +45,7 @@ pub fn checkFile(self: *const Checker, work: Work, source: []const u8) !Result {
         .index = try captures.index(&work.scratch.captures, self.compiled, root, source),
     };
     try suppress.collectSuppressions(&file);
-    try hazards.checkComments(&file);
+    try comment_markers.checkComments(&file);
     file.code_lines = file.codeLines();
     file.module = naming.usesModuleSyntax(self.compiled.id("module.syntax"), file.index.triples, source);
     if (ts.ts_node_has_error(root)) {
