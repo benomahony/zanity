@@ -67,7 +67,7 @@
         .ldap_third_methods = .{ "search_s", "search_ext" },
         .template_first_calls = .{ "jinja2.Template", "Template", "flask.render_template_string", "render_template_string" },
         .raw_html_first_calls = .{ "markupsafe.Markup", "flask.Markup", "django.utils.safestring.mark_safe", "mark_safe" },
-        .obsolete_calls = .{ "imp.load_module", "imp.find_module", "cgi.escape" },
+        .obsolete_calls = .{ "imp.load_module", "imp.find_module", "cgi.escape", "datetime.utcnow", "datetime.datetime.utcnow", "dt.datetime.utcnow", "datetime.utcfromtimestamp", "datetime.datetime.utcfromtimestamp", "dt.datetime.utcfromtimestamp" },
         .allocation_size_first_calls = .{"bytearray"},
         .debug_calls = .{ "breakpoint", "pdb.set_trace", "ipdb.set_trace", "pudb.set_trace", "pdb.post_mortem", "code.interact" },
         .assertion_form = "assert $condition, f\"expected $message, got $shown\"",

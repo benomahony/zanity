@@ -1,3 +1,5 @@
 rules: obsolete-call
 exit: 0
 obsolete_call.py:2:12: warning [obsolete-call]
+obsolete_call.py:14:12: warning [obsolete-call]
+obsolete_call.py:14:31: warning [obsolete-call]

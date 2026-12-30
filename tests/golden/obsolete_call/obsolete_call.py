@@ -8,3 +8,11 @@ def load_supported(name):
 
 def unrelated(loader, name):
     return loader.load_module(name)
+
+
+def stamp(seconds):
+    return datetime.utcnow(), datetime.datetime.utcfromtimestamp(seconds)
+
+
+def stamp_supported(seconds):
+    return datetime.now(UTC), datetime.datetime.fromtimestamp(seconds, UTC)
