@@ -138,7 +138,13 @@ fn renderSettingsTables(w: *std.Io.Writer) !void {
 fn renderInferSchema(w: *std.Io.Writer) !void {
     if (config.max_concurrency < infer.default_concurrency) assert.panic("the default concurrency {d} is above the most config allows, {d}; lower infer.default_concurrency or raise config.max_concurrency", .{ infer.default_concurrency, config.max_concurrency });
     if (!(infer.default_threshold > 0 and infer.default_threshold <= 1)) assert.panic("infer.default_threshold is {d}, outside the (0, 1] the schema allows; set it between 0 and 1 in src/infer.zig", .{infer.default_threshold});
-    const category = options.inference;
+    try renderCategory(w, options.inference);
+}
+
+/// The JSON schema of a table whose settings are all described in `category`.
+fn renderCategory(w: *std.Io.Writer, category: options.Category) !void {
+    if (category.path.len != 1) assert.panic("a category {d} tables deep needs its own schema; only a top-level table is written here", .{category.path.len});
+    if (category.options.len == 0) assert.panic("[{s}] has no settings to describe", .{category.path[0]});
     try w.print("    {f}: {{\n      \"description\": {f},\n", .{ std.json.fmt(category.path[0], .{}), std.json.fmt(category.doc, .{}) });
     try w.writeAll("      \"type\": \"object\",\n      \"additionalProperties\": false,\n      \"properties\": {\n");
     for (category.options, 0..) |option, i| {
