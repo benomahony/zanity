@@ -1,0 +1,13 @@
+rules: parameter-raw-html
+exit: 1
+dom_html_js.js:2:23: error [parameter-raw-html]
+dom_html_js.js:3:29: error [parameter-raw-html]
+dom_html_js.js:4:33: error [parameter-raw-html]
+dom_html_js.js:5:32: error [parameter-raw-html]
+dom_html_js.js:5:56: error [parameter-raw-html]
+dom_html_js.js:6:23: error [parameter-raw-html]
+dom_html_js.js:7:43: error [parameter-raw-html]
+dom_html_js.js:8:18: error [parameter-raw-html]
+dom_html_js.js:9:51: error [parameter-raw-html]
+dom_html_js.js:10:47: error [parameter-raw-html]
+dom_html_js.js:15:30: error [parameter-raw-html]

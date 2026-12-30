@@ -604,6 +604,62 @@
   (#any-of? @_shell "\"sh\"" "'sh'" "\"/bin/sh\"" "'/bin/sh'" "\"/usr/bin/sh\"" "'/usr/bin/sh'" "\"bash\"" "'bash'" "\"/bin/bash\"" "'/bin/bash'" "\"/usr/bin/bash\"" "'/usr/bin/bash'" "\"zsh\"" "'zsh'" "\"/bin/zsh\"" "'/bin/zsh'" "\"dash\"" "'dash'" "\"ksh\"" "'ksh'")
   (#any-of? @_flag "\"-c\"" "'-c'" "\"-lc\"" "'-lc'" "\"-ec\"" "'-ec'" "\"-xc\"" "'-xc'"))
 
+; CWE-79: text put into the page as markup, by a DOM property, a DOM call or React's
+; dangerouslySetInnerHTML. markup.zig reports the parameters that become part of it.
+(assignment_expression
+  left: (member_expression
+    property: (property_identifier) @_sink)
+  right: (_) @markup.value
+  (#any-of? @_sink "innerHTML" "outerHTML" "srcdoc"))
+
+(augmented_assignment_expression
+  left: (member_expression
+    property: (property_identifier) @_sink)
+  operator: "+="
+  right: (_) @markup.value
+  (#any-of? @_sink "innerHTML" "outerHTML" "srcdoc"))
+
+(pair
+  key: (property_identifier) @_sink
+  value: (_) @markup.value
+  (#eq? @_sink "__html"))
+
+(call_expression
+  function: (member_expression
+    property: (property_identifier) @_sink)
+  arguments: (arguments
+    .
+    (_)
+    .
+    (_) @markup.value)
+  (#eq? @_sink "insertAdjacentHTML"))
+
+(call_expression
+  function: (member_expression
+    property: (property_identifier) @_sink)
+  arguments: (arguments
+    .
+    (_) @markup.value)
+  (#any-of? @_sink "setHTMLUnsafe" "createContextualFragment"))
+
+(call_expression
+  function: (member_expression
+    object: (identifier) @_document
+    property: (property_identifier) @_sink)
+  arguments: (arguments
+    (_) @markup.value)
+  (#eq? @_document "document")
+  (#any-of? @_sink "write" "writeln"))
+
+; What text passes through unchanged on its way into markup, besides being joined to other text.
+[
+  (template_substitution)
+  (parenthesized_expression)
+] @markup.part
+
+(binary_expression
+  operator: ["||" "??"]) @markup.part
+
 ; CWE-478: a switch without a default case.
 (switch_statement) @finding.missing-default
 

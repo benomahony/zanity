@@ -5,6 +5,7 @@ const closing = @import("closing.zig");
 const assert = @import("assert.zig");
 const ts = @import("ts.zig");
 const captures = @import("captures.zig");
+const markup = @import("markup.zig");
 const messages = @import("messages.zig");
 const hazards = @import("hazards.zig");
 const crypto = @import("crypto.zig");
@@ -70,6 +71,7 @@ pub fn enterSignal(self: *File, node: ts.Node, id: captures.Id, found: []const c
         return false;
     }
     try crypto.checkQuantumCapture(self, node, id);
+    try markup.checkMarkupCapture(self, node, id);
     if (v.decision_point == id) {
         if (!hasOuter(self, found, .assertion)) if (self.enclosingFunctionOrTest()) |owner| {
             owner.decisions += 1;

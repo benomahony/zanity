@@ -127,6 +127,9 @@ pub const Vocabulary = struct {
     browser_opener: ?captures.Id,
     log_arguments: ?captures.Id,
     log_message: ?captures.Id,
+    markup_value: ?captures.Id,
+    markup_part: ?captures.Id,
+    markup_scalar: ?captures.Id,
 
     pub fn lookup(c: captures.Compiled) Vocabulary {
         // Translating every vocabulary field to its dotted capture name is comptime work.

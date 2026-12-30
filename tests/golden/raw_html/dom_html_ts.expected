@@ -1,0 +1,7 @@
+rules: parameter-raw-html
+exit: 1
+dom_html_ts.ts:2:23: error [parameter-raw-html]
+dom_html_ts.ts:3:29: error [parameter-raw-html]
+dom_html_ts.ts:4:51: error [parameter-raw-html]
+dom_html_ts.ts:5:20: error [parameter-raw-html]
+dom_html_ts.ts:6:47: error [parameter-raw-html]
