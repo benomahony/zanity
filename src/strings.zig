@@ -69,6 +69,15 @@ pub fn dunder(name: []const u8) bool {
     return result;
 }
 
+test "a header drops the punctuation that opens a body, but is never empty" {
+    try std.testing.expectEqualStrings("if (a)", header("if (a) {\n  b();\n}"));
+    try std.testing.expectEqualStrings("with a", header("with a:\n    pass"));
+    try std.testing.expectEqualStrings("{}", header("{}"));
+    try std.testing.expectEqualStrings("{", header("{\n}"));
+}
+
+/// The first line of a node's text, without the punctuation that opens its body, to quote in a
+/// message. A line that is only that punctuation, such as an empty block's `{}`, is kept.
 pub fn header(text: []const u8) []const u8 {
     if (text.len == 0) assert.panic("asked for the first line of an empty node; the capture matched no text", .{});
     const line_end = std.mem.indexOfScalar(u8, text, '\n') orelse text.len;
@@ -77,7 +86,8 @@ pub fn header(text: []const u8) []const u8 {
         const before = line[0..brace];
         if (before.len > 0 and (before[before.len - 1] == ')' or std.ascii.isAlphanumeric(before[before.len - 1]))) line = before;
     }
-    const result = std.mem.trimEnd(u8, line, " \t:{}");
+    const trimmed = std.mem.trimEnd(u8, line, " \t:{}");
+    const result = if (trimmed.len == 0) line else trimmed;
     if (result.len > line_end) assert.panic("the first line of '{s}' came out longer than the line itself ({d} > {d}); header() must only trim the line, so check its slicing", .{ text[0..line_end], result.len, line_end });
     return result;
 }

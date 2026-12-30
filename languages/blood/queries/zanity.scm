@@ -536,9 +536,11 @@
   body: (block) @_body) @finding.empty-block
   (#empty? @_body))
 
-(if_expr
-  else: (block) @finding.empty-block
-  (#empty? @finding.empty-block))
+; An empty `else` is reported at the `else`, not at the `if` whose body may be fine.
+((if_expr
+  "else" @finding.empty-block
+  else: (block) @_body)
+  (#empty? @_body))
 
 ; CWE-570, CWE-571: a condition that is a literal. `while true` is unbounded-loop's.
 (if_expr
