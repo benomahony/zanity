@@ -89,8 +89,10 @@ jobs:
             repository: https://github.com/swiftlang/swift-syntax
           - language: Lua
             repository: https://github.com/neovim/neovim
+          # Zig moved to Codeberg in December 2026, which can refuse a clone for longer than a run
+          # waits. Its GitHub copy holds everything up to the move and changes no more.
           - language: Zig
-            repository: https://codeberg.org/ziglang/zig
+            repository: https://github.com/ziglang/zig
           - language: Python (lexguard)
             repository: https://github.com/benomahony/lexguard
           - language: Lua (uv.nvim)
