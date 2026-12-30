@@ -31,13 +31,13 @@
   (identifier) @local.definition.parameter)
 
 (default_parameter
-  (identifier) @local.definition.parameter)
+  name: (identifier) @local.definition.parameter)
 
 (typed_parameter
   (identifier) @local.definition.parameter)
 
 (typed_default_parameter
-  (identifier) @local.definition.parameter)
+  name: (identifier) @local.definition.parameter)
 
 ; *args parameter
 (parameters
