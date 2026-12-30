@@ -14,11 +14,28 @@ inputs:
   semantic:
     description: Run a local EmbeddingGemma 2 on llama-server and add --semantic to a check. The server is built and the model downloaded on the first run, then both are cached, as are the vectors, so later runs embed only code that changed.
     default: "false"
+  sarif:
+    description: Upload what a check finds to GitHub code scanning, which shows it on pull requests and follows it from run to run. The job needs the permission security-events, set to write. Set it to false where code scanning is not available, such as a private repository without GitHub Code Security.
+    default: "true"
+  binary:
+    description: The path of a zanity to run instead of downloading a release, such as one the job has built.
+    default: ""
 
 runs:
   using: composite
   steps:
+    - name: Use the zanity given
+      if: inputs.binary != ''
+      shell: bash
+      env:
+        BINARY: ${{ inputs.binary }}
+      run: |
+        [ -x "$BINARY" ] || { echo "::error::binary: $BINARY is not a program this job can run; build it before this step, or leave binary out to download a release."; exit 1; }
+        mkdir -p "$RUNNER_TEMP/zanity"
+        cp "$BINARY" "$RUNNER_TEMP/zanity/"
+        echo "$RUNNER_TEMP/zanity" >> "$GITHUB_PATH"
     - name: Download zanity
+      if: inputs.binary == ''
       shell: bash
       env:
         VERSION: ${{ inputs.version }}
@@ -62,15 +79,58 @@ runs:
         if [ "$RUNNER_OS" = Windows ]; then echo "::error::semantic: true needs a Linux or macOS runner, where llama-server builds; run this job on ubuntu-latest or macos-latest."; exit 1; fi
         "$GITHUB_ACTION_PATH/scripts/semantic-server"
     - name: Run zanity
+      id: run
       shell: bash
       env:
         ARGS: ${{ inputs.args }}
         SEMANTIC: ${{ inputs.semantic }}
+        SARIF: ${{ inputs.sarif }}
       run: |
-        case "$SEMANTIC $ARGS" in
-          "true check"*) eval "zanity $ARGS --semantic" ;;
-          *) eval "zanity $ARGS" ;;
+        log="$RUNNER_TEMP/zanity.sarif"
+        rm -f "$log"
+        extra=""
+        case "$SEMANTIC $ARGS" in "true check"*) extra=" --semantic" ;; esac
+        # --statistics counts findings and --watch never ends, so neither has a log to upload.
+        case "$SARIF $ARGS" in
+          *--statistics*|*--watch*) ;;
+          "true check"*)
+            help="$(zanity help check)"
+            case "$help" in
+              *--output*) extra="$extra --output \"sarif:\$log\"" ;;
+              *) echo "::notice::This version of zanity cannot write SARIF, so its findings are not uploaded to code scanning; use a later version, or set sarif: false." ;;
+            esac ;;
         esac
+        status=0
+        eval "zanity $ARGS$extra" || status=$?
+        # A check that stops on a mistake in its arguments or zanity.toml writes no log.
+        if [ -f "$log" ]; then
+          # Code scanning takes no notice of baselineState, so it would report an absent finding as
+          # one the code still has.
+          if grep -q '"baselineState":"absent"' "$log"; then
+            jq -c '.runs[].results |= map(select(.baselineState != "absent"))' "$log" > "$log.present"
+            mv "$log.present" "$log"
+          fi
+          echo "sarif=$log" >> "$GITHUB_OUTPUT"
+        fi
+        exit "$status"
+    # A pull request from a fork gets a token that cannot upload, whatever the workflow asks for.
+    - name: Say why a fork's findings are not uploaded
+      if: always() && steps.run.outputs.sarif != '' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
+      shell: bash
+      run: echo "::notice::zanity's findings are not uploaded to code scanning, because GitHub gives a pull request from a fork a read-only token. The check itself ran as usual; its report is in this job's log."
+    - name: Upload the findings to code scanning
+      id: upload
+      if: always() && steps.run.outputs.sarif != '' && !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository)
+      uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+      with:
+        sarif_file: ${{ steps.run.outputs.sarif }}
+        category: zanity
+    - name: Say how to fix a failed upload
+      if: always() && steps.upload.outcome == 'failure'
+      shell: bash
+      run: |
+        echo "::error::Could not upload zanity's findings to code scanning. Give the job the permission security-events: write and, in a private repository, turn on code scanning in its settings; or set sarif: false on this step to check without uploading."
+        exit 1
     - name: Save the vectors
       if: always() && inputs.semantic == 'true'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

@@ -128,15 +128,23 @@ chmod +x .git/hooks/pre-commit
 jobs:
   zanity:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write   # to upload findings to code scanning
     steps:
       - uses: actions/checkout@v5
       - uses: benomahony/zanity@v0.1.0
         # with:
         #   version: 0.1.0                   # default: the latest release
         #   args: check src --fail-on warning  # default: check . --fail-on warning
+        #   sarif: false                     # default: true, upload findings to code scanning
 ```
 
-The action downloads the release binary for the runner and fails the job on any finding. To include `--infer`, store your TypeSafe key as a repository secret and pass it in:
+The action downloads the release binary for the runner and fails the job on any finding.
+
+It also uploads what a `check` finds to [code scanning](https://docs.github.com/en/code-security/code-scanning/introduction-to-code-scanning/about-code-scanning), which shows findings on the lines of a pull request, follows them from run to run and closes the ones that are fixed. That needs `security-events: write`, as above, and in a private repository, code scanning turned on; without them the step fails and says so. `sarif: false` checks without uploading. GitHub gives a pull request from a fork a read-only token, so its findings are only in the job's log. With `--baseline`, findings the baseline has and the code no longer does are left out of the upload, since code scanning would report them as current.
+
+To include `--infer`, store your TypeSafe key as a repository secret and pass it in:
 
 ```yaml
       - uses: benomahony/zanity@v0.1.0

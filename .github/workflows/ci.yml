@@ -46,6 +46,9 @@ jobs:
   checks:
     if: inputs.task != 'bench'
     uses: ./.github/workflows/checks.yml
+    permissions:
+      contents: read
+      security-events: write
 
   docs:
     needs: checks

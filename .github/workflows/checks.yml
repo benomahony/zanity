@@ -14,6 +14,10 @@ jobs:
     # The --semantic check embeds what changed on a CPU: slow when a run finds the store cold.
     timeout-minutes: 90
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # For the action to upload to code scanning.
+      security-events: write
     env:
       ZIG_CACHE_LIMIT_MB: 2048
     steps:
@@ -58,6 +62,13 @@ jobs:
       - name: Check the project files of real repositories
         timeout-minutes: 3
         run: zig build real-projects
+      # The action as this commit has it, with the zanity it built, so a broken default is caught
+      # before it is released. Code scanning refuses a log it cannot process.
+      - run: zig build
+      - uses: ./
+        with:
+          binary: zig-out/bin/zanity
+          args: check . --production --fail-on warning
       # Saved even when a check fails, so the answers it paid for are not asked again.
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: always()
