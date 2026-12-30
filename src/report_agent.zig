@@ -28,9 +28,9 @@ pub fn renderAgent(out: *std.Io.Writer, report: AgentReport) !void {
     if (report.all) return renderList(out, findings);
     try out.writeAll("Next: fix this displayed batch");
     try out.writeAll(if (report.watching)
-        "; saving a file checks again. This is a selected batch. Resolve the displayed findings in code. If the code is correct, make that correctness explicit enough for the rule to verify; never suppress the finding, disable its rule or exclude its path.\n"
+        "; saving a file checks again. This is a selected batch. Resolve the displayed findings in code. If the code is correct, make that correctness explicit enough for the rule to verify; never suppress the finding, disable its rule or exclude its path. If one looks wrong, run `zanity explain <rule>` for the edit that settles it, which is quicker than arguing.\n"
     else
-        ", rerun the full check with --fail-on warning. This is a selected batch. Resolve the displayed findings in code. If the code is correct, make that correctness explicit enough for the rule to verify; never suppress the finding, disable its rule or exclude its path.\n");
+        ", rerun the full check with --fail-on warning. This is a selected batch. Resolve the displayed findings in code. If the code is correct, make that correctness explicit enough for the rule to verify; never suppress the finding, disable its rule or exclude its path. If one looks wrong, run `zanity explain <rule>` for the edit that settles it, which is quicker than arguing.\n");
     const shown = if (report.limit == 0) findings.len else @min(report.limit, findings.len);
     try out.print("Shown {d} of {d}; omitted {d}.\n", .{ shown, findings.len, findings.len - shown });
     const fired = Fired.initFired(findings);

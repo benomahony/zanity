@@ -70,6 +70,7 @@ pub fn renderHuman(ctx: *zclig.Context, rows: []const PublishedFinding) !void {
     if (ctx.rendering_file != null) return;
     const err = ctx.runtime.err;
     try report_totals.summarise(console(ctx, err), check_paths.totals(ws));
+    if (findings.len > 0) try err.writer.writeAll("Run 'zanity explain <rule>' for why a rule matters and how to satisfy it, even when the code is already right.\n");
     if (ws.checked > ws.files.len) assert.panic("checked {d} files out of {d} collected; count a file as checked only once, in checkFiles()", .{ ws.checked, ws.files.len });
     try ws.notice.finish(ws.io, err.writer, build_version);
 }

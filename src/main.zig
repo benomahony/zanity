@@ -11,6 +11,7 @@ const calibrate = @import("calibrate.zig");
 const cmd_check = @import("cmd_check.zig");
 const runCheck = cmd_check.runCheck;
 const check_report = @import("check_report.zig");
+const cmd_explain = @import("cmd_explain.zig");
 const cmd_init = @import("cmd_init.zig");
 const InitOptions = cmd_init.InitOptions;
 const InitRow = cmd_init.InitRow;
@@ -92,7 +93,13 @@ pub const app: zclig.App = .{
             .{ .name = "minimal", .help = "Write only the settings, without the notes and the list of every rule." },
             .{ .name = "yaml", .help = "Write zanity.yaml instead of zanity.toml." },
         },
-    }, .{ .run = runInit, .human = renderInit }), zclig.command(UpgradeOptions, UpgradeRow, .{
+    }, .{ .run = runInit, .human = renderInit }), zclig.command(cmd_explain.ExplainOptions, cmd_explain.ExplainRow, .{
+        .name = "explain",
+        .description = "Say what a rule detects, what goes wrong if it is ignored, and the edit that satisfies it, even when the code it reports is already correct.",
+        .examples = &.{ "zanity explain swallowed-error", "zanity explain database-in-test --json", "zanity explain" },
+        .result_title = "Rules",
+        .positional = .{ .name = "rules", .metavar = "RULE", .help = "The rule a finding shows in brackets, or its alias; none lists every rule." },
+    }, .{ .run = cmd_explain.runExplain, .human = cmd_explain.renderExplain }), zclig.command(UpgradeOptions, UpgradeRow, .{
         .name = "upgrade",
         .description = "Replace this zanity with the latest release, or the one --to names, after checking its SHA-256.",
         .aliases = &.{"update"},

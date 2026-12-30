@@ -185,6 +185,7 @@ zanity check . --all                          # every finding, one path:line:col
 zanity check . --statistics                   # how many findings each rule made, most first
 zanity check . --infer                        # also have a language model judge error messages
 zanity check . --semantic                        # also compare what names, docstrings and bodies mean
+zanity explain swallowed-error                # why a rule matters and the edit that satisfies it
 zanity search "retry a failed payment"        # find code by what it does, as path:line:col: text
 zanity lsp                                    # serve findings and fixes to an editor
 zanity help check                             # every option
@@ -207,6 +208,12 @@ A clean run writes `"findings": []` with zero `errors` and `warnings`. Under `--
 `--agent` writes for a coding agent, in about 1% of the bytes of the terminal report once a run has more than a handful of findings: the totals and the command to run next, then the first findings in rule order, errors first, each as `line:column` and its own fix (or its message, without the explanation every finding of its rule shares), with `[--fix]` on those zanity can fix itself. Without a baseline it assigns only the displayed batch, explicitly says when the display is abbreviated, and provides an exact inspection/export command. With a baseline it separates new findings from inherited backlog and assigns new findings only, or the batch explicitly selected with triage filters or pagination. When the behaviour is already correct, the agent must refactor it so that correctness is explicit enough for the rule to verify, rather than suppressing the finding, disabling its rule or excluding its path. `--limit N` sets how many findings it shows in an automatic agent preview (10 by default, 0 for every one); the rules past them are listed by name and count, to look at with `--rules <name>`. It is on by default when `AI_AGENT` names a coding agent, as agents that follow that convention set it, unless another format is chosen; for an agent that doesn't, set `AI_AGENT` to its name in its environment. An empty value, or `0`, `false`, `no` or `off`, leaves it off.
 
 `--statistics` reports how many findings each rule made, and in how many files, instead of the findings: errors first, then the most frequent, with a total. It shows which rules dominate a codebase before any finding is read, which is where tuning `zanity.toml` starts. `--plain` gives one `rule="…" severity="…" findings=N files=N` line per rule and `--json` an array of the same records. The exit status is the same as for the findings themselves. It can't be combined with `--agent`, `--all`, `--watch`, `--output`, `--format sarif` or the baseline and triage options, which choose findings to show.
+
+### Understanding a finding
+
+`zanity explain <rule>` says what a rule detects, what goes wrong if it is ignored, and how to fix it, with an example of code it reports and the same code fixed. zanity's tests check every one of those examples. It also covers the finding that looks like a false positive: zanity sees only the code, so for each rule it gives the edit that makes correct code show that it is correct. That is usually quicker than deciding whether the finding was right, and it answers the next reader's doubt as well.
+
+It takes a rule's name or alias, or a question from your own `zanity.toml`. With no rule it lists them all, and `--json` gives each part as a field. `--agent` output points coding agents to it before they dispute a finding.
 
 ### Baselines and legacy-code triage
 
