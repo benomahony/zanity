@@ -38,10 +38,10 @@ pub fn keepVector(self: *const Store, key: Key, vector: []const f32) !void {
     if (std.math.isNan(vector[0])) assert.panic("keeping a {s} vector that starts with NaN; embed.zig normalises only valid vectors", .{key.kind});
     var blob: [2 * max_vector]u8 = undefined;
     for (vector, 0..) |value, i| std.mem.writeInt(u16, blob[2 * i ..][0..2], @bitCast(@as(f16, @floatCast(value))), .little);
-    defer _ = sqlite.sqlite3_reset(self.save_vector);
-    try bindKey(self.save_vector, key);
-    if (sqlite.sqlite3_bind_blob(self.save_vector, 4, &blob, @intCast(2 * vector.len), sqlite.transient) != sqlite.ok) return sqlite.captureDatabaseFailure(self.db);
-    if (sqlite.sqlite3_step(self.save_vector) != sqlite.done) return sqlite.captureDatabaseFailure(self.db);
+    defer _ = sqlite.sqlite3_reset(self.keep_vector);
+    try bindKey(self.keep_vector, key);
+    if (sqlite.sqlite3_bind_blob(self.keep_vector, 4, &blob, @intCast(2 * vector.len), sqlite.transient) != sqlite.ok) return sqlite.captureDatabaseFailure(self.db);
+    if (sqlite.sqlite3_step(self.keep_vector) != sqlite.done) return sqlite.captureDatabaseFailure(self.db);
 }
 
 pub fn batched(self: *const Store, comptime statement: enum { begin, commit }) !void {

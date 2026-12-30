@@ -119,14 +119,14 @@ const save_observation = "INSERT OR REPLACE INTO observations (path, rule, unit_
 const save_run = "INSERT INTO runs (at, path, units, asked, cached, input_tokens, output_tokens) VALUES (strftime('%Y-%m-%dT%H:%M:%S+00:00', 'now'), ?1, ?2, ?3, ?4, ?5, ?6)";
 const save_false_positive = "INSERT OR REPLACE INTO false_positives (path, line, column, rule, message, code, version, flagged_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, strftime('%Y-%m-%dT%H:%M:%S+00:00', 'now'))";
 const find_analysis = "SELECT result FROM source_analyses WHERE analysis_hash = ?1 AND source_hash = ?2";
-const save_label = "INSERT OR REPLACE INTO labels (rule, unit_hash, real, labelled_at) VALUES (?1, ?2, ?3, strftime('%Y-%m-%dT%H:%M:%S+00:00', 'now'))";
+const keep_label = "INSERT OR REPLACE INTO labels (rule, unit_hash, real, labelled_at) VALUES (?1, ?2, ?3, strftime('%Y-%m-%dT%H:%M:%S+00:00', 'now'))";
 const find_label = "SELECT real FROM labels WHERE rule = ?1 AND unit_hash = ?2";
 /// Every answer kept, newest first, with its label when it has one; ?1 narrows it to one rule,
 /// ?2 and ?3 to one path and line.
 const list_observed = "SELECT o.rule, o.path, o.line, o.unit_hash, o.unit_name, o.probability, o.threshold, l.real FROM observations o LEFT JOIN labels l ON l.rule = o.rule AND l.unit_hash = o.unit_hash WHERE (?1 = '' OR o.rule = ?1) AND (?2 = '' OR o.path = ?2) AND (?3 = 0 OR o.line = ?3) ORDER BY o.seen_at DESC";
 const find_vector = "SELECT vector FROM embeddings WHERE model = ?1 AND kind = ?2 AND text_hash = ?3";
-const save_vector = "INSERT OR REPLACE INTO embeddings (model, kind, text_hash, vector, embedded_at) VALUES (?1, ?2, ?3, ?4, strftime('%Y-%m-%dT%H:%M:%S+00:00', 'now'))";
-const save_analysis = "INSERT OR REPLACE INTO source_analyses (analysis_hash, context_hash, source_hash, path, language, result, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, strftime('%Y-%m-%dT%H:%M:%S+00:00', 'now'))";
+const keep_vector = "INSERT OR REPLACE INTO embeddings (model, kind, text_hash, vector, embedded_at) VALUES (?1, ?2, ?3, ?4, strftime('%Y-%m-%dT%H:%M:%S+00:00', 'now'))";
+const keep_analysis = "INSERT OR REPLACE INTO source_analyses (analysis_hash, context_hash, source_hash, path, language, result, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, strftime('%Y-%m-%dT%H:%M:%S+00:00', 'now'))";
 
 const use_context = "INSERT OR REPLACE INTO analysis_contexts (context_hash, used_at) VALUES (?1, strftime('%Y-%m-%dT%H:%M:%S+00:00', 'now'))";
 /// Keeps the ?1 most recently used analysis contexts and forgets the rest. Times are to the
@@ -138,11 +138,11 @@ const drop_unused_analyses = "DELETE FROM source_analyses WHERE context_hash NOT
 /// kept, with how many files it checked and how many chunks it names; a chunk the store has lost
 /// comes back as NULL.
 const list_run_chunks = "SELECT r.checked, json_array_length(r.chunks), c.result FROM run_analyses r JOIN json_each(r.chunks) j LEFT JOIN run_chunks c ON c.chunk_hash = j.value WHERE r.scope_hash = ?1 AND r.state_hash = ?2 ORDER BY j.key";
-const save_run_analysis = "INSERT OR REPLACE INTO run_analyses (scope_hash, state_hash, checked, chunks, created_at) VALUES (?1, ?2, ?3, ?4, strftime('%Y-%m-%dT%H:%M:%S+00:00', 'now'))";
+const keep_run_analysis = "INSERT OR REPLACE INTO run_analyses (scope_hash, state_hash, checked, chunks, created_at) VALUES (?1, ?2, ?3, ?4, strftime('%Y-%m-%dT%H:%M:%S+00:00', 'now'))";
 /// Whether a run already kept the chunk named ?1. Asking first skips the JSON check SQLite runs
 /// on every insert, even one the key would ignore.
 const has_run_chunk = "SELECT 1 FROM run_chunks WHERE chunk_hash = ?1";
-const save_run_chunk = "INSERT OR IGNORE INTO run_chunks (chunk_hash, result) VALUES (?1, ?2)";
+const keep_run_chunk = "INSERT OR IGNORE INTO run_chunks (chunk_hash, result) VALUES (?1, ?2)";
 /// Keeps the ?1 most recently saved runs and deletes the rest, ordering those saved in the same
 /// second by rowid, which a replaced row gets anew.
 const trim_run_analyses = "DELETE FROM run_analyses WHERE scope_hash NOT IN (SELECT scope_hash FROM run_analyses ORDER BY created_at DESC, rowid DESC LIMIT ?1)";
@@ -156,20 +156,20 @@ pub const statements = .{
     .observation = save_observation,
     .run = save_run,
     .find_analysis = find_analysis,
-    .save_analysis = save_analysis,
+    .keep_analysis = keep_analysis,
     .use_context = use_context,
     .trim_contexts = trim_contexts,
     .drop_unused_analyses = drop_unused_analyses,
     .list_run_chunks = list_run_chunks,
-    .save_run_analysis = save_run_analysis,
+    .keep_run_analysis = keep_run_analysis,
     .has_run_chunk = has_run_chunk,
-    .save_run_chunk = save_run_chunk,
+    .keep_run_chunk = keep_run_chunk,
     .trim_run_analyses = trim_run_analyses,
     .trim_run_chunks = trim_run_chunks,
     .false_positive = save_false_positive,
-    .save_label = save_label,
+    .keep_label = keep_label,
     .find_label = find_label,
     .list_observed = list_observed,
     .find_vector = find_vector,
-    .save_vector = save_vector,
+    .keep_vector = keep_vector,
 };

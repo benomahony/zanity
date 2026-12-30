@@ -272,27 +272,24 @@ fn validateDiagnostics(snapshot: Snapshot) ReplayError!void {
     }
 }
 
+/// `definition` as the file being replayed records it, its text copied out of the parsed row.
+fn copied(definition: Definition, run: Replay) error{LimitExceeded}!Definition {
+    if (definition.name.len == 0) assert.panic("{s}: replaying a definition with no name; validateDefinitions() must run first", .{run.path});
+    var kept = definition;
+    kept.path = run.path;
+    kept.language = run.language;
+    inline for (.{ "name", "kind", "scope", "unmarked" }) |field| @field(kept, field) = try run.text.copy(@field(definition, field));
+    kept.doc.words = try run.text.copy(definition.doc.words);
+    kept.doc.prefix = try run.text.copy(definition.doc.prefix);
+    if (!std.mem.eql(u8, kept.name, definition.name)) assert.panic("{s}: '{s}' was copied as '{s}'", .{ run.path, definition.name, kept.name });
+    return kept;
+}
+
 fn commitFacts(snapshot: Snapshot, run: Replay) error{LimitExceeded}!void {
     if (snapshot.path.len == 0 or snapshot.language.len == 0) assert.panic("committing cached facts without their file identity; validateHeader must run first", .{});
     const facts = run.facts;
     const first = facts.functions.len;
-    for (snapshot.definitions) |definition| try facts.definitions.add(.{
-        .path = run.path,
-        .language = run.language,
-        .name = try run.text.copy(definition.name),
-        .kind = try run.text.copy(definition.kind),
-        .line = definition.line,
-        .column = definition.column,
-        .public = definition.public,
-        .scope = try run.text.copy(definition.scope),
-        .member = definition.member,
-        .importable = definition.importable,
-        .unmarked = try run.text.copy(definition.unmarked),
-        .local = definition.local,
-        .delete_start = definition.delete_start,
-        .delete_end = definition.delete_end,
-        .doc = .{ .words = try run.text.copy(definition.doc.words), .start = definition.doc.start, .end = definition.doc.end, .prefix = try run.text.copy(definition.doc.prefix) },
-    });
+    for (snapshot.definitions) |definition| try facts.definitions.add(try copied(definition, run));
     for (snapshot.functions) |function| try facts.functions.add(.{ .path = run.path, .name = try run.text.copy(function.name), .method = function.method, .line = function.line, .column = function.column, .parameters = function.parameters, .types = try run.text.copy(function.types), .traced = function.traced });
     for (snapshot.calls) |call| try facts.calls.add(.{ .caller = @intCast(first + call.caller), .callee = try run.text.copy(call.callee), .reach = call.reach, .arguments = call.arguments, .types = try run.text.copy(call.types) });
     for (snapshot.shapes) |shape| {
@@ -300,19 +297,7 @@ fn commitFacts(snapshot: Snapshot, run: Replay) error{LimitExceeded}!void {
         kept.function = @intCast(first + shape.function);
         try facts.shapes.add(kept);
     }
-    for (snapshot.abstractions) |abstraction| try facts.abstractions.add(.{
-        .path = run.path,
-        .language = run.language,
-        .name = try run.text.copy(abstraction.name),
-        .kind = try run.text.copy(abstraction.kind),
-        .line = abstraction.line,
-        .column = abstraction.column,
-        .public = abstraction.public,
-        .scope = try run.text.copy(abstraction.scope),
-        .member = abstraction.member,
-        .importable = abstraction.importable,
-        .unmarked = try run.text.copy(abstraction.unmarked),
-    });
+    for (snapshot.abstractions) |abstraction| try facts.abstractions.add(try copied(abstraction, run));
     for (snapshot.imports) |i| try facts.imports.add(.{ .path = run.path, .language = run.language, .spec = try run.text.copy(i.spec), .line = i.line, .column = i.column, .names = i.names, .shown = try run.text.copy(i.shown), .submodule = i.submodule, .bound = i.bound, .spec_start = i.spec_start, .spec_end = i.spec_end });
     for (snapshot.implemented) |hash| try facts.implemented.add(hash);
     for (snapshot.passed) |hash| try facts.passed.add(hash);

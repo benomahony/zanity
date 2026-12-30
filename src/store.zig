@@ -130,22 +130,22 @@ pub const Store = struct {
     observation: *sqlite.sqlite3_stmt,
     run: *sqlite.sqlite3_stmt,
     find_analysis: *sqlite.sqlite3_stmt,
-    save_analysis: *sqlite.sqlite3_stmt,
+    keep_analysis: *sqlite.sqlite3_stmt,
     use_context: *sqlite.sqlite3_stmt,
     trim_contexts: *sqlite.sqlite3_stmt,
     drop_unused_analyses: *sqlite.sqlite3_stmt,
     list_run_chunks: *sqlite.sqlite3_stmt,
-    save_run_analysis: *sqlite.sqlite3_stmt,
+    keep_run_analysis: *sqlite.sqlite3_stmt,
     has_run_chunk: *sqlite.sqlite3_stmt,
-    save_run_chunk: *sqlite.sqlite3_stmt,
+    keep_run_chunk: *sqlite.sqlite3_stmt,
     trim_run_analyses: *sqlite.sqlite3_stmt,
     trim_run_chunks: *sqlite.sqlite3_stmt,
     false_positive: *sqlite.sqlite3_stmt,
-    save_label: *sqlite.sqlite3_stmt,
+    keep_label: *sqlite.sqlite3_stmt,
     find_label: *sqlite.sqlite3_stmt,
     list_observed: *sqlite.sqlite3_stmt,
     find_vector: *sqlite.sqlite3_stmt,
-    save_vector: *sqlite.sqlite3_stmt,
+    keep_vector: *sqlite.sqlite3_stmt,
 
     /// Gives SQLite one fixed heap, then opens the store and prepares every statement, so
     /// nothing allocates after start-up. SQLite keeps the first heap for the life of the process,
@@ -236,11 +236,11 @@ pub const Store = struct {
     pub fn label(self: *const Store, rule: []const u8, unit: Digest, real: bool) !void {
         if (rule.len == 0) assert.panic("labelling a finding with no rule; pass the rule it was reported under", .{});
         if (std.mem.indexOfNone(u8, &unit, "0123456789abcdef") != null) assert.panic("labelling '{s}' about '{s}', which is not a digest", .{ rule, &unit });
-        defer _ = sqlite.sqlite3_reset(self.save_label);
-        try sqlite.bind(self.save_label, 1, rule);
-        try sqlite.bind(self.save_label, 2, &unit);
-        try sqlite.bindInt(self.save_label, 3, @intFromBool(real));
-        if (sqlite.sqlite3_step(self.save_label) != sqlite.done) return sqlite.captureDatabaseFailure(self.db);
+        defer _ = sqlite.sqlite3_reset(self.keep_label);
+        try sqlite.bind(self.keep_label, 1, rule);
+        try sqlite.bind(self.keep_label, 2, &unit);
+        try sqlite.bindInt(self.keep_label, 3, @intFromBool(real));
+        if (sqlite.sqlite3_step(self.keep_label) != sqlite.done) return sqlite.captureDatabaseFailure(self.db);
     }
 
     /// Whether someone said `rule`'s finding about `unit` is real, if anyone has.
@@ -337,14 +337,14 @@ pub const Store = struct {
     pub fn keepAnalysis(self: *const Store, analysis: Analysis) !void {
         if (analysis.path.len == 0 or analysis.language.len == 0) assert.panic("keeping an analysis without a path or language; pass the file the checker analysed", .{});
         if (analysis.result.len == 0) assert.panic("keeping an empty analysis for {s}; encode its facts and findings as JSON first", .{analysis.path});
-        defer _ = sqlite.sqlite3_reset(self.save_analysis);
-        try sqlite.bind(self.save_analysis, 1, &analysis.key);
-        try sqlite.bind(self.save_analysis, 2, &analysis.context);
-        try sqlite.bind(self.save_analysis, 3, &analysis.source);
-        try sqlite.bind(self.save_analysis, 4, analysis.path);
-        try sqlite.bind(self.save_analysis, 5, analysis.language);
-        try sqlite.bind(self.save_analysis, 6, analysis.result);
-        if (sqlite.sqlite3_step(self.save_analysis) != sqlite.done) return sqlite.captureDatabaseFailure(self.db);
+        defer _ = sqlite.sqlite3_reset(self.keep_analysis);
+        try sqlite.bind(self.keep_analysis, 1, &analysis.key);
+        try sqlite.bind(self.keep_analysis, 2, &analysis.context);
+        try sqlite.bind(self.keep_analysis, 3, &analysis.source);
+        try sqlite.bind(self.keep_analysis, 4, analysis.path);
+        try sqlite.bind(self.keep_analysis, 5, analysis.language);
+        try sqlite.bind(self.keep_analysis, 6, analysis.result);
+        if (sqlite.sqlite3_step(self.keep_analysis) != sqlite.done) return sqlite.captureDatabaseFailure(self.db);
     }
 
     /// Marks the analysis contexts a check used, keeps the `keep` most recently used, and deletes

@@ -55,18 +55,18 @@ pub fn keepRunAnalysis(self: *const Store, kept: KeptRun, context: anytype, comp
         const name = store.digest(&.{result});
         try names.print("{s}\"{s}\"", .{ if (chunk == 0) "" else ",", &name });
         if (try hasChunk(self, name)) continue;
-        defer _ = sqlite.sqlite3_reset(self.save_run_chunk);
-        try sqlite.bind(self.save_run_chunk, 1, &name);
-        try sqlite.bind(self.save_run_chunk, 2, result);
-        if (sqlite.sqlite3_step(self.save_run_chunk) != sqlite.done) return sqlite.captureDatabaseFailure(self.db);
+        defer _ = sqlite.sqlite3_reset(self.keep_run_chunk);
+        try sqlite.bind(self.keep_run_chunk, 1, &name);
+        try sqlite.bind(self.keep_run_chunk, 2, result);
+        if (sqlite.sqlite3_step(self.keep_run_chunk) != sqlite.done) return sqlite.captureDatabaseFailure(self.db);
     }
     try names.writeByte(']');
-    defer _ = sqlite.sqlite3_reset(self.save_run_analysis);
-    try sqlite.bind(self.save_run_analysis, 1, &run.scope);
-    try sqlite.bind(self.save_run_analysis, 2, &run.state);
-    try sqlite.bindInt(self.save_run_analysis, 3, kept.checked);
-    try sqlite.bind(self.save_run_analysis, 4, names.buffered());
-    if (sqlite.sqlite3_step(self.save_run_analysis) != sqlite.done) return sqlite.captureDatabaseFailure(self.db);
+    defer _ = sqlite.sqlite3_reset(self.keep_run_analysis);
+    try sqlite.bind(self.keep_run_analysis, 1, &run.scope);
+    try sqlite.bind(self.keep_run_analysis, 2, &run.state);
+    try sqlite.bindInt(self.keep_run_analysis, 3, kept.checked);
+    try sqlite.bind(self.keep_run_analysis, 4, names.buffered());
+    if (sqlite.sqlite3_step(self.keep_run_analysis) != sqlite.done) return sqlite.captureDatabaseFailure(self.db);
     defer _ = sqlite.sqlite3_reset(self.trim_run_analyses);
     try sqlite.bindInt(self.trim_run_analyses, 1, kept.keep);
     if (sqlite.sqlite3_step(self.trim_run_analyses) != sqlite.done) return sqlite.captureDatabaseFailure(self.db);
