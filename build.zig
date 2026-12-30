@@ -280,8 +280,10 @@ fn addCi(b: *std.Build, tests: *std.Build.Step, integration: *std.Build.Step, za
     if (b.top_level_steps.contains("ci")) std.debug.panic("zig build ci is added twice; add it once from build()", .{});
     const semantic = b.option(bool, "semantic", "zig build ci also checks with --semantic, against the server scripts/semantic-server starts") orelse false;
     const ci = b.step("ci", "Run everything CI runs: the tests, zanity's check of its own repository and the generated files");
+    const own = b.step("self-check", "Check this repository with zanity, and that its generated files are current");
     ci.dependOn(tests);
     ci.dependOn(integration);
+    ci.dependOn(own);
     const self_check = b.addRunArtifact(zanity);
     self_check.setCwd(b.path("."));
     self_check.addArgs(&.{ "check", ".", "--production", "--fail-on", "warning", "--plain" });
@@ -292,12 +294,12 @@ fn addCi(b: *std.Build, tests: *std.Build.Step, integration: *std.Build.Step, za
     self_check.expectStdOutEqual("");
     self_check.expectStdErrMatch("no issues found");
     self_check.has_side_effects = true;
-    ci.dependOn(&self_check.step);
+    own.dependOn(&self_check.step);
     for (generated_checks) |generated| {
         const check = b.addSystemCommand(generated.argv);
         check.setCwd(b.path("."));
         check.setName(generated.name);
-        ci.dependOn(&check.step);
+        own.dependOn(&check.step);
     }
 }
 
