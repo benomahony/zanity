@@ -7,6 +7,7 @@ const profile = @import("rule_profile.zig");
 const concurrency = @import("concurrency.zig");
 const test_async = @import("test_async.zig");
 const query_text = @import("query_text.zig");
+const generators = @import("generators.zig");
 const array_exposure = @import("array_exposure.zig");
 const secrets = @import("secrets.zig");
 const scope = @import("scope.zig");
@@ -289,6 +290,7 @@ fn excludedPattern(self: *File, node: ts.Node, rule: []const u8) !bool {
     if (ts.ts_node_is_null(node)) assert.panic("checked a null pattern finding for {s}; pass a captured node", .{rule});
     if (self.index.marks(node, self.v.comment)) return true;
     if (try cancelled(self, node, rule)) return true;
+    if (generators.makesGenerator(self, node)) return true;
     if (std.mem.eql(u8, rule, "blocking-async-test")) return !try test_async.inAsyncTest(self, node);
     if (!std.mem.eql(u8, rule, "lost-request-context")) return false;
     if (!self.checker.enabled.enabled(rule)) return true;

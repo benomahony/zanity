@@ -1,0 +1,6 @@
+rules: constant-condition,unreachable-code
+exit: 0
+generator_already.py:8:5: warning [unreachable-code]
+generator_already.py:13:5: warning [constant-condition]
+generator_already.py:22:5: warning [unreachable-code]
+generator_already.py:28:5: warning [unreachable-code]

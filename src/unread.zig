@@ -21,6 +21,8 @@ pub const looked_up = [_][]const u8{
     "parameter.field",
     "abstraction.name",
     "unit.prefix",
+    "generator.marker",
+    "generator.yield",
     "arith.difference",
     "array-exposure.view",
     "array-exposure.readonly",
