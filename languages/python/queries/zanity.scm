@@ -420,6 +420,141 @@
   value: (false)) @finding.tls-verification-disabled
   (#eq? @_name "verify"))
 
+; CWE-78: subprocess given `shell=True` and a command line built at runtime. A list's first item is
+; the command line and the rest are the shell's own arguments; fixed text can't be changed by a caller.
+((call
+  function: [
+    (attribute
+      attribute: (identifier) @_launch)
+    (identifier) @_launch
+  ]
+  arguments: (argument_list
+    .
+    [
+      (list . [
+        (identifier)
+        (attribute)
+        (subscript)
+        (call)
+        (binary_operator)
+        (string (interpolation))
+        (concatenated_string (string (interpolation)))
+        (parenthesized_expression [
+          (call)
+          (binary_operator)
+          (string (interpolation))
+          (concatenated_string (string (interpolation)))
+        ])
+      ])
+      [
+        (identifier)
+        (attribute)
+        (subscript)
+        (call)
+        (binary_operator)
+        (string (interpolation))
+        (concatenated_string (string (interpolation)))
+        (parenthesized_expression [
+          (call)
+          (binary_operator)
+          (string (interpolation))
+          (concatenated_string (string (interpolation)))
+        ])
+      ]
+    ]
+    (keyword_argument
+      name: (identifier) @_shell
+      value: (true)))) @finding.shell-command
+  (#any-of? @_launch "run" "call" "check_call" "check_output" "Popen")
+  (#eq? @_shell "shell"))
+
+((call
+  function: [
+    (attribute
+      attribute: (identifier) @_launch)
+    (identifier) @_launch
+  ]
+  arguments: (argument_list
+    (keyword_argument
+      name: (identifier) @_args
+      value: [
+        (identifier)
+        (attribute)
+        (subscript)
+        (call)
+        (binary_operator)
+        (string (interpolation))
+        (concatenated_string (string (interpolation)))
+        (parenthesized_expression [
+          (call)
+          (binary_operator)
+          (string (interpolation))
+          (concatenated_string (string (interpolation)))
+        ])
+      ])
+    (keyword_argument
+      name: (identifier) @_shell
+      value: (true)))) @finding.shell-command
+  (#any-of? @_launch "run" "call" "check_call" "check_output" "Popen")
+  (#eq? @_shell "shell")
+  (#eq? @_args "args"))
+
+((call
+  function: [
+    (attribute
+      attribute: (identifier) @_launch)
+    (identifier) @_launch
+  ]
+  arguments: (argument_list
+    (keyword_argument
+      name: (identifier) @_shell
+      value: (true))
+    (keyword_argument
+      name: (identifier) @_args
+      value: [
+        (identifier)
+        (attribute)
+        (subscript)
+        (call)
+        (binary_operator)
+        (string (interpolation))
+        (concatenated_string (string (interpolation)))
+        (parenthesized_expression [
+          (call)
+          (binary_operator)
+          (string (interpolation))
+          (concatenated_string (string (interpolation)))
+        ])
+      ]))) @finding.shell-command
+  (#any-of? @_launch "run" "call" "check_call" "check_output" "Popen")
+  (#eq? @_shell "shell")
+  (#eq? @_args "args"))
+
+; CWE-78: `sh -c` in an argument list. Only the item after `-c` is parsed as shell source; the ones
+; after it are data.
+((list
+  (string) @_shell
+  .
+  (string) @_flag
+  .
+  [
+    (identifier)
+    (attribute)
+    (subscript)
+    (call)
+    (binary_operator)
+    (string (interpolation))
+    (concatenated_string (string (interpolation)))
+    (parenthesized_expression [
+      (call)
+      (binary_operator)
+      (string (interpolation))
+      (concatenated_string (string (interpolation)))
+    ])
+  ]) @finding.shell-command
+  (#any-of? @_shell "\"sh\"" "'sh'" "\"/bin/sh\"" "'/bin/sh'" "\"/usr/bin/sh\"" "'/usr/bin/sh'" "\"bash\"" "'bash'" "\"/bin/bash\"" "'/bin/bash'" "\"/usr/bin/bash\"" "'/usr/bin/bash'" "\"zsh\"" "'zsh'" "\"/bin/zsh\"" "'/bin/zsh'" "\"dash\"" "'dash'" "\"ksh\"" "'ksh'")
+  (#any-of? @_flag "\"-c\"" "'-c'" "\"-lc\"" "'-lc'" "\"-ec\"" "'-ec'" "\"-xc\"" "'-xc'"))
+
 ; CWE-478: a match statement without a `case _:` catch-all.
 (match_statement) @finding.missing-default
 
