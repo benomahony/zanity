@@ -110,6 +110,8 @@ pub const Config = struct {
     /// The most bytes one --infer request may carry; unset, requests are not limited.
     max_request_bytes: ?u32 = null,
     semantic: Semantic = .{},
+    /// How much zanity reserves room for; main() reads these before it reserves anything.
+    limits: @import("memory.zig").Limits = .{},
     paths: [max_path_sections]PathRules = undefined,
     paths_len: usize = 0,
     terms: [max_terms]VocabularyWord = undefined,

@@ -11,6 +11,7 @@ const assert = @import("assert.zig");
 const Io = std.Io;
 const Allocator = std.mem.Allocator;
 const check = @import("check.zig");
+const limit_settings = @import("limit_settings.zig");
 const language = @import("language.zig");
 const memory = @import("memory.zig");
 const facts_module = @import("facts.zig");
@@ -23,7 +24,7 @@ const store_failure = @import("store_failure.zig");
 const Store = store.Store;
 const adapters = @import("adapters");
 /// What a file's cached analysis ran out of, when it doesn't fit the room the cache keeps for one.
-const analysis_room = "bytes in one file's cached analysis";
+pub const analysis_room = "bytes in one file's cached analysis";
 
 /// More workers than this would each wait on the lock more than they check.
 pub const max_workers = 64;
@@ -272,7 +273,7 @@ pub const Batch = struct {
         worker.startFile(path, adapter.name, self.facts);
         if (!std.mem.eql(u8, worker.facts.path, path)) assert.panic("starting {s} left the worker on {s}; startFile() sets the path it is given", .{ path, worker.facts.path });
         const message = try worker.text.format("This file is too large for zanity to check: it has more {s} than zanity can hold, so no rule checked it.", .{exceeded});
-        const found = [_]check.Diagnostic{.{ .line = 0, .column = 0, .rule = "oversized-file", .message = message }};
+        const found = [_]check.Diagnostic{.{ .line = 0, .column = 0, .rule = "oversized-file", .message = message, .fix = limit_settings.adviceFor(exceeded) orelse "" }};
         self.mutex.lockUncancelable(self.io);
         defer self.mutex.unlock(self.io);
         try self.commit(worker, path, if (checker.enabled.enabled("oversized-file")) &found else &.{});

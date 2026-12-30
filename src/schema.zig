@@ -10,6 +10,7 @@ const options = @import("config_options.zig");
 const config_schema = @import("config_schema.zig");
 const embed = @import("embed.zig");
 const semantic = @import("semantic.zig");
+const limit_settings = @import("limit_settings.zig");
 /// The longest text quoted into the schema.
 const max_quoted_bytes = 4096;
 
@@ -104,6 +105,8 @@ fn renderBaseSchema(w: *std.Io.Writer) !void {
 fn renderSettingsTables(w: *std.Io.Writer) !void {
     if (config.max_path_sections == 0) assert.panic("config.max_path_sections is 0, so no [paths] table could be written; raise it in src/config.zig", .{});
     try renderInferSchema(w);
+    try w.writeByte('\n');
+    try renderCategory(w, limit_settings.category);
     try renderSemantic(w);
     try renderQuestions(w);
     try w.print(

@@ -33,6 +33,7 @@ const config_file = @import("config_file.zig");
 const fix_file = @import("fix_file.zig");
 const CheckOptions = triage.CheckOptions;
 const triage = @import("triage.zig");
+const limit_settings = @import("limit_settings.zig");
 const baseline = @import("baseline.zig");
 const run_cache = @import("run_cache.zig");
 const workspace = @import("workspace.zig");
@@ -112,12 +113,12 @@ pub fn failCheck(ctx: *zclig.Context, ws: *Workspace, err: anyerror) error{UserF
     const exceeded = if (limit) memory.exceededLimit() else "";
     if (limit and exceeded.len == 0) assert.panic("checkPaths() stopped with error.{t} and limit name '{s}'; record which limit ran out before reporting it", .{ err, exceeded });
     const message = if (limit)
-        std.fmt.bufPrint(&ws.failure, "This run has more {s} than zanity is built to hold.", .{exceeded})
+        std.fmt.bufPrint(&ws.failure, "This run has more {s} than zanity has room for.", .{exceeded})
     else
         std.fmt.bufPrint(&ws.failure, "zanity check stopped with error.{t}.", .{err});
     const text = message catch assert.panic("the message for error.{t} doesn't fit Workspace.failure's {d} bytes; make it shorter or the buffer larger", .{ err, ws.failure.len });
     const failed = if (limit)
-        ctx.fail(.usage, text, "Check fewer files at once, or report it if the input is ordinary.")
+        ctx.fail(.usage, text, limit_settings.adviceFor(exceeded) orelse "Check fewer files at once, or report it if the input is ordinary.")
     else
         ctx.fail(.internal, text, "Report it with the command and the repository it ran on.");
     if (ctx.failure == null) assert.panic("failing on error.{t} left no failure for zclig to report, so it would print its unnamed internal error; zclig.Context.fail() records one", .{err});
@@ -218,6 +219,10 @@ fn failBatch(ctx: *zclig.Context, ws: *Workspace, cache: ?*const store.Store, fa
     if (failure.err == error.StoreUnavailable) {
         const used = cache orelse assert.panic("{s} failed on the analysis cache, but the run had none; only a store call returns error.StoreUnavailable", .{path});
         return ctx.fail(.io, try ws.text.format("Could not use the analysis cache for {s} in {s}: {s}.", .{ path, used.path, failure.reason }), "Check the disk is not full and the store is writable, or set ZANITY_STORE to a file zanity can write.");
+    }
+    if (failure.err == error.LimitExceeded and std.mem.eql(u8, failure.exceeded, batch.analysis_room)) {
+        const advice = limit_settings.adviceFor(failure.exceeded) orelse assert.panic("no [limits] setting covers '{s}'; list it in limit_settings.zig", .{failure.exceeded});
+        return ctx.fail(.usage, try ws.text.format("{s} has more {s} than zanity has room for.", .{ path, failure.exceeded }), advice);
     }
     if (failure.err == error.LimitExceeded) memory.setExceededLimit(failure.exceeded);
     return failure.err;

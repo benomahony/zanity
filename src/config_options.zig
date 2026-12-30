@@ -37,7 +37,7 @@ pub const Category = struct {
 
 pub const RootKey = enum { rules, select, disable, exclude };
 pub const InferKey = enum { enabled, url, model, api_key_env, concurrency, threshold, max_request_bytes };
-pub const Table = enum { root, rules, infer, semantic, paths, vocabulary, synonyms, term, scope, questions };
+pub const Table = enum { root, rules, infer, semantic, paths, vocabulary, synonyms, term, scope, questions, limits };
 pub const ScopeKey = enum { include, forbidden };
 pub const contexts_key = "contexts";
 pub const all_rules = "all";

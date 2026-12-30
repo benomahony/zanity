@@ -32,6 +32,7 @@ const triage = @import("triage.zig");
 const CheckOptions = triage.CheckOptions;
 const workspace = @import("workspace.zig");
 const Workspace = workspace.Workspace;
+const config_file = @import("config_file.zig");
 const workspace_init = @import("workspace_init.zig");
 
 /// Buffered standard output, for a check's whole report.
@@ -165,16 +166,18 @@ pub fn main(start: std.process.Init) !u8 {
     var init = start;
     init.io = connect.withSteadyConnect(start.io, &io_functions);
     const minimal = init.minimal;
-    const args = try minimal.args.toSlice(init.arena.allocator());
+    const arena = init.arena.allocator();
+    const args = try minimal.args.toSlice(arena);
     if (args.len == 0) std.process.fatal("the process has no arguments, not even its own name; start zanity from a shell or exec, which always pass the program's name", .{});
     var out_buffer: [out_buffer_bytes]u8 = undefined;
     var out_writer: Io.File.Writer = .initStreaming(.stdout(), init.io, &out_buffer);
     var err_buffer: [err_buffer_bytes]u8 = undefined;
     var err_writer: Io.File.Writer = .initStreaming(.stderr(), init.io, &err_buffer);
-    const ws = try workspace_init.initWorkspace(Workspace, std.heap.page_allocator, init.io, .{});
+    const ws = workspace_init.initWorkspace(Workspace, std.heap.page_allocator, init.io, config_file.initLimits(arena, init.io)) catch |err|
+        std.process.fatal("could not reserve room for the limits in use ({t}); lower the ones raised under [limits] in zanity.toml", .{err});
     ws.environ = init.environ_map;
     // A copy, so a deprecated flag or an alias can be swapped for the flag it stands for.
-    const rest = try init.arena.allocator().dupe(@TypeOf(args[0]), args[1..]);
+    const rest = try arena.dupe(@TypeOf(args[0]), args[1..]);
     ws.args = rest;
     if (ws.args.len + 1 != args.len) assert.panic("the workspace holds {d} of {d} arguments; main() must give it all but the program's name", .{ ws.args.len, args.len });
     for (rest) |*arg| if (renamedFlag(arg.*)) |current| {

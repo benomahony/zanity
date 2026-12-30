@@ -10,6 +10,8 @@ pub const Limits = struct {
     captures: u32 = 1 << 21,
     depth: u32 = 1 << 12,
     per_file: u32 = 1 << 16,
+    /// Words in one name, as `retryFailedPayment` has three.
+    name_words: u32 = 64,
     // The run-wide limits below hold about four times the most that zanity check --rules all
     // needed on dotnet/roslyn, kubernetes/kubernetes and microsoft/vscode, the largest codebases
     // zig build bench is run on; the counts are the most any of the three needed.

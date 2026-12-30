@@ -108,8 +108,6 @@ test "names split on separators, case changes and acronyms" {
 /// Words that give a name its direction, unless zanity.toml lists its own.
 const default_directional = [_][]const u8{ "to", "from", "before", "after", "src", "dst", "in", "out" };
 
-const max_tokens = 64;
-
 pub const Keyed = struct {
     key: []const u8,
     index: u32,
@@ -141,7 +139,7 @@ pub const ConceptScratch = struct {
             .kinds = try .initBounded(gpa, limits.definitions, "kinds of one concept"),
             .unmarked = try .initBounded(gpa, limits.definitions, "unmarked spellings of one concept"),
             .shapes = try .initBounded(gpa, limits.definitions, "spellings of one concept"),
-            .tokens = try .initBounded(gpa, max_tokens, "words in one name"),
+            .tokens = try .initBounded(gpa, limits.name_words, "words in one name"),
             .words = try .initText(gpa, limits.text_bytes),
         };
     }

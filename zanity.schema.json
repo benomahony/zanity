@@ -101,6 +101,133 @@
         }
       }
     },
+    "limits": {
+      "description": "How much zanity reserves room for at startup. Raise one when zanity says it ran out; the memory is only used if it is needed.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "file_bytes": {
+          "description": "The largest source file checked, in bytes. A larger one is an oversized-file error.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 33554432,
+          "default": 4194304,
+          "examples": [8388608]
+        },
+        "analysis_bytes": {
+          "description": "Room for one file's analysis as it is cached, in bytes. Generated and minified files need the most.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 268435456,
+          "default": 33554432,
+          "examples": [67108864]
+        },
+        "captures": {
+          "description": "Syntax nodes the rules look at in one file.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16777216,
+          "default": 2097152,
+          "examples": [4194304]
+        },
+        "depth": {
+          "description": "How deeply syntax may nest in one file.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 32768,
+          "default": 4096,
+          "examples": [8192]
+        },
+        "per_file": {
+          "description": "Room in one file for each kind of thing counted on its own, such as findings, parameters, assignments and distinct names.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 524288,
+          "default": 65536,
+          "examples": [131072]
+        },
+        "name_words": {
+          "description": "Words in one name, as retryFailedPayment has three.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 512,
+          "default": 64,
+          "examples": [128]
+        },
+        "files": {
+          "description": "Files, and directories, in one run.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 524288,
+          "default": 65536,
+          "examples": [131072]
+        },
+        "findings": {
+          "description": "Findings in one run.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8388608,
+          "default": 1048576,
+          "examples": [2097152]
+        },
+        "text_bytes": {
+          "description": "Names, paths and messages kept in one run, in bytes.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483648,
+          "default": 268435456,
+          "examples": [536870912]
+        },
+        "definitions": {
+          "description": "Definitions in one run.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8388608,
+          "default": 1048576,
+          "examples": [2097152]
+        },
+        "functions": {
+          "description": "Functions in one run.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8388608,
+          "default": 1048576,
+          "examples": [2097152]
+        },
+        "calls": {
+          "description": "Calls in one run.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16777216,
+          "default": 2097152,
+          "examples": [4194304]
+        },
+        "references": {
+          "description": "Distinct names each file refers to, added up over the run.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 134217728,
+          "default": 16777216,
+          "examples": [33554432]
+        },
+        "edges": {
+          "description": "Functions each call could reach, added up over the run.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 134217728,
+          "default": 16777216,
+          "examples": [33554432]
+        },
+        "imports": {
+          "description": "Top-level imports in one run.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8388608,
+          "default": 1048576,
+          "examples": [2097152]
+        }
+      }
+    },
     "semantic": {
       "description": "The OpenAI-compatible embeddings server check --semantic and zanity search call, and the score at which each embedding rule reports.",
       "type": "object",

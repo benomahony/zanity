@@ -459,6 +459,12 @@ Everything is optional:
 # Paths to skip, in .gitignore syntax, relative to this file.
 exclude = ["vendor/", "tests/fixtures/**"]
 
+# How much zanity reserves room for. When it runs out, it names the setting to raise; the other
+# settings are in the schema. Each can be up to 8 times its default.
+[limits]
+file_bytes = 8388608
+name_words = 128
+
 [infer]
 # Ask the model on every check, as if run with --infer (default: false).
 enabled = true
@@ -603,7 +609,7 @@ file ──► tree-sitter parse ──► one query per language ──► capt
 - **Languages are data.** Each language in `languages/<name>/` is a vendored grammar, the upstream `tags.scm`, nvim-treesitter's `locals.scm` and `textobjects.scm`, and a `zanity.scm` that adds the captures they lack. Library knowledge, such as which calls sleep, mock or allocate, lives in `languages/tables.zon`, one entry per ecosystem. `src/architecture_test.zig` fails the build if any Zig source names a language or a grammar node kind.
 - **Rules are written against captures**, a fixed vocabulary such as `@function.name`, `@call.receiver`, `@loop.condition` and `@assertion.message`. The walk keeps a stack of open functions, calls, loops and assertions; roles attach to the construct that encloses them and each construct's checks run when it closes.
 - **Cross-file checks run once after all files**, over facts the walk collects: definitions for the naming rules, and functions and calls for the call graph.
-- **Memory is fixed.** Every buffer is allocated at startup from the limits in `src/memory.zig`; tree-sitter itself allocates from bump pools, one reset after each file. Exceeding a limit is a clear error naming the limit, not a crash.
+- **Memory is fixed.** Every buffer is allocated at startup from the limits in `src/memory.zig`, which `[limits]` in `zanity.toml` can change; tree-sitter itself allocates from bump pools, one reset after each file. Exceeding a limit is a clear error naming the limit, not a crash.
 
 ### Adding a language
 

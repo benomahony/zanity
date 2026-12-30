@@ -5,6 +5,7 @@ const Io = std.Io;
 const Allocator = std.mem.Allocator;
 const assert = @import("assert.zig");
 const config = @import("config.zig");
+const memory = @import("memory.zig");
 const Config = config.Config;
 const file_name = @import("config.zig").file_name;
 const max_file_bytes = @import("config.zig").max_file_bytes;
@@ -28,6 +29,15 @@ pub fn initConfig(gpa: Allocator, io: Io) !Config {
     }
     if (start.len == 0) assert.panic("searched for {s} from an empty directory; initConfig() must start from the real path of the working directory", .{file_name});
     return .{};
+}
+
+/// The [limits] of the nearest configuration, for main() to reserve room by before any command
+/// runs. A file that can't be read gives the defaults: the command reads it again and reports why.
+pub fn initLimits(gpa: Allocator, io: Io) memory.Limits {
+    const settings = initConfig(gpa, io) catch return .{};
+    if (settings.limits.files == 0 or settings.limits.text_bytes == 0) assert.panic("{s} allows {d} files and {d} bytes of text; the reader must refuse a limit of 0", .{ file_name, settings.limits.files, settings.limits.text_bytes });
+    if (settings.limits.files != (memory.Limits{}).files and settings.dir.len == 0) assert.panic("limits differ from the defaults, though no {s} was found to change them", .{file_name});
+    return settings.limits;
 }
 
 fn readAt(gpa: Allocator, io: Io, dir: []const u8) !?Config {

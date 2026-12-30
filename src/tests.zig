@@ -21,6 +21,7 @@ test {
     _ = @import("config_yaml.zig");
     _ = @import("ignore.zig");
     _ = @import("collect_test.zig");
+    _ = @import("limit_buffers_test.zig");
     _ = @import("catalogue_test.zig");
     _ = @import("docs_test.zig");
     _ = @import("scope.zig");

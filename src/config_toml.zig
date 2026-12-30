@@ -6,6 +6,7 @@ const toml_values = @import("toml_values.zig");
 const options = @import("config_options.zig");
 const config_terms = @import("config_terms.zig");
 const config_servers = @import("config_servers.zig");
+const limit_settings = @import("limit_settings.zig");
 const Cursor = toml_values.Cursor;
 const assert = @import("assert.zig");
 const rules = @import("rules.zig");
@@ -126,7 +127,7 @@ pub const TomlReader = struct {
         if (self.cursor.peek() != ']') return self.cursor.fail("expected ']' after '[{s}'; close the table name with ']'.", .{name});
         self.cursor.at += 1;
         self.table = std.meta.stringToEnum(Table, name) orelse .root;
-        if (self.table == .root or self.table == .vocabulary or self.table == .questions) return self.cursor.fail("'[{s}]' isn't a table zanity knows; the tables are [rules], [infer], [semantic], [paths.\"<pattern>\"], [questions.\"<name>\"], [vocabulary], [domains.<name>] and [contexts.<name>].", .{name});
+        if (self.table == .root or self.table == .vocabulary or self.table == .questions) return self.cursor.fail("'[{s}]' isn't a table zanity knows; the tables are [rules], [infer], [semantic], [paths.\"<pattern>\"], [questions.\"<name>\"], [vocabulary], [limits], [domains.<name>] and [contexts.<name>].", .{name});
         if (self.table == .paths) try self.readPathSection(config);
         if (self.cursor.at <= start) assert.panic("reading a table header at byte {d} consumed nothing; readHeader() must consume at least the '[' it starts at", .{start});
     }
@@ -324,6 +325,7 @@ pub const TomlReader = struct {
         if (self.table == .paths) return self.readPathSetting(config, key);
         if (self.table == .questions) return self.readQuestionSetting(config, key);
         if (self.table == .infer or self.table == .semantic) return config_servers.readServerTable(&self.cursor, config, self.table, key);
+        if (self.table == .limits) return limit_settings.readLimit(&self.cursor, &config.limits, key);
         if (self.table == .term) return config_terms.readTermSetting(&self.cursor, config, self.term_word, key);
         if (self.table == .vocabulary or self.table == .synonyms or self.table == .scope) return self.readVocabularySetting(config, key);
         try self.applySetting(config, try self.settingNamed(key), key);

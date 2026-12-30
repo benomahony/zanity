@@ -12,6 +12,7 @@ test {
     _ = @import("agent_test.zig");
     _ = @import("explain_test.zig");
     _ = @import("report_totals_test.zig");
+    _ = @import("limits_test.zig");
     _ = @import("json_test.zig");
     _ = @import("sarif_test.zig");
 }
