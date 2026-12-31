@@ -461,7 +461,9 @@ exclude = ["vendor/", "tests/fixtures/**"]
 
 # How much zanity reserves room for. When a file or a name needs more, zanity skips
 # only what has no room; past a limit on the whole run, it stops. Either way it names the setting
-# to raise. The schema lists the others; each can be up to 8 times its default.
+# to raise. The schema lists the others, including those for --infer, --semantic and zanity lsp;
+# each can be up to 8 times its default. They are read when zanity starts, so restart the language
+# server or --watch after changing one.
 [limits]
 file_bytes = 8388608
 name_words = 128

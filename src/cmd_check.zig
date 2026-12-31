@@ -193,7 +193,7 @@ pub fn connectEmbedding(ctx: *zclig.Context, ws: *Workspace, selected: *rules.Ru
         error.InsecureEmbeddingUrl => return ctx.fail(.usage, "Remote embeddings require HTTPS. HTTP is only allowed on loopback.", "Use an https:// [semantic] url for a remote server, or a loopback address for a local server."),
         error.InvalidEmbeddingUrl => return ctx.fail(.usage, "[semantic] url must be an http:// or https:// URL with a host.", "Set [semantic] url to your embeddings server, or omit it to use the local default."),
         error.StoreUnavailable => return ctx.fail(.io, try storeProblem(ws, check_paths.embedding_store), "Check that the cache directory is writable, or set ZANITY_STORE to a file zanity can create."),
-        else => return e,
+        error.OutOfMemory => return check_paths.failReserve(ctx),
     };
     ws.embedding.?.batch = settings.semantic.batch orelse embed.default_batch;
     ws.embedding.?.concurrency = settings.semantic.concurrency orelse embed.default_concurrency;
@@ -212,7 +212,7 @@ fn connectInference(ctx: *zclig.Context, ws: *Workspace, selected: *rules.RuleSe
     ws.inference = infer.Inference.initInference(std.heap.page_allocator, ws.io, ws.limits, server) catch |e| switch (e) {
         error.MissingApiKey => return ctx.fail(.usage, try ws.text.format("--infer asks {s}, which needs an API key in {s}.", .{ tai.Client.default_base_url, server.keyVariable() }), try ws.text.format("Set {s}; or point [infer] url in zanity.toml at another System One server, such as one on your own machine; or run without --infer.", .{server.keyVariable()})),
         error.StoreUnavailable => return ctx.fail(.io, try storeProblem(ws, check_paths.infer_store), "Check that the cache directory is writable, or set ZANITY_STORE to a file zanity can create."),
-        else => return e,
+        error.OutOfMemory => return check_paths.failReserve(ctx),
     };
     ws.inference.?.concurrency = settings.concurrency orelse infer.default_concurrency;
     ws.inference.?.threshold = settings.threshold orelse infer.default_threshold;

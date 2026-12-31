@@ -225,6 +225,94 @@
           "maximum": 8388608,
           "default": 1048576,
           "examples": [2097152]
+        },
+        "questions": {
+          "description": "Questions --infer asks in one run.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 33554432,
+          "default": 4194304,
+          "examples": [8388608]
+        },
+        "infer_bytes": {
+          "description": "Source and requests --infer sends in one run, in bytes.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 536870912,
+          "default": 67108864,
+          "examples": [134217728]
+        },
+        "embeddings": {
+          "description": "Texts --semantic embeds in one run: names, docstrings and function bodies.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1048576,
+          "default": 131072,
+          "examples": [262144]
+        },
+        "embedding_values": {
+          "description": "Numbers in the vectors --semantic compares in one run: the texts it embeds times the length of the model's vectors.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1073741824,
+          "default": 134217728,
+          "examples": [268435456]
+        },
+        "embedding_text_bytes": {
+          "description": "Text --semantic embeds in one run, in bytes.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1073741824,
+          "default": 134217728,
+          "examples": [268435456]
+        },
+        "editor_message_bytes": {
+          "description": "The largest message zanity lsp reads or sends, in bytes. An editor sends a whole file in one.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 536870912,
+          "default": 67108864,
+          "examples": [134217728]
+        },
+        "editor_text_bytes": {
+          "description": "Room for the findings of one zanity lsp check and the source of the files they are in, in bytes.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483648,
+          "default": 268435456,
+          "examples": [536870912]
+        },
+        "editor_findings": {
+          "description": "Findings in one zanity lsp check.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2097152,
+          "default": 262144,
+          "examples": [524288]
+        },
+        "editor_files": {
+          "description": "Files with findings in one zanity lsp check, and files edited since it.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 524288,
+          "default": 65536,
+          "examples": [131072]
+        },
+        "editor_actions": {
+          "description": "Code actions zanity lsp offers at once.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 32768,
+          "default": 4096,
+          "examples": [8192]
+        },
+        "editor_flags": {
+          "description": "Findings flagged as false positives in one zanity lsp session.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 32768,
+          "default": 4096,
+          "examples": [8192]
         }
       }
     },

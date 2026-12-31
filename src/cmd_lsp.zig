@@ -5,6 +5,7 @@ const zclig = @import("zclig");
 const infer = @import("infer.zig");
 const store = @import("store.zig");
 const lsp = @import("lsp.zig");
+const check_paths = @import("check_paths.zig");
 const lsp_serve = @import("lsp_serve.zig");
 const cmd_watch = @import("cmd_watch.zig");
 const Telemetry = @import("telemetry.zig").Telemetry;
@@ -50,7 +51,7 @@ pub fn runLsp(ctx: *zclig.Context, options: LspOptions) ![]const LspRow {
         .telemetry = if (telemetry) |*t| t else null,
     };
     const out = ctx.runtime.out;
-    var server = try lsp.LanguageServer.initLanguageServer(session_allocator, ws.io, out.writer, services);
+    var server = lsp.LanguageServer.initLanguageServer(session_allocator, ws.io, out.writer, services) catch return check_paths.failReserve(ctx);
     if (!try lsp_serve.serveEditorStdio(&server)) ctx.status = .failure;
     ctx.format = .plain;
     if (exe.len == 0) assert.panic("found this zanity at an empty path; executablePathAlloc() returns a path or fails", .{});

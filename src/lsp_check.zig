@@ -20,6 +20,9 @@ const Resident = cmd_watch.Resident;
 const PublishedFinding = @import("baseline.zig").PublishedFinding;
 const memory = @import("memory.zig");
 
+/// What a check's findings ran out of, when their text outgrows the room for it.
+const check_room = "bytes of findings in one editor check";
+
 /// Runs `zanity check` over the project the editor opened and publishes what changed since the last check.
 /// When the check fails, the last one's findings stay.
 pub fn checkProject(self: *LanguageServer, trigger: []const u8) !void {
@@ -66,6 +69,7 @@ fn spawnedCheck(self: *LanguageServer, into: *Results) !?[]const Record {
     if (!std.fs.path.isAbsolute(self.root)) assert.panic("checking the relative workspace {s}; initialize() must select an absolute workspace first", .{self.root});
     const buffer = into.outputBuffer();
     var output: std.heap.FixedBufferAllocator = .init(buffer);
+    const room: memory.Text = .{ .buffer = buffer };
     const services = self.services;
     var argv: [8][]const u8 = .{ services.exe, "check", ".", "--json", "--quiet", "--no-color", "", "" };
     var argc: usize = 6;
@@ -80,6 +84,7 @@ fn spawnedCheck(self: *LanguageServer, into: *Results) !?[]const Record {
         .stdout_limit = .limited(buffer.len / 2),
         .stderr_limit = .limited(check_stderr_bytes),
     }) catch |e| {
+        if (e == error.OutOfMemory or e == error.StreamTooLong) return room.refuse(check_room);
         try self.show(1, try self.scratch.text.format("zanity could not run {s} check in {s}: {t}. Check that this executable can run and the workspace is readable, then save a file to retry.", .{ self.services.exe, self.root, e }));
         return null;
     };
@@ -92,7 +97,8 @@ fn spawnedCheck(self: *LanguageServer, into: *Results) !?[]const Record {
         return null;
     }
     const records = json.parseFromSliceLeaky([]const Record, output.allocator(), result.stdout, .{ .ignore_unknown_fields = true }) catch |e| {
-        try self.show(1, try self.scratch.text.format("zanity could not read the findings of zanity check in {s}: {t}. Rebuild or reinstall zanity and restart the language server; if the workspace has too many findings, open a smaller workspace.", .{ self.root, e }));
+        if (e == error.OutOfMemory) return room.refuse(check_room);
+        try self.show(1, try self.scratch.text.format("zanity could not read the findings of zanity check in {s}: {t}. Rebuild or reinstall zanity and restart the language server.", .{ self.root, e }));
         return null;
     };
     for (records) |r| if (r.line == 0 or r.column == 0) assert.panic("{s}: zanity check reported line {d} column {d}; --json counts both from 1", .{ r.path, r.line, r.column });
@@ -122,17 +128,14 @@ fn residentCheck(self: *LanguageServer, into: *Results, resident: *Resident) !?[
         else => return e,
     };
     const rows = resident.publishedFindings();
-    copyRecords(into, rows) catch {
-        try self.show(1, try self.scratch.text.format("zanity found {d} findings in {s}, more than the language server holds. Open a smaller workspace.", .{ rows.len, self.root }));
-        return null;
-    };
+    try copyRecords(into, rows);
     return into.records.items();
 }
 
 /// Copies each row into the results' own reserved memory, since the next check reuses the workspace's.
 fn copyRecords(into: *Results, rows: []const PublishedFinding) error{LimitExceeded}!void {
     if (into.records.len != 0) assert.panic("copying {d} findings into results that hold {d}; checkProject() clears them first", .{ rows.len, into.records.len });
-    var text: memory.Text = .{ .buffer = into.outputBuffer() };
+    var text: memory.Text = .{ .buffer = into.outputBuffer(), .what = check_room };
     for (rows) |row| {
         if (row.line == 0 or row.column == 0) assert.panic("{s}: the check reported line {d} column {d}; rows count both from 1", .{ row.path, row.line, row.column });
         try into.records.add(.{

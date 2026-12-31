@@ -7,6 +7,7 @@ const session_test = @import("session_test.zig");
 const expectOutput = golden.expectOutput;
 const exited = golden.exited;
 const zanity_cli = @import("zanity_cli");
+const limits_test = @import("limits_test.zig");
 
 const Io = std.Io;
 
@@ -91,6 +92,24 @@ test "--infer keeps every answer, so a second run asks the model nothing and rep
     try expectOutput(second.stderr, &.{", 0 asked of jev-latest"}, &.{});
     const requests = try project.tmp.dir.readFileAlloc(std.testing.io, "requests.log", arena, .unlimited);
     try expectOutput(requests, &.{"\"authorization\": \"Bearer test\""}, &.{});
+}
+
+test "--infer past a limit names the setting to raise, and runs with every limit at its most" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const io = std.testing.io;
+    var project = try InferRun.initInferRun(arena, io);
+    defer project.tmp.cleanup();
+    defer project.mock.child.kill(io);
+    for ([_][]const u8{ "questions", "infer_bytes" }) |key| {
+        try project.tmp.dir.writeFile(io, .{ .sub_path = "zanity.toml", .data = try std.fmt.allocPrint(arena, "[limits]\n{s} = 4\n", .{key}) });
+        const short = try project.checkInferring(arena, io);
+        try expectOutput(short.stderr, &.{ "than zanity has room for", try std.fmt.allocPrint(arena, "Raise {s} under [limits]", .{key}) }, &.{});
+    }
+    try project.tmp.dir.writeFile(io, .{ .sub_path = "zanity.toml", .data = try limits_test.everyLimitAtMost(arena) });
+    const most = try project.checkInferring(arena, io);
+    try expectOutput(most.stdout, &.{"(jev-latest is 95% sure)"}, &.{});
 }
 
 test "--infer names a unit too large to send and keeps every other answer, but stops on a refused key" {

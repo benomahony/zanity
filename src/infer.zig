@@ -20,6 +20,9 @@ const language = @import("language.zig");
 const scope = @import("infer_questions.zig");
 /// How often --infer progress is redrawn.
 const progress_ms = 100;
+
+/// What requests past [limits] infer_bytes ran out of.
+const request_room = "bytes of --infer requests";
 /// A day of progress redraws, the longest one run is watched.
 const max_progress_ticks = 24 * 60 * 60 * 1000 / progress_ms;
 
@@ -127,7 +130,7 @@ pub const Inference = struct {
             .store = try .initStore(gpa, io, environ, limits.store_bytes),
             .jobs = try .initBounded(gpa, limits.functions, "functions to ask TypeSafe about"),
             .slots = try .initBounded(gpa, limits.questions, "questions --infer asks in one run"),
-            .json = try .initText(gpa, limits.infer_bytes),
+            .json = try .initNamedText(gpa, limits.infer_bytes, "bytes of --infer requests"),
         };
         if (inference.model.len < client.model.len) assert.panic("answers are stored under '{s}', shorter than the model '{s}'", .{ inference.model, client.model });
         if (client.model.len == 0) assert.panic("the System One client has no model name; answers are stored by model", .{});
@@ -426,10 +429,7 @@ pub const Inference = struct {
             .project => json.write(.{ .files = source }),
             .cluster => json.write(.{ .language = unit.language, .repeated = source }),
         };
-        written catch {
-            memory.setExceededLimit("bytes of --infer requests; raise memory.Limits.infer_bytes");
-            return error.LimitExceeded;
-        };
+        written catch return self.json.refuse(request_room);
         self.json.used += writer.end;
         if (writer.end <= unit.source.len) assert.panic("{s}: the request for '{s}' is {d} bytes, no longer than its {d}-byte source; stateOf() must include the whole source in the request", .{ unit.path, unit.name, writer.end, unit.source.len });
         return self.json.buffer[start..self.json.used];

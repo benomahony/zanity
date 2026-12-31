@@ -149,7 +149,7 @@ pub const Embedding = struct {
             .missing = try .initBounded(gpa, limits.embeddings, "texts the store has no vector for"),
             .parent = try memory.reserveUninitialized(gpa, u32, limits.embeddings),
             .cluster = try memory.reserveUninitialized(gpa, u32, limits.embeddings),
-            .text = try .initText(gpa, limits.embedding_text_bytes),
+            .text = try .initNamedText(gpa, limits.embedding_text_bytes, "bytes of text to embed"),
         };
         if (embedding.model.len == 0) assert.panic("vectors are kept under no model; [semantic] model cannot be empty", .{});
         if (!std.mem.endsWith(u8, embedding.url, "/v1/embeddings")) assert.panic("asking '{s}' for embeddings; the url must end in /v1/embeddings", .{embedding.url});
@@ -194,7 +194,6 @@ pub const Embedding = struct {
 
     pub fn collect(self: *Embedding, units: []const Unit, definitions: []const Definition) !void {
         if (self.entries.len != 0) assert.panic("collecting texts with {d} already collected; one Embedding embeds one run, so collect() runs once", .{self.entries.len});
-        if (units.len > self.units.capacity()) return error.LimitExceeded;
         for (definitions) |*d| try self.names.add(.{ .definition = d, .name = try self.want(.name, try nameText(&self.text, d.name)) });
         for (units) |*unit| {
             if (unit.kind == .setting or unit.kind == .project or unit.kind == .cluster or unit.kind == .file) continue;
@@ -228,11 +227,7 @@ pub const Embedding = struct {
         for (self.entries.items(), 0..) |entry, i| {
             const found = try store_vectors.cachedVector(&self.store, .{ .model = self.model, .kind = @tagName(entry.kind), .text = entry.hash }, &scratch);
             if (found) |n| if (self.dimensions == 0 or n == self.dimensions) {
-                if ((i + 1) * n > self.values.len) {
-                    memory.setExceededLimit("vector values; raise memory.Limits.embedding_values");
-                    return error.LimitExceeded;
-                }
-                self.dimensions = n;
+                if (self.dimensions == 0) try self.learnDimensions(n);
                 const kept = self.values[i * n ..][0..n];
                 @memcpy(kept, scratch[0..n]);
                 vectors.normalise(kept);
@@ -255,6 +250,17 @@ pub const Embedding = struct {
         }
         try group.await(self.io);
         if (self.failed) |err| return self.fail(err);
+    }
+
+    /// Keeps the length of the model's vectors, once there is room for one for every text.
+    fn learnDimensions(self: *Embedding, dimensions: usize) error{LimitExceeded}!void {
+        if (dimensions == 0) assert.panic("learned that vectors are empty; send() refuses those", .{});
+        if (self.dimensions != 0) assert.panic("learned that vectors have {d} values when they have {d}; learn it once", .{ dimensions, self.dimensions });
+        if (self.entries.len * dimensions > self.values.len) {
+            memory.setExceededLimit("vector values to compare");
+            return error.LimitExceeded;
+        }
+        self.dimensions = dimensions;
     }
 
     fn sendOne(self: *Embedding, start: usize, end: usize, semaphore: *Io.Semaphore) void {
@@ -285,13 +291,9 @@ pub const Embedding = struct {
         defer self.keeping.unlock(self.io);
         for (parsed.data) |item| {
             if (item.index >= batch.len or item.embedding.len == 0 or item.embedding.len > store_vectors.max_vector) return error.WrongCount;
-            if (self.dimensions == 0) self.dimensions = item.embedding.len;
+            if (self.dimensions == 0) try self.learnDimensions(item.embedding.len);
             if (item.embedding.len != self.dimensions) return error.WrongDimensions;
             const entry = batch[item.index];
-            if ((entry + 1) * self.dimensions > self.values.len) {
-                memory.setExceededLimit("vector values; raise memory.Limits.embedding_values");
-                return error.LimitExceeded;
-            }
             const out = self.values[entry * self.dimensions ..][0..self.dimensions];
             @memcpy(out, item.embedding);
             vectors.normalise(out);

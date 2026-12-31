@@ -14,6 +14,11 @@ const config = @import("config.zig");
 const max_growth = 8;
 const defaults: memory.Limits = .{};
 
+/// The most findings [limits] lets one editor check hold.
+pub const max_editor_findings = defaults.editor_findings * max_growth;
+/// The longest message [limits] lets an editor send, in bytes.
+pub const max_editor_message_bytes = defaults.editor_message_bytes * max_growth;
+
 const Setting = struct {
     key: std.meta.FieldEnum(memory.Limits),
     doc: []const u8,
@@ -31,11 +36,22 @@ const settings = [_]Setting{
     .{ .key = .findings, .doc = "Findings in one run.", .covers = &.{ "findings across all files", "uses of names to rename", "findings and absent baseline entries" } },
     .{ .key = .text_bytes, .doc = "Names, paths and messages kept in one run, in bytes.", .covers = &.{ "bytes of message text", "bytes of names and paths" } },
     .{ .key = .definitions, .doc = "Definitions in one run.", .covers = &.{ "definitions across all files", "fields across all files", "interfaces and abstract types across all files", "implemented interfaces across all files", "spellings of one concept", "kinds of one concept", "unmarked spellings of one concept" } },
-    .{ .key = .functions, .doc = "Functions in one run.", .covers = &.{ "functions across all files", "functions with error messages across all files", "function shapes across all files", "request handlers that start no span across all files", "request handlers registered by name across all files", "files that trace or register instrumentation" } },
+    .{ .key = .functions, .doc = "Functions in one run.", .covers = &.{ "functions across all files", "functions with error messages across all files", "functions to ask TypeSafe about", "function shapes across all files", "request handlers that start no span across all files", "request handlers registered by name across all files", "files that trace or register instrumentation" } },
     .{ .key = .calls, .doc = "Calls in one run.", .covers = &.{"calls across all files"} },
     .{ .key = .references, .doc = "Distinct names each file refers to, added up over the run.", .covers = &.{ "names referred to across all files", "names functions use across all files", "names types hold across all files", "functions passed as values across all files" } },
     .{ .key = .edges, .doc = "Functions each call could reach, added up over the run.", .covers = &.{"call edges across all files"} },
     .{ .key = .imports, .doc = "Top-level imports in one run.", .covers = &.{"top-level imports across all files"} },
+    .{ .key = .questions, .doc = "Questions --infer asks in one run.", .covers = &.{"questions --infer asks in one run"} },
+    .{ .key = .infer_bytes, .doc = "Source and requests --infer sends in one run, in bytes.", .covers = &.{"bytes of --infer requests"} },
+    .{ .key = .embeddings, .doc = "Texts --semantic embeds in one run: names, docstrings and function bodies.", .covers = &.{ "texts to embed", "functions to embed", "names to embed", "texts the store has no vector for" } },
+    .{ .key = .embedding_values, .doc = "Numbers in the vectors --semantic compares in one run: the texts it embeds times the length of the model's vectors.", .covers = &.{"vector values to compare"} },
+    .{ .key = .embedding_text_bytes, .doc = "Text --semantic embeds in one run, in bytes.", .covers = &.{"bytes of text to embed"} },
+    .{ .key = .editor_message_bytes, .doc = "The largest message zanity lsp reads or sends, in bytes. An editor sends a whole file in one.", .covers = &.{"bytes in one message to or from the editor"} },
+    .{ .key = .editor_text_bytes, .doc = "Room for the findings of one zanity lsp check and the source of the files they are in, in bytes.", .covers = &.{ "bytes of sources and paths in one editor check", "bytes of findings in one editor check" } },
+    .{ .key = .editor_findings, .doc = "Findings in one zanity lsp check.", .covers = &.{ "findings in one editor check", "fixes in one file", "edits fix-all makes in one file", "findings fix-all fixes in one file" } },
+    .{ .key = .editor_files, .doc = "Files with findings in one zanity lsp check, and files edited since it.", .covers = &.{ "files with findings in one editor check", "files edited since the last check" } },
+    .{ .key = .editor_actions, .doc = "Code actions zanity lsp offers at once.", .covers = &.{"code actions in one answer"} },
+    .{ .key = .editor_flags, .doc = "Findings flagged as false positives in one zanity lsp session.", .covers = &.{"findings flagged in one session"} },
 };
 
 pub const category: options.Category = .{
@@ -71,7 +87,12 @@ pub fn readLimit(cursor: *toml_values.Cursor, limits: *memory.Limits, key: []con
         const most = comptime @field(defaults, @tagName(setting.key)) * max_growth;
         if (value < 1 or value > most) return cursor.fail("{s} is {d}; it must be between 1 and {d}, {d} times its default.", .{ key, value, most, max_growth });
         @field(limits, @tagName(setting.key)) = @intCast(value);
-        if (setting.key == .analysis_bytes) limits.store_bytes = storeRoom(limits.analysis_bytes);
+        switch (setting.key) {
+            .analysis_bytes => limits.store_bytes = storeRoom(limits.analysis_bytes),
+            .editor_message_bytes => limits.editor_parse_bytes = defaults.editor_parse_bytes / defaults.editor_message_bytes * limits.editor_message_bytes,
+            .editor_text_bytes => limits.editor_check_bytes = defaults.editor_check_bytes / defaults.editor_text_bytes * limits.editor_text_bytes,
+            else => {},
+        }
         return;
     };
     if (adviceFor(key) != null) assert.panic("'{s}' is both a setting and what a full buffer reports; describe the buffer in words", .{key});

@@ -5,6 +5,7 @@ const session_test = @import("session_test.zig");
 const expectOutput = golden.expectOutput;
 const exited = golden.exited;
 const zanity_cli = @import("zanity_cli");
+const limits_test = @import("limits_test.zig");
 
 const Io = std.Io;
 
@@ -220,4 +221,23 @@ test "check and search reject a remote HTTP embeddings URL before connecting" {
         try std.testing.expectEqual(std.process.Child.Term{ .exited = 2 }, result.term);
         try expectOutput(result.stderr, &.{ "Remote embeddings require HTTPS", "HTTP is only allowed on loopback" }, &.{"ConnectionFailed"});
     }
+}
+
+test "--semantic past a limit names the setting to raise, and runs with every limit at its most" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const io = std.testing.io;
+    var project = try EmbedRun.initEmbedRun(arena, io, true);
+    defer project.tmp.cleanup();
+    defer project.child.kill(io);
+    const settings = try project.tmp.dir.readFileAlloc(io, "zanity.toml", arena, .unlimited);
+    for ([_][]const u8{ "embeddings", "embedding_values", "embedding_text_bytes" }) |key| {
+        try project.tmp.dir.writeFile(io, .{ .sub_path = "zanity.toml", .data = try std.fmt.allocPrint(arena, "{s}\n[limits]\n{s} = 4\n", .{ settings, key }) });
+        const short = try project.run(arena, io, &.{ "check", ".", "--semantic", "--plain" });
+        try expectOutput(short.stderr, &.{ "than zanity has room for", try std.fmt.allocPrint(arena, "Raise {s} under [limits]", .{key}) }, &.{});
+    }
+    try project.tmp.dir.writeFile(io, .{ .sub_path = "zanity.toml", .data = try std.mem.concat(arena, u8, &.{ settings, "\n", try limits_test.everyLimitAtMost(arena) }) });
+    const most = try project.run(arena, io, &.{ "check", ".", "--semantic", "--plain" });
+    try expectOutput(most.stderr, &.{"embedded by google/embeddinggemma-2"}, &.{});
 }

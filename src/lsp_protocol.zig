@@ -5,7 +5,7 @@ const std = @import("std");
 const assert = @import("assert.zig");
 const memory = @import("memory.zig");
 /// The longest JSON string a request may carry.
-const max_string_bytes = 1 << 28;
+const max_string_bytes = @import("limit_settings.zig").max_editor_message_bytes;
 const Io = std.Io;
 const json = std.json;
 
@@ -30,6 +30,7 @@ pub fn position(source: []const u8, offset: usize, utf8: bool) Position {
 }
 
 /// Reads one message's JSON body into `inbox`, or null when the editor closed stdin between messages.
+/// A message too long for `inbox` is read past, so the next one can follow it.
 pub fn readMessage(in: *Io.Reader, inbox: []u8) !?[]u8 {
     if (inbox.len == 0) assert.panic("reading a message into no room; pass a non-empty buffer to readMessage()", .{});
     var length: ?usize = null;
@@ -44,7 +45,10 @@ pub fn readMessage(in: *Io.Reader, inbox: []u8) !?[]u8 {
         if (header.len > name.len and std.ascii.startsWithIgnoreCase(header, name)) length = try std.fmt.parseInt(usize, std.mem.trim(u8, header[name.len..], " "), 10);
     } else return error.TooManyHeaders;
     const n = length orelse return error.MissingContentLength;
-    if (n > inbox.len) return error.MessageTooLong;
+    if (n > inbox.len) {
+        try in.discardAll(n);
+        return error.MessageTooLong;
+    }
     try in.readSliceAll(inbox[0..n]);
     if (n > inbox.len) assert.panic("read a {d}-byte message into {d} bytes; refuse a Content-Length larger than the buffer before reading", .{ n, inbox.len });
     return inbox[0..n];
@@ -111,14 +115,12 @@ pub fn uriOf(text: *memory.Text, path: []const u8) ![]const u8 {
     var out: Io.Writer = .fixed(text.buffer[text.used..]);
     const windows = @import("builtin").os.tag == .windows;
     const prefix = if (windows and std.fs.path.diskDesignatorWindows(path).len == 2) "file:///" else "file://";
-    out.writeAll(prefix) catch return error.LimitExceeded;
+    const what = "bytes of paths and URIs in one check";
+    out.writeAll(prefix) catch return text.refuse(what);
     for (path) |native| {
         const c = if (windows and native == '\\') '/' else native;
         const plain = std.ascii.isAlphanumeric(c) or std.mem.indexOfScalar(u8, "-._~/", c) != null;
-        (if (plain) out.writeByte(c) else out.print("%{X:0>2}", .{c})) catch {
-            memory.setExceededLimit("bytes of paths and URIs in one check");
-            return error.LimitExceeded;
-        };
+        (if (plain) out.writeByte(c) else out.print("%{X:0>2}", .{c})) catch return text.refuse(what);
     }
     const uri = out.buffered();
     text.used += uri.len;

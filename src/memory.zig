@@ -164,6 +164,26 @@ pub fn Bounded(comptime T: type) type {
 pub const Text = struct {
     buffer: []u8,
     used: usize = 0,
+    /// What a full buffer is reported as holding; null for a run's own names, paths and messages.
+    what: ?[]const u8 = null,
+
+    /// Room for text other than a run's names, paths and messages, saying what so a full buffer
+    /// names the limit that sizes it.
+    pub fn initNamedText(gpa: Allocator, capacity: usize, what: []const u8) Allocator.Error!Text {
+        if (what.len == 0) assert.panic("a text buffer of {d} bytes has no description; pass what it holds so a full buffer can say which limit to raise", .{capacity});
+        var text = try initText(gpa, capacity);
+        text.what = what;
+        if (text.used != 0) assert.panic("a new buffer for {s} has {d} bytes in use", .{ what, text.used });
+        return text;
+    }
+
+    /// Records that this buffer is full, as `general` when it has no description of its own.
+    pub fn refuse(self: *const Text, general: []const u8) error{LimitExceeded} {
+        if (general.len == 0) assert.panic("refusing text for no reason; say what ran out", .{});
+        if (self.used > self.buffer.len) assert.panic("Text buffer: {d} bytes marked used out of {d}; something moved used past the end", .{ self.used, self.buffer.len });
+        exceeded = self.what orelse general;
+        return error.LimitExceeded;
+    }
 
     pub fn initText(gpa: Allocator, capacity: usize) Allocator.Error!Text {
         if (capacity == 0) assert.panic("Text buffer was given capacity 0; check memory.Limits.text_bytes", .{});
@@ -174,10 +194,7 @@ pub const Text = struct {
 
     pub fn format(self: *Text, comptime fmt: []const u8, args: anytype) error{LimitExceeded}![]const u8 {
         if (self.used > self.buffer.len) assert.panic("Text buffer: {d} bytes marked used out of {d}; something moved used past the end", .{ self.used, self.buffer.len });
-        const written = std.fmt.bufPrint(self.buffer[self.used..], fmt, args) catch {
-            exceeded = "bytes of message text";
-            return error.LimitExceeded;
-        };
+        const written = std.fmt.bufPrint(self.buffer[self.used..], fmt, args) catch return self.refuse("bytes of message text");
         self.used += written.len;
         if (self.used > self.buffer.len) assert.panic("Text buffer: format() left {d} bytes used out of {d}; format() must refuse to write past the buffer", .{ self.used, self.buffer.len });
         return written;
@@ -195,10 +212,7 @@ pub const Text = struct {
 
     pub fn copy(self: *Text, bytes: []const u8) error{LimitExceeded}![]const u8 {
         if (self.used > self.buffer.len) assert.panic("Text buffer: {d} bytes marked used out of {d}; something moved used past the end, so only copy() and format() may move used forward", .{ self.used, self.buffer.len });
-        if (self.buffer.len - self.used < bytes.len) {
-            exceeded = "bytes of names and paths";
-            return error.LimitExceeded;
-        }
+        if (self.buffer.len - self.used < bytes.len) return self.refuse("bytes of names and paths");
         const out = self.buffer[self.used .. self.used + bytes.len];
         @memcpy(out, bytes);
         self.used += bytes.len;
@@ -213,6 +227,17 @@ test "text that is not UTF-8 is copied with U+FFFD in place of what is not, and 
     try std.testing.expectEqualStrings("café", try text.readable("café"));
     try std.testing.expectEqual(0, text.used);
     try std.testing.expectEqualStrings("caf\u{FFFD} \"x\"", try text.readable("caf\xe9 \"x\""));
+}
+
+test "a full text buffer is reported as what it holds" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    var general = try Text.initText(arena_state.allocator(), 2);
+    try std.testing.expectError(error.LimitExceeded, general.copy("abc"));
+    try std.testing.expectEqualStrings("bytes of names and paths", exceeded);
+    var named = try Text.initNamedText(arena_state.allocator(), 2, "bytes of text to embed");
+    try std.testing.expectError(error.LimitExceeded, named.copy("abc"));
+    try std.testing.expectEqualStrings("bytes of text to embed", exceeded);
 }
 
 test "bounded containers refuse to grow past their limit" {

@@ -29,14 +29,15 @@ pub fn serveEditorStdio(self: *LanguageServer) !bool {
     if (self.outbox.len == 0) assert.panic("serving with no room to answer; initLanguageServer() reserves it", .{});
     for (0..max_messages) |_| {
         self.scratch.clear();
-        const body = try readMessage(&parent_stdin.interface, self.inbox) orelse return self.shut_down;
+        const body = readMessage(&parent_stdin.interface, self.inbox) catch |e| switch (e) {
+            error.MessageTooLong => {
+                try self.refuseMessage();
+                continue;
+            },
+            else => return e,
+        } orelse return self.shut_down;
         const parsed = json.parseFromSliceLeaky(json.Value, self.scratch.parse.allocator(), body, .{}) catch |e| {
-            const exhausted = e == error.OutOfMemory;
-            const message = if (exhausted)
-                try self.scratch.text.format("The {d}-byte message exceeds this server's JSON parsing memory; send a smaller message.", .{body.len})
-            else
-                try self.scratch.text.format("The {d}-byte message is not valid JSON; send a JSON-RPC 2.0 object encoded as JSON.", .{body.len});
-            try self.sendError(.null, if (exhausted) -32603 else -32700, message);
+            if (e == error.OutOfMemory) try self.refuseMessage() else try self.sendError(.null, -32700, try self.scratch.text.format("The {d}-byte message is not valid JSON; send a JSON-RPC 2.0 object encoded as JSON.", .{body.len}));
             continue;
         };
         if (member(parsed, "method") == null and (member(parsed, "result") != null or member(parsed, "error") != null)) continue;

@@ -12,19 +12,21 @@ const sources = sources: {
     break :sources embedded;
 };
 
-/// Buffers of --infer, --semantic, the language server and the benchmark, whose limits are not settings.
-const without_settings = [_][]const u8{ "infer.zig", "embed.zig", "lsp.zig", "lsp_results.zig", "bench.zig" };
+/// The benchmark's buffers, which no setting reaches.
+const without_settings = "bench.zig";
+
+/// The calls that size a buffer from a limit and describe what it holds.
+const reservations = [_][]const u8{ "initBounded(gpa, limits.", "initNamedText(gpa, limits." };
 
 test "every buffer a setting sizes is listed under that setting" {
     var listed: usize = 0;
     for (paths, sources) |path, source| {
-        const skipped = for (without_settings) |name| {
-            if (std.mem.eql(u8, std.fs.path.basename(path), name)) break true;
-        } else false;
-        if (skipped) continue;
-        var parts = std.mem.splitSequence(u8, source, "initBounded(gpa, limits.");
-        _ = parts.first();
-        while (parts.next()) |part| listed += try expectListed(part);
+        if (std.mem.eql(u8, std.fs.path.basename(path), without_settings)) continue;
+        for (reservations) |reservation| {
+            var parts = std.mem.splitSequence(u8, source, reservation);
+            _ = parts.first();
+            while (parts.next()) |part| listed += try expectListed(part);
+        }
     }
     try std.testing.expect(listed > 30);
 }

@@ -6,6 +6,7 @@
 const std = @import("std");
 const assert = @import("assert.zig");
 const memory = @import("memory.zig");
+const limit_settings = @import("limit_settings.zig");
 const nameHash = @import("facts.zig").nameHash;
 const store = @import("store.zig");
 const Telemetry = @import("telemetry.zig").Telemetry;
@@ -47,6 +48,8 @@ const json = std.json;
 pub const max_messages = 1 << 40;
 /// Bound the checker's diagnostic output independently of its JSON findings.
 pub const check_stderr_bytes = 64 * 1024;
+/// What a message longer than [limits] editor_message_bytes ran out of.
+const message_room = "bytes in one message to or from the editor";
 /// JSON-RPC 2.0's response code for an unsupported request method.
 pub const method_not_found = -32601;
 /// JSON-RPC's code for a request with bad parameters.
@@ -68,7 +71,7 @@ const Scratch = struct {
     fn initScratch(gpa: Allocator, limits: memory.Limits) !Scratch {
         const scratch: Scratch = .{
             .parse = .init(try memory.reserveUninitialized(gpa, u8, limits.editor_parse_bytes)),
-            .text = try .initText(gpa, limits.editor_message_bytes),
+            .text = try .initNamedText(gpa, limits.editor_message_bytes, "bytes in one message to or from the editor"),
             .actions = try .initBounded(gpa, limits.editor_actions, "code actions in one answer"),
             .targets = try .initBounded(gpa, limits.editor_actions, "code actions in one answer"),
             .fixes = try .initBounded(gpa, limits.editor_findings, "fixes in one file"),
@@ -106,6 +109,14 @@ pub const Services = struct {
     resident: ?*Resident = null,
     ctx: ?*zclig.Context = null,
 };
+
+/// What to do when the server runs out of `exceeded`, whose room it reserves when it starts.
+fn roomAdvice(text: *memory.Text, exceeded: []const u8) error{LimitExceeded}![]const u8 {
+    if (exceeded.len == 0) assert.panic("advising on an unnamed limit; memory.exceededLimit() names the one that ran out", .{});
+    const advice = limit_settings.adviceFor(exceeded) orelse return "Open a smaller workspace.";
+    if (!std.mem.endsWith(u8, advice, ".")) assert.panic("the advice '{s}' should end in a full stop", .{advice});
+    return text.format("{s} Then restart the language server.", .{advice});
+}
 
 pub const LanguageServer = struct {
     io: Io,
@@ -165,10 +176,25 @@ pub const LanguageServer = struct {
         return false;
     }
 
+    /// Tells the editor its message was longer than there is room for, and goes on to the next.
+    pub fn refuseMessage(self: *LanguageServer) !void {
+        if (self.scratch.text.used != 0) assert.panic("refusing a message with {d} bytes of the last one's text left; clear the scratch before each message", .{self.scratch.text.used});
+        if (self.inbox.len == 0) assert.panic("refusing a message with no room for any; initLanguageServer() reserves it", .{});
+        const text = &self.scratch.text;
+        try self.sendError(.null, -32603, try text.format("The message is longer than the {d} bytes zanity has room for. {s}", .{ self.inbox.len, try roomAdvice(text, message_room) }));
+    }
+
     /// Tells the editor a message could not be handled, and goes on to the next.
     pub fn reportFailure(self: *LanguageServer, method: []const u8, id: ?json.Value, e: anyerror) !void {
         if (method.len == 0) assert.panic("reporting a failure of a message with no method; pass the method from handle()", .{});
-        const message = try self.scratch.text.format("zanity could not handle {s}: {t}{s}{s}.", .{ method, e, if (e == error.LimitExceeded) ", as it ran out of room for " else "", if (e == error.LimitExceeded) memory.exceededLimit() else "" });
+        // The reply may be what ran out of room.
+        const exceeded = if (e == error.LimitExceeded) memory.exceededLimit() else "";
+        if (e == error.LimitExceeded) self.scratch.text.used = 0;
+        const text = &self.scratch.text;
+        const message = if (exceeded.len > 0)
+            try text.format("zanity could not handle {s}: there are more {s} than it has room for. {s}", .{ method, exceeded, try roomAdvice(text, exceeded) })
+        else
+            try text.format("zanity could not handle {s}: {t}.", .{ method, e });
         if (id) |request| try self.sendError(request, -32603, message) else try self.show(1, message);
         if (message.len < method.len) assert.panic("the failure of {s} was reported as '{s}'; fix reportFailure() to include the method and error", .{ method, message });
     }
@@ -303,7 +329,7 @@ pub const LanguageServer = struct {
     fn send(self: *LanguageServer, value: anytype) !void {
         var body: Io.Writer = .fixed(self.outbox);
         json.Stringify.value(value, .{ .emit_null_optional_fields = false }, &body) catch {
-            memory.setExceededLimit("bytes in one message to the editor");
+            memory.setExceededLimit(message_room);
             return error.LimitExceeded;
         };
         const bytes = body.buffered();

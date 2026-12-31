@@ -3,6 +3,7 @@
 const std = @import("std");
 const assert = @import("assert.zig");
 const memory = @import("memory.zig");
+const max_editor_findings = @import("limit_settings.zig").max_editor_findings;
 const protocol = @import("lsp_protocol.zig");
 const Position = protocol.Position;
 const Range = protocol.Range;
@@ -13,9 +14,6 @@ const Allocator = std.mem.Allocator;
 
 /// The highest line number an editor position may hold.
 pub const max_line = 1 << 30;
-
-/// The most diagnostics written for one file, the default findings limit.
-pub const max_diagnostics = 1 << 18;
 
 /// One finding of `zanity check --json`, as the server reads it back. Lines and columns count from 1.
 pub const Record = struct {
@@ -80,10 +78,10 @@ pub const Results = struct {
     pub fn initResults(gpa: Allocator, limits: memory.Limits) !Results {
         const results: Results = .{
             .output = try memory.reserveUninitialized(gpa, u8, limits.editor_check_bytes),
-            .text = try .initText(gpa, limits.editor_text_bytes),
-            .entries = try .initBounded(gpa, limits.editor_findings, "findings in one check"),
-            .files = try .initBounded(gpa, limits.editor_files, "files with findings in one check"),
-            .records = try .initBounded(gpa, limits.editor_findings, "findings in one check"),
+            .text = try .initNamedText(gpa, limits.editor_text_bytes, "bytes of sources and paths in one editor check"),
+            .entries = try .initBounded(gpa, limits.editor_findings, "findings in one editor check"),
+            .files = try .initBounded(gpa, limits.editor_files, "files with findings in one editor check"),
+            .records = try .initBounded(gpa, limits.editor_findings, "findings in one editor check"),
         };
         if (results.entries.len != 0 or results.files.len != 0) assert.panic("new results hold {d} findings in {d} files; initResults() must start empty", .{ results.entries.len, results.files.len });
         if (results.output.len != limits.editor_check_bytes) assert.panic("reserved {d} bytes for check output instead of {d}", .{ results.output.len, limits.editor_check_bytes });
@@ -191,7 +189,7 @@ pub const Diagnostics = struct {
     entries: []const DiagnosticEntry,
 
     pub fn jsonStringify(self: Diagnostics, jw: anytype) !void {
-        if (self.entries.len > max_diagnostics) assert.panic("writing {d} diagnostics for one file, more than one check holds; enforce the findings limit before serializing", .{self.entries.len});
+        if (self.entries.len > max_editor_findings) assert.panic("writing {d} diagnostics for one file, more than one check holds; enforce the findings limit before serializing", .{self.entries.len});
         try jw.beginArray();
         for (self.entries) |entry| try jw.write(entry.diagnostic);
         try jw.endArray();

@@ -128,6 +128,14 @@ pub fn failCheck(ctx: *zclig.Context, ws: *Workspace, err: anyerror) error{UserF
     return failed;
 }
 
+/// Fails the command when the machine can't reserve the room [limits] asks for.
+pub fn failReserve(ctx: *zclig.Context) error{UserFailure} {
+    if (ctx.failure != null) assert.panic("failing to reserve room after another failure; report the first", .{});
+    const failed = ctx.fail(.usage, "Could not reserve room for the limits in use.", "Lower the ones raised under [limits] in zanity.toml.");
+    if (ctx.failure == null) assert.panic("failing to reserve room left no failure for zclig to report", .{});
+    return failed;
+}
+
 pub fn checkPaths(ctx: *zclig.Context, ws: *Workspace, options: CheckOptions, selected: rules.RuleSet) !report_totals.Counts {
     const paths = options.paths;
     if (paths.len == 0) assert.panic("check ran with no paths; zclig supplies '.' when none are given", .{});
