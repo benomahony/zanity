@@ -113,7 +113,7 @@ pub const Inference = struct {
     /// Fails with `error.MissingApiKey` when asking TypeSafe's API and the key variable is not set.
     pub fn initInference(gpa: Allocator, io: Io, limits: memory.Limits, server: infer_server.Server) !Inference {
         const environ = server.environ;
-        if (limits.judgement_bytes == 0 or limits.store_bytes == 0) assert.panic("memory.Limits allows {d} bytes of --infer requests and a {d}-byte store; both must be above 0", .{ limits.judgement_bytes, limits.store_bytes });
+        if (limits.infer_bytes == 0 or limits.store_bytes == 0) assert.panic("memory.Limits allows {d} bytes of --infer requests and a {d}-byte store; both must be above 0", .{ limits.infer_bytes, limits.store_bytes });
         const client = try tai.Client.init(gpa, io, .{
             .api_key = infer_server.present(environ, server.keyVariable()),
             .base_url = server.url orelse infer_server.present(environ, tai.Client.env.base_url),
@@ -127,7 +127,7 @@ pub const Inference = struct {
             .store = try .initStore(gpa, io, environ, limits.store_bytes),
             .jobs = try .initBounded(gpa, limits.functions, "functions to ask TypeSafe about"),
             .slots = try .initBounded(gpa, limits.questions, "questions --infer asks in one run"),
-            .json = try .initText(gpa, limits.judgement_bytes),
+            .json = try .initText(gpa, limits.infer_bytes),
         };
         if (inference.model.len < client.model.len) assert.panic("answers are stored under '{s}', shorter than the model '{s}'", .{ inference.model, client.model });
         if (client.model.len == 0) assert.panic("the System One client has no model name; answers are stored by model", .{});
@@ -427,7 +427,7 @@ pub const Inference = struct {
             .cluster => json.write(.{ .language = unit.language, .repeated = source }),
         };
         written catch {
-            memory.setExceededLimit("bytes of --infer requests; raise memory.Limits.judgement_bytes");
+            memory.setExceededLimit("bytes of --infer requests; raise memory.Limits.infer_bytes");
             return error.LimitExceeded;
         };
         self.json.used += writer.end;

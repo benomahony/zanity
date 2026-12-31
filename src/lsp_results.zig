@@ -11,24 +11,6 @@ const position = protocol.position;
 const Io = std.Io;
 const Allocator = std.mem.Allocator;
 
-/// How much one session holds. Each buffer is reserved at start-up and only touched as it fills.
-pub const ServerLimits = struct {
-    /// The most bytes one message from the editor may hold.
-    message_bytes: u32 = 1 << 26,
-    /// Room to parse one message, which JSON's tree takes several times the message's size for.
-    parse_bytes: u32 = 1 << 28,
-    /// Room for the output of one `zanity check --json` and the findings parsed from it.
-    check_bytes: u32 = 1 << 29,
-    /// Room for one check's paths, URIs, sources and messages.
-    check_text_bytes: u32 = 1 << 28,
-    findings: u32 = 1 << 18,
-    files: u32 = 1 << 16,
-    /// The most code actions one request is answered with.
-    actions: u32 = 1 << 12,
-    /// Findings flagged as false positives in one session.
-    flags: u32 = 1 << 12,
-};
-
 /// The highest line number an editor position may hold.
 pub const max_line = 1 << 30;
 
@@ -95,16 +77,16 @@ pub const Results = struct {
     /// The findings of a check run in this process, whose text is copied into `output`.
     records: memory.Bounded(Record),
 
-    pub fn initResults(gpa: Allocator, limits: ServerLimits) !Results {
+    pub fn initResults(gpa: Allocator, limits: memory.Limits) !Results {
         const results: Results = .{
-            .output = try memory.reserveUninitialized(gpa, u8, limits.check_bytes),
-            .text = try .initText(gpa, limits.check_text_bytes),
-            .entries = try .initBounded(gpa, limits.findings, "findings in one check"),
-            .files = try .initBounded(gpa, limits.files, "files with findings in one check"),
-            .records = try .initBounded(gpa, limits.findings, "findings in one check"),
+            .output = try memory.reserveUninitialized(gpa, u8, limits.editor_check_bytes),
+            .text = try .initText(gpa, limits.editor_text_bytes),
+            .entries = try .initBounded(gpa, limits.editor_findings, "findings in one check"),
+            .files = try .initBounded(gpa, limits.editor_files, "files with findings in one check"),
+            .records = try .initBounded(gpa, limits.editor_findings, "findings in one check"),
         };
         if (results.entries.len != 0 or results.files.len != 0) assert.panic("new results hold {d} findings in {d} files; initResults() must start empty", .{ results.entries.len, results.files.len });
-        if (results.output.len != limits.check_bytes) assert.panic("reserved {d} bytes for check output instead of {d}", .{ results.output.len, limits.check_bytes });
+        if (results.output.len != limits.editor_check_bytes) assert.panic("reserved {d} bytes for check output instead of {d}", .{ results.output.len, limits.editor_check_bytes });
         return results;
     }
 

@@ -30,7 +30,6 @@ const flag_command = commands.flag_command;
 const fixed_command = commands.fixed_command;
 const confirm_command = commands.confirm_command;
 const dismiss_command = commands.dismiss_command;
-pub const ServerLimits = results_module.ServerLimits;
 pub const Record = results_module.Record;
 pub const LspDiagnostic = results_module.LspDiagnostic;
 const DiagnosticEntry = results_module.DiagnosticEntry;
@@ -66,15 +65,15 @@ const Scratch = struct {
     edits: memory.Bounded(TextEdit),
     diagnostics: memory.Bounded(LspDiagnostic),
 
-    fn initScratch(gpa: Allocator, limits: ServerLimits) !Scratch {
+    fn initScratch(gpa: Allocator, limits: memory.Limits) !Scratch {
         const scratch: Scratch = .{
-            .parse = .init(try memory.reserveUninitialized(gpa, u8, limits.parse_bytes)),
-            .text = try .initText(gpa, limits.message_bytes),
-            .actions = try .initBounded(gpa, limits.actions, "code actions in one answer"),
-            .targets = try .initBounded(gpa, limits.actions, "code actions in one answer"),
-            .fixes = try .initBounded(gpa, limits.findings, "fixes in one file"),
-            .edits = try .initBounded(gpa, limits.findings, "edits fix-all makes in one file"),
-            .diagnostics = try .initBounded(gpa, limits.findings, "findings fix-all fixes in one file"),
+            .parse = .init(try memory.reserveUninitialized(gpa, u8, limits.editor_parse_bytes)),
+            .text = try .initText(gpa, limits.editor_message_bytes),
+            .actions = try .initBounded(gpa, limits.editor_actions, "code actions in one answer"),
+            .targets = try .initBounded(gpa, limits.editor_actions, "code actions in one answer"),
+            .fixes = try .initBounded(gpa, limits.editor_findings, "fixes in one file"),
+            .edits = try .initBounded(gpa, limits.editor_findings, "edits fix-all makes in one file"),
+            .diagnostics = try .initBounded(gpa, limits.editor_findings, "findings fix-all fixes in one file"),
         };
         if (scratch.parse.end_index != 0) assert.panic("new scratch memory has {d} bytes in use; fix initScratch() to return unused parse memory", .{scratch.parse.end_index});
         if (scratch.text.used != 0) assert.panic("new scratch text has {d} bytes in use; fix initScratch() to return empty text", .{scratch.text.used});
@@ -95,6 +94,7 @@ const Scratch = struct {
 pub const Services = struct {
     exe: []const u8,
     version: []const u8,
+    limits: memory.Limits,
     /// Whether each check also asks the model, as `zanity lsp --infer` says.
     infer: bool = false,
     /// Whether each check runs every rule, as `zanity lsp --production` says.
@@ -132,18 +132,18 @@ pub const LanguageServer = struct {
     pub fn initLanguageServer(gpa: Allocator, io: Io, out: *Io.Writer, services: Services) !LanguageServer {
         if (services.exe.len == 0) assert.panic("the language server was given no executable to run checks with; runLsp() passes this one's path", .{});
         if (services.version.len == 0) assert.panic("the language server was given an empty version; pass the app's version, which is dev or the release's", .{});
-        const limits: ServerLimits = .{};
+        const limits = services.limits;
         return .{
             .io = io,
             .out = out,
             .services = services,
-            .inbox = try memory.reserveUninitialized(gpa, u8, limits.message_bytes),
-            .outbox = try memory.reserveUninitialized(gpa, u8, limits.message_bytes),
+            .inbox = try memory.reserveUninitialized(gpa, u8, limits.editor_message_bytes),
+            .outbox = try memory.reserveUninitialized(gpa, u8, limits.editor_message_bytes),
             .scratch = try .initScratch(gpa, limits),
             .current = try .initResults(gpa, limits),
             .previous = try .initResults(gpa, limits),
-            .dirty = try .initBounded(gpa, limits.files, "files edited since the last check"),
-            .flagged = try .initBounded(gpa, limits.flags, "findings flagged in one session"),
+            .dirty = try .initBounded(gpa, limits.editor_files, "files edited since the last check"),
+            .flagged = try .initBounded(gpa, limits.editor_flags, "findings flagged in one session"),
         };
     }
 
@@ -250,7 +250,7 @@ pub const LanguageServer = struct {
     pub fn publish(self: *LanguageServer, uri: []const u8, entries: []const DiagnosticEntry) !void {
         if (uri.len == 0) assert.panic("publishing {d} diagnostics under an empty URI; pass the CheckedFile.uri recorded by add()", .{entries.len});
         try self.notify("textDocument/publishDiagnostics", .{ .uri = uri, .diagnostics = Diagnostics{ .entries = entries } });
-        if (self.outbox.len == 0) assert.panic("published with no room to write messages; reserve message_bytes in initLanguageServer()", .{});
+        if (self.outbox.len == 0) assert.panic("published with no room to write messages; reserve editor_message_bytes in initLanguageServer()", .{});
     }
 
     /// Records a span when telemetry is on, turning telemetry off if its memory runs out.
@@ -284,7 +284,7 @@ pub const LanguageServer = struct {
     fn notify(self: *LanguageServer, method: []const u8, params: anytype) !void {
         if (method.len == 0) assert.panic("sending a notification with no method; pass the LSP method name", .{});
         try self.send(.{ .jsonrpc = "2.0", .method = method, .params = params });
-        if (self.outbox.len == 0) assert.panic("sent {s} with no room to write messages; reserve message_bytes in initLanguageServer()", .{method});
+        if (self.outbox.len == 0) assert.panic("sent {s} with no room to write messages; reserve editor_message_bytes in initLanguageServer()", .{method});
     }
 
     pub fn sendError(self: *LanguageServer, id: json.Value, code: i32, message: []const u8) !void {
@@ -345,7 +345,7 @@ test "dismissal removes every matching copy and retains the same view on retry" 
     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
-    const limits: ServerLimits = .{ .check_bytes = 1024, .check_text_bytes = 1024, .findings = 4, .files = 4 };
+    const limits: memory.Limits = .{ .editor_check_bytes = 1024, .editor_text_bytes = 1024, .editor_findings = 4, .editor_files = 4 };
     const previous = try Results.initResults(arena, limits);
     var results = try Results.initResults(arena, limits);
     try results.advanceDiagnosticRevision(&previous);
@@ -380,7 +380,7 @@ test "a newer check rejects old code actions even when the finding is unchanged"
     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
-    const limits: ServerLimits = .{ .check_bytes = 1024, .check_text_bytes = 1024, .findings = 4, .files = 4 };
+    const limits: memory.Limits = .{ .editor_check_bytes = 1024, .editor_text_bytes = 1024, .editor_findings = 4, .editor_files = 4 };
     const empty = try Results.initResults(arena, limits);
     var previous = try Results.initResults(arena, limits);
     try previous.advanceDiagnosticRevision(&empty);

@@ -41,12 +41,28 @@ pub const Limits = struct {
     analysis_bytes: u32 = 1 << 25,
     /// Analyses the store keeps, most recently used first; at about 10 KB each, about 320 MB.
     cached_contexts: u32 = 16,
-    judgement_bytes: u32 = 1 << 26,
+    /// Source and requests --infer sends in one run.
+    infer_bytes: u32 = 1 << 26,
     /// Questions --infer asks in one run, across every function.
     questions: u32 = 1 << 22,
     embeddings: u32 = 1 << 17,
     embedding_values: u32 = 1 << 27,
     embedding_text_bytes: u32 = 1 << 27,
+    // One zanity lsp session, whose buffers are reserved when it starts.
+    /// The most bytes one message to or from the editor may hold.
+    editor_message_bytes: u32 = 1 << 26,
+    /// Room to parse one message, which JSON's tree takes several times the message's size for.
+    editor_parse_bytes: u32 = 1 << 28,
+    /// Room for the output of one `zanity check --json` and the findings parsed from it.
+    editor_check_bytes: usize = 1 << 29,
+    /// Room for one check's paths, URIs, sources and messages.
+    editor_text_bytes: u32 = 1 << 28,
+    editor_findings: u32 = 1 << 18,
+    editor_files: u32 = 1 << 16,
+    /// The most code actions one request is answered with.
+    editor_actions: u32 = 1 << 12,
+    /// Findings flagged as false positives in one session.
+    editor_flags: u32 = 1 << 12,
 };
 
 /// Which limit ran out, for the thread whose add() or copy() returned error.LimitExceeded.

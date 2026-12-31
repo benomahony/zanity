@@ -43,6 +43,7 @@ pub fn runLsp(ctx: *zclig.Context, options: LspOptions) ![]const LspRow {
         .ctx = ctx,
         .exe = exe,
         .version = build_version,
+        .limits = ws.limits,
         .infer = options.infer,
         .production = options.production,
         .store = if (ws.source_cache) |*s| s else null,
