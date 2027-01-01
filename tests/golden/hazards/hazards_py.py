@@ -4,6 +4,7 @@ import logging
 import os
 import pickle
 import time
+import tempfile
 
 
 async def fetch(url):
