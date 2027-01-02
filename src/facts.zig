@@ -90,6 +90,7 @@ pub const Function = struct {
     parameters: u32 = 0,
     /// Its parameters' declared types, separated by `;`, when every one declares one.
     types: []const u8 = "",
+    shape: ParameterShape = .{},
     /// Whether it or its decorators start a span, for untraced-entry-point.
     traced: bool = false,
 };
@@ -256,6 +257,8 @@ pub fn typesAgree(arguments: []const u8, parameters: []const u8) bool {
     if (extra != null) assert.panic("parameter types '{s}' outnumber argument types '{s}' after both counted alike; split both by type_separator", .{ parameters, arguments });
     return true;
 }
+
+pub const ParameterShape = struct { required: u32 = 0, variadic: bool = false, exact: bool = false, shadowed: bool = false };
 
 /// A call from function `caller` to a function named `callee` with `arguments` arguments, and
 /// the `types` they plainly have, separated by `;`, empty where one doesn't show.
@@ -533,6 +536,14 @@ pub const Facts = struct {
         const recorded = &self.functions.items()[id];
         recorded.parameters = parameters;
         recorded.types = try self.text.copy(types);
+    }
+
+    pub fn shape(self: *Facts, id: u32, known: ParameterShape) void {
+        if (id >= self.functions.len) assert.panic("setting the parameter shape of function {d}, but only {d} are recorded; record the function before closing it", .{ id, self.functions.len });
+        const recorded = &self.functions.items()[id];
+        if (known.required > recorded.parameters) assert.panic("function {d} requires {d} of its {d} parameters; count only parameters the function declares", .{ id, known.required, recorded.parameters });
+        if (known.shadowed and recorded.name.len == 0) assert.panic("marking the unnamed function {d} as shadowed; only named functions have a name another function can share", .{id});
+        recorded.shape = known;
     }
 
     /// Records `edge`, keeping its own copy of the callee's name.

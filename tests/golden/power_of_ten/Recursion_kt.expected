@@ -1,0 +1,9 @@
+rules: recursion
+exit: 0
+Recursion_kt.kt:53:9: warning [recursion]
+Recursion_kt.kt:55:9: warning [recursion]
+Recursion_kt.kt:59:9: warning [recursion]
+Recursion_kt.kt:61:9: warning [recursion]
+Recursion_kt.kt:63:9: warning [recursion]
+Recursion_kt.kt:65:9: warning [recursion]
+Recursion_kt.kt:67:9: warning [recursion]
