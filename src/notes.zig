@@ -198,11 +198,30 @@ fn heldBy(self: *File, node: ts.Node) ?ts.Node {
 const max_holder_steps = 8;
 const max_holder_children = 16;
 
+fn parameterShape(self: *File, ctx: check.Context) facts_module.ParameterShape {
+    const marked = self.checker.compiled.id("parameter.default") != null or self.checker.compiled.id("parameter.variadic") != null;
+    if (!marked or ctx.parameter_count != ctx.formal_parameters) return .{};
+    const signature = self.s.signature.items();
+    if (ctx.parameter_start + ctx.parameter_count > signature.len) assert.panic("{s}: {f} has parameters {d} to {d}, but only {d} are recorded; open() must set parameter_start and parameter_count from the signature's length", .{ self.work.facts.path, ctx.node.where(), ctx.parameter_start, ctx.parameter_start + ctx.parameter_count, signature.len });
+    var shape: facts_module.ParameterShape = .{ .exact = true };
+    for (signature[ctx.parameter_start..][0..ctx.parameter_count]) |parameter| {
+        if (parameter.variadic) shape.variadic = true;
+        if (!parameter.optional and !parameter.variadic) shape.required += 1;
+    }
+    if (shape.required > ctx.parameter_count) assert.panic("{s}: {f} requires {d} of {d} parameters; count a parameter as required only once", .{ self.work.facts.path, ctx.node.where(), shape.required, ctx.parameter_count });
+    return shape;
+}
+
 /// Records the calls `ctx` makes by bare name, other than to its own locals, and how many
 /// parameters it declares, for the cross-file call graph.
 pub fn resolveBareCalls(self: *File, ctx: check.Context) !void {
     const caller = ctx.fact orelse return;
     try self.work.facts.arity(caller, ctx.formal_parameters, try types.ofParameters(self, ctx));
+    var shape = parameterShape(self, ctx);
+    const written = if (ctx.name) |name| name.text(self.source) else "";
+    const named_like_type = self.tables.factory_functions_share_type_name and written.len > 0 and std.ascii.isUpper(written[0]);
+    shape.shadowed = named_like_type or self.index.marks(ctx.node, self.checker.compiled.id("function.receiver"));
+    self.work.facts.shape(caller, shape);
     if (ctx.family != .function) assert.panic("{s}: resolving the calls of {f}, which is a {t}, not a function; call resolveBareCalls() only from closeFunction()", .{ self.work.facts.path, ctx.node.where(), ctx.family });
     const reach: facts_module.Reach = if (self.tables.methods_need_receiver) .functions else .any;
     const locals = self.s.locals.items();

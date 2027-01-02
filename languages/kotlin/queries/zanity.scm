@@ -16,6 +16,9 @@
   (function_value_parameters
     (parameter) @function.parameter))
 
+(function_declaration
+  receiver: (receiver_type)) @function.receiver
+
 (anonymous_function
   (function_value_parameters
     (parameter) @function.parameter))
@@ -31,6 +34,21 @@
     ":"
     .
     (_) @parameter.type))
+
+(function_value_parameters
+  "="
+  .
+  (_) @parameter.default)
+
+(function_value_parameters
+  (parameter_modifiers
+    (parameter_modifier) @_modifier)
+  .
+  (parameter
+    ":"
+    .
+    (_) @parameter.variadic)
+  (#eq? @_modifier "vararg"))
 
 ; A body that is one call, returned or not, in braces or after `=`.
 ((function_declaration

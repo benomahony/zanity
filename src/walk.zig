@@ -190,6 +190,10 @@ pub fn recordSignaturePart(self: *File, part: []const u8, node: ts.Node) !void {
         function.parameter_count += 1;
     } else if (std.mem.eql(u8, part, "type")) {
         if (function.parameter_count > 0) self.s.signature.last().?.type = node;
+    } else if (std.mem.eql(u8, part, "default")) {
+        if (function.parameter_count > 0) self.s.signature.last().?.optional = true;
+    } else if (std.mem.eql(u8, part, "variadic")) {
+        if (function.parameter_count > 0) self.s.signature.last().?.variadic = true;
     }
 }
 

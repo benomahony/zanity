@@ -18,6 +18,9 @@ pub const looked_up = [_][]const u8{
     // vim/filetype.lua seconds to match.
     "parameter.name",
     "parameter.type",
+    "parameter.default",
+    "function.receiver",
+    "parameter.variadic",
     "parameter.field",
     "abstraction.name",
     "unit.prefix",

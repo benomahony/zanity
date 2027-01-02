@@ -172,6 +172,10 @@ pub const Graph = struct {
     }
 };
 
+const defaulted_fit: u2 = 1;
+const counted_fit: u2 = 2;
+const typed_fit: u2 = 3;
+
 const Lookup = struct {
     functions: []const Function,
     sorted: []const u32,
@@ -182,6 +186,8 @@ const Lookup = struct {
     local: bool = false,
     /// The best fit() among the `found` that placed() accepts.
     best: u2 = 0,
+    tied: u32 = 0,
+    self_tied: bool = false,
 
     /// The call's candidates and what placed() and accepts() compare each one against, worked
     /// out once per call: comparing every candidate with every other made a call to a name with
@@ -196,6 +202,12 @@ const Lookup = struct {
         }
         for (lookup.found) |c| {
             if (lookup.placed(c)) lookup.best = @max(lookup.best, lookup.fit(c));
+        }
+        for (lookup.found) |c| {
+            if (lookup.placed(c) and lookup.fit(c) == lookup.best) {
+                lookup.tied += 1;
+                if (c == call.caller) lookup.self_tied = true;
+            }
         }
         if (lookup.found.len > sorted.len) assert.panic("the call to '{s}' has {d} candidates among {d} functions; candidates() must return a run of the sorted names", .{ call.callee, lookup.found.len, sorted.len });
         return lookup;
@@ -219,20 +231,29 @@ const Lookup = struct {
     fn accepts(self: Lookup, c: u32) bool {
         if (c >= self.functions.len) assert.panic("call to '{s}' resolved to function {d}, but only {d} are recorded; resolve calls only against the recorded functions", .{ self.call.callee, c, self.functions.len });
         if (!self.placed(c)) return false;
+        const taker = self.functions[c];
+        const caller = self.functions[self.call.caller];
+        if (caller.shape.shadowed and c == self.call.caller and std.mem.eql(u8, caller.name, self.call.callee)) return false;
+        if (taker.shape.exact and !takes(taker, self.call.arguments)) return false;
         const own = self.fit(c);
         if (own < self.best) return false;
-        if (own > 2) assert.panic("function {d} fits the call to '{s}' at level {d}; fit() has levels 0 to 2", .{ c, self.call.callee, own });
+        if (caller.shape.exact and self.self_tied and self.tied > 1 and own == self.best) return false;
+        if (own > typed_fit) assert.panic("function {d} fits the call to '{s}' at level {d}; fit() has levels 0 to {d}", .{ c, self.call.callee, own, typed_fit });
         return true;
     }
 
     /// How well function `c` fits the call: 0 when it takes another number of parameters, 1 when
-    /// it takes as many as the call passes arguments, 2 when their types agree as well.
+    /// it takes the call's arguments only by leaving out default ones or repeating a variadic one,
+    /// 2 when it takes as many as the call passes arguments, 3 when their types agree as well.
     fn fit(self: Lookup, c: u32) u2 {
         if (c >= self.functions.len) assert.panic("fitting function {d} to the call to '{s}', but only {d} are recorded; fit only candidates()", .{ c, self.call.callee, self.functions.len });
         const function = self.functions[c];
         if (!std.mem.eql(u8, function.name, self.call.callee)) assert.panic("fitting '{s}' to a call to '{s}'; fit only candidates(), which share the call's name", .{ function.name, self.call.callee });
-        if (function.parameters != self.call.arguments) return 0;
-        return if (facts_module.typesAgree(self.call.types, function.types)) 2 else 1;
+        if (function.shape.exact) {
+            if (!takes(function, self.call.arguments)) return 0;
+            if (function.parameters != self.call.arguments) return defaulted_fit;
+        } else if (function.parameters != self.call.arguments) return 0;
+        return if (facts_module.typesAgree(self.call.types, function.types)) typed_fit else counted_fit;
     }
 
     /// A call resolves to same-file candidates when there are any, and only
@@ -247,6 +268,13 @@ const Lookup = struct {
         return true;
     }
 };
+
+fn takes(function: Function, arguments: u32) bool {
+    if (!function.shape.exact) assert.panic("asking whether '{s}' takes {d} arguments, but its parameters are not known exactly; check shape.exact first", .{ function.name, arguments });
+    if (function.shape.required > function.parameters) assert.panic("'{s}' requires {d} of its {d} parameters; shape() must record required at most the declared count", .{ function.name, function.shape.required, function.parameters });
+    if (arguments < function.shape.required) return false;
+    return function.shape.variadic or arguments <= function.parameters;
+}
 
 fn compareName(lookup: Lookup, id: u32) std.math.Order {
     if (id >= lookup.functions.len) assert.panic("looking up '{s}' reached function {d}, but only {d} are recorded; compareName() must index only the recorded functions", .{ lookup.call.callee, id, lookup.functions.len });

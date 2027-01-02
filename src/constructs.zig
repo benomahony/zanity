@@ -33,7 +33,12 @@ pub const Diagnostic = struct {
 
 pub const Family = captures.Family;
 
-pub const Parameter = struct { name: ts.Node, type: ?ts.Node = null };
+pub const Parameter = struct {
+    name: ts.Node,
+    type: ?ts.Node = null,
+    optional: bool = false,
+    variadic: bool = false,
+};
 
 pub const Summary = union(enum) {
     none,

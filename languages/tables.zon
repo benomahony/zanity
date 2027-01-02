@@ -727,6 +727,7 @@
         .process_exit_calls = .{ "exitProcess", "System.exit" },
         .wall_clocks = .{"System.currentTimeMillis"},
         .self_receivers = .{"this"},
+        .factory_functions_share_type_name = true,
         .test_prefixes = .{},
         .test_file_suffixes = .{ "Test.kt", "Tests.kt", "IT.kt", "Spec.kt" },
         .sleeps = .{ "Thread.sleep", "TimeUnit.SECONDS.sleep", "TimeUnit.MILLISECONDS.sleep" },

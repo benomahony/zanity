@@ -298,6 +298,7 @@ pub const Tables = struct {
     debug_calls: []const []const u8 = &.{},
     mutating_calls: []const []const u8 = &.{},
     self_receivers: []const []const u8 = &.{},
+    factory_functions_share_type_name: bool = false,
     methods_need_receiver: bool = false,
     /// Whether a name's case says it is exported, as Go's capitalised names are.
     exported_by_case: bool = false,
